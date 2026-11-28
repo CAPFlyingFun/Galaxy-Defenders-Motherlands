@@ -82,6 +82,23 @@ function endWords(e: BrainEvent): string {
   return `✗ ${what}: ${e.reason ?? 'failed'}`;
 }
 
+/**
+ * THE COMPACT BUBBLE (Settings -> AI thoughts -> Compact; Joshua, 2026-11-28: "a smaller/compressed chat/thought
+ * bubble"): two lines, who and what their brain is doing now, then their needs and the danger:
+ *   John · 🔫 Firing at target 3
+ *   🚽45 💧60 🍽️70 🔋80 ⚠️30
+ */
+export function compactThoughtLines(s: ThoughtSource): string[] {
+  const { brain, port } = s;
+  const active = brain.active;
+  const doing = active ? orderWords(active, null, port) : '💤 Idle';
+  const o = port.observe(), n = o.needs, pct = (v: number): number => Math.round(v * 100);
+  return [
+    cut(`${s.name} · ${doing}`),
+    `🚽${pct(n.bathroom)} 💧${pct(n.water)} 🍽️${pct(n.food)} 🔋${pct(n.energy)}${o.danger > 0.05 ? ` ⚠️${pct(o.danger)}` : ''}`,
+  ];
+}
+
 /** The bubble's lines for one character, top to bottom. */
 export function thoughtLines(s: ThoughtSource): string[] {
   const { brain, port } = s;

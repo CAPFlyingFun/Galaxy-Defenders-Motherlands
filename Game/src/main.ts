@@ -63,7 +63,7 @@ import type { BeltGear } from './heroine/fast/beltGear';
 import { BurstFire } from './world/burstFire';
 import { GrabBars, GrabUse, type BarName } from './world/grabBars';
 // (the NPC brain, ChatGPT's template fitted to this game: one per character, src/npc/)
-import { AutoCombat, GdmActorPort, NeedsRoutine, NpcBrain, thoughtLines, type ActorHooks, type ActorWants } from './npc';
+import { AutoCombat, GdmActorPort, NeedsRoutine, NpcBrain, thoughtLines, compactThoughtLines, type ActorHooks, type ActorWants } from './npc';
 import { ThoughtBubble } from './ui/thoughtBubble';
 import { Sound } from './audio/sound';
 import { BreathSound, loadBreathVoice } from './audio/breathSound';
@@ -3297,7 +3297,10 @@ async function start(): Promise<void> {
     // that the camera has moved for this frame; their brain's lines (npc/thoughts.ts), written 10 times a second
     {
       const other = bystander();
-      if (other && other.mind && graphics.npcThoughts === 'on') {
+      // (Show, or COMPACT: two small lines, who and what they are doing, and their needs: v0.2.184)
+      const compact = graphics.npcThoughts === 'compact';
+      thoughtBubble.setCompact(compact);
+      if (other && other.mind && graphics.npcThoughts !== 'off') {
         // AT HOME, THEIR MIND (v0.2.179): the clock, what they are doing and why, where they are going, the next best
         // choices with their scores, and their needs as the mind reads them
         other.body.eye(thoughtAt);
@@ -3305,6 +3308,16 @@ async function start(): Promise<void> {
         const mind = other.mind;
         thoughtBubble.update(realDt, rig.camera, thoughtAt, () => {
           const d = mind.debug(), n = d.needs, pc = (v: number): string => `${Math.round(v * 100)}%`;
+          if (compact) {
+            // (who and what they are doing, without the why; their needs; a ✗ when something has just failed)
+            const doing = mind.doing.charAt(0).toUpperCase() + mind.doing.slice(1);
+            const line = `${other.name} · ${doing}`;
+            const n0 = (v: number): number => Math.round(v * 100);
+            return [
+              line.length > 32 ? `${line.slice(0, 31)}…` : line,
+              `🍽️${n0(n.food)} 💧${n0(n.water)} 🚽${n0(n.bathroom)} 🔋${n0(n.energy)}${n.asleep ? ' 💤' : ''}${d.failed ? ' ✗' : ''}`,
+            ];
+          }
           return [
             `🧠 ${other.name} · ${clock.text}`,
             `▶ ${mind.thought}`,
@@ -3318,7 +3331,7 @@ async function start(): Promise<void> {
             ...(d.failed ? [`✗ ${d.failed.text} (${d.failed.when})`] : []),
           ];
         });
-      } else if (other && other.brain && other.port && graphics.npcThoughts === 'on') {
+      } else if (other && other.brain && other.port && graphics.npcThoughts !== 'off') {
         other.body.eye(thoughtAt);
         thoughtAt.y += THOUGHT_ABOVE;
         const h = other.body.hands, k = other.kit;
@@ -3335,7 +3348,7 @@ async function start(): Promise<void> {
           otherMiddle.setFromMatrixPosition(other.body.root.matrixWorld);
           otherMiddle.y += other.body.height * 0.5;
           const camera = rig.camera.getWorldPosition(cameraAt).distanceTo(otherMiddle);
-          return thoughtLines({
+          return (compact ? compactThoughtLines : thoughtLines)({
             name: other.name, brain: other.brain!, port: other.port!, combat: other.combat, needs: other.needs,
             auto: other.autoFire === 'on',
             rounds: { left: h?.hasGun('left') ? k.tableUse.rounds.left : null, right: h?.hasGun('right') ? k.tableUse.rounds.right : null },

@@ -1966,6 +1966,14 @@ use the game's single copy of three.js.
   the beach (1-3 m) read as sand (his palette: his call); (2) with RIVERS & LAKES on (off by default) the channels are cut
   only into the tiles' heights, not the 1 m ground; (3) trees and flora are planted on the ground as it is when they
   stream in: switching Wailua ground while they are up leaves them at the old heights until they stream again.
+- v0.2.184: THE COMPACT THOUGHT BUBBLE (Joshua, 2026-11-28: "can we also have the option for a smaller/compressed
+  chat/thought bubble? 💭"). Settings -> TEST TOOLS -> AI thoughts: SHOW (as before), COMPACT, HIDE (`gdm.npcThoughts`
+  'on' | 'compact' | 'off', `?thoughts=compact`, live). COMPACT: two short lines in smaller letters (9 px), a tighter
+  card and a smaller tail (thoughtBubble.css `.is-compact`, ThoughtBubble `setCompact`): who and what they are doing
+  now, then their needs: the brain's (npc/thoughts.ts `compactThoughtLines`) "John · 🔫 Firing at target 3" / "🚽45
+  💧60 🍽️70 🔋80 ⚠️30"; at home the mind's (main.ts) "John · Exercising" / "🍽️57 💧100 🚽10 🔋100", a 💤 asleep and a
+  ✗ when something has just failed. MEASURED in the built game at 932 x 430: the town's bubble 185 x 100 px as Show,
+  129 x 30 as Compact; at home 209 x 74 and 129 x 30; no errors.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

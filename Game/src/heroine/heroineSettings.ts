@@ -248,9 +248,10 @@ export interface HeroineSettings {
   /**
    * THE THOUGHT BUBBLE over the one standing by (Joshua, 2026-11-21: "draw over John his state of mind 🧠 that way I can
    * know what it's 'Thinking' and if it's working"; ui/thoughtBubble.ts, npc/thoughts.ts). On while the brain is being
-   * tested. Live.
+   * tested. COMPACT (v0.2.184; Joshua, 2026-11-28: "the option for a smaller/compressed chat/thought bubble"): two
+   * small lines, who and what they are doing, and their needs. Live.
    */
-  npcThoughts: 'on' | 'off';
+  npcThoughts: 'on' | 'compact' | 'off';
   /**
    * A PILLOW BETWEEN THEIR KNEES lying on a side (Joshua, 2026-11-26: "add a pillow between the legs but also the option
    * for no pillow and the legs touching for both of them"): MIXED (each time they settle on a side, at random: Mary late
@@ -501,7 +502,7 @@ export function loadHeroineSettings(address: URLSearchParams = new URLSearchPara
     vitalsShown: (address.get('vitals_shown') ?? read(SETTING_KEYS.vitalsShown)) === 'all' ? 'all' : 'basics',
     units: ((v) => (v === 'imperial' || v === 'metric' ? v : 'both'))(address.get('units') ?? read(SETTING_KEYS.units)),
     // (on unless hidden: it is for testing the brain)
-    npcThoughts: (address.get('thoughts') ?? read(SETTING_KEYS.npcThoughts)) === 'off' ? 'off' : 'on',
+    npcThoughts: ((v) => (v === 'off' || v === 'compact' ? v : 'on'))(address.get('thoughts') ?? read(SETTING_KEYS.npcThoughts)),
     kneePillow: ((v) => (v === 'always' || v === 'never' ? v : 'mixed'))(address.get('knee_pillow') ?? read(SETTING_KEYS.kneePillow)),
   };
 }

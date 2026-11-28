@@ -28,6 +28,17 @@
   will-change: transform;
 }
 .gd-thought[hidden] { display: none; }
+/* COMPACT (Settings -> AI thoughts -> Compact; Joshua, 2026-11-28: "a smaller/compressed chat/thought bubble"): two
+   short lines in smaller letters, a tighter card, a smaller tail */
+.gd-thought.is-compact {
+  max-width: min(30vw, 240px);
+  padding: 2px 6px 3px;
+  border-radius: 7px;
+  font-size: 9px;
+  line-height: 1.25;
+  margin-top: -6px;
+}
+.gd-thought.is-compact::after { bottom: -4px; width: 6px; height: 6px; margin-left: -3px; }
 /* DOCKED at the top middle (they are out of view): no tail, a little fainter, so it reads as "over there" */
 .gd-thought.is-docked { opacity: 0.85; }
 .gd-thought.is-docked::after { display: none; }

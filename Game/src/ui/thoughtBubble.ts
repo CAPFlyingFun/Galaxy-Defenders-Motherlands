@@ -3,7 +3,8 @@
 //
 // Joshua, 2026-11-21: "maybe draw over John his state of mind 🧠 that way I can know what it's 'Thinking' and if it's
 // working." A small dark card with a tail, drawn over the head of whoever is NOT being played (npc/thoughts.ts writes
-// its lines). Settings -> TEST TOOLS -> AI thoughts turns it on or off (`gdm.npcThoughts`, `?thoughts=off`).
+// its lines). Settings -> TEST TOOLS -> AI thoughts: Show, COMPACT (v0.2.184, Joshua 2026-11-28: "a smaller/compressed
+// chat/thought bubble": smaller letters, two lines, `setCompact`) or Hide (`gdm.npcThoughts`, `?thoughts=compact|off`).
 //
 // How it is drawn: it is a plain page element (not part of the 3D scene, so it costs nearly nothing), moved every
 // frame to where their head is on screen. Each frame main.ts gives it a point in the world (just above their head);
@@ -50,6 +51,15 @@ export class ThoughtBubble {
     this.text = document.createElement('pre');
     this.card.appendChild(this.text);
     host.prepend(this.card);
+  }
+
+  /** COMPACT (Settings -> AI thoughts -> Compact): smaller letters and a narrower card (thoughtBubble.css). */
+  setCompact(on: boolean): void {
+    if (this.card.classList.contains('is-compact') === on) return;
+    this.card.classList.toggle('is-compact', on);
+    this.shownText = '';           // (its words written again at once, and it is placed again for its new size)
+    this.sinceWords = WORDS_EVERY;
+    this.lastX = NaN;
   }
 
   /** Hide it (nobody standing by, or AI thoughts off). */

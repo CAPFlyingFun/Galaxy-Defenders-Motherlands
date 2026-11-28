@@ -269,7 +269,7 @@ use the game's single copy of three.js.
   line under it (full readout only with "Show full readout"; dome test buttons in Settings -> TEST TOOLS); a rail of
   square buttons on the right edge that show only when needed (HOLSTER/DRAW, RELOAD at the table or from the belt, CAM,
   AUTO/MANUAL); L/R beside it pick the hand for the next action; one prompt bubble near the table or a bar; FIRE always
-  on screen. Every control is in Edit controls (`layoutEditor.ts`). Aim/fire/reload start MANUAL (`gdm.autoFire2`).
+  on screen. Every control is in Edit controls (`layoutEditor.ts`); another game using this HUD (Mow & Grow, v0.2.185) adds its own pieces to it with `addControls`, and keeps its own arrangement (`<meta name="gdm-layout-key">`). Aim/fire/reload start MANUAL (`gdm.autoFire2`).
 - Heroine: the builder's full body with its real painted clothing and cloth simulation (one heroine on screen).
   Aiming is procedural. Six heroines: Blaze, Coral, Vela, Nova, Tessa, Aurora. Their outfits are built in `Game/`.
 - Outfits are ARMOR FIRST (Joshua, 2026-11-16): real 3D armor built in code (`Game/src/armor/`). Rigid pieces

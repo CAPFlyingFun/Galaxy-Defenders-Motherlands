@@ -38,10 +38,22 @@
 // the same kind on the very same spot near the camera, and in Objects only the
 // 3D models stand in for all of them. Their trunks are solid (`trunkBlocks`).
 // Every fade is a WIPE UP THE TREE ("trunk first, then the tops").
+//
+// STANDING ON THE GROUND AS IT IS DRAWN (2026-11-28): round Wailua the ground
+// is the 1 m lidar (lidarDetail.ts), drawn coarser far from the camera and
+// finer near it, and switched off and on in Settings while she plays. A tree
+// planted there stood on the ground as it was drawn THEN. Now when the ground
+// under a patch changes, every tree there is SEATED AGAIN (`reseat`: its photo
+// and its 3D model on the ground as drawn now, the same rule it was planted
+// by), and when the ground's kind changes (the 1 m ground on or off) the patch
+// is PLANTED AGAIN in the background (`replant`), the old one kept until then.
 // ============================================================================
 import * as THREE from 'three';
 import { sizedPictureAsync } from '../../core/textureSizes';
 import type { HydroGround, KauaiHydro } from './hydro';
+// (the rasters are read by greyPng.ts, on the CPU; moved there 2026-11-28 so the Wailua shore's worker reads its picture
+//  the same way: shoreWorker.ts)
+import { loadRaster, type Raster } from './greyPng';
 import {
   FADE_FRAGMENT_CUT, FADE_FRAGMENT_HEAD, FADE_VERTEX_HEAD, SWAP_M, TreeObjects, fadeRange, fadeUniforms, setFade, trunkRadius,
   type FadeRange, type Landscaping, type Planted,
@@ -139,71 +151,6 @@ function billboardMaterial(picture: THREE.Texture, sway: number, time: { value: 
   return material;
 }
 
-/** A vegetation raster: one byte a pixel. */
-interface Raster { data: Uint8ClampedArray; w: number; h: number }
-
-/** zlib-inflate bytes with the browser's own DecompressionStream. */
-async function inflate(bytes: Uint8Array): Promise<Uint8Array> {
-  const stream = new DecompressionStream('deflate');
-  const writer = stream.writable.getWriter();
-  void writer.write(bytes as unknown as BufferSource);
-  void writer.close();
-  return new Uint8Array(await new Response(stream.readable).arrayBuffer());
-}
-
-/**
- * Read an 8-bit grey PNG (all four rasters are) into one byte a pixel, wholly on the CPU. (Beyond Extinction's way:
- * through a picture and a canvas, under a busy graphics chip, the browser sometimes handed back an empty picture and
- * nothing was planted.)
- */
-async function loadRaster(url: string): Promise<Raster | null> {
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const buf = new Uint8Array(await res.arrayBuffer());
-    const view = new DataView(buf.buffer);
-    if (buf[0] !== 0x89 || buf[1] !== 0x50) return null;   // (not a PNG)
-    let w = 0, h = 0;
-    const idat: Uint8Array[] = [];
-    for (let i = 8; i < buf.length;) {
-      const len = view.getUint32(i);
-      const type = String.fromCharCode(buf[i + 4], buf[i + 5], buf[i + 6], buf[i + 7]);
-      const start = i + 8;
-      if (type === 'IHDR') {
-        w = view.getUint32(start); h = view.getUint32(start + 4);
-        if (buf[start + 8] !== 8 || buf[start + 9] !== 0 || buf[start + 12] !== 0) return null;   // 8-bit grey, not interlaced
-      } else if (type === 'IDAT') idat.push(buf.subarray(start, start + len));
-      else if (type === 'IEND') break;
-      i = start + len + 4;
-    }
-    if (!w || !h || !idat.length) return null;
-    const packed = new Uint8Array(idat.reduce((n, c) => n + c.length, 0));
-    let off = 0;
-    for (const c of idat) { packed.set(c, off); off += c.length; }
-    const raw = await inflate(packed);
-    // undo each line's PNG filter (one byte a pixel)
-    const out = new Uint8ClampedArray(w * h);
-    let pos = 0;
-    for (let y = 0; y < h; y++) {
-      const filter = raw[pos++];
-      for (let x = 0; x < w; x++) {
-        const v0 = raw[pos + x];
-        const a = x >= 1 ? out[y * w + x - 1] : 0, b = y >= 1 ? out[(y - 1) * w + x] : 0, c = x >= 1 && y >= 1 ? out[(y - 1) * w + x - 1] : 0;
-        let v = v0;
-        if (filter === 1) v = v0 + a;
-        else if (filter === 2) v = v0 + b;
-        else if (filter === 3) v = v0 + ((a + b) >> 1);
-        else if (filter === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v = v0 + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c); }
-        out[y * w + x] = v & 255;
-      }
-      pos += w;
-    }
-    return { data: out, w, h };
-  } catch {
-    return null;
-  }
-}
-
 /** A raster's value at a place (island metres), nearest pixel; 0 without it. */
 function sampleNearest(r: Raster | null, x: number, z: number): number {
   if (!r) return 0;
@@ -224,7 +171,16 @@ function sampleBilinear(r: Raster | null, x: number, z: number): number {
  * One planted patch: its photo draws, and every tree in it (for the 3D trees and the solid trunks; `trunks` only those
  * with a trunk to bump into).
  */
-interface Cell { ci: number; cj: number; cx: number; cz: number; meshes: THREE.InstancedMesh[]; trees: Planted[]; trunks: Planted[] }
+interface Cell {
+  ci: number; cj: number; cx: number; cz: number; meshes: THREE.InstancedMesh[]; trees: Planted[]; trunks: Planted[];
+  /** Each kind's photo draw (by SPECIES index; null where none grew), and each tree's place in its kind's draw. */
+  bySpecies: (THREE.InstancedMesh | null)[];
+  slots: Int32Array;
+}
+/** A square of ground, island metres (west, north, east, south). */
+export interface GroundBox { x0: number; z0: number; x1: number; z1: number }
+/** How far under the ground a tree's photo stands, and its 3D model, metres (each is planted so: `buildCell`). */
+const PHOTO_SINK = 0.4, MODEL_SINK = 0.1;
 /** The rivers and lakes near a patch (hydro.ts). */
 type WaterSet = ReturnType<KauaiHydro['waterNear']>;
 
@@ -283,6 +239,12 @@ export class IslandTrees {
   private disposed = false;
   private readonly cells = new Map<string, Cell>();
   private readonly buildQueue: { ci: number; cj: number }[] = [];
+  /** Squares whose ground changed: every tree in them seated again next frame (`reseat`). */
+  private readonly reseatBoxes: GroundBox[] = [];
+  /** Patches to be planted again (`replant`), by key: the old one stays until its new one is in. */
+  private readonly stale = new Set<string>();
+  /** Trees seated again so far, and patches planted again (for the notes and the test pages). */
+  readonly reseated = { trees: 0, patches: 0 };
   /** (scratch) */
   private readonly dummy = new THREE.Object3D();
 
@@ -336,13 +298,18 @@ export class IslandTrees {
     this.ready = true;
   }
 
-  /** Plant one patch: places on a jittered grid, kept to the real forest and off the water, stood on the ground. */
-  private buildCell(ci: number, cj: number, ground: HydroGround, water: WaterSet | null): void {
+  /**
+   * Plant one patch: places on a jittered grid, kept to the real forest and off the water, stood on the ground.
+   * `again`: plant it again even if it is planted (`replant`): the new one takes the old one's place.
+   */
+  private buildCell(ci: number, cj: number, ground: HydroGround, water: WaterSet | null, again = false): void {
     const key = `${ci},${cj}`;
-    if (this.cells.has(key)) return;
+    const old = this.cells.get(key);
+    if (old && !again) return;
     const x0 = ci * CHUNK, z0 = cj * CHUNK;
     const buckets: THREE.Matrix4[][] = SPECIES.map(() => []);
     const trees: Planted[] = [];
+    const slots: number[] = [];
     const dummy = this.dummy;
     for (let gx = x0; gx < x0 + CHUNK; gx += STEP) {
       for (let gz = z0; gz < z0 + CHUNK; gz += STEP) {
@@ -376,16 +343,18 @@ export class IslandTrees {
         }
         if (pick < 0) continue;
         const scale = 0.82 + hash(i, j, 28) * 0.42;
-        dummy.position.set(px, h - 0.4, pz);   // (its foot a little in the ground)
+        dummy.position.set(px, h - PHOTO_SINK, pz);   // (its foot a little in the ground)
         dummy.rotation.set(0, 0, 0);
         dummy.scale.set(this.widths[pick] * scale, SPECIES[pick].height * scale, 1);
         dummy.updateMatrix();
+        slots.push(buckets[pick].length);   // (its place in its kind's draw, to seat it again later)
         buckets[pick].push(dummy.matrix.clone());
         // (and kept, for its 3D model: the same kind, as tall, on the same spot, turned its own way)
-        trees.push({ x: px, y: h - 0.1, z: pz, height: SPECIES[pick].height * scale, turn: hash(i, j, 29) * Math.PI * 2, kind: pick });
+        trees.push({ x: px, y: h - MODEL_SINK, z: pz, height: SPECIES[pick].height * scale, turn: hash(i, j, 29) * Math.PI * 2, kind: pick });
       }
     }
     const meshes: THREE.InstancedMesh[] = [];
+    const bySpecies: (THREE.InstancedMesh | null)[] = SPECIES.map(() => null);
     SPECIES.forEach((sp, s) => {
       const list = buckets[s], material = this.materials[s];
       if (!list.length || !material) return;
@@ -400,9 +369,89 @@ export class IslandTrees {
       im.name = `island-trees-${s}-${key}`;
       this.group.add(im);
       meshes.push(im);
+      bySpecies[s] = im;
     });
     const trunks = trees.filter((t) => trunkRadius(t.kind, t.height) > 0);
-    this.cells.set(key, { ci, cj, cx: x0 + CHUNK / 2, cz: z0 + CHUNK / 2, meshes, trees, trunks });
+    // (planted again: the old patch's draws let go now that the new ones are in)
+    if (old) for (const m of old.meshes) { this.group.remove(m); m.dispose(); }
+    this.cells.set(key, { ci, cj, cx: x0 + CHUNK / 2, cz: z0 + CHUNK / 2, meshes, trees, trunks, bySpecies, slots: Int32Array.from(slots) });
+  }
+
+  /** THE GROUND UNDER A SQUARE HAS CHANGED (island metres): every tree there is seated again, next frame. */
+  reseat(box: GroundBox): void {
+    if (!this.cells.size) return;   // (nothing planted: nothing to seat)
+    // (while the forest is hidden the squares wait for it, merged into one past 64)
+    if (this.reseatBoxes.length >= 64) {
+      const all = this.reseatBoxes.splice(0);
+      all.push(box);
+      box = { x0: Math.min(...all.map((b) => b.x0)), z0: Math.min(...all.map((b) => b.z0)), x1: Math.max(...all.map((b) => b.x1)), z1: Math.max(...all.map((b) => b.z1)) };
+    }
+    this.reseatBoxes.push(box);
+  }
+
+  /**
+   * THE GROUND'S KIND UNDER A SQUARE HAS CHANGED (the 1 m ground on or off): the trees there seated again at once, and
+   * every patch touching it planted again in the background, nearest first.
+   */
+  replant(box: GroundBox): void {
+    this.reseat(box);
+    for (const cell of this.cells.values()) {
+      const x0 = cell.ci * CHUNK - STEP, z0 = cell.cj * CHUNK - STEP, side = CHUNK + 2 * STEP;
+      if (x0 < box.x1 && x0 + side > box.x0 && z0 < box.z1 && z0 + side > box.z0) this.stale.add(`${cell.ci},${cell.cj}`);
+    }
+  }
+
+  /** Seat every planted tree in a square on the ground as drawn now (its photo and its 3D model); true if any moved. */
+  private seatAgain(box: GroundBox, ground: HydroGround): boolean {
+    let moved = false;
+    for (const cell of this.cells.values()) {
+      // (a patch's trees stand up to half a STEP outside its own square, jittered off their grid: looked at that wide)
+      const x0 = cell.ci * CHUNK - STEP, z0 = cell.cj * CHUNK - STEP, side = CHUNK + 2 * STEP;
+      if (!(x0 < box.x1 && x0 + side > box.x0 && z0 < box.z1 && z0 + side > box.z0)) continue;
+      const touched = new Set<THREE.InstancedMesh>();
+      cell.trees.forEach((t, k) => {
+        if (t.x < box.x0 || t.x >= box.x1 || t.z < box.z0 || t.z >= box.z1) return;
+        const h = ground.surfaceHeightAt(t.x, t.z);
+        if (Math.abs(t.y - (h - MODEL_SINK)) < 1e-4) return;
+        t.y = h - MODEL_SINK;
+        const mesh = cell.bySpecies[t.kind];
+        // (a photo's height is its instance matrix's 14th number: the column of where it stands)
+        if (mesh) { (mesh.instanceMatrix.array as Float32Array)[cell.slots[k] * 16 + 13] = h - PHOTO_SINK; touched.add(mesh); }
+        moved = true;
+        this.reseated.trees++;
+      });
+      for (const mesh of touched) {
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.computeBoundingSphere();
+        const sp = SPECIES[cell.bySpecies.indexOf(mesh)];
+        if (mesh.boundingSphere) mesh.boundingSphere.radius += sp.height + sp.sway * 2;   // (the quads turn and sway: as when planted)
+      }
+    }
+    return moved;
+  }
+
+  /**
+   * FOR THE TEST PAGES: every planted tree within `radius` of (cx, cz) (island metres) against the ground as drawn NOW:
+   * how far its photo's foot is from where it is planted to stand (PHOTO_SINK under the ground), the most either way, and
+   * how many float or are buried by more than 5 cm.
+   */
+  seatCheck(ground: HydroGround, cx: number, cz: number, radius: number): { trees: number; floating: number; buried: number; worstUp: number; worstDown: number } {
+    let trees = 0, floating = 0, buried = 0, worstUp = 0, worstDown = 0;
+    for (const cell of this.cells.values()) {
+      cell.trees.forEach((t, k) => {
+        if ((t.x - cx) ** 2 + (t.z - cz) ** 2 > radius * radius) return;
+        const mesh = cell.bySpecies[t.kind];
+        if (!mesh) return;
+        trees++;
+        const y = (mesh.instanceMatrix.array as Float32Array)[cell.slots[k] * 16 + 13];
+        const off = y - (ground.surfaceHeightAt(t.x, t.z) - PHOTO_SINK);
+        worstUp = Math.max(worstUp, off);
+        worstDown = Math.min(worstDown, off);
+        if (off > 0.05) floating++;
+        if (off < -0.05) buried++;
+      });
+    }
+    return { trees, floating, buried, worstUp, worstDown };
   }
 
   private disposeCell(cell: Cell): void {
@@ -434,12 +483,34 @@ export class IslandTrees {
     }
     // a couple a frame, nearest first; not before the rivers and lakes are known (or trees could stand in a channel)
     this.buildQueue.sort((a, b) => ((a.ci * CHUNK - camX) ** 2 + (a.cj * CHUNK - camZ) ** 2) - ((b.ci * CHUNK - camX) ** 2 + (b.cj * CHUNK - camZ) ** 2));
-    for (let n = 0; (!hydro || hydro.isLoaded) && n < BUILD_PER_FRAME && this.buildQueue.length; n++) {
-      const { ci, cj } = this.buildQueue.shift()!;
+    const waterFor = (ci: number, cj: number): WaterSet | null => {
       const x0 = ci * CHUNK, z0 = cj * CHUNK;
-      const water = hydro ? hydro.waterNear(x0 - WATER_MARGIN, z0 - WATER_MARGIN, x0 + CHUNK + WATER_MARGIN, z0 + CHUNK + WATER_MARGIN, WATER_MARGIN) : null;
-      this.buildCell(ci, cj, ground, water);
+      return hydro ? hydro.waterNear(x0 - WATER_MARGIN, z0 - WATER_MARGIN, x0 + CHUNK + WATER_MARGIN, z0 + CHUNK + WATER_MARGIN, WATER_MARGIN) : null;
+    };
+    let built = 0;
+    for (; (!hydro || hydro.isLoaded) && built < BUILD_PER_FRAME && this.buildQueue.length; built++) {
+      const { ci, cj } = this.buildQueue.shift()!;
+      this.buildCell(ci, cj, ground, waterFor(ci, cj));
     }
+    // THE GROUND CHANGED UNDER SOME (the 1 m ground built finer or coarser as the camera moved, or switched): those
+    // trees seated again on it as it is drawn now
+    let moved = false;
+    while (this.reseatBoxes.length) if (this.seatAgain(this.reseatBoxes.shift()!, ground)) moved = true;
+    // PLANT AGAIN the patches whose ground's kind changed, in what is left of this frame's two, nearest first
+    if (this.stale.size && (!hydro || hydro.isLoaded)) {
+      const near = [...this.stale].map((key) => { const [ci, cj] = key.split(',').map(Number); return { key, ci, cj, d2: ((ci + 0.5) * CHUNK - camX) ** 2 + ((cj + 0.5) * CHUNK - camZ) ** 2 }; })
+        .sort((a, b) => a.d2 - b.d2);
+      for (const c of near) {
+        if (built >= BUILD_PER_FRAME) break;
+        this.stale.delete(c.key);
+        if (!this.cells.has(c.key)) continue; // (let go meanwhile: planted fresh when it comes back)
+        this.buildCell(c.ci, c.cj, ground, waterFor(c.ci, c.cj), true);
+        this.reseated.patches++;
+        built++;
+        moved = true;
+      }
+    }
+    if (moved) this.objects?.invalidate();
     // a whole patch is hidden once it is past the fade (each tree fades by itself before that); no photos at all in
     // Objects only
     const most = DRAW_M + CHUNK;

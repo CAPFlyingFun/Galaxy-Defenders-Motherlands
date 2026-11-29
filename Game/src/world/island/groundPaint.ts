@@ -27,9 +27,19 @@
 // Where a pattern is laid: by the ground's place in the world, seen from above
 // on flat ground and from the side on steep faces, so neither the hills nor the
 // cliffs stretch it.
+//
+// BEACH SAND (2026-11-28, the first region round Wailua; Settings -> WORLD ->
+// Beach sand): the sand is by height everywhere, as Joshua decided ("The biomes
+// stay by height, as now"). On the 1 m ground round Wailua that makes the whole
+// plain behind the beach (1-3 m up) sand, so the setting's other choice, BY THE
+// SHORE, makes the sand there a band along the open sea instead (SHORE_SAND,
+// `setShore`; the sea's distance is worked out by wailuaRegion.ts). Only while
+// it is chosen is that part in the shader (GROUND_SHORE): by height, the shader
+// is the island's own as before.
 // ============================================================================
 import * as THREE from 'three';
 import { sizedPictureAsync } from '../../core/textureSizes';
+import { WAILUA_SHORE } from './shoreField';
 
 /** How the ground is coloured (Settings -> WORLD -> Ground). */
 export type GroundMode = 'colours' | 'textures';
@@ -79,6 +89,50 @@ const GLINT = '#C8B8FF';
 const DAYLIGHT_BALANCE = new THREE.Vector3(1.938, 1.7, 1.379);
 /** Where a colour changed in TEST TOOLS is remembered: { "grass": ["#...", "#..."], ... } (only the changed kinds). */
 export const GROUND_COLOURS_KEY = 'gdm.groundColours';
+
+/**
+ * Settings -> WORLD -> Beach sand (2026-11-28, the first region round Wailua): where the SAND is.
+ *   'height'  as the island has always been, Joshua's decision ("The biomes stay by height, as now"): sand under 3 m,
+ *             gone by 5 m. Inside the 1 m square round Wailua that turns the lawns, roads and low ground behind the
+ *             beach (1-3 m up) into sand too.
+ *   'shore'   INSIDE THE 1 M SQUARE ONLY: sand from how far the open sea is (wailuaRegion.ts works that distance out
+ *             from the square's own shoreline picture), so the beach is a band along the water and the low ground
+ *             inland is grass. Everywhere else, and fading in over the square's last EDGE metres, by height as before.
+ */
+export type SandMode = 'height' | 'shore';
+
+/**
+ * THE SHORE SAND'S NUMBERS (GAME TUNING; metres). The beach is sand:
+ *   full .. none             fully sand up to `full` from the open sea, none past `none` (whatever the ground's height);
+ *   flatFull .. flatNone     and, where the ground is LOW and flat (under flatLow, none by flatHigh: the sand spit she
+ *     flatLow .. flatHigh    arrives on is 1-2 m up and 55 m from the water), out to `flatFull`, none past `flatNone`;
+ *   topFrom .. topTo         never on ground higher than this (a dune's top, not the hills);
+ *   jitter                   the band's edge wanders in and out by up to this, so it is not a ruled line;
+ *   edge                     inside the square's edge it changes over from by-height to by-the-shore over this far;
+ *   step                     the distance picture's steps (shoreField.ts: 0..255, 0.5 m a step, 127.5 m at most).
+ * Measured on the square's ground: her arrival is 57 m from the sea and 1.3 m up (sand); the lawns behind the beach
+ * north of the river are 3-5 m up, 60-200 m from the water (grass).
+ */
+export const SHORE_SAND = {
+  full: 40, none: 70,
+  flatFull: 90, flatNone: 130, flatLow: 2.2, flatHigh: 3.0,
+  topFrom: 5.5, topTo: 8.5,
+  jitter: 12,
+  edge: 150,
+  step: WAILUA_SHORE.step,
+} as const;
+
+/** Where the shore sand applies, in the GAME's metres (the square's north-west corner and side), and its distance picture. */
+export interface ShoreField {
+  /** One byte a cell, the distance to the open sea in SHORE_SAND.step metres (R8, its first row the square's north edge). */
+  texture: THREE.Texture;
+  x0: number;
+  z0: number;
+  size: number;
+}
+
+/** A GLSL number (always with a decimal point). */
+const glslNumber = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 /** The uniform's name for a kind's base (0) or accent (1) colour: uSandA, uSandB, ... */
 const uniformName = (kind: GroundKind, which: 0 | 1): string => `u${kind[0].toUpperCase()}${kind.slice(1)}${which === 0 ? 'A' : 'B'}`;
@@ -159,10 +213,20 @@ export class GroundPaint {
   /** Each `setMode` is numbered: one overtaken by a later one while its pictures loaded does nothing. */
   private asked = 0;
   private disposed = false;
+  /**
+   * THE SHORE SAND (Settings -> WORLD -> Beach sand, 'shore'): on only while a shore field is given (`setShore`), so
+   * the island's usual shader, by height, is untouched otherwise (its own define, GROUND_SHORE, made in only then).
+   */
+  private shoreOn = false;
 
   constructor(private readonly base: string, mode: GroundMode) {
     this.mode = mode;
     for (const name of ['tSand', 'tGrass', 'tJungle', 'tRock', 'tMtn', 'tSnow', 'tReef']) this.uniforms[name] = { value: this.grey };
+    // (the shore's distance picture and its square, in the game's metres: a 1 x 1 "far from the sea" until it is given)
+    const farAway = new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat);
+    farAway.needsUpdate = true;
+    this.uniforms.uShore = { value: farAway };
+    this.uniforms.uShoreBox = { value: new THREE.Vector4(0, 0, 1, 0) };
     const colours = groundColoursNow();
     for (const kind of GROUND_KINDS) {
       // (THREE.Color turns the hex, which is sRGB, into the linear light values the shader works in, as a picture is)
@@ -223,9 +287,30 @@ export class GroundPaint {
     (this.uniforms[uniformName(kind, which)].value as THREE.Color).set(hex);
   }
 
+  /** Is the sand by the shore now (a shore field given)? */
+  get shore(): boolean { return this.shoreOn; }
+
+  /**
+   * THE SAND BY THE SHORE inside the 1 m square round Wailua (Settings -> WORLD -> Beach sand), or by height everywhere
+   * again (null). Every ground shader is made again once (as for a change of Ground), only when it really changes.
+   */
+  setShore(field: ShoreField | null): void {
+    const on = !!field;
+    if (field) {
+      this.uniforms.uShore.value = field.texture;
+      (this.uniforms.uShoreBox.value as THREE.Vector4).set(field.x0, field.z0, field.size, 1);
+    }
+    if (on === this.shoreOn) return;
+    this.shoreOn = on;
+    for (const m of this.materials) this.applyMode(m);
+  }
+
   private applyMode(material: THREE.MeshStandardMaterial): void {
-    material.defines = this.mode === 'textures' ? { GROUND_TEXTURES: '' } : {};
-    material.needsUpdate = true; // (the shader is made again, with or without the pictures' part)
+    const defines: Record<string, string> = {};
+    if (this.mode === 'textures') defines.GROUND_TEXTURES = '';
+    if (this.shoreOn) defines.GROUND_SHORE = '';
+    material.defines = defines;
+    material.needsUpdate = true; // (the shader is made again, with or without the pictures' and the shore's parts)
   }
 
   /**
@@ -234,7 +319,7 @@ export class GroundPaint {
    * `far` makes the coarse far island's version, which leaves out the tiles drawn in full.
    */
   material(far?: FarCutout): THREE.MeshStandardMaterial {
-    const material = makeGroundMaterial(this.uniforms, far, () => this.mode);
+    const material = makeGroundMaterial(this.uniforms, far, () => `${this.mode}${this.shoreOn ? '-shore' : ''}`);
     this.applyMode(material);
     this.materials.add(material);
     material.addEventListener('dispose', () => this.materials.delete(material));
@@ -255,8 +340,32 @@ export async function createGroundPaint(base: string, mode: GroundMode): Promise
   return paint;
 }
 
-/** The material itself (see GroundPaint.material). */
-function makeGroundMaterial(shared: Record<string, { value: unknown }>, far: FarCutout | undefined, mode: () => GroundMode): THREE.MeshStandardMaterial {
+/**
+ * THE SHORE SAND, IN THE SHADER (GROUND_SHORE only; the numbers are SHORE_SAND's): `sandW` (0..1, how much of the
+ * ground is sand) starts as it always was, by height, and inside the square round Wailua is moved over to the sand by
+ * the open sea's distance, read from its picture (metres), its edge wandered by the place's own noise. The CPU does
+ * the very same sums for the plants (wailuaRegion.ts `sandAt`), so they grow on the sand the ground shows.
+ */
+const SHORE_GLSL = (() => {
+  const S = SHORE_SAND, n = glslNumber;
+  return /* glsl */ `
+  {
+    vec2 sUv = (vBiomeW.xz - uShoreBox.xy) / uShoreBox.z;
+    float dSea = texture2D(uShore, clamp(sUv, 0.0, 1.0)).r * 255.0 * ${n(S.step)};
+    float wob = (bnoise(uv * 0.031) * 0.7 + bnoise(uv * 0.093) * 0.3 - 0.5) * 2.0 * ${n(S.jitter)};
+    float dj = dSea + wob;
+    float byShore = max(1.0 - smoothstep(${n(S.full)}, ${n(S.none)}, dj),
+                        (1.0 - smoothstep(${n(S.flatFull)}, ${n(S.flatNone)}, dj)) * (1.0 - smoothstep(${n(S.flatLow)}, ${n(S.flatHigh)}, e)));
+    byShore *= 1.0 - smoothstep(${n(S.topFrom)}, ${n(S.topTo)}, e);
+    // (how far inside the square: by height at its very edge, by the shore from EDGE metres in)
+    vec2 edgeM = min(sUv, 1.0 - sUv) * uShoreBox.z;
+    float inside = smoothstep(0.0, ${n(S.edge)}, min(edgeM.x, edgeM.y)) * uShoreBox.w;
+    sandW = mix(sandW, byShore, inside);
+  }`;
+})();
+
+/** The material itself (see GroundPaint.material). `mode` names the shader (for three.js's cache of compiled ones). */
+function makeGroundMaterial(shared: Record<string, { value: unknown }>, far: FarCutout | undefined, mode: () => string): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
   material.onBeforeCompile = (shader) => {
     // (the SAME uniform objects as every other ground material: GroundPaint changes them in one place)
@@ -284,6 +393,10 @@ uniform vec3 uSoilA, uSoilB, uRockA, uRockB, uBasaltA, uBasaltB, uCrystalA, uCry
 uniform vec3 uDaylight; // the daylight's white balance (DAYLIGHT_BALANCE): flat ground in daylight shows the swatches
 #endif
 ${far ? 'uniform sampler2D uShown;\nuniform vec2 uOrigin;\nuniform float uTiles, uTileM;' : ''}
+#ifdef GROUND_SHORE
+uniform sampler2D uShore; // the open sea's distance round Wailua (wailuaRegion.ts), SHORE_SAND.step metres a step
+uniform vec4 uShoreBox;   // its square in the game's metres: west, north, side; on (1)
+#endif
 float gWet = 0.0; // how wet the sand is at the water's edge (set below, used for its shine)
 // A cheap smooth noise from the place itself (no picture needed): wobbles where one kind of ground gives way to the
 // next, and the brightness, so the edges are patchy like real ground and not neat contour lines.
@@ -339,6 +452,11 @@ ${far ? `  // THE FAR ISLAND leaves out every tile that is drawn in full (the gr
   float jit = bnoise(uv * 0.011) * 0.65 + bnoise(uv * 0.047) * 0.35 - 0.5;
   float ej = e + jit * 90.0 * min(1.0, max(e, 0.0) / 60.0);
   vec3 c, reefC;
+  // HOW MUCH OF IT IS SAND: by height as it always was (under 3 m, none by 5 m), or by the shore round Wailua
+  float sandW = 1.0 - smoothstep(3.0, 5.0, ej);
+#ifdef GROUND_SHORE
+${SHORE_GLSL}
+#endif
 #ifdef GROUND_TEXTURES
   vec3 sand = tile2(tSand, uv, 4.5);
   vec3 grass = tile2(tGrass, uv, 5.5);
@@ -348,8 +466,7 @@ ${far ? `  // THE FAR ISLAND leaves out every tile that is drawn in full (the gr
   vec3 snow = tile2(tSnow, uv, 3.0);
   // Beyond Extinction's bands, from its data: sand under 3 m, grass 3 to 9 m, jungle above, rock from about 700 m,
   // mountain from about 1 km, snow on the very top
-  c = sand;
-  c = mix(c, grass, smoothstep(3.0, 5.0, ej));
+  c = mix(grass, sand, sandW);   // (by height alone this is mix(sand, grass, smoothstep(3, 5)), as it always was)
   c = mix(c, jung, smoothstep(9.0, 13.0, ej));
   c = mix(c, rock, smoothstep(680.0, 980.0, ej));
   c = mix(c, mtn, smoothstep(1020.0, 1220.0, ej));
@@ -391,8 +508,7 @@ ${far ? `  // THE FAR ISLAND leaves out every tile that is drawn in full (the gr
   // the bands, as the pictures' were: sand under 3 m, grass to 9 m, forest above, rock from about 700 m, basalt from
   // about 1 km, crystal on the very top (where the snow was); bare soil on hillsides below the rock, and steep faces
   // rock (basalt up high) at any height
-  c = cSand;
-  c = mix(c, cGrass, smoothstep(3.0, 5.0, ej));
+  c = mix(cGrass, cSand, sandW);   // (by height alone, mix(sand, grass, smoothstep(3, 5)) as it always was)
   c = mix(c, cForest, smoothstep(9.0, 13.0, ej));
   c = mix(c, cSoil, smoothstep(0.14, 0.26, slope) * smoothstep(3.0, 6.0, ej) * (1.0 - smoothstep(680.0, 980.0, ej)));
   c = mix(c, cRock, smoothstep(680.0, 980.0, ej));

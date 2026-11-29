@@ -479,7 +479,7 @@ async function start(): Promise<void> {
     const { createIslandWorld } = await import('./world/island/islandWorld');
     island = await createIslandWorld(`${import.meta.env.BASE_URL}island/`, scene, {
       landscaping: graphics.landscaping, ground: graphics.ground, grid: graphics.islandGrid, rivers: graphics.rivers === 'on',
-      sky: graphics.sky, lidar: graphics.lidar,
+      sky: graphics.sky, lidar: graphics.lidar, beachSand: graphics.beachSand,
     });
     scene.add(island.group);
     let told = -1;
@@ -1951,6 +1951,7 @@ async function start(): Promise<void> {
       else if (key === 'landscaping') island?.setLandscaping(graphics.landscaping); // (live; nothing on the town map)
       else if (key === 'ground') island?.setGround(graphics.ground); // (live: groundPaint.ts)
       else if (key === 'lidar') island?.setLidar(graphics.lidar); // (live: lidarDetail.ts, v0.2.183)
+      else if (key === 'beachSand') island?.setBeachSand(graphics.beachSand); // (live: wailuaRegion.ts, 2026-11-28)
       // (the sky: live. Back to the picture, the lights go back to the island's own daytime light)
       else if (key === 'sky') { island?.setSkyMode(graphics.sky); if (graphics.sky === 'picture') dayLight(); }
       else if (key === 'skyHour') clock.setHour(graphics.skyHour);
@@ -3437,7 +3438,7 @@ async function start(): Promise<void> {
         if (island) lines.push(`isle ${island.grid}x${island.grid} · ${graphics.ground === 'textures' ? 'tex' : 'colours'} · rivers ${graphics.rivers}`);
         // (the 1 m ground round Wailua: its level, its triangles drawn, and chunks still to be built again)
         const lidarNow = island?.lidarCounts();
-        if (lidarNow) lines.push(`1m ${lidarNow.level} · ${Math.round(lidarNow.triangles / 1000)}K${lidarNow.waiting ? ` · ${lidarNow.waiting} left` : ''} · ${lidarNow.buildMs.toFixed(0)} ms`);
+        if (lidarNow) lines.push(`1m ${lidarNow.level} · ${Math.round(lidarNow.triangles / 1000)}K${lidarNow.waiting ? ` · ${lidarNow.waiting} left` : ''} · ${lidarNow.buildMs.toFixed(0)} ms${graphics.beachSand === 'shore' ? ' · shore' : ''}`);
         // (the game clock, its speed (FF while everyone sleeps) and the procedural sky's event: v0.2.167, 2026-11-26)
         lines.push(`${clock.text} · ${clock.fastForward ? 'FF ' : ''}${clock.rate}x${island && graphics.sky === 'procedural' ? ` · ${graphics.skyEvent}` : ''}`);
         const forest = island?.treeCounts();

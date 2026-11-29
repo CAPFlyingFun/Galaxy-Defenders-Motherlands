@@ -651,21 +651,33 @@ function gearSteps(stand: Pick, act: 'gearOff' | 'gearOn'): Step[] {
 }
 
 /**
- * THEIR BELT AND GUNS PUT BACK ON (home life, step 6): left off by a night cut short (the player took over, the stick
- * let go of it), they go back to their nightstand for them in the day. The player's own BELT at a nightstand takes them
- * off or puts them on (mind/interact.ts).
+ * THEIR BELT AND GUNS, WORN OR NOT AT HOME (home life, step 6; Joshua, 2026-11-28: "Yes, add it": worn or not any time at
+ * home). The player's TAKE OFF BELT / PUT ON BELT at their nightstand does it (mind/interact.ts, main.ts). The AI:
+ *   - keeps whatever it has: off for the night at bedtime (the sleep plan) and on again after waking;
+ *   - IN THE EVENING (its last GEAR_EVENING game hours before bed), every other evening (Mary's and John's on
+ *     different days), it takes its belt off at its nightstand and leaves it off until morning;
+ *   - left off by a night cut short (the player took over, the stick let go of it), it goes back for it in its day.
  */
+const GEAR_EVENING = 3;
 const gear: ActivityDef = {
   id: 'gear', label: 'Belt and guns', category: 'need',
   evaluate(c) {
-    if (c.body.wearing?.() !== false || c.needs.asleep) return null;
-    // (not late in their day: they come off again for the night)
+    const wearing = c.body.wearing?.();
+    if (wearing === undefined || c.needs.asleep) return null;
     const h = c.profile.habits;
     const day = (((h.bedtime - h.wake) % 24) + 24) % 24, sinceWake = (((c.hour - h.wake) % 24) + 24) % 24;
-    if (sinceWake > day - 1.5) return null;
+    const evening = sinceWake > day - GEAR_EVENING;
     const stand = pickSlot(c, ['nightstand']);
     if (!stand) return null;
-    return { activity: 'gear', score: 42 - NEED_PER_METRE * stand.metres, reason: 'their belt and guns are still off', pick: stand };
+    if (!wearing) {
+      // (off in the evening and the night: it stays off until morning)
+      if (evening) return null;
+      return { activity: 'gear', score: 42 - NEED_PER_METRE * stand.metres, reason: 'their belt and guns are still off', pick: stand };
+    }
+    // (worn: off for the evening, every other one)
+    const tonight = (c.day + (c.id === 'mary' ? 0 : 1)) % 2 === 0;
+    if (!evening || sinceWake > day || !tonight || c.memory.hoursSince('gear', c.now) < GEAR_EVENING + 1) return null;
+    return { activity: 'gear', score: 24 * variety(c, 'gear') - PASTIME_PER_METRE * stand.metres, reason: 'an evening at home: belt off', pick: stand };
   },
   plan(c, ch) {
     const p = ch.pick!;

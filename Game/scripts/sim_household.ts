@@ -63,6 +63,8 @@ const OUT = '/tmp/household';
 
 /** How long sitting down takes, and lying back after it, seconds (sitPose.ts SIT.seconds, LIE.seconds). */
 const SIT_SECONDS = 3, LIE_SECONDS = 2.5;
+/** How long their belt takes to come off or go on, seconds (homeLife.ts GEAR: about 3 s). */
+const BELT_SECONDS = 3;
 /** How fast the body turns on the spot, radians a second. */
 const TURN_RATE = 4;
 
@@ -97,7 +99,21 @@ class SimBody {
       lieShare: () => this.lieT / LIE_SECONDS,
       // (carried on a chair scooting in or out, v0.2.182: no feet here, just their place)
       carry: (dx, dz) => { this.x += dx; this.z += dz; },
+      // (their belt and guns, worn or not: home life takes them off at the nightstand, `stepBelt`)
+      wearing: () => !this.beltOff,
     }, layout, nav, chairs);
+  }
+
+  /** Their belt and guns are off (on their nightstand); and how long the act taking them off or putting them on has run. */
+  beltOff = false;
+  private gearT = 0;
+  /** HOME LIFE'S BELT, as the game plays it (homeLife.ts `stepGear`): a work step that takes it off or puts it on is done
+   *  after BELT_SECONDS (the game's takes about 3 s), the belt then off or on. */
+  stepBelt(dt: number, step: { kind: string; act?: string } | null): void {
+    if (step?.kind === 'work' && (step.act === 'gearOff' || step.act === 'gearOn')) {
+      this.gearT += dt;
+      if (this.gearT >= BELT_SECONDS) this.beltOff = step.act === 'gearOff';
+    } else this.gearT = 0;
   }
 
   position(): Vec2 { return { x: this.x, z: this.z }; }
@@ -181,6 +197,9 @@ class Household {
   readonly middle: Vec2;
   readonly society = new Society();
   readonly people = new Map<ActorId, Resident>();
+  /** each one's belt on the hour (home life): off or not */
+  readonly belt: { id: ActorId; day: number; hour: number; off: boolean }[] = [];
+  private beltHour = -1;
   /** samples every 15 game minutes, for the timeline file: time, then per person food, water, energy, bathroom, stress, loneliness, activity */
   readonly samples: string[] = [];
   private nextSample = 0;
@@ -244,6 +263,7 @@ class Household {
       p.body.before(STEP);
       p.mind.tick(STEP, t, needsFromReading(p.vitals.reading));
       p.body.after(STEP);
+      p.body.stepBelt(STEP, p.mind.step as { kind: string; act?: string } | null);
       const took = performance.now() - t0;
       this.mindMs += took;
       this.mindTicks++;
@@ -255,6 +275,12 @@ class Household {
     if (process.env.SIM_TRACE && this.clock.day === Number(process.env.SIM_DAY ?? 1) && this.clock.hour >= Number(process.env.SIM_TRACE) && this.clock.hour < Number(process.env.SIM_TRACE) + 0.08) {
       for (const j of [...this.people.values()].filter((p) => !process.env.SIM_WHO || p.mind.id === process.env.SIM_WHO)) { const mb = j.body.mb as any;
       console.log(`    trace ${this.clock.text} ${j.mind.id} ${j.mind.debug().step} (${j.body.x.toFixed(3)}, ${j.body.z.toFixed(3)}) sitT ${j.body.sitT.toFixed(2)} to ${mb.walkTo ? `(${mb.walkTo.x.toFixed(2)}, ${mb.walkTo.z.toFixed(2)})` : '-'} seat ${mb.seat ? `${mb.seat.phase}${mb.seat.leaving ? ' leaving' : ''} t ${mb.seat.t.toFixed(2)}` : '-'} chairs ${this.chairs.list.filter((c) => c.out > 0).map((c) => `${c.object.id} ${c.out.toFixed(2)}`).join(' ')} escape ${j.body.walls.escape}`); }
+    }
+    // (their belt on the hour)
+    const hourNow = Math.floor(this.clock.hour);
+    if (hourNow !== this.beltHour) {
+      this.beltHour = hourNow;
+      for (const p of this.people.values()) this.belt.push({ id: p.mind.id, day: this.clock.day, hour: hourNow, off: p.body.beltOff });
     }
     // (v0.2.181: nobody standing inside the furniture or a wall; nobody on top of each other)
     const standing = home.filter((p) => p.body.standing);
@@ -371,6 +397,15 @@ function normal(): Household {
   h.runUntil(4, 7);
   for (const day of [1, 2, 3]) for (const id of ['mary', 'john']) console.log(dayLine(h, id, day));
   for (const id of ['mary', 'john']) console.log(`  ${id} slept: ${sleeps(h.people.get(id)!.mind).join(' · ')}`);
+  // (their belt: off every night, on every morning; off some evenings: home life step 6)
+  for (const id of ['mary', 'john']) {
+    const b = h.belt.filter((x) => x.id === id);
+    const at = (day: number, hour: number): boolean | undefined => b.find((x) => x.day === day && x.hour === hour)?.off;
+    const nights = [1, 2].map((d) => at(d + 1, 3)), mornings = [2, 3].map((d) => at(d, 10));
+    const evenings = [1, 2, 3].map((d) => at(d, 21));
+    console.log(`  ${id} belt off at 03:00 on days 2-3: ${nights.join(', ')}; at 10:00: ${mornings.join(', ')}; at 21:00 days 1-3: ${evenings.join(', ')}`);
+    check('normal', `${id}: belt off at night, on in the morning`, nights.every((x) => x === true) && mornings.every((x) => x === false), `nights ${nights.join(' ')}, mornings ${mornings.join(' ')}`);
+  }
   for (const id of ['mary', 'john']) {
     const m = h.people.get(id)!.mind, low = lows(h, id);
     const days = [1, 2, 3].map((d) => m.memory.day(d));

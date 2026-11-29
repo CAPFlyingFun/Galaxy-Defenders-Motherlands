@@ -2013,6 +2013,8 @@ async function start(): Promise<void> {
     },
     onHolster: (which) => {
       if (busyNow() || tableAfterDraw || grabAfterHolster || beltReload.busy || holsterUse.busy) return;
+      // (at home with the belt off: to the nightstand for it first, then the guns drawn)
+      if (beltFirst(which)) return;
       // (on all fours: ONE gun at most, the other hand stays on the ground; drawn only while she is still)
       if (stance === 'down' && pregnantNow()) {
         const h = heroine.hands, held = (['left', 'right'] as const).filter((hand) => h?.hasGun(hand));
@@ -2148,6 +2150,43 @@ async function start(): Promise<void> {
       return;
     }
     doAsked(choice);
+  }
+
+  /**
+   * THE BELT, WORN OR NOT AT HOME (Joshua, 2026-11-28: "Yes, add it…"; homeLife.ts "BELT AND GUNS"): at their own
+   * nightstand the prompt says TAKE OFF BELT while they wear it, PUT ON BELT where it lies (the nightstand it was laid on,
+   * else their own); the mind's `gear` activity does it as at bedtime. Not at the other one's nightstand.
+   */
+  function beltChoices(choices: Interaction[]): Interaction[] {
+    const c = playing, life = c?.life;
+    if (!c?.mind || !life) return choices.filter((x) => x.activity !== 'gear');
+    const lies = life.beltStand;
+    return choices.flatMap((x) => {
+      if (x.activity !== 'gear') return [x];
+      if (x.slot?.owner && x.slot.owner !== c.mind!.id) return [];
+      if (!life.beltOff) return [{ ...x, word: 'TAKE OFF BELT' }];
+      return !lies || lies.id === x.object?.id ? [{ ...x, word: 'PUT ON BELT' }] : [];
+    });
+  }
+
+  /**
+   * GUNS WHILE THE BELT IS OFF (at home only: everywhere else it is always on): DRAW or FIRE sends them to the
+   * nightstand it lies on, it goes on, then the guns are drawn (`drawAfterBelt`, step 1 below). True if it did.
+   */
+  let drawAfterBelt: { who: Character; which: 'left' | 'right' | 'both' } | null = null;
+  function beltFirst(which: 'left' | 'right' | 'both'): boolean {
+    const c = playing, life = c?.life;
+    if (!c?.mind || !life?.beltOff || !homeWorld) return false;
+    if (drawAfterBelt?.who === c) return true;
+    const stand = life.beltStand ?? homeWorld.objects().find((o) => o.type === 'nightstand' && o.slots.some((s) => s.owner === c.mind!.id)) ?? null;
+    const slot = stand?.slots.find((s) => !s.owner || s.owner === c.mind!.id);
+    if (!stand || !slot || !c.mind.doNow({ word: 'PUT ON BELT', activity: 'gear', object: stand, slot })) {
+      hud.showNotice('Their guns are on the nightstand with the belt');
+      return true;
+    }
+    drawAfterBelt = { who: c, which };
+    hud.showNotice(`${c.mind.profile.name.split(' ')[0]} gets the belt from the nightstand first`, 3);
+    return true;
   }
 
   /** The one played does what they asked for (their mind runs it: mind.ts `doNow`); their guns holstered first. */
@@ -2831,7 +2870,7 @@ async function start(): Promise<void> {
       } else if (!busyNow() && !holstering && stance === 'stand' && bathroomLeft <= 0 && (heroine.sitShare?.() ?? 0) <= 0 && (heroine.lieInfo?.() ?? 0) <= 0) {
         const other = bystander();
         const others = other?.mind ? [{ id: other.mind.id, name: other.mind.profile.name, position: { x: other.kit.motion.x, z: other.kit.motion.z }, asleep: other.mind.asleep }] : [];
-        homeChoices = interactionsNear(homeWorld, playing.mind.id, { x: motion.x, z: motion.z }, rig.mode === 'first' ? rig.yaw : turn.base, others);
+        homeChoices = beltChoices(interactionsNear(homeWorld, playing.mind.id, { x: motion.x, z: motion.z }, rig.mode === 'first' ? rig.yaw : turn.base, others));
         // (a new thing or person starts at its first way)
         const key = homeChoices.map((c) => `${c.object?.id ?? c.with}:${c.word}`).join('|');
         if (key !== homeChoiceKey) { homeChoiceKey = key; homeChoiceAt = 0; }
@@ -2969,6 +3008,13 @@ async function start(): Promise<void> {
     heroine.setYaw(heroine.setFacing || rig.mode !== 'first' ? turn.base : turn.head);
     heroine.setWalk(motion.speed);
     playing?.life?.step(dt);
+    // (the belt on again after DRAW or FIRE sent them for it: the guns drawn now; let go of before it was on, or a swap:
+    //  forgotten)
+    if (drawAfterBelt && (drawAfterBelt.who !== playing || !askedNow())) {
+      const { who, which } = drawAfterBelt;
+      if (who === playing && !who.life?.beltOff && !holsterUse.busy) holsterUse.start(which);
+      drawAfterBelt = null;
+    }
     heroine.update(info);
     // (the one NOT being played is stepped further down, once the danger is known: `stepStandingBy`)
     // (her painted blob of a shadow is only for when real shadows are off: moved far away, it is not seen)
@@ -3202,6 +3248,8 @@ async function start(): Promise<void> {
     // 5. FIRE, IN BURSTS (src/world/burstFire.ts; Joshua, 2026-11-17: "1/2/3 - wait a second - 1/2/3"), each gun
     // with its 20 rounds (src/world/tableUse.ts). First person: FIRE held, or a tap for one burst. Third person, with
     // auto-fire on: whenever she is aimed at a target. Her guns take turns; each shot leaves a streak.
+    // (at home with the belt off, FIRE sends them for it first, then the guns are drawn: beltFirst)
+    if (controls.fireHeld && playing?.life?.beltOff && !askedNow()) beltFirst('both');
     const clicks = controls.takeClicks();
     if (clicks > 0 && (aimedByHand() || turn.aimed)) burst.pull();
     const autoFiring = !aimedByHand() && turn.aimed;

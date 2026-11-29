@@ -787,7 +787,9 @@ export class HomeLife {
       this.cover = new Cover(bed, double ? (lx >= 0 ? 1 : -1) : 0, duvetColour(this.hooks.layout, bed));
       this.hooks.scene.add(this.cover.group);
     }
-    const show = lie > 0 || (!!b && sit > 0);
+    // (shown the whole time they lie there: a turn over dipped how far she lies, and the cover was made again from
+    //  thrown back halfway through each turn)
+    const show = !!b || lie > 0 || sit > 0;
     this.cover.update(dt, show, lie, gettingUp, turning, this.coverBody(), this.coverHips);
   }
 
@@ -809,7 +811,8 @@ export class HomeLife {
   private stepLieLift(dt: number, hands: HeroineHands): void {
     const lie = this.body.lieInfo?.() ?? 0;
     const on = this.hooks.mb.lyingOn;
-    const big = Math.max(0, Math.min(1, (hands.bellyAhead() - LIE_LIFT.from) / (LIE_LIFT.full - LIE_LIFT.from)));
+    // (on the sofa for any belly: lying raised on its arm tips her feet down into its cushions)
+    const big = on?.object.type === 'sofa' ? 1 : Math.max(0, Math.min(1, (hands.bellyAhead() - LIE_LIFT.from) / (LIE_LIFT.full - LIE_LIFT.from)));
     if (lie < 0.5 || !on || big <= 0 || !this.body.skinPoints || !this.body.setLieLift) {
       if (this.liftNow !== 0) { this.liftNow = 0; this.body.setLieLift?.(0); }
       this.liftIn = 0;
@@ -895,8 +898,11 @@ export class HomeLife {
 
   // ---- BELT AND GUNS OFF FOR THE NIGHT (step 6) ------------------------------------------------------------------------
 
-  /** Their belt and guns are off (on their nightstand): their mind's body tells their mind (main.ts `wearing`). */
+  /** Their belt and guns are off (on their nightstand): their mind's body tells their mind (main.ts `wearing`). Kept for
+   *  each character while the game runs (one HomeLife each, through a swap). */
   beltOff = false;
+  /** The nightstand their belt lies on (null: worn, or not laid anywhere yet). */
+  get beltStand(): SmartObject | null { return this.bundleOn; }
   /** What was shown of the gear before it came off (an outfit with no pouches keeps them hidden when it goes back on). */
   private readonly gearWas = new Map<THREE.Object3D, boolean>();
   /** The belt coiled with the guns on it: in a hand, on a nightstand, or not made. */
@@ -947,6 +953,8 @@ export class HomeLife {
       // (already so: nothing to do, the mind's step ends at once)
     }
     if (a.done) return;
+    // (taking it off: her guns into their holsters first, the buckle after: main.ts holsters a gun in her hand)
+    if (a.kind === 'gearOff' && !a.held && (hands.hasGun('left') || hands.hasGun('right'))) { a.t = 0; return; }
     a.t += dt;
     if (a.kind === 'gearOff') {
       if (a.t < GEAR.buckle) { this.buckleHands(hands, a.buckle); this.look(null, a.buckle); return; }

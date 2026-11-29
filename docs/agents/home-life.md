@@ -67,8 +67,20 @@ by fingerTouch.ts) with props made in code.
    hers first: both hands to the buckle (measured off the belt itself), the gear off her and a COILED BELT with her
    holstered guns laid on it in her right hand, carried down onto the nightstand and let go (only then is the mind told,
    `wearing`). After the night she takes it up from the nightstand, brings it to her belt, it is on her again and both
-   hands stay at the buckle a moment. A night cut short leaves it off: the AI goes back for it in the day (`gear`,
-   score 42, not in the last 1.5 h of its day), and BELT at a nightstand takes it off or puts it on for the one played.
+   hands stay at the buckle a moment.
+7. THE BELT WORN OR NOT, ANY TIME AT HOME (Joshua, 2026-11-28: "Yes, add it…"):
+   - THE PLAYER: at their own nightstand the prompt says TAKE OFF BELT while it is worn and PUT ON BELT at the
+     nightstand it lies on (main.ts `beltChoices`; not at the other one's), the same take-off / put-on motion as bedtime,
+     guns holstered first (the buckle waits for them: homeLife.ts).
+   - THE AI: off at bedtime and on again after waking (step 6); EVERY OTHER EVENING (Mary's and John's on different
+     days), in its last 3 game hours before bed, it takes the belt off at its nightstand (`gear`, a low score, 24, so it
+     comes when nothing much else is wanted) and leaves it off until the morning; left off by a night cut short, it goes
+     back for it in its day (score 42).
+   - GUNS WHILE IT IS OFF: DRAW (the HOLSTER button) or FIRE sends the one played to the nightstand it lies on, it goes on,
+     then the guns are drawn (main.ts `beltFirst`, `drawAfterBelt`); a notice says "Mary gets the belt from the nightstand
+     first". The old NPC brain's AutoCombat is not run at home, so it never meets a belt that is off. On every other
+     map there is no HomeLife: the belt is always on, as before.
+   - Kept per character while the game runs (each one's HomeLife, through a swap).
 
 ## Files
 
@@ -76,7 +88,8 @@ New: `Game/src/world/home/homeLife.ts`, `homeProps.ts`, `homeCover.ts`, `Game/sr
 `docs/agents/home-life.md`.
 
 Changed, SHARED (small, self-contained):
-- `Game/src/main.ts`: `Character.life`; HomeLife made with the home's mind body; `life.step(dt)` before each body's
+- `Game/src/main.ts`: `Character.life`; the belt's prompt words and DRAW/FIRE going for the belt first (`beltChoices`,
+  `beltFirst`, `drawAfterBelt`); HomeLife made with the home's mind body; `life.step(dt)` before each body's
   update (the one played and the one standing by); `thingLook` asks `life.lookPoint`; the mind body's `wearing` hook;
   `gdm.life(name)`, `gdm.THREE` for test pages; the nightstand's look height.
 - `Game/src/heroine/fast/fastHeroine.ts`: `mouth`, `faceGap`, `bellyGap`, `skinPoints(out, every, noHands)`, `neck`,
@@ -107,16 +120,22 @@ Mary at 200 %, `j_` John).
   worst 2.2 cm. TURNING OVER at 200 % 45 of 35,457 mid-turn, 12 of 25,810 after (before the fixes 30 % mid-turn: it lagged
   and was thrown back half way each turn; now kept drawn up and sampled every 0.1 s while she moves). The test browser
   steps 0.25 s a frame and the cover is laid from the frame before, so a turn there is lumpier than at 30-60 FPS.
-- SOFA at 200 % on her side: before 321 of 38,487 skin points under the cushions' top, 16 cm at worst (her belly); now
-  lifted 11.4 cm, 49 of 38,487 under, 3.4 cm at worst (a cushion's give). On her back nothing under, no lift. Her legs
-  and feet are lifted with her (a few cm over the cushion: a tilt back onto her hips would be better than a lift).
+- SOFA on her side: at 200 %, 321 of 38,487 skin points under the cushions' top, 16 cm at worst; at 10 %, 297, 16 cm
+  (her lower leg: lying raised on the arm, SOFA.incline 0.24, tipped her whole body about her hips and her feet down
+  into the cushions). Now the incline is 0.12 and the lift measured from her skin works on the sofa at any belly; at
+  200 % with the old incline it lifted her 11.4 cm, 49 of 38,487 under, 3.4 cm at worst. NOT re-measured with the new
+  incline (the session ran out): Joshua should look at the doze at 10 % and 200 %.
 - BED at 200 % on her left side: her skin's lowest point 2.5 cm into the duvet after a 6 mm lift.
 - JOHN: the shower (hair and neck washed right; his belly with closed hands: his skin at 1 % is too sparse to lay a flat
   palm on), the doze on his side on the sofa, belt and guns off and on at his own nightstand, the duvet.
 - SHOWER: palms on her skin 1-14 mm (neck, belly at 10 %), hair 2-4 cm (over her hair), the hands where asked to within
   the circle they wash in (25-37 mm). At 200 % the belly is washed on its upper part (8-13 mm).
-- BELT: off onto the nightstand and on again, Mary at 10 % and 200 % (the AI John did the same at his own).
-- HOUSEHOLD SIMULATION (`scripts/sim_household.ts`): 37 of 37 checks pass (default dice); on dice 1-8 the normal days,
+- BELT: off onto the nightstand and on again, Mary at 10 % and 200 % (the AI John did the same at his own). By the
+  PROMPT (Mary at 10 %, played): facing her nightstand it read TAKE OFF BELT; tapped, the belt went onto it and the prompt
+  read PUT ON BELT; DRAW then: the notice, the belt on, both guns drawn. The SIMULATION now plays the belt (3 s to take
+  off or put on) and checks it: both off at 03:00 and on at 10:00 every day; off at 21:00 on alternate evenings (Mary
+  day 2, John days 1 and 3).
+- HOUSEHOLD SIMULATION (`scripts/sim_household.ts`): 39 of 39 checks pass (default dice; two belt checks are new); on dice 1-8 the normal days,
   spots and pantry pass, and only the stress-eating checks flip (known: v0.2.182 notes). Found on the way and fixed: the
   shower spot moved under the head was unreachable ("no way to the shower", 6 failures), so the head's arm is longer
   instead; the bedroom window's spot pressed against Mary's nightstand; a squeeze to 0.40 m on dice 4 (Mary going to

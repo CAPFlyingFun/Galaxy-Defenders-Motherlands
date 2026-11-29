@@ -210,10 +210,11 @@ const BED_EDGE_OUT = 0.24;
 const HIPS_FROM_PILLOW = 0.6;
 /**
  * DOZING ON THE SOFA (home life, step 4). Her hips this far from its middle toward the arm her head goes to, metres; her
- * upper body raised this much by the arm under her head (radians: the arm's top is 14 cm over the cushions); how likely
- * on her back, else her side facing the room. GAME TUNING.
+ * upper body raised this much by the arm under her head (radians; it tips her whole body about her hips, so her feet go
+ * down as much: at 0.24 her lower leg went 16 cm into the cushions); how likely on her back (and from 28 weeks), else her
+ * side facing the room. GAME TUNING.
  */
-const SOFA = { hipsOff: 0.28, incline: 0.24, back: 0.4, backLate: 0.1, cushionTop: 0.48 } as const;
+const SOFA = { hipsOff: 0.28, incline: 0.12, back: 0.4, backLate: 0.1, cushionTop: 0.48 } as const;
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 

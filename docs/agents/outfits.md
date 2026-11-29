@@ -18,8 +18,9 @@ heights (`make_skin_height.py`), packed pictures (`make_ktx2.py`) and all their 
   reports about the builder's rest skin, nothing drawn.)
 - PACKED PICTURES: see the numbers at the end (`make_ktx2.py`'s own check, every one over its 45 dB bar).
 - THE BEFORE / AFTER SHEETS: every outfit's thumbnail at 10 % and at 150 %, the one before (v0.9.76) beside the one
-  after, each pair's mean pixel difference written under it (pictures listed at the end). The same, but for the
-  A.R.C.H. emblem now on M1-M3 (B3 below: about 2 pixels across in a thumbnail).
+  after, each pair's mean pixel difference written under it (pictures listed at the end). The same: every pair differs
+  by a mean of 0.9-1.5 levels of 255 (her breathing and hair at the moment of the picture), none more; the A.R.C.H.
+  emblem now on M1-M3 (B3 below) is about 2 pixels across in a thumbnail.
 - `make_outfit_thumbs.py` takes another port (`GDM_PORT=5204`) and its list of looks now has every outfit in Settings
   (Mary's suits and casual sets, the green and gold).
 
@@ -78,7 +79,8 @@ Styled after the board's J1 (`docs/reference/outfits/mary-john-catsuits-m1-m3-j1
   "Changing John's outfit…", his old body is let go of FIRST, the new one made where he stood (his facing, guns, view if
   played), unfrozen. One change at a time (hers waits for his and his for hers; no 🔄 while either runs). The prologue's
   John wears it too. Only the outfits worn are kept on the phone: his folder is his look's bake (`BAKED_AS`).
-  Tested in the game (town, 932 x 430, touch): changed from the hunter suit to camouflage in about 11 s, no errors.
+  Tested in the game (town, 932 x 430, touch): changed from the hunter suit to camouflage in about 11 s on the dev
+  server and 19 s in the BUILT game (software test browser, John played), no errors, no missing files.
 - TRIED AND DROPPED: his side bands drawn live, as Mary's are (liveBand.ts): on his body their edges came out torn and
   thin neon lines ran along his arms (pictured); his belly never grows, so they stay painted.
 - LEFT: close up, the yoke's edge on top of his shoulders is notched (where his skin stops being measured as trunk and
@@ -116,3 +118,24 @@ v0.2.159 left it out: "a small painted shape comes out ragged". Now it is clean 
   keeps his worn folder; Blaze's and John's changes one at a time.
 - COST: the emblem one more picture read for each pixel of her skin (where it can be: her chest), the front panels one
   read and a few derivatives; three small pictures (115 KB in all).
+- `scripts/make_outfit_thumbs.py`: `GDM_PORT` (default 5199 as before) and the full list of looks.
+
+## PACKED PICTURES (make_ktx2.py, every look, 124 pictures)
+All 31 looks marked packed; the lowest 48.6 dB (a surface picture), every albedo over 50 dB. The new looks:
+greenGoldSuit albedo 4.76 MB 54.4 dB, skin height 4.07 MB 59.1, normal 1.59 MB 54.0, surface 0.29 MB 49.0 (15 MB with its
+WebP); johnSuit 4.74 MB 52.3, 4.03 MB 57.9, 1.74 MB 54.0, 0.37 MB 49.5 (16 MB). About 3 hours for all of them on the
+shared machine.
+
+## IN THE BUILT GAME (vite preview, 932 x 430, touch, the town)
+Mary in the green and gold at 10 % and 150 % with John in the hunter suit beside her (follow, side L, side R); John
+played in the hunter suit, then changed live to the camouflage through Settings. No errors, no failed files, nothing
+missing from the offline list. (A full front view is not possible in the built game: in third person she turns to
+where the camera looks; the fronts are the lab's.)
+
+## PICTURES (outside the repo, /tmp/outfits/final/)
+- `before-after-10.jpg`, `before-after-150.jpg`: every outfit's thumbnail, v0.9.76 beside v0.9.79.
+- `lab-<look>-<belly>.jpg` (front, three-quarter, side, back) and `-close.jpg` (chest and front close), at the phone's
+  1024 pictures: greenGoldSuit 10 / 150, maryResearchSuit, maryExplorerSuit, maryStealthSuit 10 / 150 (the emblem),
+  johnSuit, johnSuitCamo and john (his own, to compare) 50.
+- `game-greenGoldSuit-10.jpg`, `game-greenGoldSuit-150.jpg`, `game-johnSuit.jpg` (the last two rows after the change
+  to camouflage).

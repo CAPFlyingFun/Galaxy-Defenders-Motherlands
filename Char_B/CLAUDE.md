@@ -140,12 +140,80 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   holds the id alone.
 - **EXPORT… chooses one, several or all characters** (Joshua: "you can select 1, multiple, or all"; "modify the output to
   a zip with JSON + image if a custom image was used"): `characterExport.ts`. The shared outfits a chosen character's
-  clothes are based on go with her, or every shared outfit; with no picture of his own it is the .json it always was,
-  with one a .zip of `characters.json` and `pictures/<id>.<ext>`. IMPORT takes either.
+  clothes are based on go with her, or every shared outfit; with FOR GAMES off and no picture of his own it is the .json
+  it always was, with one a .zip of `characters.json` and `pictures/<id>.<ext>` (FOR GAMES on, the default since
+  2026-11-28: "A character for a game", below). IMPORT takes either.
 - MEASURED in the room 2026-11-19 (light skin, a phone 430 x 932 at 2x, touch): a picture put on the cloth tee and on the
   painted leggings by UPLOAD IMAGE; the character saved, the page loaded again and she loaded back in it; exported as a
   .zip (the .json and the picture); imported into a fresh browser and loaded in it. No error on the page.
 - After anything changes it: `tests/characterExport.test.ts`, `tests/characterSaves.test.ts`, `tests/sarahLabFabric.test.ts`.
+
+## A character for a game: the export, and what the room says it put on
+
+- **ONE FILE A CHARACTER THAT A GAME READS WITHOUT THE BUILDER'S CODE** (Joshua, 2026-11-28, of his Kimberly in PocketForge in
+  the bikini where she was saved in her own outfit: "figure out in the CCBS side, how to export more for game including
+  TRADDOMIUM, BE, GDM, and all future games the ability for easy export looks and stats"; of the three parts offered --
+  the file, a dressed .glb, a load report -- the file and the report first: "Yes, go ahead and start on it…").
+  `gameExport.ts` `gameCharacter`: format `ccbs-character` v1, written up for a game's own code in `docs/GAME_EXPORT.md`.
+  A save is a RECIPE only this room reads (an outfit named in its table, clothes "a shared outfit and her changes", a
+  body text of the sliders moved); this is her WRITTEN OUT: which builder (version, commit, site), every body control
+  with its value, unit, approved value and range, her head, her clothes RESOLVED (the outfit, what is taken off, each
+  painted piece top first with its template, its sliders by name, its fabric as a colour's name and hex and her own
+  picture's file, its edging; the cloth tee's and the skirt's numbers), her lungs and heart and what they come to at rest
+  and at her hardest (age 28), her pregnancy as typed and as it stands by the rule (one baby), and `recipe`: the book of
+  her alone, which `importBook` takes as a book.
+- **EXPORT… › + FOR GAMES** (on by default): a .zip of `characters.json` (the book, as IMPORT, Galaxy Defender and
+  PocketForge read it before), `game/<name>.json` and her card `game/<name>.jpg` for each, `README.txt`, `pictures/`
+  (`packGameExport`). Off, the export is as it was.
+- **THE LOAD REPORT** (`characterReport.ts`; the room's `beginLoadReport`, `stepLoadReport`). Until now a save the room
+  could not dress as saved was dressed in what it could show, and said so -- if at all -- in the Library's status line,
+  which a game running the room hidden never reads. Now, as a character's card is pressed, what of her save this builder
+  has not got is told at once (her body, her outfit or its being offered on her body, a shared outfit she is based on, a
+  piece's template, her hairstyle: `loadProblems`); once the room has her dressed (shown, no outfit or clothes pending,
+  nothing in `dressedWaits`) what she wears is set against what was asked (her body, her outfit, each paint layer's
+  template by its slot, her hair: `dressedProblems`): 'done'. Not dressed `LOAD_REPORT_WAIT_MS` (90 s, GAME TUNING) on, it
+  is sent as 'late', saying what the room still waits for, and 'done' follows once she is. It is on the status line
+  (`[data-field="sarahlab-character-status"]`: its words, `data-report` the JSON, `data-report-state` `loading` / `late` /
+  `done`), sent from it as the bubbling event `ccbs:character-loaded` (`CHARACTER_LOADED_EVENT`), to the
+  room's hook `onCharacterLoaded`, and the probe's `characterReport()`. `report.ok` false is ANY difference.
+- **A PIECE CUT BY A TEMPLATE THIS BUILDER HAS NOT GOT IS LEFT OFF, AND THE REST OF HER GOES ON** (a fault found by the
+  report, fixed; `fabricPanel.putOnClothes`). Such a piece's sliders threw as the editor drew them ("Cannot read
+  properties of undefined (reading 'toFixed')", twice), out of the putting on: what of her save came after it was never
+  put on, and her clothes stayed pending -- MEASURED, the report still waiting 92 s on.
+- MEASURED in the room 2026-11-28 (the build machine's software renderer, 900 x 900 at 1x, no error on the page after the
+  fix): a character saved in the painted V-neck tee and leggings, the room's red raglan put on, and she loaded back --
+  'done', ok, in 9.8 s; a female character loaded from the male body -- 'done', ok, 96.6 s (her body file and her first
+  compile); one loaded before her body was in (the page loaded again and her card pressed at once, as PocketForge does)
+  -- 'done', ok, 82.7 s, pictured in her V-neck and leggings; a file naming an outfit, a template and a hairstyle this
+  builder has not got -- 'done' in 0.8 s, her known piece on, and six problems said (each of the three, what she wears in
+  their place). EXPORT with FOR GAMES: `characters.zip` of the book, `README.txt`, `game/kim.json` (23 KB: 43 body
+  controls, two pieces with their hexes and sliders, her lungs, heart and pregnancy) and `game/kim.jpg`.
+- NOT DONE: part 2, a dressed .glb (her painted clothes, face and hair baked on); the head's colours left null (the body's
+  own) are not resolved to a hex; a save's paint layers past six are left off (the room has six: the report says so).
+- After anything changes them: `tests/gameExport.test.ts`, `tests/characterReport.test.ts`, `tests/characterExport.test.ts`,
+  `tests/characterSaves.test.ts`; then the room: a character saved and loaded back (`ok`), loaded across bodies, a file
+  naming what this builder has not got, and EXPORT with FOR GAMES unzipped.
+
+## Sprites for PocketForge
+
+- **THE ROOM PHOTOGRAPHS HER INTO ONE SPRITE SHEET FOR HIS PHONE GAME MAKER** (Joshua, 2026-11-28: PocketForge,
+  `CAPFlyingFun/PocketForge`, turns 3D models into 2D sprites; a plain GLB of her loses what the room draws -- her painted
+  clothes, her skin's colour, her face -- and of photographing her in the room instead: "do option 1"). Library tab, SPRITES
+  FOR POCKETFORGE (`spriteExportPanel.ts`): NAME, DIRECTIONS 1 / 4 / 8, CAMERA SIDE / ¾ / HIGH / TOP (0, 30, 55, 90
+  degrees), SIZE 64 to 256 px a frame, SPEED (fps), and what: THIS POSE, WALK (its frames over one stride of hers), any of
+  the library's poses (a frame each), his clips (8 frames). EXPORT SPRITES hands over `<name>-sprites.pfsprite.zip`:
+  `sprite.json` (PocketForge's `SpriteSheet`: rows animation x direction, a column a frame, direction 0 facing screen-RIGHT,
+  counter-clockwise) and `sheet.png`. PocketForge: File › Import sprite sheet. Pure part and format: `spriteExport.ts`.
+- HOW (`SarahLabScene.ts` `exportSprites`): the clock held and stepped by hand (`clock.step`, a frame waited each step);
+  an ORTHOGRAPHIC camera on a square of her height as built and a tenth more, its foot 4% under the floor, following her
+  hips across the floor; the lights turned with the camera (each direction lit as her front is); the floor, its ring, the
+  walking strip and the birth mat hidden; each frame shot over black and over white and her see-through edge worked out
+  from the two (`matte`: exact for any blend at her outline). What she was doing is put back after. Not during a birth.
+- MEASURED in the room 2026-11-28 (build machine, software renderer, 900 x 900 at 1x, the room as it opens): 8
+  directions, 128 px, THIS POSE, WALK at 8 frames, HANDS ON HIPS and the LUNGE -- a 1024 x 4096 sheet, 0.8 MB, in 383 s
+  (a phone's own GPU NOT MEASURED); direction 0 facing right, 90 her back, 180 left, 270 her front, her outline clean.
+  Imported into PocketForge and walked by its joystick: the walk's frames and her direction by her angle.
+- `tests/spriteExport.test.ts`.
 
 ## Six paint layers, and their order
 
@@ -1586,6 +1654,132 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - After anything changes them: `tests/lungsAndHeart.test.ts`, `tests/vitals.test.ts`, `tests/pregnantToggle.test.ts`,
   `tests/characterSaves.test.ts`, `tests/characterExport.test.ts`; then the room: her vitals line at rest and her
   hardest, MALE and his, and `breathCheck` on him.
+
+## The pose library and the pose builder
+
+- **FIXED POSES ANY GAME CAN READ, NOT ANIMATIONS** (Joshua, 2026-11-26: "Can you create more animations and poses other
+  games can use?"; then "do fixed poses"; then "don't do the animations as it's game specific and I told the other agent
+  that"). A pose is DATA (`actor/poseLibrary.ts` `PoseSpec`, the sheets in `src/data/poses/`): a name, what it is for, the
+  picture it is drawn from (`ref`; his sheets are NOT kept in the repo), what holds her (`support`: her feet, a seat
+  `seat` metres high, the floor), her body's turn as a whole (`body`: yaw, pitch, roll about her hips' middle), her joints'
+  ANGLES IN A CLINICIAN'S DEGREES (`actor/bodyAngles.ts`) and, where a bump changes it, the same pose at her 200% belly
+  (`bump`, mixed in by her belly). `posePose` makes any body's turns from it BY ROLE: the female and the male base models,
+  and any rig `measureHuman` reads. How a game moves her from one pose to another is the game's.
+- **THE ANGLES** (`bodyAngles.ts`, its header has every sign): her back and neck, hips, knees and ankles in the joint
+  table's own terms (`JointLimits.compose` is `read` turned round: `tests/bodyAngles.test.ts` reads them back as written);
+  each arm as where its upper arm points from her chest (`raise` from hanging, `toward` out / forward / across / behind),
+  its twist, elbow, forearm roll, wrist, and `fingers` (0 straight .. 1 a loose fist, `FINGER_CURL`). A `reach` puts a
+  wrist -- or, with `hand` and `palm` given, the PALM'S MIDDLE, the hand turned so -- at a place on her own body (a joint
+  of hers and an offset in metres in that part's frame), so a hand on her hip or at her ear stays there whatever her build.
+  `resolveReach` and `anglesOfTurns` read any pose back as plain angles (the builder starts from them).
+- **HELD TO HER PASSIVE RANGES IN THE ROOM** (`limitedTurns` 'passive', as a birth position): her knees bend no further than
+  142 degrees (the table's), so KNEELING ON HER HEELS has her just above them, and CHILD'S POSE and COBRA are written within
+  her back's 80 and 25 degrees (her cobra is a low one, elbows bent).
+- **PLACING HER**: turned as a whole, her hips over the room's middle, her lowest point on the floor -- or, on a seat, the
+  lowest of what her pelvis and thighs carry on the stool's top (`placeLibrary`, her skin read on the CPU once a pose, size
+  and build). A game without her skin is to be handed the heights (NOT DONE: the preview can measure them).
+- **THE CHECK** (`actor/selfContact.ts` `throughEachOther`): each of her arms, legs and her trunk against the nearest skin of
+  ANY OTHER part, a joint's blend zone among it -- a point behind that skin by more than 2 mm, square to it, is through it
+  (the probe's `libraryCheck`, the preview's report). A point by her own skin's edge is level with it, not through.
+- **THE PREVIEW WITHOUT A BROWSER** (`scripts/preview/pose.mts`): her or his body file, its belly laid on, skinned on the
+  CPU, set on the floor, pictured from four sides, with the report -- parts through one another, joints held at their
+  walls, and her named contacts' heights over the floor (`data/contacts/female-v2.json`, female only). `--fit
+  body.pitch=60:95,legs.flex=60:100` searches those numbers for the pose's contacts on the floor (`lo:lo` sets one); at
+  `--bump 200` it searches the pose's 200% numbers (`bump`, `bumpBody`).
+- **A POSE AT A BUMP IS ITS TWO SETS MIXED** (`mixAngles`): a reach's place, elbow and hand's way on a straight line. A
+  FAULT FOUND 2026-11-26: the mix dropped the hand's way (`hand`, `palm`), so at any bump but none -- 200% too, which is
+  the mix at its end -- a reached hand hung as her arm left it: her hands on her hips came out with their fingers down
+  her seat, 6 cm into it (MEASURED on her, the preview).
+- **THE CORE SIXTEEN** (`data/poses/core.ts`, his "Pose Reference -- 4x4 Core Set"): GAME TUNING by eye off its pictures,
+  the floor poses fitted by `--fit` (MEASURED on her, 0%: knees, toes and soles within 2 to 6 cm of the floor -- a contact
+  site sits that far up her skin; the lunge's back knee and the stool's free foot a few cm off it).
+- **TUNING A POSE** (`scripts/preview/tunePose.mts tries.json [--bump 0,200] [--where]`): a pose tried several ways, her
+  body read once, each try's parts through one another and her contacts' heights; `--where` names the bone that carries
+  the deepest point. It counts PART AGAINST PART only: a joint's blend zone reads 2 to 3 cm "through" at her groin and
+  armpits in her rest pose (MEASURED 2026-11-26, the neutral pose: some 200 points a leg), and is left out. What it found
+  in the sixteen as first written, and changed (MEASURED, 0%): a hand 2 cm into her hips (a palm's middle is half the
+  hand's thickness under its skin: put 1.5 cm off it); the hand behind her head 2.4 cm into it, and its standing foot 7.6
+  cm off the floor (the other foot's toes pointed under it); the THINKING arm round the BACK of her waist, 6 cm through
+  it (its elbow pointed back: now under her bust, in front); the TABLET's arm across her belly 6 cm into it; the WALKING
+  KEY's swinging arm 6 cm into its own thigh (swung straight back past her hips: now back and out); hands into her
+  thighs kneeling 4 cm; the lunge's and the stool's hands stacked 2 cm into one another. LEFT, AND NAMED: an upper arm
+  brought across her (arms crossed, the lunge, the stool) sinks 3 to 4 cm into the side of her bust -- her skin's own
+  crease, as her armpit's is, hidden between the two; CROSS-LEGGED, her shins 3 cm through one another where they cross;
+  CHILD'S POSE, her belly 5 cm into her thighs (her knees bend no more than 142, so her hips can not sit back onto her
+  heels).
+  AT HER 100 AND 200% BUMPS (MEASURED the same way): the stool's crossed legs are uncrossed by 200%, a hand on each knee
+  (across her bump her forearms went 6 cm into it); the lunge's front knee goes wide and its right hand to her own hip;
+  kneeling and all fours take her knees wider; the tablet's arm goes further forward; CHILD'S POSE from her 100% kneels
+  wide and leans forward onto her knees (her bump on the floor held her knees 14 cm off it). LEFT, AND NAMED: at 100%,
+  half-way between, the stool's right thigh 4 cm into her belly and the lunge's front thigh 4 cm (a seated or lunging
+  belly resting on a thigh); all fours and child's pose, her thighs 3 to 5 cm into her bump; COBRA lies on her bump from
+  her 100% (it says so: not for late pregnancy).
+- **A REACH IN ONE OF A POSE'S TWO SETS ONLY** (`mixAngles`) is that set's up to half-way: child's pose's hands go to her
+  knees from her 100% bump, not from her first percent. A clip from a reaching pose to one that does not reach changes
+  the arm at half-way, as the poses' own angles stand (NOT DONE: the reach worked out into plain angles first).
+- **THE POSE BUILDER** (Joshua, 2026-11-26: "copy and import Beyond Extinction's animation/pose builder in CCBS so I can save
+  my own poses and animations and upload to you to save in the Repo, then you can just do animations between different
+  poses"). Beyond Extinction's Animation Editor (bone groups turned by X/Y/Z, keys on a timeline, saved and exported by bone
+  NAME) brought in with the library's own numbers: `poseBuilderPanel.ts` in the Pose tab under POSE BUILDER -- start from
+  the pose she is in (any: `anglesOfTurns`), a part's sliders in degrees with -5 / +5 / reset, COPY TO OTHER SIDE, SWAP
+  SIDES, what holds her, SAVE POSE (his own, on the device: `poseStore.ts`, the library's MINE sheet), keys on a timeline
+  (`actor/poseClip.ts`: poses at times, eased, played and scrubbed in the room), SAVE CLIP, EXPORT ALL (`ccbs-poses.json`)
+  and IMPORT. A file he sends is added to the repo as a sheet of its own. An arm put on her by a reach keeps where it is
+  when he first moves one of its joints (`hooks.plain`: `resolveReach`).
+  MEASURED in the built room opened as a phone (430 x 932, a touch screen, light skin; no error on the page): POSE BUILDER
+  opened, HANDS ON HIPS chosen and START FROM CURRENT POSE pressed, L ARM's RAISE +5 four times by real touches (55 to
+  75 degrees, her arm lifting off her hip), SAVE POSE (in MINE), + KEY, six more +5 and BACK's FLEX +5 four times, + KEY,
+  PLAY (the clip played in the room), SAVE CLIP, EXPORT ALL (`ccbs-poses.json`: the pose and the clip), IMPORT of a file
+  made from it with a pose of another name (in MINE, "IMPORTED 1 POSE, 0 CLIPS"). The software renderer takes a minute
+  and more over each touch there: a phone's own time NOT MEASURED.
+- **ONE LIBRARY POSE TO THE NEXT LAYS HER CLOTH AFRESH** (`clothPoseNow`; a fault found 2026-11-26 in the pictures, fixed
+  and told): the room's pose was 'library' for all of them, so the cloth tee, a skirt and her cloth bikini bottom rode the
+  jump from one to the next -- from COBRA to the LUNGE the tee, settled lying down, was thrown up over her bust. The
+  builder's pose and a clip move her a little at a time and are worn through.
+- NOT DONE: his other sheets (standing, stool, floor, kneeling, yoga); props in her hands (phone, tablet: named on a pose,
+  not drawn); a placed pose's heights as numbers for a game; the male body's contacts measured.
+- After anything changes them: `tests/bodyAngles.test.ts`, `tests/poseLibrary.test.ts`, `tests/poseStore.test.ts`,
+  `tests/poseBuilderPanel.test.ts`; the preview `--sheet core --check-only`; then the room: the poses changed, and the
+  builder by real touches on a phone-sized page.
+
+## Her armpits in a held pose
+
+- **IN A HELD POSE OF THE LIBRARY HER ARMPITS' SKIN SLIDES ALONG HER** (Joshua, 2026-11-28, of HAND BEHIND HEAD: "the
+  underside of her arm looks distorted, but apparently is the texture… it could also be the arm itself, so check arm and
+  texture before continuing with more"). IT IS HER ARM: MEASURED on her body file posed by the library
+  (`scripts/preview/pose.mts`), her raised arm stretches edges of her skin within 10 cm of its armpit up to 28 times
+  their length (half the points there past twice) and folds it over itself (699 folds within 25 cm of her shoulder, 66
+  standing) -- her side lock (`scripts/sarahV2SideLock.mjs`) holds her trunk still under her armpit, so the stretch is
+  all in a few rows; her skin's picture is laid on her triangles and draws stretched where they are. Not that pose
+  alone: by the same reading CHILD'S POSE 53%, ALL FOURS 25%, PHONE AT EAR's raised side 26%, HANDS ON HIPS 22%, the
+  seated poses 7 to 10%; NEUTRAL, TEXTING and WALKING under 1.5%.
+- So (`sarahlab/armpitRelax.ts` on the pure `actor/skinRelax.ts`; the room's `keepArmpits`, field `shape:armpitRelax`,
+  one of `POSE_SHAPE_FIELDS`): round each armpit (all of it within 10 cm of its top, none past 18 at rest) the folds
+  the pose made are ironed out -- her own creases, standing, are left (`FOLD_OWN`: else the crease under her breasts
+  was ironed flat in the seated poses) --, her skin slides ALONG ITSELF toward edges no longer than 1.3 of their own
+  lengths and no shorter than 0.7 (`slack`: a mild squeeze of her bent back is not chased), is ironed again and evened
+  (Taubin, 10 rounds, over what moved), and her surface's own facing is given where it moved. A side is let slide while
+  2% of the points near its armpit are past twice (`gate`). All GAME TUNING but the armpits' tops, MEASURED on the body
+  files (hers 11 cm under her shoulder joints and 2 to 3 cm in, his 15).
+  - Laid at once for another pose of the library; anything else -- the builder's pose, her belly or her shape dragged --
+    once it rests 0.4 s (`ARMPIT_SETTLE_MS`), keeping what was laid till then (a working out is half a second and
+    more); never on a clip's moment, played or scrubbed (a field worked out for one moment is wrong for the next: a
+    sprite sheet photographs a clip a moment a frame, and its poses with it); taken off out of the library. The probe's `armpits(on, tune)` (`ArmpitTune`: `normals`, `even`) says what it found.
+  - HER BIND'S INVERSE IS NOT HER BIND INVERTED (MEASURED 2026-11-28: her mesh's `bindMatrixInverse` is a scale of 0.01
+    and an offset where her `bindMatrix` is the identity): a joint at rest is read through `bindMatrix` inverted, as
+    the room reads every joint -- through `bindMatrixInverse` her shoulders lay 3 mm apart at her waist's height.
+- MEASURED in the room 2026-11-28 (light skin, 1x, her belly at 0%): HAND BEHIND HEAD her raised side on (51%), its
+  pose's folds 962 to 29, a point moved 10.6 cm at the most, 0.45 to 0.6 s on the build machine; at her 100% the same;
+  CHILD'S POSE both sides (55% and 54%), 2,488 to 92, 0.8 to 1.1 s; ALL FOURS 26% a side; HANDS ON HIPS 22%; PHONE AT
+  EAR its raised side; NEUTRAL and TEXTING nothing laid. HIM, HAND BEHIND HEAD: 34%, 1,320 to 34, 13.8 cm, 1.1 s.
+  PICTURED in her bikini: HAND BEHIND HEAD from her front three-quarter and from under her arm, the streaks under her arm
+  gone and her top's strap under her arm running round her side (it went into her skin); CHILD'S POSE from her side, the fold out of her
+  armpit gone.
+- NOT RIGHT YET, AND NAMED: in CHILD'S POSE (her arms over her head, 153 degrees) the skin drawn into her armpit meets in
+  a pucker where her arm joins her side, a small grey nub at its middle; a few folds stay (29 to 92); NOT MEASURED on a
+  phone (a pose chosen there waits about a second, as a birth position's fields do).
+- After anything changes it: `tests/skinRelax.test.ts`; then the room: HAND BEHIND HEAD and CHILD'S POSE in her bikini,
+  from under her arm, `armpits()` on and off, and him.
 
 ## Her skeleton and her bare feet, laid a slice at a time
 

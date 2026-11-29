@@ -1,6 +1,16 @@
 # Char_B: a copy of the Custom Character Builder System
 
-Copied from `CAPFlyingFun/Custom-Character-Builder-System`, branch `main`, commit `0e66b62`
+Copied from `CAPFlyingFun/Custom-Character-Builder-System`, branch `main`, commit `0380150`
+(2026-11-28, v0.9.79 WIP, at Joshua's word: "Grab the latest CCBS version": since v0.9.77 THE POSE LIBRARY, sixteen
+fixed poses any game can read at any bump, `actor/bodyAngles.ts` (a pose's angles in a clinician's degrees, by role,
+on any body `measureHuman` reads), `actor/poseLibrary.ts` (`PoseSpec`, `posePose`), `data/poses/core.ts`, and THE POSE
+BUILDER, Beyond Extinction's Animation Editor brought in with the library's numbers (`sarahlab/poseBuilderPanel.ts`,
+`poseStore.ts`, `actor/poseClip.ts`: his poses and clips kept on the device, EXPORT ALL `ccbs-poses.json` and IMPORT);
+`actor/selfContact.ts` (parts through one another); since v0.9.78 her armpits' skin slides along her in a held library
+pose (`sarahlab/armpitRelax.ts`, `actor/skinRelax.ts`); sprites for PocketForge (`spriteExport.ts`); and v0.9.79's A
+CHARACTER FOR A GAME, an export a game reads without the builder's code (`sarahlab/gameExport.ts`, format
+`ccbs-character` v1, EXPORT › FOR GAMES) and the room's load report (`characterReport.ts`, `ccbs:character-loaded`)).
+Before that: `0e66b62`
 (2026-11-25, v0.9.76: a character's own lungs and heart, `actor/vitals.ts` `Lungs`, `Heart`, `MALE_LUNGS`,
 `MALE_HEART`, passed through `VitalsBody.lungs` / `.heart`; the male base body never carrying; his skin breathing on
 his own landmarks; and since v0.9.75 a painted shirt's hem PAINTED with a stitched band, no drape, the bandeau a tube,

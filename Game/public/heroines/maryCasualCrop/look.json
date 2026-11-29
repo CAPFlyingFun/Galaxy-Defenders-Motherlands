@@ -1,11 +1,11 @@
 {
   "version": 1,
   "look": "maryCasualCrop",
-  "bakedAt": "2026-11-26T03:31:21.803Z",
-  "builderVersion": "0.9.76",
+  "bakedAt": "2026-11-29T01:25:33.002Z",
+  "builderVersion": "0.9.79",
   "belly": 10,
   "vertexCount": 115710,
-  "barefootHeightMetres": 1.7001461175431383,
+  "barefootHeightMetres": 1.7002995824910385,
   "navel": 20,
   "motion": {
     "walkBob": 200,
@@ -61,11 +61,11 @@
     ],
     "lowestPointOverTheFloorMetres": -5.970725671000876e-05,
     "solesOverTheFloorMetres": 0.016072440185366462,
-    "crownOverTheFloorMetres": 1.7162185577285047,
-    "pointsTheBuilderMoved": 51767,
-    "movedMostGeometryUnits": 0.15026932973465568,
+    "crownOverTheFloorMetres": 1.716372022676405,
+    "pointsTheBuilderMoved": 51743,
+    "movedMostGeometryUnits": 0.150577491244911,
     "pointsWithChangedBones": 13408,
-    "restSkinSpread": 0.16347278823308042,
+    "restSkinSpread": 0.16350739098610648,
     "captureMissing": {
       "position": 0,
       "normal": 0
@@ -79,7 +79,7 @@
     },
     "upperLidsAsBaked": 0.15,
     "liveBandPoints": 0,
-    "liveWaistPoints": 11226,
+    "liveWaistPoints": 11251,
     "albedoCoveredTexels": 7537150,
     "textureIslands": 317,
     "islandsShrunkTo": 0.8150525093078614
@@ -90,6 +90,6 @@
     "normal": "normal.ktx2",
     "surface": "surface.ktx2",
     "albedoSmall": "albedo-small.webp",
-    "packedAt": "2026-11-26T04:00:08+00:00"
+    "packedAt": "2026-11-29T02:52:49+00:00"
   }
 }

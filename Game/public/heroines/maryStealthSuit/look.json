@@ -1,11 +1,11 @@
 {
   "version": 1,
   "look": "maryStealthSuit",
-  "bakedAt": "2026-11-26T03:34:01.250Z",
-  "builderVersion": "0.9.76",
+  "bakedAt": "2026-11-29T01:36:51.004Z",
+  "builderVersion": "0.9.79",
   "belly": 10,
   "vertexCount": 115710,
-  "barefootHeightMetres": 1.700252414973904,
+  "barefootHeightMetres": 1.700425690885005,
   "navel": 20,
   "motion": {
     "walkBob": 200,
@@ -46,11 +46,11 @@
     "extraPieces": [],
     "lowestPointOverTheFloorMetres": 7.24401853665196e-05,
     "solesOverTheFloorMetres": 7.24401853665196e-05,
-    "crownOverTheFloorMetres": 1.7003248551592705,
-    "pointsTheBuilderMoved": 51750,
-    "movedMostGeometryUnits": 0.15046762093553315,
+    "crownOverTheFloorMetres": 1.7004981310703715,
+    "pointsTheBuilderMoved": 51715,
+    "movedMostGeometryUnits": 0.1510062463800242,
     "pointsWithChangedBones": 13408,
-    "restSkinSpread": 0.16351471035154197,
+    "restSkinSpread": 0.1633348251072856,
     "captureMissing": {
       "position": 0,
       "normal": 0
@@ -75,6 +75,6 @@
     "normal": "normal.ktx2",
     "surface": "surface.ktx2",
     "albedoSmall": "albedo-small.webp",
-    "packedAt": "2026-11-26T04:14:30+00:00"
+    "packedAt": "2026-11-29T03:23:47+00:00"
   }
 }

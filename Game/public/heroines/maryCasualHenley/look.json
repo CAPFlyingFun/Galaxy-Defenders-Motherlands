@@ -1,11 +1,11 @@
 {
   "version": 1,
   "look": "maryCasualHenley",
-  "bakedAt": "2026-11-26T03:16:40.043Z",
-  "builderVersion": "0.9.76",
+  "bakedAt": "2026-11-29T01:29:12.188Z",
+  "builderVersion": "0.9.79",
   "belly": 10,
   "vertexCount": 115710,
-  "barefootHeightMetres": 1.7002272408669499,
+  "barefootHeightMetres": 1.7004827921804953,
   "navel": 20,
   "motion": {
     "walkBob": 200,
@@ -52,11 +52,11 @@
     ],
     "lowestPointOverTheFloorMetres": -5.970725671000876e-05,
     "solesOverTheFloorMetres": 0.016072440185366462,
-    "crownOverTheFloorMetres": 1.7162996810523163,
-    "pointsTheBuilderMoved": 51758,
-    "movedMostGeometryUnits": 0.15041494982917936,
+    "crownOverTheFloorMetres": 1.7165552323658617,
+    "pointsTheBuilderMoved": 51667,
+    "movedMostGeometryUnits": 0.1516127931794345,
     "pointsWithChangedBones": 13408,
-    "restSkinSpread": 0.16351130655826226,
+    "restSkinSpread": 0.16278815865188703,
     "captureMissing": {
       "position": 0,
       "normal": 0
@@ -81,6 +81,6 @@
     "normal": "normal.ktx2",
     "surface": "surface.ktx2",
     "albedoSmall": "albedo-small.webp",
-    "packedAt": "2026-11-26T04:03:58+00:00"
+    "packedAt": "2026-11-29T03:01:53+00:00"
   }
 }

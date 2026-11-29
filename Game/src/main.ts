@@ -67,6 +67,7 @@ import { AutoCombat, GdmActorPort, NeedsRoutine, NpcBrain, thoughtLines, compact
 import { ThoughtBubble } from './ui/thoughtBubble';
 import { Sound } from './audio/sound';
 import { BreathSound, loadBreathVoice } from './audio/breathSound';
+import { TrainingKeeper } from './vitals/trainingKeeper';
 // THE PROLOGUE (v0.2.153; Joshua's opening demo, Draft 1): its code is fetched only when it is the map (types here)
 import type { Tunnel } from './world/prologue/tunnel';
 import type { HomeScene } from './world/home/homeScene';
@@ -1076,17 +1077,16 @@ async function start(): Promise<void> {
   // (THE PROLOGUE: the first one made is John, with his own vitals, never pregnant; he is in MANUAL, nothing to fight)
   if (prologue) graphics.autoFire = 'off';
   /**
-   * THEIR TRAINING (Joshua approved the four upgrades, 2026-11-25): fitness and Endurance, Recovery, Strength, 0-100, from
-   * Settings -> TEST TOOLS for both of them until they are earned (vitals/heroineVitals.ts VITALS_TUNING.training).
+   * THEIR TRAINING, EARNED BY DOING (Joshua approved the four upgrades, 2026-11-25; "like how we have in Beyond
+   * Extinction... automatic gradual improvements over time", 2026-11-28): each character's own Training (fitness,
+   * Endurance, Recovery, Strength: vitals/training.ts), kept on the phone by the keeper (vitals/trainingKeeper.ts) and
+   * attached to their vitals, which train it every step from what they do, played or standing by.
    */
-  const trainVitals = (v: HeroineVitals): HeroineVitals => {
-    v.fitness = graphics.trainFitness / 100; v.endurance = graphics.trainEndurance / 100;
-    v.recovery = graphics.trainRecovery / 100; v.strength = graphics.trainStrength / 100;
-    return v;
-  };
+  const training = new TrainingKeeper();
+  const trainVitals = (v: HeroineVitals, name: string): HeroineVitals => training.attach(name, v);
   // (John's lungs and heart as his look keeps them: builder v0.9.76; hers are the female body's own)
   const johnBody: VitalsBodyOf = { ...JOHN_BODY, ...lungsOfSave((await import('./heroine/looks')).LOOKS.john.body) };
-  let vitals = trainVitals(prologue ? new HeroineVitals(johnBody) : new HeroineVitals({ age: 28, weeks: heroine.weeks ?? 40 }));
+  let vitals = trainVitals(prologue ? new HeroineVitals(johnBody) : new HeroineVitals({ age: 28, weeks: heroine.weeks ?? 40 }), prologue ? 'John' : 'Blaze');
   const firstOne: Character = { name: prologue ? 'John' : 'Blaze', body: bodyNow, vitals, kit: blazeKit, cam: null, autoFire: graphics.autoFire === 'on' ? 'on' : 'off', brain: null, port: null, needs: null, combat: null };
   if (prologue) john = firstOne; else blaze = firstOne;
   playing = firstOne;
@@ -1117,7 +1117,7 @@ async function start(): Promise<void> {
       const kit = makeKit(standIn(() => john?.body ?? body), x, z, turn.base);
       // (he starts in MANUAL whatever hers is: standing by in AUTO he would draw and fire the moment the game opens;
       //  swapped to, AUTO is set for him, and kept)
-      john = { name: 'John', body, vitals: trainVitals(new HeroineVitals(johnBody)), kit, cam: null, autoFire: 'off', brain: null, port: null, needs: null, combat: null };
+      john = { name: 'John', body, vitals: trainVitals(new HeroineVitals(johnBody), 'John'), kit, cam: null, autoFire: 'off', brain: null, port: null, needs: null, combat: null };
       markStart('John made');
       if (island) body.setGround?.(island.standAt);
       body.setPosition(x, z, groundUnder(x, z));
@@ -1871,6 +1871,9 @@ async function start(): Promise<void> {
 
   const hud = new Hud(uiHost, controls, {
     debug,
+    // (TEST TOOLS -> Training: the training speed, and everyone's training back to the start)
+    onTrainingSpeed(times) { training.speed = times; },
+    onTrainingReset() { training.reset(); hud.showNotice('Training reset: fitness 20, no upgrades'); },
     onDebugChange(on) {
       // SHOWN OR HIDDEN AT ONCE (Joshua, 2026-11-21: "It's just a visual toggle"): it used to restart the whole game,
       // which crashed on his iPhone. Remembered for next time; the readout is filled from the next half second.
@@ -1933,7 +1936,12 @@ async function start(): Promise<void> {
       // (Settings' AUTO is the played one's own, as the button is)
       else if (key === 'autoFire') { if (playing) playing.autoFire = graphics.autoFire === 'on' ? 'on' : 'off'; applyView(); }
       else if (key === 'skinShine') { for (const c of [blaze, john]) c?.body.setSkinShine?.(skinOilyOf(graphics.skinShine)); }
-      else if (key === 'trainFitness' || key === 'trainEndurance' || key === 'trainRecovery' || key === 'trainStrength') { for (const c of [blaze, john]) if (c) trainVitals(c.vitals); }
+      // (TEST TOOLS' training sliders: the PLAYED one's training set to it, to test; vitals/trainingKeeper.ts)
+      else if (key === 'trainFitness' || key === 'trainEndurance' || key === 'trainRecovery' || key === 'trainStrength') {
+        const [d, v] = key === 'trainFitness' ? ['fitness', graphics.trainFitness] as const : key === 'trainEndurance' ? ['endurance', graphics.trainEndurance] as const
+          : key === 'trainRecovery' ? ['recovery', graphics.trainRecovery] as const : ['strength', graphics.trainStrength] as const;
+        if (playing) training.set(playing.name, d, v / 100);
+      }
       // (sound: the master at once; her breathing's own is read every frame, `playBreaths`)
       else if (key === 'soundVolume') sound.setVolume(graphics.soundVolume / 100);
       else if (key === 'breathVolume') { /* live: read every frame */ }
@@ -2025,6 +2033,9 @@ async function start(): Promise<void> {
   // (the prologue: no guns' buttons, and the flashlight's; the story's top layer over the controls)
   if (prologue) { hud.setStoryMode(true); hud.setLight(false); story?.overlay.liftAbove(); }
   if (johnFailed) hud.showNotice(`John couldn't load: ${johnFailed.slice(0, 60)}`, 8);
+  // (their training's quiet cue as a notice, "💪 Mary's endurance improved", and TEST TOOLS' sliders kept up to date)
+  training.onCue = (text) => hud.showNotice(text, 2.6);
+  training.onShow = (who, values) => hud.showTraining(who, values);
   onGlTrouble((line) => hud.showNotice(line, 12));
   /** Take hold of the bar she is near (with both hands, or the one picked with L or R), or let go of the one she holds. */
   function grabBar(which: 'both' | Hand = 'both'): void {
@@ -2495,7 +2506,7 @@ async function start(): Promise<void> {
   let readoutTimer = 0;
   let readoutFrames = 0;
   // (for the test scripts: the load meter, and the loop's own clock, to see that game time stands still)
-  if (debug) Object.assign((window as unknown as { gdm: object }).gdm, { meter, frame: info });
+  if (debug) Object.assign((window as unknown as { gdm: object }).gdm, { meter, frame: info, training });
 
   const frame = (now: number) => {
     if (restarting) return; // (the game is letting go of everything before it starts again: the loop stops)
@@ -3271,6 +3282,9 @@ async function start(): Promise<void> {
       seated: playedBody?.seated, asleep: playedBody?.asleep, sleepQuality: playedBody?.sleepQuality,
     });
     const reading = vitals.reading;
+    // (their training: its cues, Settings' sliders, and now and then written to the phone; both are trained by their
+    //  vitals' own steps)
+    training.frame(dt, playing?.name ?? null);
     // THE ONE NOT BEING PLAYED: what they were doing carries on, and their brain runs them (Step 1 and 2)
     {
       const other = bystander();
@@ -3413,7 +3427,8 @@ async function start(): Promise<void> {
         {
           const v = vitals.reading;
           lines.push(`work ${v.workload.toFixed(2)}/${v.capacity.toFixed(2)} = ${v.effort.toFixed(2)} · ${Math.round(v.grade * 100)}%`);
-          lines.push(`pool ${Math.round(v.staminaPool * 100)} · fit ${Math.round(v.fitness * 100)}`);
+          // (her pool, and her training as earned: fitness, then Endurance, Recovery and Strength in %)
+          lines.push(`pool ${Math.round(v.staminaPool * 100)} · fit ${Math.round(v.fitness * 100)} e${Math.round(vitals.endurance * 100)} r${Math.round(vitals.recovery * 100)} s${Math.round(vitals.strength * 100)}`);
           // (her energy's two parts, 2026-11-26: sleepiness on game time, fatigue in real minutes; zz asleep)
           lines.push(`sleepy ${Math.round(v.sleepiness * 100)} · tired ${Math.round(v.fatigue * 100)}${v.asleep ? ' · zz' : ''}`);
         }

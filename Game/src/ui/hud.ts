@@ -86,6 +86,12 @@ export interface HudOptions {
    * back to the approved palette (`kind` null). Live on the island; remembered on this phone.
    */
   onGroundColour?(kind: GroundKind | null, which: 0 | 1, hex: string): void;
+  /**
+   * TEST TOOLS -> Training (2026-11-28, training earned by doing: vitals/training.ts): the TRAINING SPEED (every XP
+   * times 1, 10 or 100, to watch the curve; not kept) and RESET TRAINING (everyone back to fitness 20, no upgrades).
+   */
+  onTrainingSpeed?(times: number): void;
+  onTrainingReset?(): void;
 }
 
 /** How far the stick's knob can travel from its middle, in pixels. */
@@ -367,6 +373,12 @@ export class Hud {
   private skyHourSlider: HTMLInputElement | null = null;
   private skyHourValue: HTMLElement | null = null;
   private bellyTextOf: (percent: number) => string = (p) => `${p}%`;
+  /**
+   * TEST TOOLS' four training sliders (2026-11-28): each one's slider, value and words, and whether a finger is on it
+   * (then it is not moved under the finger); the line saying whose they are. Kept up to date by `showTraining`.
+   */
+  private trainRows: Partial<Record<'fitness' | 'endurance' | 'recovery' | 'strength', { slider: HTMLInputElement; value: HTMLElement; show: (v: number) => string; held: boolean }>> = {};
+  private trainWho: HTMLElement | null = null;
 
   constructor(host: HTMLElement, private readonly controls: Controls, options: HudOptions) {
     this.root = element('div', 'gd-hud', host);
@@ -681,7 +693,7 @@ export class Hud {
 
     // ---- Settings: the camera (Joshua, 2026-11-17: "adjust the default zoom for 3rd person as well as FOV for both")
     // A slider for each, its value written beside it; each takes hold at once and is remembered on this device.
-    const sliderRow = <K extends 'fovThird' | 'fovFirst' | 'eyeForward' | 'eyeHigher' | 'lookSensitivity' | 'moveSensitivity' | 'zoomThird' | 'tableHeight' | 'skinShine' | 'soundVolume' | 'breathVolume' | 'trainFitness' | 'trainEndurance' | 'trainRecovery' | 'trainStrength'>(label: string, key: K, least: number, most: number, step: number, show: (v: number) => string): void => {
+    const sliderRow = <K extends 'fovThird' | 'fovFirst' | 'eyeForward' | 'eyeHigher' | 'lookSensitivity' | 'moveSensitivity' | 'zoomThird' | 'tableHeight' | 'skinShine' | 'soundVolume' | 'breathVolume' | 'trainFitness' | 'trainEndurance' | 'trainRecovery' | 'trainStrength'>(label: string, key: K, least: number, most: number, step: number, show: (v: number) => string): { slider: HTMLInputElement; value: HTMLElement } => {
       const line = element('label', 'gd-choice gd-slider', settings);
       element('span', '', line, label);
       const value = element('b', '', line, show(options.graphics[key]));
@@ -694,6 +706,7 @@ export class Hud {
         value.textContent = show(v);
         options.onGraphicsChange(key, v as HeroineSettings[K]);
       });
+      return { slider, value };
     };
     // ---- Settings: her pregnancy, to test (Joshua, 2026-11-19; heroine/pregnancyPlan.ts) --------------------------
     // On or off; her belly on a slider (10-150%, or all of 0-200% once unlocked, as in the Character Builder), with the
@@ -824,12 +837,53 @@ export class Hud {
       });
     }
     element('small', 'gd-note', settings, 'Clear saved files: everything the game keeps on this phone (its code, outfits, the builder\'s files, the island) is let go and the game starts again, downloading it all. Your settings are kept.');
-    // TRAINING, TO TEST (Joshua approved the four upgrades, 2026-11-25): both characters, until they are earned
-    sliderRow('Fitness', 'trainFitness', 0, 100, 1, (v) => `${v}`);
-    sliderRow('Endurance', 'trainEndurance', 0, 100, 5, (v) => `${v}% · ${100 + v / 2} pts`);
-    sliderRow('Recovery', 'trainRecovery', 0, 100, 5, (v) => `${v}% · +${(v * 0.3).toFixed(0)}%`);
-    sliderRow('Strength', 'trainStrength', 0, 100, 5, (v) => `${v}% · hills −${(v * 0.15).toFixed(0)}%`);
-    element('small', 'gd-note', settings, 'Training, for both until it is earned: Fitness (cardio, starts at 20) makes every pace easier, so she lasts longer and breathes and beats slower; at 60 a jog never empties. Endurance: a bigger stamina pool (up to 150 points). Recovery: stamina back faster (up to 30%). Strength: hills and loads up to 15% easier.');
+    // TRAINING (Joshua approved the four upgrades, 2026-11-25; EARNED BY DOING since 2026-11-28, vitals/training.ts):
+    // the sliders SHOW the played character's trained values live (`showTraining`), and moving one sets that
+    // character's training to it, to test
+    this.trainWho = element('small', 'gd-note', settings, 'Training');
+    {
+      const rows: readonly (readonly ['fitness' | 'endurance' | 'recovery' | 'strength', string, 'trainFitness' | 'trainEndurance' | 'trainRecovery' | 'trainStrength', number, (v: number) => string])[] = [
+        ['fitness', 'Fitness', 'trainFitness', 20, (v) => `${Math.round(v)}`],
+        ['endurance', 'Endurance', 'trainEndurance', 0, (v) => `${Math.round(v)}% · ${Math.round(100 + v / 2)} pts`],
+        ['recovery', 'Recovery', 'trainRecovery', 0, (v) => `${Math.round(v)}% · +${(v * 0.3).toFixed(0)}%`],
+        ['strength', 'Strength', 'trainStrength', 0, (v) => `${Math.round(v)}% · hills −${(v * 0.15).toFixed(0)}%`],
+      ];
+      for (const [d, label, key, least, show] of rows) {
+        const { slider, value } = sliderRow(label, key, least, 100, 1, show);
+        const row = { slider, value, show, held: false };
+        slider.addEventListener('pointerdown', () => { row.held = true; });
+        for (const up of ['pointerup', 'pointercancel', 'change'] as const) slider.addEventListener(up, () => { row.held = false; });
+        this.trainRows[d] = row;
+      }
+    }
+    if (options.onTrainingSpeed) {
+      const line = element('label', 'gd-choice', settings);
+      element('span', '', line, 'Training speed');
+      const list = element('select', '', line);
+      for (const [text, times] of [['1x (as in the game)', 1], ['10x (test)', 10], ['100x (test)', 100]] as const) {
+        const option = element('option', '', list, text);
+        option.value = String(times);
+      }
+      list.addEventListener('change', () => options.onTrainingSpeed?.(Number(list.value)));
+    }
+    if (options.onTrainingReset) {
+      // (two taps, as Clear saved files: hours of training are never lost to a slip of the finger)
+      const row = element('div', 'gd-debug-row', settings);
+      const reset = element('button', 'gd-button', row, 'Reset training');
+      let armed = 0;
+      tapButton(reset, () => {
+        if (!armed) {
+          reset.textContent = 'Tap again to reset';
+          armed = window.setTimeout(() => { armed = 0; reset.textContent = 'Reset training'; }, 3000);
+          return;
+        }
+        window.clearTimeout(armed);
+        armed = 0;
+        reset.textContent = 'Reset training';
+        options.onTrainingReset?.();
+      });
+    }
+    element('small', 'gd-note', settings, 'Training is earned by doing, each of them their own, played or not, and kept on this phone: Fitness (cardio, starts at 20, climbs toward 100) from running, sprinting, hills and fights; Endurance (a bigger stamina pool, up to 150 points) from long efforts that drain it; Recovery (stamina back up to 30% faster) from getting her breath back after running low; Strength (hills and loads up to 15% easier) from climbing and carrying. The sliders show the one you are playing, live; move one to set it, to test. Training speed: 10x or 100x to watch it grow (back to 1x every start). Reset training: both back to the start.');
     // GROUND COLOURS (v0.2.166; for Joshua to tune the island's palette on his phone and send the numbers): each kind of
     // ground's base and accent colour as the phone's own colour picker, live on the island; Reset puts back the
     // approved palette (world/island/groundPaint.ts GROUND_COLOURS).
@@ -1029,6 +1083,22 @@ export class Hud {
     if (!this.skyHourSlider || !this.skyHourValue || document.activeElement === this.skyHourSlider) return;
     this.skyHourSlider.value = String(Math.round(hour * 4) / 4);
     this.skyHourValue.textContent = clockText(hour);
+  }
+
+  /**
+   * TEST TOOLS' TRAINING SLIDERS, LIVE (2026-11-28): whose they are and their four values, 0-100 (fitness from 20).
+   * A slider with a finger on it is left alone; only what changed is written.
+   */
+  showTraining(who: string, values: Record<'fitness' | 'endurance' | 'recovery' | 'strength', number>): void {
+    const title = `Training: ${who}'s (the one you are playing)`;
+    if (this.trainWho && this.trainWho.textContent !== title) this.trainWho.textContent = title;
+    for (const d of ['fitness', 'endurance', 'recovery', 'strength'] as const) {
+      const row = this.trainRows[d];
+      if (!row || row.held) continue;
+      const v = values[d], at = String(Math.round(v)), text = row.show(v);
+      if (row.slider.value !== at) row.slider.value = at;
+      if (row.value.textContent !== text) row.value.textContent = text;
+    }
   }
 
   showBelly(percent: number, pregnant?: boolean): void {

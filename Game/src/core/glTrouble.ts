@@ -7,6 +7,7 @@
 // "THREE.WebGLProgram" or "THREE.WebGLShader"), and for the graphics being lost altogether, and hands a short line to
 // whoever wants it (main.ts shows it as a notice), so a screenshot tells us what went wrong.
 // =====================================================================================================================
+import { remakeAllTextures } from './textureSizes';
 
 /** Lines said so far, oldest first (also in the browser's console as `gdmGlTrouble`). */
 const said: string[] = [];
@@ -32,6 +33,12 @@ export function watchGlTrouble(canvas: HTMLCanvasElement): void {
     }
   };
   canvas.addEventListener('webglcontextlost', () => tell('Graphics were lost (the phone took them back)'));
+  // (given back: every picture kept to a size made again from its file, or the bodies are drawn black: v0.2.188,
+  //  core/textureSizes.ts `remakeAllTextures`)
+  canvas.addEventListener('webglcontextrestored', () => {
+    tell('Graphics were given back: pictures made again');
+    void remakeAllTextures();
+  });
 }
 
 /** Who to tell from now on; anything said before is told at once. */

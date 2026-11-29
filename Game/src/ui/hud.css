@@ -556,5 +556,5 @@
 .gd-ground-colours .gd-button { align-self: flex-start; margin-top: 4px; }
 
 /* Edit controls' tabs (v0.2.186): a piece that shows only when needed is hidden while another tab is being arranged
-   (stronger than each piece's own ".is-editing ... [hidden]" rule, which shows it to be placed) */
-.gd-hud.is-editing [data-gdm-edit-hide][data-gdm-edit-hide] { display: none !important; }
+   (stronger than each piece's own ".is-editing .piece[hidden]" rule, which shows it to be placed, wherever that rule is) */
+.gd-hud.is-editing [data-gdm-edit-hide][data-gdm-edit-hide][data-gdm-edit-hide] { display: none !important; }

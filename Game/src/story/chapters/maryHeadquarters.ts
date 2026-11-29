@@ -10,6 +10,9 @@
 // "Couldn't sleep.", the objective. The other lines are MINE, a blockout's, marked (mine), short: to be replaced by
 // Joshua's. This start was kept on the phone at the end of John's prologue (story/prologueSave.ts), so a restart
 // comes back here; "Play again" starts the demo from the beginning.
+//
+// MARY IS NOT PREGNANT YET: it is Day 10 (story/chapters/chapterData.ts `CHAPTERS.maryHeadquarters`, the rule
+// `storyPregnancy`: pregnancy off, her belly 10%, until Day 13). main.ts puts that on her for this chapter only.
 // ============================================================================
 
 import type { StoryDirector } from '../storyDirector';

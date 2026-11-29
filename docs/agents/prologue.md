@@ -6,7 +6,8 @@ view, cut to black, the title card" and "Scene 4: headquarters as Mary, her coll
 reports', the end of the demo; the chapter saved so a restart comes back to it". A BLOCKOUT, as agreed: plain shapes,
 real light, text subtitles for the voices, every objective working; nothing downloaded (all made in code).
 
-Branch `prologue-wip` (on claude-work's v0.2.184 merge, e7bacf8). Not pushed, version not bumped.
+Branch `prologue-wip` (on claude-work's v0.2.184 merge, e7bacf8; then the flashlight and Mary's pregnancy on 44faa24).
+Not pushed, version not bumped.
 
 ## THE STORY AND ITS LINES ARE PROVISIONAL
 
@@ -162,6 +163,67 @@ too), and headquarters' own frame block; `gdm.underground`, `gdm.hq` for test pa
 
 Screenshots (932 x 430): /tmp/prologue/*.png on the build machine (not kept in the repo).
 
+## THE FLASHLIGHT IN HIS FIST (Joshua, 2026-11-28: "that's not how you hold a flashlight 🔦 haha… I thought in BE, it actually holds it in the hands 🙌 with grip… we already have holding a railing and pole, so holding a flashlight is no problem")
+
+v0.2.164's pistol-grip lamp sat in a gun's seat and his arm aimed it like a gun. Now:
+- THE TORCH (`world/prologue/flashlightProp.ts`): a real hand torch, 21.5 cm tail to lens, a 3.7 cm tube with knurled
+  rubber bands where his fingers go, a rubber tail cap with its button, a 5.6 cm head flaring out to a steel bezel and the
+  lens (the same yellow, the lens glowing the beam's white while lit; four draws, no shadow). `TORCH` its sizes; its
+  `grip` (the part his fist closes round) and `grip.outline` (the WHOLE torch as [z, radius] pairs) are on
+  `object.userData.grip` for the heroine.
+- HELD AS A BAR IS HELD (`heroine/fast/fastHeroine.ts` `holdLight`, `torchSeat`; `fingerTouch.ts`): the tube lies in his
+  palm and his fingers close round it joint by joint until each touches, with his measured finger and palm pads
+  (handPads.ts), exactly as round a rail or a pole. His fingers and thumb feel the WHOLE torch, not just the grip
+  (`torchSurface`, given to FingerTouch as the hand's `surface`): his thumb along the top used to run into the head's
+  flare. WHERE it lies in his fist is SEARCHED once, as it goes into his hand (`TORCH_SEAT`: the tube's diagonal across
+  his palm 30-45 degrees, a little toward his wrist or fingertips, a little off his palm; 40 tries): at each place his
+  fingers and thumb are closed round it as they will be (`FingerTouch.gripFit`, new) and the place where NO bone goes
+  into the torch and they lie snuggest is kept, the more diagonal the better (for his arm, below). Laid at one
+  worked-out place, the tube went 8-24 mm into the finger it crossed at its base.
+- HIS THUMB WRAPS (`FingerTouch.thumbWraps`, `wrapThumb`, new): instead of the bar's thumbs-up, his thumb's base is
+  tipped (as her thumb is on her belly, `tipThumb`) and it closes until it touches, the place kept where it lies snug and
+  most ALONG the tube toward the lens: his thumb along the top, as a torch is held. Searched once a hold.
+- HIS ARM, built from the shoulder out each frame (`TORCH_HOLD`): his upper arm hanging at his side, the elbow a little
+  ahead and out; his FOREARM as near the beam as his wrist allows (a fist's tube runs across the palm, so a forearm can
+  never lie along the beam: his hand bent 25 degrees toward his little finger, `ulnar`), turned round the beam to point
+  as near as it can to down-ahead and a little in; the torch where his hand then is, its lens at the spot his eyes look
+  at (`lightAt`, as before). His arm reaches it as it reaches a bar (handReach.ts), and the torch's reach never makes
+  him lean in (lower.stillShort: leaning bowed his head, his eyes looked lower, the fist went lower: bent double).
+  (First placed from his shoulder at a fixed spot with the beam level, his hand was bent 83 degrees off his forearm.)
+- THE BEAM still starts at the lens and points where his eyes look (flashlight.ts unchanged).
+- MEASURED (`gdm.heroine.torchNow()`, test pages: every finger bone's middle and end against the whole torch, less its
+  pad; the place searched and every place tried), John in the chamber, the built game: chosen 35 degrees, 16 mm toward
+  his wrist, 4 mm off his palm; the search took 159 ms, once, as he takes the torch (the software test browser on a
+  busy machine; a phone's JavaScript is quicker). NO BONE IN THE TORCH: fingertips 1.5 mm off it, his thumb 0.1-17 mm (its tip lifts a
+  little), his palm 7.8 mm; the first bones of three fingers stand 14-25 mm off (his fingers close as round a bar: the
+  tips touch first, the bases stay loose). His arm, first person level / 49 down / 20 up, third person: elbow bent 48 /
+  65 / 66 / 49 degrees, his hand 21-27 degrees off his forearm's line, the torch 30-36 degrees off it, his fist 0.27-0.39
+  m below his shoulder (in front of his belt looking ahead), the torch's line 0.7-5.4 degrees off the spot.
+- PICTURED (932 x 430; close-ups with the soft lights 5x for the picture only): /tmp/prologue/torch_close_side.png,
+  _front, _above, _inside, _arm, _armfront; first person torch_fp_level.png (looking ahead the fist is below the view),
+  torch_fp_down.png (49 down: his fist and the torch), torch_fp_up.png; third person torch_tp_follow.png,
+  torch_tp_shoulder.png, torch_tp_sideLeft.png, torch_tp_sideRight.png.
+- FILES: world/prologue/flashlightProp.ts; heroine/fast/fastHeroine.ts (`TORCH_HOLD`, `TORCH_SEAT`, `torchSeat`,
+  `torchSurface`, the frame's torch block, `torchNow`); heroine/fast/fingerTouch.ts (`gripFit`, `thumbWraps`,
+  `wrapThumb`, `TOUCH_WRAP`, `thumbTipOf`; nothing else in it changed: bars, poles, the door, clips and her belly as
+  before).
+
+## MARY IS NOT PREGNANT YET (Joshua, 2026-11-28: "keep belly size at 10%, pregnancy off…, on day 13, belly size is still 10%, but pregnancy is on and then it starts…")
+
+- THE STORY'S RULE, for every chapter (`story/chapters/chapterData.ts`): `storyPregnancy(day)`: before Day 13
+  (`PREGNANCY_FROM_DAY`) her belly is 10% and her pregnancy OFF; from Day 13 her belly is still 10%
+  (`PREGNANCY_START_BELLY`) and it is ON, and grows from there by story steps (main.ts `stepBelly`). Each chapter is
+  in `CHAPTERS` with whose it is and its day (`johnPrologue` Day 9, `maryHeadquarters` Day 10); a chapter may give its
+  own `pregnancy` instead; `chapterPregnancy(chapter)` says which. A later chapter adds itself to `CHAPTERS` (Day 13 and
+  on are pregnant by the rule) and main.ts asks `chapterPregnancy` for it the same way.
+- IN THE GAME (main.ts, small): `storyPregnancyNow` is the chapter's when the prologue makes Mary (Scene 4), else null;
+  `herPregnant()` and `applyPregnancy()` take it first, and Settings -> PREGNANCY shows its numbers (`hud.showBelly`).
+  NOTHING IS SAVED: his own Settings (`gdm.pregnant`, `gdm.belly`) are neither changed nor written over, and are hers
+  again on every other map. Changed there during the chapter, his change is saved but the chapter's numbers stay on her.
+- MEASURED (the built game, Scene 4, his Settings set to pregnant at 120% before the start): her belly 10, Settings ->
+  Pregnancy Off, the belly slider "10% · not pregnant", no WEEK chip, her hidden live body told not pregnant (so no
+  kicks), and his saved 'on' / '120' still there after. Pictured: /tmp/prologue/s4_not_pregnant.png.
+
 ## NOT DONE / LEFT
 
 - Everything is a BLOCKOUT: the chamber's stone, the column, the expedition stand-ins, the office and the abyss are for
@@ -169,7 +231,9 @@ Screenshots (932 x 430): /tmp/prologue/*.png on the build machine (not kept in t
 - My lines (marked `(mine)`) are placeholders for his; the expedition's names and roles, and what sealed the chamber,
   are undecided and nothing implies a reveal.
 - Mary wears her outfit as Settings have it (no A.R.C.H. field jacket: clothing changes are asked first). Her pregnancy
-  is her setting (week 12 shows when it is on).
+  is the story's (above): not pregnant, 10%, on Day 10.
+- The torch: the first bones of his fingers stand off the tube (the bar grip's way of closing: tips first); looking
+  straight ahead in first person his fist is below the view (it shows looking down). His left hand is free.
 - The scanner's display draws a single symbol small (its picture is laid out for rows of symbols).
 - The follow camera close to a wall looks over his head (as it did in the passage): a player looks down; the home map's
   pivot rule (`pivotCeiling`) is used at headquarters, not in the chamber (its dome is high).

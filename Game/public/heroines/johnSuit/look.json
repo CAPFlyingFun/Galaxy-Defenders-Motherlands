@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "look": "johnSuit",
+  "bakedAt": "2026-11-29T02:43:22.430Z",
+  "builderVersion": "0.9.79",
+  "belly": 50,
+  "vertexCount": 123023,
+  "barefootHeightMetres": 1.759329511543603,
+  "navel": -3,
+  "motion": {
+    "walkBob": 100,
+    "walkSway": 100,
+    "breastBounce": 85
+  },
+  "weeks": 0,
+  "normalScale": [
+    1,
+    -1
+  ],
+  "hair": null,
+  "body": "male-base",
+  "files": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "surface": "surface.webp",
+    "shape": "shape.bin",
+    "pieces": null
+  },
+  "facts": {
+    "drawnInTheRoom": [
+      "Mesh_0 | Material_0 | 221817 triangles | HER SKIN | skinned, 123023 points, attrs position/normal/uv/skinIndex/skinWeight/jiggle/babyPush/_cloth_cover/fabricPaint/fabricRest/fabricRestNormal/fabricAux/fabricSlip/fabricDetail/fabricDetailN/fabricRegionTint, 2 shapes, map yes, vertexColors false, colour #ffffff, rough 1, side 2, patched true",
+      "finger-fills | finger-fills | 5137 triangles | skinned, 2797 points, attrs position/normal/color/skinIndex/skinWeight, 0 shapes, map no, vertexColors true, colour #ffffff, rough 0.4, side 2, patched false",
+      "cleavageBridge | MeshStandardMaterial | 1368 triangles | rigid under Mesh_0, 754 points, attrs position/normal/fabricRest/fabricRestNormal/fabricSlip/color, 0 shapes, map no, vertexColors true, colour #ffffff, rough 0.9, side 2, patched true"
+    ],
+    "extraPieces": [],
+    "lowestPointOverTheFloorMetres": 0.0025450246666956743,
+    "solesOverTheFloorMetres": 0.0025450246666956743,
+    "crownOverTheFloorMetres": 1.7618745362102988,
+    "pointsTheBuilderMoved": 102054,
+    "movedMostGeometryUnits": 0.03698923769385536,
+    "pointsWithChangedBones": 3791,
+    "restSkinSpread": 0.13403380801576859,
+    "captureMissing": {
+      "position": 0,
+      "normal": 0
+    },
+    "faceSlidersPastTheirEnds": {
+      "sliders": {
+        "browHeight": -0.3999999999999999
+      },
+      "points": 352,
+      "mostMm": 1.479613934996542
+    },
+    "upperLidsAsBaked": 0.2,
+    "liveBandPoints": 0,
+    "liveWaistPoints": 0,
+    "albedoCoveredTexels": 7837332,
+    "textureIslands": 330,
+    "islandsShrunkTo": 0.8254819869995118
+  },
+  "packed": {
+    "albedo": "albedo.ktx2",
+    "skinHeight": "skinHeight.ktx2",
+    "normal": "normal.ktx2",
+    "surface": "surface.ktx2",
+    "albedoSmall": "albedo-small.webp",
+    "packedAt": "2026-11-29T02:50:39+00:00"
+  }
+}

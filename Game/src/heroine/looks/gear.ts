@@ -11,6 +11,7 @@ import type { SuitGearStyle } from '../fast/suitGear';
 import type { BELT_COLOURS } from '../fast/beltGear';
 import type { GunColours } from '../guns';
 import { BRONZE_PEBBLE, GOLD_GLITTER, NAVY_SPARKLE, WHITE_TECH, PERFORATED_MESH, type ClothShine } from '../fast/outfitMaterial';
+import type { EmblemStyle } from '../fast/emblem';
 
 export interface LookGear {
   /** The belt, straps, holsters and pouches (any left out keep beltGear.ts's own). */
@@ -61,6 +62,14 @@ function catsuitGear(o: { boot: string; trim: string; accent: string; sole: stri
 }
 
 /**
+ * THE A.R.C.H. EMBLEM on a suit (emblem.ts; the board of Mary's and John's suits): its mark in the suit's `accent`, its
+ * letters in a light gray, 6 cm across on her left upper chest, its middle 8 cm under the base of her neck and 7 cm to
+ * her left: above the top of her breast, clear of her shoulder caps (GAME TUNING; at 10 cm down it sat on her breast).
+ */
+const archEmblem = (accent: string, place: Partial<Pick<EmblemStyle, 'width' | 'down' | 'left'>> = {}): EmblemStyle =>
+  ({ mark: accent, text: '#e4e8ee', width: 0.06, down: 0.08, left: 0.07, ...place });
+
+/**
  * MARY'S SUITS' GEAR (marySuits.ts; Joshua's board, M1-M3): a near-black belt with the suit's `accent` on its buckle and
  * fittings, slung on her hips, with holsters and pouches; dark guns glowing the accent; low flat combat boots, dark gray,
  * the accent round their tops and down their fronts (the board's ankle boots); the suit glossy, as on the board.
@@ -71,7 +80,8 @@ function marySuitGear(accent: string): LookGear {
     belt: { belt: 0x1b1c20, edge: 0x34373d, buckle: 0xb8bcc4, accent: a, strap: 0x1b1c20, holster: 0x131417, plate: 0x26282d },
     beltLine: [-0.06, 0.035, 0.1],
     // (glossy as the board's suits, a satin rather than a latex: 0.34 read as latex)
-    clothShine: { cloth: 0.46, trim: 0.3 },
+    // (the A.R.C.H. emblem on her left chest, in the suit's colour: drawn live, emblem.ts)
+    clothShine: { cloth: 0.46, trim: 0.3, emblem: archEmblem(accent) },
     gun: { metal: 0x16171a, glow: a },
     // (low boots: their tops 70% of the way down her shin)
     pieces: { plate: '#202226', trim: '#141518', accent, sole: '#0b0b0d', glow: '', boots: true, cuffs: false, shoulders: false, bootTop: 0.7 },
@@ -92,7 +102,66 @@ function maryCasualGear(accent: string): LookGear {
   };
 }
 
+/** THE GREEN AND GOLD CATSUIT's colours (greenGoldSuit.ts GREEN_GOLD_COLOURS: the same; kept apart, as this file is). */
+const GREEN_GOLD = Object.freeze({ green: '#1f4a35', gold: '#c9a13b', copper: '#a8602a' });
+/**
+ * THE GREEN AND GOLD CATSUIT (greenGoldSuit.ts; Joshua's reference, looks5-6-catsuit-styles-green-gold-and-bronze.jpg):
+ * the green very glossy; the gold bodice, belly shield and copper straps drawn live on her front (frontPanels.ts, the
+ * picture from scripts/make_green_gold_stencil.py, whose numbers these must match), a little metallic, with Joshua's
+ * gold glitter laid over the gold; gold shoulder plates edged copper, gold knee caps and flat knee-high gold boots with
+ * a copper band; a dark leather belt with copper and gold fittings, holsters and pouches; dark green guns glowing gold.
+ */
+const GREEN_GOLD_GEAR: LookGear = {
+  belt: { belt: 0x2a1d12, edge: 0x7a4a22, buckle: 0xd8b04a, accent: 0xd8b04a, strap: 0x231910, holster: 0x18261d, plate: 0x8a5a2a },
+  beltLine: [-0.06, 0.035, 0.1],
+  clothShine: {
+    cloth: 0.3, trim: 0.2,
+    // (his gold glitter over the gold, a 4 cm repeat and 0.3 mm deep, as Look 2's gold)
+    prints: [{ ...GOLD_GLITTER, on: GREEN_GOLD.gold, metres: 0.04, depth: 0.0003 }],
+    frontPanels: {
+      file: 'stencils/green-gold-front.png', halfWidth: 0.2, bottom: -0.18, top: 0.92, mmPerStep: 0.4,
+      main: GREEN_GOLD.gold, outline: GREEN_GOLD.copper, lines: GREEN_GOLD.green, outlineWidth: 0.008,
+      roughness: 0.28, metalness: 0.35,
+    },
+  },
+  gun: { metal: 0x18261d, glow: 0xd8b04a },
+  pieces: {
+    plate: GREEN_GOLD.gold, trim: GREEN_GOLD.gold, accent: GREEN_GOLD.copper, sole: '#20150c', glow: '',
+    boots: true, cuffs: false, shoulders: true, knees: true,
+    // (knee-high and flat, as the bronze catsuit's: his reference has gold from her knees down)
+    bootTop: 0.03,
+  },
+};
+
+/** JOHN'S ONE-PIECE SUIT's colours (johnSuit.ts JOHN_SUIT_COLOURS: the same). */
+const JOHN_SUIT = Object.freeze({ suit: '#26382a', neon: '#39ff14' });
+/**
+ * JOHN'S ONE-PIECE SUIT (johnSuit.ts; the board's J1 in dark hunter green and his neon): his black belt and holsters with
+ * neon fittings, black guns glowing neon; a satin suit; the A.R.C.H. emblem on his left chest in neon; mid-calf black
+ * combat boots with a neon band and neon soles (the board's boots). `camo`: his camouflage suit, the same bake with a
+ * hunter camouflage over the suit's own green (scripts/make_camo_tile.py), half a metre a repeat.
+ */
+function johnSuitGear(camo: boolean): LookGear {
+  return {
+    belt: { belt: 0x141416, edge: 0x24262a, buckle: 0x39ff14, accent: 0x39ff14, strap: 0x141416, holster: 0x101012, plate: 0x24262a },
+    beltLine: [-0.04, 0.04, 0.1],
+    clothShine: {
+      cloth: 0.5, trim: 0.45,
+      ...(camo ? { prints: [{ file: 'fabrics/hunter-camo-tile.png', on: JOHN_SUIT.suit, metres: 0.5 }] } : {}),
+      // (on his chest: a little bigger than on Mary, over his left pectoral as on the board's J1)
+      emblem: archEmblem(JOHN_SUIT.neon, { width: 0.07, down: 0.065, left: 0.08 }),
+    },
+    gun: { metal: 0x121314, glow: 0x39ff14 },
+    pieces: { plate: '#1b1d1c', trim: '#111312', accent: JOHN_SUIT.neon, sole: '#1d4a14', glow: '', boots: true, cuffs: false, shoulders: false, bootTop: 0.55 },
+  };
+}
+
 export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
+  /** THE GREEN AND GOLD CATSUIT (above). */
+  greenGoldSuit: GREEN_GOLD_GEAR,
+  /** JOHN'S ONE-PIECE SUIT, hunter green, and the same in camouflage (above). */
+  johnSuit: johnSuitGear(false),
+  johnSuitCamo: johnSuitGear(true),
   /** MARY'S CASUAL OUTFITS (casualSets.ts): M1 blue, M2 burgundy, M3 purple, M4 orange, M5 white, M6 olive. */
   maryCasualTee: maryCasualGear('#2f6fe0'),
   maryCasualTank: maryCasualGear('#a3304a'),

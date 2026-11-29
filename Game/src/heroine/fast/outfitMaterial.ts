@@ -25,6 +25,8 @@ import type { BakedLook } from './bakedLook';
 import { freeMaterial } from './bodyFile';
 import { sizedPicture } from '../../core/textureSizes';
 import { WAIST_RANGE, WAIST_SOFTEST, WAIST_UNDER, waistWeights } from '../liveWaist';
+import { EMBLEM_GLSL, EMBLEM_PICTURE, type EmblemFrame, type EmblemStyle } from './emblem';
+import { FRONT_PANELS_GLSL, type FrontPanelFrame, type FrontPanelStyle } from './frontPanels';
 
 export interface SkinMaterials {
   /** For levels of 25 % and over: with her fine surface detail. */
@@ -41,6 +43,13 @@ export interface SkinMaterials {
   setToneArms(armBones: readonly number[], floorY: number): void;
   /** Her belly now (0-200 %): where her live waistband's top is drawn (liveWaist.ts); nothing when the look has none. */
   setWaistBelly(belly: number): void;
+  /**
+   * THE EMBLEM (ClothShine `emblem`, emblem.ts): where it lies on her skin as baked, found once her skeleton is measured
+   * (`emblemFrame`). Until it is told, none is drawn; nothing when the look has none.
+   */
+  setEmblem(frame: EmblemFrame | null): void;
+  /** THE FRONT PANELS (ClothShine `frontPanels`, frontPanels.ts): where they lie on her, found once (`frontPanelFrame`). */
+  setFrontPanels(frame: FrontPanelFrame | null): void;
   dispose(): void;
 }
 
@@ -112,6 +121,17 @@ export interface ClothShine {
    * (his navy, gold and white: "We could do this for the white... looks kind of sci-fi techy").
    */
   readonly prints?: readonly { readonly file: string; readonly on: string; readonly metres: number; readonly depth?: number }[];
+  /**
+   * THE A.R.C.H. EMBLEM on her chest (emblem.ts; the board of Mary's and John's suits): a small picture laid on her skin
+   * by her shader for every pixel, so it is sharp at any texture size (baked into her 1024 picture it was a smudge).
+   * Its colours and where it sits. Left out: none.
+   */
+  readonly emblem?: EmblemStyle;
+  /**
+   * PANELS DRAWN LIVE ON THE FRONT OF HER SUIT (frontPanels.ts; the green and gold catsuit's gold bodice, belly shield
+   * and copper straps): from a picture of signed distances, so their edges are clean at any texture size. Left out: none.
+   */
+  readonly frontPanels?: FrontPanelStyle;
 }
 
 /**
@@ -223,6 +243,9 @@ float gdmHemIn(vec2 cut) { return gdmHemEdge(cut.x) * gdmHemEdge(cut.y); }
  */
 const WAIST_BARE_BELOW = 0.7;
 
+/** The emblem's roughness (it is printed on, a little glossier than the cloth under it: emblem.ts). */
+const EMBLEM_ROUGHNESS = 0.32;
+
 /** A live knit's repeat at stitch 1, metres (the builder's athletic knit: 5 cm). */
 const KNIT = Object.freeze({ tileMetres: 0.05 });
 
@@ -271,8 +294,57 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
     toneOn: { value: new THREE.Color(tone.on) },
     toneTop: { value: new THREE.Color(tone.top) },
     toneLineY: { value: 1e9 },
-    toneArm: { value: new Array<number>(TONE_BONES).fill(0) },
   } : null;
+  // HER ARMS' BONES (1 each, told later: `setToneArms`): for two tones (her arms wear the top colour) and the front
+  // panels (never laid on an arm hanging in front of her suit)
+  const armUniforms = tone || shine?.frontPanels ? { toneArm: { value: new Array<number>(TONE_BONES).fill(0) } } : null;
+  // THE EMBLEM (emblem.ts): its picture (two masks: the mark in red, the letters in green), its colours, and where it lies
+  // on her (told once her skeleton is measured: `setEmblem`; until then it is put far away, so none shows)
+  const emblem = shine?.emblem;
+  const emblemUniforms = emblem ? {
+    emblemMap: { value: sizedPicture(import.meta.env.BASE_URL + EMBLEM_PICTURE, 'character') },
+    emblemMark: { value: new THREE.Color(emblem.mark) },
+    emblemText: { value: new THREE.Color(emblem.text) },
+    emblemCentre: { value: new THREE.Vector3(1e6, 1e6, 1e6) },
+    emblemAcross: { value: new THREE.Vector3(1, 0, 0) },
+    emblemUp: { value: new THREE.Vector3(0, 1, 0) },
+    emblemFacing: { value: new THREE.Vector3(0, 0, 1) },
+    emblemDepth: { value: 0 },
+  } : null;
+  if (emblemUniforms) {
+    const t = emblemUniforms.emblemMap.value;
+    // (read as plain numbers, how much of the mark and of the letters is here; never repeated past its edge)
+    t.colorSpace = THREE.NoColorSpace;
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  }
+  // THE FRONT PANELS (frontPanels.ts): their picture of distances, their colours and sizes, and where they lie on her
+  // (told once her skeleton is measured: `setFrontPanels`; until then far away, so none shows)
+  const panels = shine?.frontPanels;
+  const panelUniforms = panels ? {
+    panelsMap: { value: sizedPicture(import.meta.env.BASE_URL + panels.file, 'character') },
+    panelsOrigin: { value: new THREE.Vector3(1e6, 1e6, 1e6) },
+    panelsLeft: { value: new THREE.Vector3(1, 0, 0) },
+    panelsUp: { value: new THREE.Vector3(0, 1, 0) },
+    panelsForward: { value: new THREE.Vector3(0, 0, 1) },
+    panelsUnits: { value: unitsPerMetre },
+    panelsTrunk: { value: 1 },
+    panelsHalfWidth: { value: panels.halfWidth },
+    panelsBottom: { value: panels.bottom },
+    panelsTop: { value: panels.top },
+    panelsMetresPerStep: { value: panels.mmPerStep / 1000 },
+    panelsOutlineWidth: { value: panels.outlineWidth },
+    panelsMainColour: { value: new THREE.Color(panels.main) },
+    panelsOutlineColour: { value: new THREE.Color(panels.outline) },
+    panelsLineColour: { value: new THREE.Color(panels.lines) },
+  } : null;
+  if (panelUniforms) {
+    const t = panelUniforms.panelsMap.value;
+    // (distances, read as plain numbers, never repeated past the picture's edge)
+    t.colorSpace = THREE.NoColorSpace;
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  }
   const printUniforms: Record<string, { value: unknown }> = {};
   prints.forEach((p, i) => { printUniforms[`printMap${i}`] = { value: p.map }; printUniforms[`printTile${i}`] = { value: p.tile }; });
   // THE LIVE BAND (liveBand.ts): its colour, when her look has one and its numbers came with it
@@ -288,7 +360,7 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
   const hemAs = look.drapeCover && look.manifest.drape ? look.manifest.drape : null;
   const hemUniforms = hemAs ? { hemColour: { value: new THREE.Color(hemAs.under) } } : null;
   /** Where her skin was as baked, and which way it faced: the knit, the prints and the live band are laid on by these. */
-  const laidOn = !!knitUniforms || prints.length > 0 || !!toneUniforms || !!bandUniforms;
+  const laidOn = !!knitUniforms || prints.length > 0 || !!toneUniforms || !!bandUniforms || !!emblemUniforms || !!panelUniforms;
   // (DEV only: test pages set the knit's numbers by hand)
   if (import.meta.env.DEV && knitUniforms) (window as unknown as { __knit?: unknown }).__knit = knitUniforms;
   const from = fileMaterial as THREE.MeshStandardMaterial;
@@ -312,7 +384,7 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
     // A SHINIER SUIT (a look's `clothShine`): after three.js reads the roughness picture, every spot that reads as cloth
     // takes the look's roughness instead -- its knit one, or its smooth trim's -- each blended in over a short range so
     // the edges stay soft. A few lines in the shader; her skin, face and hair keep their own.
-    if (bandUniforms || waistUniforms || hemUniforms || (shine && (shine.cloth !== undefined || shine.trim !== undefined || shine.darken !== undefined || shine.metal !== undefined || shine.knit || prints.length || tone))) {
+    if (bandUniforms || waistUniforms || hemUniforms || emblemUniforms || panelUniforms || (shine && (shine.cloth !== undefined || shine.trim !== undefined || shine.darken !== undefined || shine.metal !== undefined || shine.knit || prints.length || tone))) {
       // (a look with a live band but no shine of its own: nothing else changed)
       const own: ClothShine = shine ?? {};
       const lines: string[] = ['float ownRoughness = roughnessFactor;'];
@@ -325,8 +397,14 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
       if (waistAs) lines.push(`roughnessFactor = mix(roughnessFactor, ${waistAs.roughness.toFixed(3)}, waistIn);`);
       // (her shirt's live hem: the leggings' own roughness where it takes the shirt's paint off)
       if (hemAs) lines.push(`roughnessFactor = mix(roughnessFactor, ${hemAs.underRoughness.toFixed(3)}, hemIn);`);
+      // (the emblem is printed on: a little glossier than the cloth under it)
+      if (emblemUniforms) lines.push(`roughnessFactor = mix(roughnessFactor, ${EMBLEM_ROUGHNESS.toFixed(3)}, emblemOn);`);
+      // (the front panels: their own shine, as armour plates)
+      if (panels) lines.push(`roughnessFactor = mix(roughnessFactor, ${panels.roughness.toFixed(3)}, panelsArmour);`);
       // (a metal sheen: after three.js reads its metalness, where the roughness picture says cloth)
       const metal = own.metal !== undefined ? [`metalnessFactor = mix(metalnessFactor, ${own.metal.toFixed(3)}, smoothstep(${(CLOTH_FROM - 0.04).toFixed(3)}, ${CLOTH_FROM.toFixed(3)}, texture2D(roughnessMap, vRoughnessMapUv).g));`] : [];
+      // (the front panels: a metal of their own, on them only)
+      if (panels) metal.push(`metalnessFactor = mix(metalnessFactor, ${panels.metalness.toFixed(3)}, panelsArmour);`);
       // THE DARKER KNIT: right after her colour is read, where the roughness picture says knit (not skin, not the smooth
       // trim) and the colour is a gray (its channels nearly equal: a red stripe is not), the colour is darkened
       const knitSuit = [
@@ -339,6 +417,9 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
           ? `float knitGray = (1.0 - smoothstep(0.012, 0.03, distance(diffuseColor.rgb, vec3(${knitColour.r.toFixed(5)}, ${knitColour.g.toFixed(5)}, ${knitColour.b.toFixed(5)})))) * smoothstep(${(CLOTH_FROM - 0.04).toFixed(3)}, ${CLOTH_FROM.toFixed(3)}, knitRoughness);`
           : 'float knitGray = (1.0 - smoothstep(0.02, 0.06, knitColourful)) * knitHere;',
       ];
+      // THE FRONT PANELS (frontPanels.ts), first of all the game draws on her cloth: a print laid on the panels' colour
+      // (the gold glitter) then covers them as it covers baked cloth of that colour
+      if (panelUniforms) knitSuit.push(FRONT_PANELS_GLSL);
       // TWO TONES: where her cloth is the suit's own colour, above the line on her trunk or anywhere on her arms, the
       // top colour, as light or dark as the suit's is there (its brightness kept); the line eased over about a pixel
       if (toneUniforms) knitSuit.push(
@@ -416,6 +497,9 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
         'hemIn = gdmHemIn(vHemCut);',
         'diffuseColor.rgb = mix(diffuseColor.rgb, hemColour, hemIn);',
       );
+      // THE EMBLEM (emblem.ts), on top of everything: its mark and letters wherever this pixel's baked place falls in
+      // its picture, on the front of her chest only
+      if (emblemUniforms) knitSuit.push(EMBLEM_GLSL);
       // (the prints' depth, as the knit's below)
       const printBump = prints.some((p) => p.depth > 0) ? [
         'vec3 printSigmaX = dFdx(-vViewPosition), printSigmaY = dFdy(-vViewPosition);',
@@ -441,6 +525,7 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
       material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, printUniforms);
         if (toneUniforms) Object.assign(shader.uniforms, toneUniforms);
+        if (armUniforms) Object.assign(shader.uniforms, armUniforms);
         if (bandUniforms) Object.assign(shader.uniforms, bandUniforms);
         // (the live waistband: its numbers for each point, its colour and her belly's blend; `waistIn` is declared at
         //  the top of main so the patches chained after this one can read it)
@@ -465,6 +550,8 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
         }
         if (laidOn) {
           if (knitUniforms) Object.assign(shader.uniforms, knitUniforms);
+          if (emblemUniforms) Object.assign(shader.uniforms, emblemUniforms);
+          if (panelUniforms) Object.assign(shader.uniforms, panelUniforms);
           // (where the point is on her, before her bones move it: the knit stays put on her as she moves. After her
           //  shape's morphs, so it stretches round her belly as cloth would)
           shader.vertexShader = shader.vertexShader
@@ -474,16 +561,19 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
           if (bandUniforms) shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nattribute vec3 bandAt;\nvarying vec3 vBand;')
             .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvBand = bandAt;');
-          // (two tones: how much of this point her arms' bones carry)
-          if (toneUniforms) shader.vertexShader = shader.vertexShader
+          // (two tones and the front panels: how much of this point her arms' bones carry)
+          if (armUniforms) shader.vertexShader = shader.vertexShader
             .replace('#include <common>', `#include <common>\nuniform float toneArm[${TONE_BONES}];\nvarying float vToneArm;`)
             .replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvToneArm = toneArm[int(skinIndex.x)] * skinWeight.x + toneArm[int(skinIndex.y)] * skinWeight.y + toneArm[int(skinIndex.z)] * skinWeight.z + toneArm[int(skinIndex.w)] * skinWeight.w;');
           shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
             '#include <common>\nvarying vec3 vKnitPos;\nvarying vec3 vKnitRest;\nvarying vec3 vKnitNormal;' +
             (knitUniforms ? '\nuniform sampler2D knitMap;\nuniform float knitTile;\nuniform float knitStrength;\nuniform float knitMiddle;\nuniform sampler2D knitHeightMap;\nuniform float knitDepth;' : '') +
             prints.map((_, i) => `\nuniform sampler2D printMap${i};\nuniform float printTile${i};`).join('') +
-            (toneUniforms ? '\nuniform vec3 toneOn;\nuniform vec3 toneTop;\nuniform float toneLineY;\nvarying float vToneArm;' : '') +
-            (bandUniforms ? '\nuniform vec3 bandColour;\nvarying vec3 vBand;\n' + BAND_GLSL : ''));
+            (toneUniforms ? '\nuniform vec3 toneOn;\nuniform vec3 toneTop;\nuniform float toneLineY;' : '') +
+            (armUniforms ? '\nvarying float vToneArm;' : '') +
+            (bandUniforms ? '\nuniform vec3 bandColour;\nvarying vec3 vBand;\n' + BAND_GLSL : '') +
+            (panelUniforms ? '\nuniform sampler2D panelsMap;\nuniform vec3 panelsOrigin;\nuniform vec3 panelsLeft;\nuniform vec3 panelsUp;\nuniform vec3 panelsForward;\nuniform float panelsUnits;\nuniform float panelsTrunk;\nuniform float panelsHalfWidth;\nuniform float panelsBottom;\nuniform float panelsTop;\nuniform float panelsMetresPerStep;\nuniform float panelsOutlineWidth;\nuniform vec3 panelsMainColour;\nuniform vec3 panelsOutlineColour;\nuniform vec3 panelsLineColour;' : '') +
+            (emblemUniforms ? '\nuniform sampler2D emblemMap;\nuniform vec3 emblemMark;\nuniform vec3 emblemText;\nuniform vec3 emblemCentre;\nuniform vec3 emblemAcross;\nuniform vec3 emblemUp;\nuniform vec3 emblemFacing;\nuniform float emblemDepth;' : ''));
         }
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <map_fragment>', '#include <map_fragment>\n' + knitSuit.join('\n'))
@@ -492,7 +582,7 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + metal.join('\n'));
       };
       // (three.js keeps one compiled shader per key: this one is its own)
-      material.customProgramCacheKey = () => `cloth-shine-${own.cloth}-${own.trim}-${own.darken}-${own.metal}-${tone ? 'tone' : ''}-${!!knitUniforms}-${own.knitOn ?? ''}-${(own.prints ?? []).map((p) => p.on + p.file + (p.depth ?? 0)).join('|')}-${bandUniforms ? 'band2' : ''}-${waistUniforms ? 'waist7' : ''}-${hemUniforms ? 'hem1' : ''}-v5`;
+      material.customProgramCacheKey = () => `cloth-shine-${own.cloth}-${own.trim}-${own.darken}-${own.metal}-${tone ? 'tone' : ''}-${!!knitUniforms}-${own.knitOn ?? ''}-${(own.prints ?? []).map((p) => p.on + p.file + (p.depth ?? 0)).join('|')}-${bandUniforms ? 'band2' : ''}-${waistUniforms ? 'waist7' : ''}-${hemUniforms ? 'hem1' : ''}-${emblemUniforms ? 'emblem1' : ''}-${panels ? `panels1-${panels.roughness}-${panels.metalness}` : ''}-v5`;
     }
     return material;
   };
@@ -506,11 +596,31 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
       waistUniforms.waistWeights.value.set(w[0], w[1], w[2], w[3]);
       waistUniforms.waistWeightLast.value = w[4];
     },
+    setEmblem(frame: EmblemFrame | null): void {
+      if (!emblemUniforms) return;
+      if (!frame) { emblemUniforms.emblemCentre.value.set(1e6, 1e6, 1e6); emblemUniforms.emblemDepth.value = 0; return; }
+      emblemUniforms.emblemCentre.value.copy(frame.centre);
+      emblemUniforms.emblemAcross.value.copy(frame.across);
+      emblemUniforms.emblemUp.value.copy(frame.up);
+      emblemUniforms.emblemFacing.value.copy(frame.facing);
+      emblemUniforms.emblemDepth.value = frame.depth;
+    },
+    setFrontPanels(frame: FrontPanelFrame | null): void {
+      if (!panelUniforms) return;
+      if (!frame) { panelUniforms.panelsOrigin.value.set(1e6, 1e6, 1e6); return; }
+      panelUniforms.panelsOrigin.value.copy(frame.origin);
+      panelUniforms.panelsLeft.value.copy(frame.left);
+      panelUniforms.panelsUp.value.copy(frame.up);
+      panelUniforms.panelsForward.value.copy(frame.forward);
+      panelUniforms.panelsUnits.value = frame.unitsPerMetre;
+      panelUniforms.panelsTrunk.value = frame.trunk;
+    },
     setToneArms(armBones: readonly number[], floorY: number): void {
-      if (!toneUniforms || !tone) return;
-      toneUniforms.toneArm.value.fill(0);
-      for (const b of armBones) if (b >= 0 && b < TONE_BONES) toneUniforms.toneArm.value[b] = 1;
-      toneUniforms.toneLineY.value = floorY + tone.line * unitsPerMetre;
+      if (armUniforms) {
+        armUniforms.toneArm.value.fill(0);
+        for (const b of armBones) if (b >= 0 && b < TONE_BONES) armUniforms.toneArm.value[b] = 1;
+      }
+      if (toneUniforms && tone) toneUniforms.toneLineY.value = floorY + tone.line * unitsPerMetre;
     },
     setKnitStitch(stitch: number): void {
       if (!knitUniforms) return;
@@ -522,6 +632,8 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
       // (the prints' pictures too: they live only in the shader's uniforms, so nothing else would find them. Found
       //  changing outfits in the game, 2026-11-20: each change left its prints on the graphics chip)
       for (const p of prints) p.map.dispose();
+      emblemUniforms?.emblemMap.value.dispose();
+      panelUniforms?.panelsMap.value.dispose();
     },
   };
 }

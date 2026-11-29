@@ -144,6 +144,12 @@ export interface HeroineSettings {
    */
   catsuitNeck: CatsuitNeck;
   /**
+   * JOHN'S OUTFIT (Joshua, 2026-11-28: his one-piece suit, dark hunter green with neon trim, or camouflage): one of his
+   * looks (`JOHN_OUTFIT_CHOICES`); his black and neon look is his default. The address's ?john_look= wins. It changes
+   * while you play, as hers does.
+   */
+  johnOutfit: string;
+  /**
    * THE MAP (Joshua, 2026-11-19): the real island from Beyond Extinction (src/world/island/), or the domed town, kept as
    * a test map until its place on the island is chosen. The address's ?map= still wins. Changing it reloads the game.
    */
@@ -305,10 +311,25 @@ export const OUTFIT_CHOICES: readonly (readonly [string, string])[] = Object.fre
   ['Black & gold catsuit', 'catsuitBlackGold'],
   ['Gold & black catsuit', 'catsuitGoldBlack'],
   ['Black & silver catsuit', 'catsuitBlackSilver'],
+  // (one style only: its gold bodice is drawn on her front over a high neck: greenGoldSuit.ts)
+  ['Green & gold armoured catsuit', 'greenGoldSuit'],
   ['Plain black catsuit (Joshua\'s export)', 'blazeCatsuit'],
   ['Gray & red suit', 'graySuit'],
   ['All pink (Joshua\'s export)', 'blazePink'],
 ] as const);
+
+/**
+ * JOHN'S OUTFITS (Settings -> HEROINE -> John's outfit): what is shown, and the look's name in heroine/looks (each on his
+ * body, the builder's male base model). The first is his own (john.ts).
+ */
+export const JOHN_OUTFIT_CHOICES: readonly (readonly [string, string])[] = Object.freeze([
+  ['Black & neon (his own)', 'john'],
+  // (johnSuit.ts: the board's J1 in his colours; the camouflage one is the same suit's bake with a camouflage over its green)
+  ['Hunter green suit', 'johnSuit'],
+  ['Hunter camouflage suit', 'johnSuitCamo'],
+] as const);
+/** His outfit asked for, if it is one of his (anything else: his own). */
+export const asJohnOutfit = (text: string | null): string => (JOHN_OUTFIT_CHOICES.some(([, v]) => v === text) ? text! : JOHN_OUTFIT_CHOICES[0][1]);
 
 /** THE CATSUIT STYLES (Settings -> HEROINE -> Catsuit style): what is shown, and the style's name. */
 export type CatsuitNeck = 'keyhole' | 'low' | 'high';
@@ -358,6 +379,7 @@ export const SETTING_KEYS = Object.freeze({
   autoFire: 'gdm.autoFire2',
   outfit: 'gdm.outfit',
   catsuitNeck: 'gdm.catsuitNeck',
+  johnOutfit: 'gdm.johnOutfit',
   map: 'gdm.map',
   landscaping: 'gdm.landscaping',
   ground: 'gdm.ground',
@@ -463,6 +485,7 @@ export function loadHeroineSettings(address: URLSearchParams = new URLSearchPara
     autoFire: read(SETTING_KEYS.autoFire) === 'on' ? 'on' : 'off',
     outfit: address.get('look') ?? read(SETTING_KEYS.outfit) ?? OUTFIT_CHOICES[0][1],
     catsuitNeck: asCatsuitNeck(address.get('neck') ?? read(SETTING_KEYS.catsuitNeck)),
+    johnOutfit: asJohnOutfit(address.get('john_look') ?? read(SETTING_KEYS.johnOutfit)),
     // (the island unless the town or the prologue was chosen)
     map: ((v) => (v === 'town' || v === 'prologue' || v === 'home' ? v : 'island'))(address.get('map') ?? read(SETTING_KEYS.map)),
     // (Hybrid unless another was chosen; v0.2.93's Trees off is kept as Off)

@@ -694,6 +694,8 @@ async function start(): Promise<void> {
   // changes her outfit WHILE THE GAME RUNS (see `changeOutfit` below), and this follows it.
   // (a catsuit in the style chosen under Catsuit style: heroineSettings.ts outfitLook)
   let outfitNow: string | null = outfitLook(new URLSearchParams(location.search).get('look') ?? graphics.outfit, graphics.catsuitNeck) || null;
+  /** JOHN'S OUTFIT NOW (Settings -> HEROINE -> John's outfit; the address's ?john_look=): one of his looks, his black and neon by default. */
+  let johnOutfitNow: string = graphics.johnOutfit;
   /**
    * THE HEROINE AS THE REST OF THE GAME KNOWS HER (Joshua, 2026-11-20: "when I select a new outfit, does it restart the
    * whole app? It should freeze the screen, remove the old clothing, apply the new one, then unfreeze"). Everything
@@ -703,7 +705,7 @@ async function start(): Promise<void> {
    * with no new hand-over: they all ask `heroine.hands`, `heroine.root` and so on afresh each time.
    */
   let bodyNow: GameHeroine = prologue
-    ? await createHeroine(renderer, scene, johnSettings(), (text) => meter.step(text, text), 'john', true, johnParts())
+    ? await createHeroine(renderer, scene, johnSettings(), (text) => meter.step(text, text), johnOutfitNow, true, johnParts())
     : await createHeroine(renderer, scene, graphics, (text) => meter.step(text, text), outfitNow);
   markStart(prologue ? 'John made' : 'Blaze made');
   /**
@@ -1105,7 +1107,7 @@ async function start(): Promise<void> {
       // (the next heavy step, right after her live body: a pause before it, v0.2.151. Three of Joshua's five town starts
       //  on v0.2.150 were closed at "Loading John: unpacking his body…")
       await pauseBefore('John');
-      const body = await createHeroine(renderer, scene, his, (text) => meter.step(text, text), 'john', true, johnParts());
+      const body = await createHeroine(renderer, scene, his, (text) => meter.step(text, text), johnOutfitNow, true, johnParts());
       // (1.4 m to her RIGHT and a little behind her, facing the same way: her left is where the weapons table stands,
       //  and at first he was put right on it)
       // (at home, at his own spawn: homeLayout.ts `residents`)
@@ -1594,7 +1596,7 @@ async function start(): Promise<void> {
       // (each outfit's files are in the folder it was BAKED as: a two-tone catsuit is drawn over another's bake)
       const hers = lookKey(outfitNow);
       const folders = [BAKED_AS[hers] ?? hers];
-      if (john) folders.push('john');
+      if (john) folders.push(BAKED_AS[johnOutfitNow] ?? johnOutfitNow);
       tellOfflineCopy({ type: 'gdm-keep-outfits', folders });
     }).catch(() => {});
   };
@@ -1606,6 +1608,8 @@ async function start(): Promise<void> {
     if (outfitChanging) { outfitAgain = true; return; }
     outfitChanging = true;
     try {
+      // (one change at a time: John's, if one is under way, first: `changeJohnOutfit`)
+      while (johnChanging) await new Promise((done) => setTimeout(done, 100));
       do { outfitAgain = false; await swapBody(); } while (outfitAgain);
       // (the outfit she had on is let go of on the phone too: only the outfits worn now are kept, `keepWornOutfits`)
       keepWornOutfits();
@@ -1614,6 +1618,84 @@ async function start(): Promise<void> {
       console.error('The outfit could not be changed while playing; starting again with it.', error);
       restart();
     } finally { outfitChanging = false; }
+  };
+
+  /**
+   * JOHN'S OUTFIT, CHANGED WHILE THE GAME RUNS (Settings -> HEROINE -> John's outfit; Joshua, 2026-11-28: his one-piece
+   * suit, dark hunter green with neon trim, or camouflage), as hers is (`swapBody`): whatever he is in the middle of
+   * finishes (he lets go of a bar or the door and gets up from a seat or a bed), the picture freezes under the cover, his
+   * old body is let go of FIRST, his new one is made where he stood (facing, his guns as they were, his view if he is
+   * played), and it unfreezes. Everything that works with him asks `john.body` afresh (his kit's stand-in, his brain's
+   * port, his mind's body), so nothing is handed over again.
+   */
+  let johnChanging = false, johnAgain = false;
+  /** Nothing of his is running that a change of body would cut short (the played one's names are his when he is played). */
+  const johnIdle = (him: Character): boolean => {
+    if (playing === him) return idleForChange();
+    const k = him.kit, s = k.state;
+    return !k.tableUse.busy && !k.grabUse.busy && !k.doorUse.busy && !k.holsterUse.busy && !k.beltReload.busy && !s.tableAfterDraw
+      && !s.grabAfterHolster && !s.grabAfterTable && s.doorAfterHolster === null && s.bathroomLeft <= 0 && !k.grabUse.holding && !k.doorUse.holding;
+  };
+  const swapJohnBody = async (): Promise<void> => {
+    const him = john;
+    if (!him) return;
+    const k = him.kit;
+    // 1. his hands let go of a bar or a door, he gets up from a seat or a bed (at home); then wait for whatever is running
+    if (k.grabUse.holding) k.grabUse.letGo();
+    if (k.doorUse.holding) k.doorUse.letGo();
+    him.mindBody?.release();
+    while (!johnIdle(him) || (him.body.sitShare?.() ?? 0) > 0 || (him.body.lieInfo?.() ?? 0) > 0) await new Promise((done) => setTimeout(done, 100));
+    // 2. freeze, and the cover
+    frozen = true;
+    outfitCover.textContent = 'Changing John\'s outfit…';
+    outfitCover.style.display = 'flex';
+    await breathe();
+    const played = playing === him;
+    // 3. let go of his old body first
+    const old = him.body;
+    old.root.removeFromParent();
+    old.dispose();
+    renderer.renderLists.dispose();
+    await breathe();
+    // 4. his new body, as he was
+    johnOutfitNow = graphics.johnOutfit;
+    const body = await createHeroine(renderer, scene, johnSettings(), (text) => { outfitCover.textContent = text.replace(/^Loading John/, 'Changing John\'s outfit'); }, johnOutfitNow, true, johnParts());
+    him.body = body;
+    if (played) bodyNow = body;
+    scene.add(body.root);
+    body.setSkinShine?.(skinOilyOf(graphics.skinShine));
+    body.setFacing?.(k.turn);
+    if (island) body.setGround?.(island.standAt);
+    body.setPosition(k.motion.x, k.motion.z, groundUnder(k.motion.x, k.motion.z));
+    body.setYaw(k.turn.base);
+    body.setDetail?.(detailFor(him));
+    body.setTargetFps?.(graphics.targetFps);
+    applyShadows();
+    if (played) applyView();
+    k.holsterUse.reseat();
+    k.tableUse.reseat();
+    // 5. his new materials handed to the graphics chip ahead of time (never waited on more than 5 s), then unfreeze
+    outfitCover.textContent = 'Changing John\'s outfit: getting the picture ready…';
+    try { await Promise.race([renderer.compileAsync(scene, rig.camera), new Promise((enough) => setTimeout(enough, 5000))]); }
+    catch (error) { console.warn('John\'s new outfit\'s materials could not be got ready ahead of time.', error); }
+    outfitCover.style.display = 'none';
+    frozen = false;
+  };
+  const changeJohnOutfit = async (): Promise<void> => {
+    if (!john) { hud.showNotice('John is not here to change (Body: Performance, and not ?john=off)'); return; }
+    if (johnChanging) { johnAgain = true; return; }
+    johnChanging = true;
+    try {
+      // (one change at a time: Blaze's, if one is under way, first)
+      while (outfitChanging) await new Promise((done) => setTimeout(done, 100));
+      do { johnAgain = false; if (graphics.johnOutfit !== johnOutfitNow) await swapJohnBody(); } while (johnAgain);
+      // (only the outfits worn now are kept on the phone: `keepWornOutfits`)
+      keepWornOutfits();
+    } catch (error) {
+      // (if anything went wrong part-way, the game starts again cleanly instead: he is never left half changed)
+      console.error('John\'s outfit could not be changed while playing; starting again with it.', error);
+      restart();
+    } finally { johnChanging = false; }
   };
 
   /**
@@ -1646,7 +1728,7 @@ async function start(): Promise<void> {
   };
   const swapCharacter = (): void => {
     const from = playing, to = bystander();
-    if (!from || !to || frozen || outfitChanging) return;
+    if (!from || !to || frozen || outfitChanging || johnChanging) return;
     // THE ONE LEFT keeps all they are doing: their kit has their things already; the small values are written in
     saveState(from.kit.state);
     // (and where the camera looked while they were played, to be looked again when they are played again)
@@ -1963,6 +2045,8 @@ async function start(): Promise<void> {
       else if (key === 'npcThoughts' || key === 'kneePillow') { /* live: read every frame */ }
       // (her outfit, and the choices that make her a different body of the same kind, change while the game runs)
       else if (OUTFIT_CHANGE_KEYS.includes(key)) void changeOutfit();
+      // (John's outfit changes while the game runs too: `changeJohnOutfit`)
+      else if (key === 'johnOutfit') void changeJohnOutfit();
       else restart();
     },
     onToggleView: toggleView,

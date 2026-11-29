@@ -77,6 +77,7 @@ import { BODY_RADIUS as HOME_BODY_RADIUS, PEOPLE_APART, PLAYER_APART } from './w
 import type { GripShape } from '@charb/actor/handGrip';
 import { KNEE_PILLOW, LIE_POSE, SIDE_POSE } from './heroine/fast/groundPose';
 import type { HomeMindBody } from './world/home/homeMindBody';
+import type { HomeLife } from './world/home/homeLife';
 /** The home's walls and ceilings, metres (homeScene.ts WALL_HEIGHT; a number here so the module loads only on its map). */
 const HOME_WALL_HEIGHT = 2.7;
 import type { Flashlight } from './world/prologue/flashlight';
@@ -737,6 +738,8 @@ async function start(): Promise<void> {
      *  pastimes are the mind's ('manual' while played, 'autonomous' standing by); its body the game's. null elsewhere. */
     mind?: Mind | null;
     mindBody?: HomeMindBody | null;
+    /** THEIR HOME LIFE (world/home/homeLife.ts): what their hands and body do while their mind has them eat, drink... */
+    life?: HomeLife | null;
   }
   let john: Character | null = null, blaze: Character | null = null;
   /** Who is being played now (Blaze until the first swap). */
@@ -1779,8 +1782,8 @@ async function start(): Promise<void> {
   let interactionsNear: typeof import('./mind').interactionsNear | null = null;
   let nearestInteraction: typeof import('./mind').nearestInteraction | null = null;
   if (home) {
-    const [{ Mind, Society, MARY_PROFILE, JOHN_PROFILE, interactionsNear: near, nearestInteraction: nearest }, { HomeWorld }, { HomeMindBody }] = await Promise.all([
-      import('./mind'), import('./world/home/homeWorld'), import('./world/home/homeMindBody'),
+    const [{ Mind, Society, MARY_PROFILE, JOHN_PROFILE, interactionsNear: near, nearestInteraction: nearest }, { HomeWorld }, { HomeMindBody }, { HomeLife: Life }] = await Promise.all([
+      import('./mind'), import('./world/home/homeWorld'), import('./world/home/homeMindBody'), import('./world/home/homeLife'),
     ]);
     const world = new HomeWorld(home.layout);
     const society = new Society();
@@ -1847,6 +1850,8 @@ async function start(): Promise<void> {
       };
       c.mindBody = mb;
       c.mind = new Mind(profile, mb, world, society, { mode: c === playing ? 'manual' : 'autonomous' });
+      // (their hands and body at it: the bites of a meal, a glass at the sink... world/home/homeLife.ts)
+      c.life = new Life(c.body, { mind: c.mind, mb, layout: h.layout, chairs: h.chairs, scene: h.group, facing: () => k.turn.base });
       // THE OTHER PERSON IS SOLID (v0.2.181; Joshua: "set collisions with each other"): each step of theirs is kept off
       // the other one standing (sitting or lying, they are in a seat or a bed, which is solid already). The one standing
       // by keeps the one played PEOPLE_APART off (and so is shouldered aside: main.ts pushes them each frame); the one
@@ -2081,6 +2086,8 @@ async function start(): Promise<void> {
     if (thing && place) at.set(place.x, chair ? CHAIR_LOOK_HEIGHT : THING_LOOK_HEIGHT[thing.type] ?? 0.8, place.z);
     const toThing = place ? Math.atan2(place.x - m.x, place.z - m.z) : null;
     const walkTo = mb.walkTo;
+    // (their hands at work, home life: at the food in their hand or on the plate, standing or seated)
+    if (!walkTo && c.life?.lookPoint(at)) return { yaw: Math.atan2(at.x - m.x, at.z - m.z), hold: mb.holdYaw, atOn: true };
     // (backing up with a chair as they pull it out, or walking it back in: facing the table, looking at the chair)
     if (walkTo && mb.faceWalking !== null) return { yaw: toThing ?? mb.faceWalking, hold: mb.faceWalking, atOn: toThing !== null };
     if (walkTo) {
@@ -2206,7 +2213,7 @@ async function start(): Promise<void> {
   if (debug) {
     // Lets the browser console (and test scripts) reach the parts of the game.
     // (the played one's things are read when asked: a swap points them at the other one's kit)
-    (window as unknown as Record<string, unknown>).gdm = { cast: () => ({ blaze, john, playing }), swap: () => swapCharacter(), renderer, scene, dome, city, heroine, rig, controls, targets, walls, table, bars, door, island, home, homeWorld, homeSociety, liePose: LIE_POSE, sidePose: SIDE_POSE, kneePillowSize: KNEE_PILLOW, plan, hud, intake, vitalsPanel, tunnel, story, flashlight, flashProp, groundArrows, miniMap,
+    (window as unknown as Record<string, unknown>).gdm = { cast: () => ({ blaze, john, playing }), swap: () => swapCharacter(), renderer, scene, dome, city, heroine, rig, controls, targets, walls, table, bars, door, island, home, homeWorld, homeSociety, life: (name: string) => (name === 'john' ? john : blaze)?.life ?? null, liePose: LIE_POSE, sidePose: SIDE_POSE, kneePillowSize: KNEE_PILLOW, plan, hud, intake, vitalsPanel, tunnel, story, flashlight, flashProp, groundArrows, miniMap,
       get motion() { return motion; }, get turn() { return turn; }, get pace() { return pace; }, get vitals() { return vitals; },
       // (the game's own clock, seconds of play: for test pages that time things in game time, not the browser's)
       get elapsed() { return elapsed; },
@@ -2464,6 +2471,7 @@ async function start(): Promise<void> {
     }
     body.setYaw(body.setFacing ? k.turn.base : k.turn.head);
     body.setWalk(m.speed);
+    c.life?.step(dt);
     body.update(info);
     // HIS OR HER DETAIL (heroine/fast/otherDetail.ts): the player's own level within 20 m on a phone, then stepped down
     // (NOT while John's detail is fixed, JOHN_DETAIL: John keeps his, and Blaze standing by keeps her own Detail)
@@ -2495,7 +2503,7 @@ async function start(): Promise<void> {
   let readoutTimer = 0;
   let readoutFrames = 0;
   // (for the test scripts: the load meter, and the loop's own clock, to see that game time stands still)
-  if (debug) Object.assign((window as unknown as { gdm: object }).gdm, { meter, frame: info });
+  if (debug) Object.assign((window as unknown as { gdm: object }).gdm, { meter, frame: info, THREE });
 
   const frame = (now: number) => {
     if (restarting) return; // (the game is letting go of everything before it starts again: the loop stops)
@@ -2958,6 +2966,7 @@ async function start(): Promise<void> {
     //  that cannot faces one way, all of it: where she looks, or the way she goes)
     heroine.setYaw(heroine.setFacing || rig.mode !== 'first' ? turn.base : turn.head);
     heroine.setWalk(motion.speed);
+    playing?.life?.step(dt);
     heroine.update(info);
     // (the one NOT being played is stepped further down, once the danger is known: `stepStandingBy`)
     // (her painted blob of a shadow is only for when real shadows are off: moved far away, it is not seen)

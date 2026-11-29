@@ -414,6 +414,8 @@ export function createHomeScene(spec: HomeSpec = FISHER_HOME, origin: Vec2 = { x
         batch.box('stone', w + 0.02, 0.04, d + 0.02, 0, 0.84, 0, frame);
         batch.disc(kitchen ? 'steel' : 'white', Math.min(w, d) * 0.32, 0.06, 0, 0.865, 0.02, frame, kitchen ? 1 : 1.25);
         batch.box('steel', 0.03, 0.2, 0.03, 0, 0.96, -d / 2 + 0.08, frame);
+        // (its spout, out over the basin: a glass is filled under its end, homeLife.ts SPOUT_REACH and SPOUT_Y)
+        batch.box('steel', 0.025, 0.025, 0.17, 0, 1.045, -d / 2 + 0.165, frame);
         if (!kitchen) batch.box('mirror', w * 0.95, 0.75, 0.02, 0, 1.55, -d / 2 + 0.05, frame);
         break;
       }

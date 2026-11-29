@@ -290,6 +290,9 @@ export class HomeMindBody implements MindBody {
     return this.seat && this.chairs ? { object: this.seat.c.object, at: this.chairs.middle(this.seat.c) } : null;
   }
 
+  /** The hand that takes hold of the chair they are using (or leaving), if any: home life carries a plate in the other. */
+  get chairHand(): Hand | null { return this.seat?.hand ?? null; }
+
   /** The player takes them while they put a chair back, once they are up: the chair stays where it is. */
   stopLeaving(): void {
     const s = this.seat;

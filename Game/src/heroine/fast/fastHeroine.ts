@@ -395,6 +395,15 @@ export interface FastHeroine extends HeroineBody {
   readonly gear: BeltGear;
   /** How long each lighter detail level took to work out, milliseconds (only levels made so far). */
   levelTimes(): Record<number, number>;
+  /**
+   * HOME LIFE (world/home/homeLife.ts): the front of her lips where her head has them now (world), and her head's own
+   * forward and up; what she eats and drinks is brought there.
+   */
+  mouth(out: THREE.Vector3, forward?: THREE.Vector3, up?: THREE.Vector3): THREE.Vector3;
+  /** For the tests: how far in front of her face (+) or inside it (-) a world point is, metres; NaN off her face. */
+  faceGap(point: THREE.Vector3): number;
+  /** For the tests: how far outside her belly's egg (+) or inside it (-) a world point is, metres; NaN with none. */
+  bellyGap(point: THREE.Vector3): number;
 }
 
 /** An attribute's numbers as plain floats (the file stores some as small whole numbers; `getComponent` decodes them). */
@@ -1679,6 +1688,98 @@ if (uHideHead > 0.5) {
     console.info('[first person] her face stands', (most * 100).toFixed(1), 'cm ahead of her eyes');
     return most;
   };
+  /**
+   * HER LIPS (home life, world/home/homeLife.ts: what she eats and drinks is brought to them): of her skin's points
+   * carried by her skull, as she is posed now, those within 1.2 cm of the middle of her face (side to side) and 4.5 to
+   * 9.5 cm under her eyes, the furthest forward: the front of her lips. Kept in her skull's own frame (forward and up
+   * from her eyes), measured once; `mouth` then gives it wherever her head is.
+   */
+  let lipsAhead = NaN, lipsDown = NaN;
+  const measureLips = (): void => {
+    skullFrame();
+    const eyeAt = new THREE.Vector3().copy(headForwardLocal).multiplyScalar(EYE_AHEAD).addScaledVector(headUpLocal, EYE_ABOVE).applyQuaternion(eyeQ).add(eyeSkull);
+    const fwd = headForwardLocal.clone().applyQuaternion(eyeQ), up = headUpLocal.clone().applyQuaternion(eyeQ), side = new THREE.Vector3().crossVectors(fwd, up);
+    const index = skin.geometry.getAttribute('skinIndex'), weight = skin.geometry.getAttribute('skinWeight');
+    const skullIndex = skin.skeleton.bones.indexOf(skull);
+    skin.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    // HER FACE'S PROFILE down its middle (within 1 cm of it), 2 mm a step from 2 to 11 cm under her eyes: how far forward
+    // her skin stands at each height. Her nose's tip is its furthest forward high up; under it the profile goes in
+    // (under her nose), out (her upper lip), in (where her lips meet), out (her lower lip), in, and out again (her chin).
+    // The MOUTH is where her lips meet: the dip between her two lips. (The furthest forward point of a band where her
+    // mouth should be was first taken: on this face it was her chin.)
+    const STEP = 0.002, FROM = 0.02, TO = 0.11, n = Math.round((TO - FROM) / STEP);
+    const profile = new Float32Array(n).fill(-Infinity);
+    for (let i = 0; i < index.count; i++) {
+      let top = 0, heaviest = weight.getX(i);
+      for (let j = 1; j < 4; j++) { const w = weight.getComponent(i, j); if (w > heaviest) { heaviest = w; top = j; } }
+      if (index.getComponent(i, top) !== skullIndex) continue;
+      skin.localToWorld(skin.getVertexPosition(i, v)).sub(eyeAt);
+      const down = -v.dot(up), k = Math.round((down - FROM) / STEP);
+      if (Math.abs(v.dot(side)) > 0.01 || k < 0 || k >= n) continue;
+      profile[k] = Math.max(profile[k], v.dot(fwd));
+    }
+    // (holes in the profile, heights with no point of hers: from the step above)
+    for (let k = 1; k < n; k++) if (!Number.isFinite(profile[k])) profile[k] = profile[k - 1];
+    // (smoothed over 6 mm, so a single point does not make a lip)
+    const smoothP = profile.map((_, k) => { let sum = 0, c = 0; for (let d = -1; d <= 1; d++) { const x = profile[k + d]; if (Number.isFinite(x)) { sum += x; c++; } } return c ? sum / c : -Infinity; });
+    // the nose's tip: furthest forward between 2 and 6 cm under her eyes
+    let nose = 0;
+    for (let k = 0; k < n && FROM + k * STEP <= 0.06; k++) if (smoothP[k] > smoothP[nose]) nose = k;
+    // under it: the first rise (her upper lip's front), then the dip after it (where her lips meet)
+    let k = nose + 1;
+    while (k < n - 1 && smoothP[k + 1] <= smoothP[k]) k++;      // (in under her nose)
+    while (k < n - 1 && smoothP[k + 1] >= smoothP[k]) k++;      // (out to her upper lip)
+    let upper = k;
+    while (k < n - 1 && smoothP[k + 1] <= smoothP[k]) k++;      // (in to where her lips meet)
+    let meet = k;
+    // (a face with no such shape, or one too far down to be a mouth: 2.6 cm under her nose's tip, the usual)
+    if (meet - nose < 4 || meet - nose > 22) { meet = Math.min(n - 1, nose + 13); upper = meet; }
+    const atLips = Math.max(smoothP[upper], smoothP[meet]);
+    lipsAhead = Number.isFinite(atLips) ? atLips : 0.02;
+    lipsDown = -(FROM + meet * STEP);
+    const most = lipsAhead, at = lipsDown;
+    console.info('[home life] her lips stand', (most * 100).toFixed(1), 'cm ahead of her eyes and', (-at * 100).toFixed(1), 'cm under them');
+  };
+  /**
+   * FOR THE TESTS (home life: "no food through the face"): HER FACE AS A HEIGHT MAP, how far forward of her eyes her skin
+   * stands in each 5 mm square of her face (side to side, up and down from her eyes, in her skull's own frame), from
+   * every point her skull carries; made once. `faceGap` then says how far in front of it (+) or inside it (-) a point in
+   * the world is, where her face is; NaN off her face.
+   */
+  let faceMap: Map<number, number> | null = null;
+  const FACE_CELL = 0.004;
+  const faceKey = (s: number, u: number): number => Math.round(s / FACE_CELL) * 1000 + Math.round(u / FACE_CELL);
+  const faceGapOf = (point: THREE.Vector3): number => {
+    skullFrame();
+    const eyeAt = new THREE.Vector3().copy(headForwardLocal).multiplyScalar(EYE_AHEAD).addScaledVector(headUpLocal, EYE_ABOVE).applyQuaternion(eyeQ).add(eyeSkull);
+    const fwd = headForwardLocal.clone().applyQuaternion(eyeQ), up = headUpLocal.clone().applyQuaternion(eyeQ), side = new THREE.Vector3().crossVectors(fwd, up);
+    if (!faceMap) {
+      faceMap = new Map();
+      const index = skin.geometry.getAttribute('skinIndex'), weight = skin.geometry.getAttribute('skinWeight');
+      const skullIndex = skin.skeleton.bones.indexOf(skull);
+      skin.updateMatrixWorld(true);
+      const v = new THREE.Vector3();
+      for (let i = 0; i < index.count; i++) {
+        let top = 0, heaviest = weight.getX(i);
+        for (let j = 1; j < 4; j++) { const w = weight.getComponent(i, j); if (w > heaviest) { heaviest = w; top = j; } }
+        if (index.getComponent(i, top) !== skullIndex) continue;
+        skin.localToWorld(skin.getVertexPosition(i, v)).sub(eyeAt);
+        const f = v.dot(fwd);
+        if (f < -0.02) continue;   // (only her face, not the back of her head)
+        const key = faceKey(v.dot(side), v.dot(up));
+        faceMap.set(key, Math.max(faceMap.get(key) ?? -Infinity, f));
+      }
+    }
+    const rel = point.clone().sub(eyeAt);
+    const s = rel.dot(side), u = rel.dot(up), f = rel.dot(fwd);
+    // (the face's front under this point: its own square's; a square with none of her points in it, the furthest forward
+    //  of the eight round it. Always the eight read her lips' front into the squares over and under them, a point in
+    //  front of her chin "inside" her by the lips' depth)
+    let front = faceMap.get(faceKey(s, u)) ?? -Infinity;
+    if (!Number.isFinite(front)) for (let ds = -1; ds <= 1; ds++) for (let du = -1; du <= 1; du++) front = Math.max(front, faceMap.get(faceKey(s + ds * FACE_CELL, u + du * FACE_CELL)) ?? -Infinity);
+    return Number.isFinite(front) ? f - front : NaN;
+  };
   const megabytes = file.megabytes + look.megabytes + (hair?.megabytes ?? 0);
   const seconds = (performance.now() - began) / 1000;
 
@@ -1872,6 +1973,19 @@ if (uHideHead > 0.5) {
       quaternion.copy(eyeQ).multiply(cameraInHead);
     },
     setEyeOffset(forward: number, higher: number): void { eyeForward = forward; eyeHigher = higher; },
+    // HER LIPS' FRONT, where her head has them now (`measureLips`), and her head's own forward and up (world): home life
+    // brings a glass, a bite or a fork to them (world/home/homeLife.ts)
+    mouth(out: THREE.Vector3, forward?: THREE.Vector3, up?: THREE.Vector3): THREE.Vector3 {
+      if (!Number.isFinite(lipsAhead)) measureLips();
+      skullFrame();
+      if (forward) forward.copy(headForwardLocal).applyQuaternion(eyeQ);
+      if (up) up.copy(headUpLocal).applyQuaternion(eyeQ);
+      return out.copy(headForwardLocal).multiplyScalar(EYE_AHEAD + lipsAhead).addScaledVector(headUpLocal, EYE_ABOVE + lipsDown).applyQuaternion(eyeQ).add(eyeSkull);
+    },
+    // (for the tests: how far in front of her face (+) or inside it (-) a world point is, metres; NaN off her face)
+    faceGap: (point: THREE.Vector3): number => faceGapOf(point),
+    // (for the tests: how far outside her belly's egg (+) or inside it (-) a world point is, metres; NaN with none)
+    bellyGap: (point: THREE.Vector3): number => armClear.bellyGap(point),
     headPitchRange(): readonly [number, number] { headRange[0] = -HEAD_DOWN_MOST - torsoLean; headRange[1] = HEAD_UP_MOST - torsoLean; return headRange; },
     freeLook(): void { if (windedW > 0) windedLookFree = true; if (sitT > 0) sitLookFree = true; bellyHand.stopLook(); },
 

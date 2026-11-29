@@ -390,6 +390,21 @@ export class ArmClear {
    * date): for keeping her off the weapon table (Joshua, 2026-11-17: "a simple collision to the table to belly/body so
    * it doesn't matter the belly size"). Null if she has no belly egg.
    */
+  /**
+   * FOR THE TESTS (home life: "no hand through her belly"): how far a world point is outside her belly's egg (+) or
+   * inside it (-), metres, along the line from the egg's middle; NaN with no belly measured.
+   */
+  bellyGap(point: THREE.Vector3): number {
+    const o = this.obstacles[0];
+    if (!o) return NaN;
+    const egg = o.egg;
+    o.toFit.copy(o.carrier.matrixWorld).invert().premultiply(this.standing[egg.bone]);
+    from.copy(point).applyMatrix4(o.toFit);
+    const dx = from.x - egg.cx, dy = from.y - egg.cy, dz = from.z - egg.cz;
+    const e = Math.sqrt((dx * dx) / (egg.rx * egg.rx) + (dy * dy) / (egg.ry * egg.ry) + (dz * dz) / (egg.rz * egg.rz));
+    return Math.hypot(dx, dy, dz) * (1 - 1 / Math.max(1e-6, e));
+  }
+
   bellyFurthest(direction: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 | null {
     const o = this.obstacles[0];
     if (!o) return null;

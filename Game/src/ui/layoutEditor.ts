@@ -11,6 +11,8 @@
 //   "Switch view" shows the other view's controls (first / third person).
 //   The TABS (v0.2.186) show one layer of controls at a time (GDM's own on
 //   "Controls"; a game using this HUD may add its own tabs: `group`).
+//   ⇅ moves the bar to the other edge (it moves by itself off a tab whose
+//   controls are at the top).
 //   "Reset" puts everything back where the game puts it, at once, without
 //   starting the game again (v0.2.186). "Done" closes.
 //   Every change is saved at once (in this browser, on this device).
@@ -298,7 +300,30 @@ function openEditor(): void {
       else element.removeAttribute('data-gdm-edit-hide');
     }
     pick(null);
-    requestAnimationFrame(placeHandles);
+    requestAnimationFrame(() => { placeHandles(); barOutOfTheWay(); });
+  };
+  /**
+   * The bar keeps out of the way (v0.2.186): at the top it covered Mow & Grow's top bar (its money, clock and phone),
+   * the very controls its "Top bar" tab is for. So on a tab whose controls are mostly in the top part of the screen it
+   * goes to the bottom, and ⇅ moves it to the other edge by hand.
+   */
+  let barAtBottom = false;
+  const setBarEdge = (bottom: boolean) => {
+    barAtBottom = bottom;
+    bar.style.top = bottom ? 'auto' : 'calc(var(--safe-top) + 8px)';
+    bar.style.bottom = bottom ? 'calc(var(--safe-bottom) + 8px)' : 'auto';
+  };
+  const barOutOfTheWay = () => {
+    let sum = 0, n = 0;
+    for (const control of CONTROLS) {
+      if (groupOf(control) !== tab) continue;
+      const element = document.querySelector<HTMLElement>(control.selector);
+      if (!element || element.offsetWidth === 0) continue;
+      const box = element.getBoundingClientRect();
+      sum += toStageFraction(box.left + box.width / 2, box.top + box.height / 2).y;
+      n++;
+    }
+    setBarEdge(n > 0 && sum / n < 0.4);
   };
   if (groups.length > 1) {
     for (const g of groups) {
@@ -450,6 +475,7 @@ function openEditor(): void {
     pick(null);
     requestAnimationFrame(placeHandles);
   });
+  barButton('⇅', () => setBarEdge(!barAtBottom));
   barButton('Done', closeEditor);
 
   const onResize = () => placeHandles();

@@ -74,6 +74,9 @@ export const INTERACTIONS: Partial<Record<ObjectType, readonly Offer[]>> = {
   bed: [{ word: 'SLEEP', activity: 'sleep' }],
   floorSpot: [{ word: 'EXERCISE', activity: 'exercise', when: (o) => !!o.tags?.includes('exercise') }],
   window: [{ word: 'LOOK OUTSIDE', activity: 'lookOutside' }],
+  shower: [{ word: 'SHOWER', activity: 'shower' }],
+  // (their belt and guns off onto it, or back on: home life step 6)
+  nightstand: [{ word: 'BELT', activity: 'gear' }],
 };
 
 /** How near a thing must be, metres from its edge (or from where it is used), and how far off their facing it may be. */

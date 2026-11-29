@@ -330,7 +330,7 @@ const ASKED_LOOK_NEAR = 1.8, ASKED_VIEW_SECONDS = 0.35;
 const THING_LOOK_HEIGHT: Record<string, number> = {
   fridge: 1.15, sink: 0.85, cabinet: 1.05, counter: 0.9, stove: 0.9, toilet: 0.42, shower: 1.0, bed: 0.55,
   sofa: 0.45, armchair: 0.45, diningChair: 0.45, deskChair: 0.45, diningTable: 0.75, desk: 0.75, screen: 1.1,
-  wardrobe: 1.2, window: 1.3, floorSpot: 0.05,
+  wardrobe: 1.2, window: 1.3, floorSpot: 0.05, nightstand: 0.6,
 };
 /** The things sat or lain on: turning to sit, she looks ahead (her glance at the seat is the sit's own). */
 const SEATS = new Set(['toilet', 'bed', 'sofa', 'armchair', 'diningChair', 'deskChair']);
@@ -1838,6 +1838,8 @@ async function start(): Promise<void> {
           else { hands.moveReach(hand, railPose[hand]); hands.hold(hand, shape, true); }
         },
         gripped: (hand) => c.body.hands?.reached(hand) ?? 1,
+        // (home life: their belt and guns on, or laid on their nightstand for the night)
+        wearing: () => !(c.life?.beltOff ?? false),
       }, h.layout, h.nav, h.chairs);
       // HER BELLY IS SOLID TOO (v0.2.182; Joshua: "make sure with Mary's large belly, her belly doesn't clip the table or
       // even like standing at the sink"): where it stands out past her body's circle, a second circle at its front is

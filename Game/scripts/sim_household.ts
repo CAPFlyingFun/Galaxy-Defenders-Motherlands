@@ -416,6 +416,7 @@ function pantry(): void {
   const fails = ['mary', 'john'].reduce((s, id) => s + h.people.get(id)!.mind.memory.day(1).failures + h.people.get(id)!.mind.memory.day(2).failures, 0);
   check('pantry', 'no more meals eaten than there were', meals <= 3, `${meals} meals eaten`);
   check('pantry', 'no walking at an empty fridge again and again', fails <= 4, `${fails} failures in two days`);
+  writeLog('pantry', h);
   const m = h.people.get('mary')!.mind;
   check('pantry', 'they go hungry, but keep living', m.memory.day(2).drinks >= 3 && m.memory.day(2).bathroom >= 2, `Mary day 2: ${m.memory.day(2).drinks} drinks, ${m.memory.day(2).bathroom} toilet visits, lowest food ${pct(lows(h, 'mary').food)}`);
 }

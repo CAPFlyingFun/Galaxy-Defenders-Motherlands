@@ -81,6 +81,8 @@ export type ActivityId =
   | 'toilet' | 'eatMeal' | 'snack' | 'drink' | 'sleep' | 'nap' | 'rest' | 'washUp'
   | 'watchScreen' | 'read' | 'lookOutside' | 'wander' | 'exercise' | 'tidy' | 'idle'
   | 'talk' | 'follow' | 'waitTurn'
+  // (home life: a shower, in the morning or the evening, or after exercise; their belt and guns on or off at the nightstand)
+  | 'shower' | 'gear'
   // (the player's own pick from the fridge or the pantry: mind/interact.ts; never chosen by the AI)
   | 'eatItem';
 
@@ -91,7 +93,9 @@ export type Motion = 'stand' | 'sit' | 'lie' | 'doze';
 export type ObjectType =
   | 'bed' | 'toilet' | 'shower' | 'sink' | 'fridge' | 'stove' | 'cabinet' | 'counter'
   | 'diningTable' | 'diningChair' | 'sofa' | 'armchair' | 'screen' | 'desk' | 'deskChair' | 'wardrobe'
-  | 'window' | 'floorSpot';
+  | 'window' | 'floorSpot'
+  // (home life: beside the main bed, where their belt and guns are laid for the night)
+  | 'nightstand';
 
 /** What a resource in a thing is counted in: meals in the fridge, drinks, snacks in the cabinet. */
 export type StockKind = 'meals' | 'drinks' | 'snacks';

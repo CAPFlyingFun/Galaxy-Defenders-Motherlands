@@ -140,6 +140,10 @@ export const FISHER_HOME: HomeSpec = {
   residents: { mary: { x: 5.0, z: 3.6 }, john: { x: 5.6, z: 2.2 } },
 };
 
+/** A nightstand's size on the floor and its top's height, metres (home life: homeScene.ts draws it, homeLife.ts lays the
+ *  belt and guns on it). */
+export const NIGHTSTAND = { w: 0.42, d: 0.38, top: 0.56 } as const;
+
 /** Inner doors: how wide the gap is. The front door is wider. */
 const DOOR_WIDTH = 0.9, FRONT_DOOR_WIDTH = 1.2;
 /** Compass yaws: facing +z (north) is 0, east +PI/2, west -PI/2, south PI. */
@@ -324,7 +328,14 @@ export function generateHome(spec: HomeSpec = FISHER_HOME, origin: Vec2 = { x: -
           { id: 'east', use: [cx + 0.4, r.z1 - 0.55], facing: SOUTH, approach: [cx + 1.25, bz], motion: 'lie', owner: spec.mainBed[1] },
         ], { tags: ['double'] });
         put('wardrobe', 'Wardrobe', room.id, r.x0 + 0.3, r.z0 + 1.4, EAST, 1.2, 0.6, [front('front', r.x0 + 0.3, r.z0 + 1.4, EAST, 0.65)]);
-        if (r.x0 === 0) put('window', 'Bedroom window', room.id, r.x0 + 0.05, r.z1 - 0.45, EAST, 1.0, 0.1, [front('look', r.x0 + 0.05, r.z1 - 0.45, EAST, 0.55)]);
+        // (a NIGHTSTAND each side of the bed's head, its own sleeper's: their belt and guns go on it for the night, home
+        //  life step 6; stood at from the room's side of it)
+        for (const [k, who] of [[-1, spec.mainBed[0]], [1, spec.mainBed[1]]] as const) {
+          const nx = cx + k * (0.8 + NIGHTSTAND.w / 2 + 0.03), nz = r.z1 - NIGHTSTAND.d / 2 - 0.04;
+          put('nightstand', 'Nightstand', room.id, nx, nz, SOUTH, NIGHTSTAND.w, NIGHTSTAND.d, [front('front', nx, nz, SOUTH, NIGHTSTAND.d / 2 + 0.36, 'stand', who)]);
+        }
+        // (the window a little further from the bed's head than it was: its look spot was pressed against Mary's nightstand)
+        if (r.x0 === 0) put('window', 'Bedroom window', room.id, r.x0 + 0.05, r.z1 - 0.85, EAST, 1.0, 0.1, [front('look', r.x0 + 0.05, r.z1 - 0.85, EAST, 0.55)]);
         spots(room.id, [cx - 1.4, r.z0 + 1.3], [cx + 1.3, r.z0 + 1.6]);
         break;
       }

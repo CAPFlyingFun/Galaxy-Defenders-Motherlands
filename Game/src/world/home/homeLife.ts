@@ -34,6 +34,9 @@ import type { HomeMindBody } from './homeMindBody';
 import type { HomeChairs } from './homeChairs';
 import { isMeal, makeForkProp, makeProp, makeTapStream, type Prop } from './homeProps';
 import { EXERCISE, ROUTINES, type ExerciseKind } from '../../heroine/fast/exercisePose';
+import { Cover } from './homeCover';
+import { NIGHTSTAND } from './homeLayout';
+import { SHOWER_HEAD_OUT, SHOWER_HEAD_Y } from './homeScene';
 
 /** What home life needs of a body (the fast heroine has all of it; a body without hands plays nothing). */
 export interface LifeBody {
@@ -45,6 +48,16 @@ export interface LifeBody {
   bellyGap?(point: THREE.Vector3): number;
   sitShare?(): number;
   setExercise?(now: { kind: ExerciseKind; phase: number; weight: number; late: boolean } | null): void;
+  lieInfo?(): number;
+  lieSideNow?(): number;
+  skinPoints?(out: Float32Array, every: number, noHands?: boolean): number;
+  neck?(out: THREE.Vector3): THREE.Vector3;
+  /** her pelvis's place now (world) */
+  hipsAt?(out: THREE.Vector3): THREE.Vector3;
+  /** soaked all over at once (the shower: skinShine.ts, wet two minutes after and drying over 30 s) */
+  soakSkin?(): void;
+  /** her belt gear (beltGear.ts): what is drawn of it, and a painted shirt's hem band drawn in the belt's own mesh */
+  readonly gear?: { readonly meshes: readonly THREE.Object3D[]; readonly hem: { readonly material: THREE.Material } | null };
 }
 
 /** What the game hands one character's home life. */
@@ -231,6 +244,9 @@ export class HomeLife {
     this.frame();
     this.stepEat(dt, hands);
     this.stepExercise(dt);
+    this.stepCover(dt);
+    this.stepGear(dt, hands);
+    this.stepShower(dt, hands);
     // (the plate left on the table goes once they are up, or doing something else)
     const lo = this.leftovers;
     if (lo && (this.hooks.mind.activity !== lo.activity || (this.body.sitShare?.() ?? 0) <= 0.05)) {
@@ -241,6 +257,8 @@ export class HomeLife {
 
   /** Let go of everything (the map is left, the character made again). */
   dispose(): void {
+    this.cover?.dispose();
+    this.cover = null;
     const hands = this.body.hands;
     if (this.eat && hands) this.endEat(hands, true);
     if (this.leftovers) for (const p of this.leftovers.props) { p.object.removeFromParent(); p.dispose(); }
@@ -248,6 +266,12 @@ export class HomeLife {
     this.stream?.removeFromParent();
     this.stream?.geometry.dispose();
     this.stream = null;
+    this.dropBundle();
+    this.setGear(true);
+    this.water?.removeFromParent();
+    this.water?.geometry.dispose();
+    (this.water?.material as THREE.Material | undefined)?.dispose();
+    this.water = null;
   }
 
   // ---- their frame this frame -----------------------------------------------------------------------------------------
@@ -339,7 +363,8 @@ export class HomeLife {
     //  under her lips and inside her chin. The fork, an apple, a cookie: palm up under it, fingers round it, as a spoon is
     //  held (an apple held from its far side put her hand over her mouth))
     const across = h.hand === 'right' ? 1 : -1;
-    if (!g.shape || h.prop.use === 'fork' && h.prop.id !== 'fork') { palmTo.set(0, 1, 0); wrap.set(0, 0, 1); }   // (a plate: under it, fingers ahead)
+    if (h.prop.id === 'gear') { palmTo.set(0, -1, 0); wrap.set(0, 0, 1); }   // (the belt and guns: taken up from above, fingers over its far side)
+    else if (!g.shape || h.prop.use === 'fork' && h.prop.id !== 'fork') { palmTo.set(0, 1, 0); wrap.set(0, 0, 1); }   // (a plate: under it, fingers ahead)
     else if (h.prop.use === 'fork' || g.shape.kind === 'sphere' || h.prop.id === 'cookies') { palmTo.set(0, 1, 0); wrap.set(across, 0, 0); }
     else { palmTo.set(0, 0, -1); wrap.set(across, 0, 0); }
     palmTo.applyQuaternion(this.gQ); wrap.applyQuaternion(this.gQ);
@@ -723,6 +748,44 @@ export class HomeLife {
     this.looking = true;
   }
 
+  // ---- UNDER THE DUVET (step 3) -----------------------------------------------------------------------------------------
+
+  private cover: Cover | null = null;
+  private coverBed: SmartObject | null = null;
+  private coverHips = { x: 0, z: 0 };
+  private lastLie = 0;
+  private lastSide = 0;
+
+  /**
+   * THE DUVET OVER THEM IN BED (homeCover.ts): from sitting on its edge to lie down until they are up again, on their half
+   * of the bed (all of a single one), turned back while they lie down, drawn up once they lie, thrown back as they get up.
+   */
+  private stepCover(dt: number): void {
+    const b = this.hooks.mb.bedNow;
+    const lie = this.body.lieInfo?.() ?? 0, sit = this.body.sitShare?.() ?? 0;
+    if (b) { this.coverBed = b.object; this.coverHips = { x: b.hips.x, z: b.hips.z }; }
+    // (still getting up from it, once their mind has let go of the bed)
+    const bed = b?.object ?? (lie > 0 || sit > 0 ? this.coverBed : null);
+    const side = this.body.lieSideNow?.() ?? 0;
+    const turning = Math.abs(side - this.lastSide) > 1e-4;
+    // (getting up: their mind has let go of the bed, or asks them to stand; not a dip in how far they lie as they turn
+    //  over, which threw the cover back halfway through every turn)
+    const step = this.hooks.mind.step;
+    const gettingUp = !b || step?.kind === 'pose' && step.motion === 'stand' || lie < this.lastLie - 1e-6 && !turning && lie < 0.98;
+    this.lastLie = lie; this.lastSide = side;
+    if (!bed || !this.body.neck) { if (this.cover) this.cover.group.visible = false; return; }
+    if (!this.cover || this.cover.group.name !== `cover ${bed.id}`) {
+      this.cover?.dispose();
+      const c = Math.cos(bed.facing), s = Math.sin(bed.facing);
+      const lx = (this.coverHips.x - bed.at.x) * c - (this.coverHips.z - bed.at.z) * s;
+      const double = !!bed.tags?.includes('double');
+      this.cover = new Cover(bed, double ? (lx >= 0 ? 1 : -1) : 0, duvetColour(this.hooks.layout, bed));
+      this.hooks.scene.add(this.cover.group);
+    }
+    const show = lie > 0 || (!!b && sit > 0);
+    this.cover.update(dt, show, lie, gettingUp, turning, { skinPoints: this.body.skinPoints?.bind(this.body), neck: (o) => this.body.neck!(o) }, this.coverHips);
+  }
+
   // ---- EXERCISE (step 2) ------------------------------------------------------------------------------------------------
 
   /** Seconds into this session, how far into the routine's loop, how much of it is on (eased in and out). */
@@ -777,7 +840,566 @@ export class HomeLife {
     return this.late() ? r.loopLate : r.loop;
   }
 
+  // ---- BELT AND GUNS OFF FOR THE NIGHT (step 6) ------------------------------------------------------------------------
+
+  /** Their belt and guns are off (on their nightstand): their mind's body tells their mind (main.ts `wearing`). */
+  beltOff = false;
+  /** What was shown of the gear before it came off (an outfit with no pouches keeps them hidden when it goes back on). */
+  private readonly gearWas = new Map<THREE.Object3D, boolean>();
+  /** The belt coiled with the guns on it: in a hand, on a nightstand, or not made. */
+  private bundle: Prop | null = null;
+  private bundleOn: SmartObject | null = null;
+  /** The act under way: off or on, its seconds, the hand with the bundle, the nightstand, the buckle (world). */
+  private gearAct: { kind: 'gearOff' | 'gearOn'; t: number; held: Held | null; stand: SmartObject; buckle: THREE.Vector3; done: boolean } | null = null;
+  /** After it is on: both hands at the buckle a moment more (doing it up), seconds left. */
+  private buckleTail = 0;
+  private readonly gk0 = new THREE.Vector3();
+  private readonly gk1 = new THREE.Vector3();
+  private readonly gkM = new THREE.Matrix4();
+  private readonly gkPose = new THREE.Matrix4();
+
+  /**
+   * THEIR BELT AND GUNS OFF BEFORE BED, ON AGAIN AFTER (mind/activities.ts `gearSteps`: a work step with `act` 'gearOff'
+   * or 'gearOn', at their own nightstand). OFF: both hands to the buckle, the belt and holstered guns gathered (the gear
+   * on her hidden, a coiled belt with the guns on it in her right hand), carried down onto the nightstand's top and let
+   * go: `beltOff`, and the mind's step ends. ON: the reverse, her right hand down to the bundle, up to her front, the
+   * gear on her again and both hands at the buckle a moment.
+   */
+  private stepGear(dt: number, hands: HeroineHands): void {
+    const step = this.hooks.mind.step;
+    const want = step?.kind === 'work' && (step.act === 'gearOff' || step.act === 'gearOn') ? step.act : null;
+    let a = this.gearAct;
+    // (the step over, or another, before it was done: what is in hand is put back on her (never left floating), the
+    //  hands let go)
+    if (a && a.kind !== want) {
+      if (a.held) {
+        if (a.held.attached) { this.detach(a.held, null); this.beltOff = false; this.dropBundle(); this.setGear(true); }
+        this.letGo(a.held, hands);
+      }
+      if (!a.done) this.buckleHands(hands, null);
+      this.gearAct = a = null;
+    }
+    // (the gear hidden while it is off, or in her hand on its way: every frame, so a body made again, an outfit changed,
+    //  a gun drawn and put back are hidden too)
+    this.setGear(!this.beltOff && !(a?.kind === 'gearOff' && a.held));
+    if (this.buckleTail > 0) {
+      this.buckleTail -= dt;
+      if (this.buckleTail <= 0) this.buckleHands(hands, null);
+    }
+    if (!want) return;
+    if (!a) {
+      const stand = this.nearest('nightstand');
+      if (!stand) return;
+      a = this.gearAct = { kind: want, t: 0, held: null, stand, buckle: this.buckleAt(new THREE.Vector3()), done: (want === 'gearOff') === this.beltOff };
+      // (already so: nothing to do, the mind's step ends at once)
+    }
+    if (a.done) return;
+    a.t += dt;
+    if (a.kind === 'gearOff') {
+      if (a.t < GEAR.buckle) { this.buckleHands(hands, a.buckle); this.look(null, a.buckle); return; }
+      if (!a.held) {
+        // (gathered: the gear off her, the bundle in her right hand in front of the buckle)
+        this.buckleHands(hands, null);
+        const b = this.makeBundle(hands);
+        a.held = new Held(b, 'right');
+        this.gk0.copy(a.buckle).addScaledVector(this.F, 0.08 + this.bellyMore(hands) * 0.5).addScaledVector(UP, -0.02);
+        this.poseOf(this.gkPose, this.gk0, UP, this.F);
+        this.gripIn(a.held, hands, this.gkPose);
+        this.attach(a.held, hands);
+        this.setGear(false);
+      }
+      // (down onto the nightstand's top, let go just over it, then set on it)
+      this.standPose(this.gkPose, a.stand);
+      const k = smooth((a.t - GEAR.buckle) / GEAR.carry);
+      this.gkM.copy(this.gkPose);
+      this.gkM.elements[13] += PLACE_OVER + 0.25 * (1 - k);
+      this.drive(a.held, hands, this.gkM, dt, EAT.settle, true);
+      this.look(a.held.prop.object);
+      a.held.prop.object.getWorldPosition(this.gk1);
+      this.gk0.setFromMatrixPosition(this.gkPose);
+      if (a.t >= GEAR.buckle + GEAR.carry + GEAR.placeMost || (k >= 1 && this.gk1.distanceTo(this.gk0) < PLACE_OVER + 0.03)) {
+        this.detach(a.held, this.hooks.scene, this.gkPose);
+        this.letGo(a.held, hands);
+        this.bundleOn = a.stand;
+        // (off: only now is the mind told, and its step ends)
+        this.beltOff = true;
+        a.held = null;
+        a.done = true;
+      }
+      return;
+    }
+    // ON: the bundle where it lies (made on this nightstand if it is not on it: a night in the other bed)
+    if (!this.bundle || this.bundleOn !== a.stand && !a.held) {
+      this.dropBundle();
+      const b = this.makeBundle(hands);
+      this.standPose(this.gkPose, a.stand);
+      this.hooks.scene.add(b.object);
+      b.object.matrixAutoUpdate = false;
+      b.object.matrix.copy(this.gkPose);
+      b.object.updateMatrixWorld(true);
+      this.bundleOn = a.stand;
+    }
+    const b = this.bundle!;
+    if (!a.held) {
+      a.held = new Held(b, 'right');
+      b.object.updateWorldMatrix(true, false);
+      this.gkPose.copy(b.object.matrixWorld);
+      this.gripIn(a.held, hands, this.gkPose);
+    }
+    const h = a.held;
+    if (a.t < GEAR.reachIn) {
+      // (her hand down to it where it lies, bending to it)
+      b.object.updateWorldMatrix(true, false);
+      this.gkPose.copy(b.object.matrixWorld);
+      this.drive(h, hands, this.gkPose, dt, EAT.settle, true);
+      this.look(b.object);
+      return;
+    }
+    if (!h.attached) { this.attach(h, hands); this.bundleOn = null; }
+    if (a.t < GEAR.reachIn + GEAR.bring) {
+      // (up to her front, at her belt)
+      this.gk0.copy(a.buckle).addScaledVector(this.F, 0.1 + this.bellyMore(hands) * 0.5);
+      this.poseOf(this.gkPose, this.gk0, UP, this.F);
+      this.drive(h, hands, this.gkPose, dt, EAT.settle, false);
+      this.look(b.object);
+      return;
+    }
+    // (on her again; both hands at the buckle a moment, doing it up)
+    this.detach(h, null);
+    this.letGo(h, hands);
+    this.dropBundle();
+    this.beltOff = false;
+    this.setGear(true);
+    a.held = null;
+    a.done = true;
+    this.buckleTail = GEAR.buckleUp;
+    this.buckleHands(hands, a.buckle);
+  }
+
+  /** The bundle's pose on a nightstand's top: in its middle, a little toward its front, lying flat, its far side away. */
+  private standPose(out: THREE.Matrix4, stand: SmartObject): THREE.Matrix4 {
+    const fx = Math.sin(stand.facing), fz = Math.cos(stand.facing);
+    this.gk0.set(stand.at.x + fx * 0.03, NIGHTSTAND.top, stand.at.z + fz * 0.03);
+    this.gk1.set(-fx, 0, -fz);
+    return this.poseOf(out, this.gk0, UP, this.gk1);
+  }
+
+  /** The nearest thing of a type to them. */
+  private nearest(type: SmartObject['type']): SmartObject | null {
+    const at = this.body.root.position;
+    let best: SmartObject | null = null, bestD = Infinity;
+    for (const o of this.hooks.layout.objects) {
+      if (o.type !== type) continue;
+      const d = Math.hypot(o.at.x - at.x, o.at.z - at.z);
+      if (d < bestD) { bestD = d; best = o; }
+    }
+    return best;
+  }
+
+  /**
+   * THE BELT'S BUCKLE NOW (world): the middle of the front of her belt, measured off the belt itself (its points in front
+   * of her and within 4 cm of her middle, skinned as she stands), a little in front of it. Without a belt, in front of her
+   * hips.
+   */
+  private buckleAt(out: THREE.Vector3): THREE.Vector3 {
+    const belt = this.body.gear?.meshes[0] as THREE.SkinnedMesh | undefined;
+    const hips = this.body.hipsAt?.(this.gk1) ?? this.gk1.copy(this.body.root.position).setY(this.body.root.position.y + 0.95);
+    out.copy(hips).addScaledVector(this.F, 0.17).addScaledVector(UP, 0.05);
+    if (!belt || !(belt as THREE.SkinnedMesh).isSkinnedMesh) return out;
+    const pos = belt.geometry.getAttribute('position');
+    const v = new THREE.Vector3(), sum = new THREE.Vector3();
+    let n = 0, ahead = 0;
+    belt.updateMatrixWorld(true);
+    for (let i = 0; i < pos.count; i += 2) {
+      belt.getVertexPosition(i, v).applyMatrix4(belt.matrixWorld);
+      this.gk0.copy(v).sub(hips);
+      const f = this.gk0.dot(this.F), side = this.gk0.dot(this.L);
+      if (f <= 0.03 || Math.abs(side) > 0.04 || this.gk0.y < -0.2) continue;
+      sum.add(v); n++; ahead = Math.max(ahead, f);
+    }
+    if (n === 0) return out;
+    out.copy(sum.multiplyScalar(1 / n));
+    // (on its front face: as far out as its points reach, and a hand's breadth of room for the palm)
+    this.gk0.copy(out).sub(hips);
+    return out.addScaledVector(this.F, ahead - this.gk0.dot(this.F) + 0.008);
+  }
+
+  /** Both hands flat on the front of the belt either side of the buckle (null: let go). */
+  private buckleHands(hands: HeroineHands, at: THREE.Vector3 | null): void {
+    for (const hand of ['left', 'right'] as const) {
+      if (!at || !hands.flatPose) { if (this.buckling[handIndex(hand)]) { hands.reach(hand, null); this.buckling[handIndex(hand)] = false; } continue; }
+      if (hands.hasGun(hand)) continue;
+      const s = hand === 'left' ? 1 : -1;
+      this.gk0.copy(at).addScaledVector(this.L, s * 0.055);
+      this.gk1.copy(this.L).multiplyScalar(-s).addScaledVector(UP, -0.5);   // (fingers in toward the buckle and down)
+      this.vx.copy(this.F).negate();                                           // (her palms facing into her)
+      hands.flatPose(hand, this.gk0, this.vx, this.gk1, this.gkM);
+      if (!this.buckling[handIndex(hand)]) { hands.reach(hand, this.gkM, undefined, true); this.buckling[handIndex(hand)] = true; }
+      else hands.moveReach(hand, this.gkM);
+    }
+  }
+  private readonly buckling: [boolean, boolean] = [false, false];
+
+  /**
+   * THE GEAR SHOWN ON HER, OR NOT: her belt, holsters, pouches and their clips (beltGear.ts `meshes`; a painted shirt's
+   * hem band in the belt's own mesh stays), and the guns in their holsters. What was hidden by the outfit stays hidden.
+   */
+  private setGear(shown: boolean): void {
+    const g = this.body.gear, hands = this.body.hands;
+    if (!g) return;
+    const hem = g.hem?.material ?? null;
+    for (const m of g.meshes) {
+      if (!this.gearWas.has(m)) { if (shown) continue; this.gearWas.set(m, m.visible); }
+      const mesh = m as THREE.Mesh;
+      if (hem && Array.isArray(mesh.material)) {
+        // (the belt and the shirt's hem band are one mesh: only the belt's own material is hidden)
+        for (const mat of mesh.material) if (mat !== hem) mat.visible = shown;
+      } else m.visible = shown ? this.gearWas.get(m)! : false;
+    }
+    if (shown) this.gearWas.clear();
+    if (!hands) return;
+    for (const hand of ['left', 'right'] as const) {
+      const holster = hands.holster(hand);
+      const gun = hands.gun(hand);
+      if (!holster) continue;
+      if (!shown) { if (gun.parent === holster.bone) gun.visible = false; else if (!gun.visible && gun.parent !== holster.bone) gun.visible = true; }
+      else if (gun.parent === holster.bone && !gun.visible && this.gunsHidden) gun.visible = true;
+    }
+    this.gunsHidden = !shown;
+  }
+  private gunsHidden = false;
+
+  /** THE BUNDLE: her belt coiled, with her holstered guns laid on it (copies: the guns themselves stay in her holsters). */
+  private makeBundle(hands: HeroineHands): Prop {
+    this.dropBundle();
+    const group = new THREE.Group();
+    group.name = 'belt and guns';
+    const coilMat = new THREE.MeshStandardMaterial({ color: this.beltColour(), roughness: 0.7, metalness: 0.05 });
+    const coilGeo = new THREE.TorusGeometry(0.075, 0.016, 8, 28);
+    const coil = new THREE.Mesh(coilGeo, coilMat);
+    coil.rotation.x = Math.PI / 2;
+    coil.scale.set(1, 1, 0.55);
+    coil.position.y = 0.009;
+    coil.castShadow = true;
+    group.add(coil);
+    // (the guns that were in her holsters, laid flat across it side by side, barrels away)
+    let k = 0;
+    for (const hand of ['left', 'right'] as const) {
+      const holster = hands.holster(hand);
+      const gun = hands.gun(hand);
+      if (!holster || gun.parent !== holster.bone) continue;
+      const copy = gun.clone(true);
+      gun.updateWorldMatrix(true, true);
+      this.gkM.copy(gun.matrixWorld);
+      this.gkM.decompose(this.gk0, this.gQ, this.gS);
+      // (a gun in its holster is placed by its matrix alone: its copy is placed by its position, turn and size again)
+      copy.matrixAutoUpdate = true;
+      copy.position.set(0, 0, 0); copy.quaternion.identity(); copy.scale.copy(this.gS);
+      copy.visible = true;
+      copy.traverse((o) => { o.visible = true; });
+      layFlat(copy);
+      const box = new THREE.Box3().setFromObject(copy);
+      const c = box.getCenter(this.gk0);
+      copy.position.set(-c.x + (k === 0 ? -0.035 : 0.035), 0.018 - box.min.y, -c.z);
+      group.add(copy);
+      k++;
+    }
+    const top = new THREE.Box3().setFromObject(group).max.y;
+    const prop: Prop = {
+      id: 'gear', object: group, use: 'bite',
+      grip: { at: new THREE.Vector3(0, top - 0.012, 0), axis: new THREE.Vector3(1, 0, 0), radius: 0.012, shape: { kind: 'box', centre: [0, top / 2, 0], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half: [0.095, top / 2, 0.09] } },
+      bite: new THREE.Vector3(), tilt: [0, 0], wide: 0.1,
+      eaten: () => {},
+      dispose: () => { coilGeo.dispose(); coilMat.dispose(); },
+    };
+    this.bundle = prop;
+    return prop;
+  }
+
+  /** The bundle gone (its copies of the guns share the guns' own geometry: only the coil is let go of). */
+  private dropBundle(): void {
+    if (!this.bundle) return;
+    this.bundle.object.removeFromParent();
+    this.bundle.dispose();
+    this.bundle = null;
+    this.bundleOn = null;
+  }
+
+  /** The belt's colour (its points' own colours, or its material's). */
+  private beltColour(): number {
+    const belt = this.body.gear?.meshes[0] as THREE.Mesh | undefined;
+    const col = belt?.geometry.getAttribute('color');
+    if (col && col.count > 0) {
+      let r = 0, g = 0, b = 0;
+      const n = Math.min(col.count, 400);
+      for (let i = 0; i < n; i++) { r += col.getX(i); g += col.getY(i); b += col.getZ(i); }
+      return new THREE.Color(r / n, g / n, b / n).getHex();
+    }
+    const m = belt && (Array.isArray(belt.material) ? belt.material[0] : belt.material) as THREE.MeshStandardMaterial | undefined;
+    return m?.color ? m.color.getHex() : 0x2b2522;
+  }
+
+  // ---- A SHOWER (step 5) -------------------------------------------------------------------------------------------------
+
+  /** The water from the shower's head, falling streaks (made once, shown while it runs). */
+  private water: THREE.LineSegments | null = null;
+  private drops: Float32Array | null = null;
+  /** The shower now, the seconds under it, the washing spot, when they next look up into the water. */
+  private wash: { shower: SmartObject; t: number; spot: WashSpot | null; spotT: number; spotFor: number; lookUpAt: number; last: WashKind | null } | null = null;
+  private skinBuf: Float32Array | null = null;
+  private readonly wv0 = new THREE.Vector3();
+  private readonly wv1 = new THREE.Vector3();
+  private readonly wv2 = new THREE.Vector3();
+  private readonly wHead = new THREE.Vector3();
+  private readonly wM = new THREE.Matrix4();
+
+  /**
+   * IN THE SHOWER, WHILE THEIR MIND HAS THEM SHOWER (activities.ts `shower`: a work step with `act` 'shower'): the water
+   * running from its head onto them (each streak stops where it meets their head or shoulders), their skin soaked (it
+   * stays wet two minutes after and dries over 30 s: skinShine.ts), and washing: hands in their hair, over their face,
+   * circling on their belly, down each arm, a few seconds each, now and then looking up into the water. Clothes stay on.
+   */
+  private stepShower(dt: number, hands: HeroineHands): void {
+    const step = this.hooks.mind.step;
+    const on = step?.kind === 'work' && step.act === 'shower';
+    if (!on) {
+      if (this.wash) { this.washHands(hands, null); this.wash = null; }
+      if (this.water) this.water.visible = false;
+      return;
+    }
+    let w = this.wash;
+    if (!w) {
+      const shower = this.nearest('shower');
+      if (!shower) return;
+      w = this.wash = { shower, t: 0, spot: null, spotT: 0, spotFor: 0, lookUpAt: between(SHOWER.lookUpEvery), last: null };
+    }
+    w.t += dt;
+    this.body.soakSkin?.();
+    this.stepWater(dt, w.shower);
+    // (a new washing spot every few seconds, never the same twice running; a hand going on to it glides there from
+    //  where it is, one not in it goes back to her own pose)
+    w.spotT += dt;
+    if (!w.spot || w.spotT >= w.spotFor) {
+      const kind = pickWash(w.last);
+      w.spot = this.washSpot(kind, hands);
+      w.last = kind; w.spotT = 0; w.spotFor = between(SHOWER.spotSeconds);
+      for (const hand of ['left', 'right'] as const) {
+        const i = handIndex(hand);
+        if (this.washing[i] && !w.spot.hands.includes(hand)) { hands.reach(hand, null); hands.hold(hand, null); }
+        this.washing[i] = false;
+      }
+    }
+    this.washHands(hands, w.spot, w.t);
+    // (where they look: up into the water now and then, else at what they wash)
+    if (w.t >= w.lookUpAt && w.t < w.lookUpAt + SHOWER.lookUpFor && w.spot.kind !== 'face') {
+      this.look(null, this.wv0.copy(this.eyeAt).addScaledVector(this.F, 0.5).addScaledVector(UP, 1.2));
+    } else {
+      if (w.t >= w.lookUpAt + SHOWER.lookUpFor) w.lookUpAt = w.t + between(SHOWER.lookUpEvery);
+      if (w.spot.kind === 'hair' || w.spot.kind === 'face') this.look(null, this.wv0.copy(this.eyeAt).addScaledVector(this.F, 2).addScaledVector(UP, w.spot.kind === 'hair' ? 0.4 : 0));
+      else this.look(null, w.spot.at[0]);
+    }
+  }
+
+  /** The streaks falling from the head, each a little apart, starting again where it meets them or the tray. */
+  private stepWater(dt: number, shower: SmartObject): void {
+    const n = SHOWER.drops;
+    if (!this.water) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+      const mat = new THREE.LineBasicMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.55, depthWrite: false });
+      this.water = new THREE.LineSegments(geo, mat);
+      this.water.frustumCulled = false;
+      this.water.name = 'shower water';
+      this.drops = new Float32Array(n * 5);   // x, y, z, its speed, how far it spreads a metre fallen (signed per axis below)
+      for (let i = 0; i < n; i++) this.respawnDrop(i, shower, Math.random());
+    }
+    if (!this.water.parent) this.hooks.scene.add(this.water);
+    this.water.visible = true;
+    const d = this.drops!, pos = this.water.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const head = this.showerHead(shower, this.wHead);
+    // (where they are: their head's middle and top, their shoulders' height, their middle)
+    this.wv1.copy(this.eyeAt).addScaledVector(this.F, -0.075);
+    const headTop = this.eyeAt.y + 0.1;
+    const shoulders = this.body.neck ? this.body.neck(this.wv2).y - 0.02 : this.eyeAt.y - 0.2;
+    const mx = this.body.root.position.x, mz = this.body.root.position.z;
+    for (let i = 0; i < n; i++) {
+      const o = i * 5;
+      const fall = d[o + 3] * dt;
+      // (spreading out from the head as it falls)
+      const sx = d[o] - head.x, sz = d[o + 2] - head.z, r = Math.hypot(sx, sz) || 1e-4;
+      d[o] += (sx / r) * fall * d[o + 4];
+      d[o + 2] += (sz / r) * fall * d[o + 4];
+      d[o + 1] -= fall;
+      const onHead = Math.hypot(d[o] - this.wv1.x, d[o + 2] - this.wv1.z) < 0.1;
+      const onShoulders = Math.hypot(d[o] - mx, d[o + 2] - mz) < 0.21;
+      const stop = onHead ? headTop : onShoulders ? shoulders : 0.065;
+      // (past where it stops: again from the head, as far down as it went past (so at any frame rate the streaks stay
+      //  spread along the fall, never all back at the head together))
+      if (d[o + 1] - SHOWER.streak < stop) {
+        const past = stop - (d[o + 1] - SHOWER.streak), span = Math.max(0.2, head.y - stop);
+        this.respawnDrop(i, shower, 0);
+        d[o + 1] -= past % span;
+      }
+      pos.setXYZ(i * 2, d[o], d[o + 1], d[o + 2]);
+      pos.setXYZ(i * 2 + 1, d[o], Math.max(stop, d[o + 1] - SHOWER.streak), d[o + 2]);
+    }
+    pos.needsUpdate = true;
+  }
+
+  /** A streak starting again at the head (`down`: already this share of the way down, so the first ones are spread). */
+  private respawnDrop(i: number, shower: SmartObject, down: number): void {
+    const d = this.drops!, o = i * 5;
+    const head = this.showerHead(shower, this.wv0);
+    const a = Math.random() * Math.PI * 2, r = SHOWER.headRadius * Math.sqrt(Math.random());
+    d[o] = head.x + Math.cos(a) * r;
+    d[o + 1] = head.y - down * (head.y - 0.1);
+    d[o + 2] = head.z + Math.sin(a) * r;
+    d[o + 3] = between(SHOWER.fall);
+    d[o + 4] = SHOWER.spread * (0.5 + Math.random());
+  }
+
+  /** The shower's head (homeScene.ts draws it so: SHOWER_HEAD_OUT from its back wall, at SHOWER_HEAD_Y). */
+  private showerHead(shower: SmartObject, out: THREE.Vector3): THREE.Vector3 {
+    const fx = Math.sin(shower.facing), fz = Math.cos(shower.facing);
+    const back = -shower.size.d / 2 + SHOWER_HEAD_OUT;
+    return out.set(shower.at.x + fx * back, SHOWER_HEAD_Y - 0.03, shower.at.z + fz * back);
+  }
+
+  /**
+   * WHERE A WASHING SPOT LIES ON THEM NOW: for each hand, the place on their skin (measured: the furthest of their skin
+   * points out along the way from a middle inside them, within a palm's reach of that line, so a flat palm laid there
+   * never goes into them), which way it faces, and how the hand moves on it.
+   */
+  private washSpot(kind: WashKind, hands: HeroineHands): WashSpot {
+    const head = this.wv0.copy(this.eyeAt).addScaledVector(this.F, -0.075).addScaledVector(UP, 0.01);
+    const spot: WashSpot = { kind, hands: [], at: [], out: [], fingers: [], move: [], size: 0, circle: false };
+    const add = (hand: Hand, from: THREE.Vector3, out: THREE.Vector3, reach: number, pad: number, fingers: THREE.Vector3, move: THREE.Vector3): void => {
+      if (hands.hasGun(hand)) return;
+      out.normalize();
+      const at = this.surface(from, out, reach, new THREE.Vector3()).addScaledVector(out, pad);
+      spot.hands.push(hand); spot.at.push(at); spot.out.push(out.clone()); spot.fingers.push(fingers.clone().normalize()); spot.move.push(move.clone().normalize());
+    };
+    const hips = this.body.hipsAt?.(new THREE.Vector3()) ?? new THREE.Vector3().copy(this.eyeAt).addScaledVector(UP, -0.7);
+    switch (kind) {
+      case 'hair':
+        // (both hands on the sides of the top of their head, fingers back over it; through their hair, 2 cm off the skin)
+        for (const s of [1, -1]) add(s > 0 ? 'left' : 'right', head, this.wv1.copy(UP).multiplyScalar(0.75).addScaledVector(this.L, s * 0.6).addScaledVector(this.F, -0.15), 0.04, 0.022, this.wv2.copy(this.F).multiplyScalar(-0.6).addScaledVector(UP, 0.4), this.F);
+        spot.size = 0.025; spot.circle = true;
+        break;
+      case 'face':
+        // (both palms over their face, fingers up, wiping down and up; laid in front of the nose's tip)
+        // (the palms' middles at her nose and mouth, so her fingers lie over her eyes and the heels of her hands by her chin)
+        for (const s of [1, -1]) add(s > 0 ? 'left' : 'right', this.wv1.copy(head).addScaledVector(this.L, s * 0.035).addScaledVector(UP, -0.05), this.wv2.copy(this.F), 0.05, 0.01, UP, UP);
+        spot.size = 0.03;
+        break;
+      case 'belly':
+        // (both palms circling on their belly, either side of its middle, fingers in and down)
+        for (const s of [1, -1]) add(s > 0 ? 'left' : 'right', this.wv1.copy(hips).addScaledVector(UP, 0.1).addScaledVector(this.L, s * 0.07), this.wv2.copy(this.F), 0.045, 0.006, this.vy.copy(this.L).multiplyScalar(-s).addScaledVector(UP, -0.4), this.L);
+        spot.size = 0.03; spot.circle = true;
+        break;
+      case 'neck': {
+        // (both hands round the back of their neck, either side, fingers in toward its middle, rubbing up and down)
+        const neck = this.body.neck ? this.body.neck(new THREE.Vector3()) : new THREE.Vector3().copy(head).addScaledVector(UP, -0.12);
+        neck.addScaledVector(UP, 0.03);
+        for (const s of [1, -1]) add(s > 0 ? 'left' : 'right', neck, this.wv2.copy(this.F).multiplyScalar(-1).addScaledVector(this.L, s * 0.7), 0.03, 0.008, this.vy.copy(this.L).multiplyScalar(-s).addScaledVector(this.F, -0.4), UP);
+        spot.size = 0.02;
+        break;
+      }
+    }
+    return spot;
+  }
+
+  /**
+   * THE SKIN OUT ALONG A LINE (world): of their skin points within `reach` of the line from `from` along `out`, the one
+   * furthest along it; the point on the line that far out (no skin there: 12 cm out).
+   */
+  private surface(from: THREE.Vector3, out: THREE.Vector3, reach: number, to: THREE.Vector3): THREE.Vector3 {
+    let most = -Infinity;
+    if (this.body.skinPoints) {
+      const count = this.body.skinPoints(this.skinBuf ?? new Float32Array(3), 0);
+      const every = 2;
+      const need = Math.ceil(count / every) * 3 + 3;
+      if (!this.skinBuf || this.skinBuf.length < need) this.skinBuf = new Float32Array(need);
+      // (her hands' own skin left out: a hand already near the spot would otherwise count as the skin there)
+      const n = this.body.skinPoints(this.skinBuf, every, true);
+      const p = this.skinBuf, r2 = reach * reach;
+      for (let i = 0; i < n; i++) {
+        const x = p[i * 3] - from.x, y = p[i * 3 + 1] - from.y, z = p[i * 3 + 2] - from.z;
+        const along = x * out.x + y * out.y + z * out.z;
+        if (along <= 0 || along > 0.35) continue;
+        if (x * x + y * y + z * z - along * along < r2 && along > most) most = along;
+      }
+    }
+    return to.copy(from).addScaledVector(out, Number.isFinite(most) ? most : 0.12);
+  }
+
+  /** The washing hands on their spot (moving on it as `t` goes on), or let go (null). */
+  private washHands(hands: HeroineHands, spot: WashSpot | null, t = 0): void {
+    if (!spot || !hands.flatPose) {
+      for (const i of [0, 1] as const) if (this.washing[i]) { const h: Hand = i === 0 ? 'left' : 'right'; hands.reach(h, null); hands.hold(h, null); this.washing[i] = false; }
+      return;
+    }
+    const w = Math.PI * 2 * SHOWER.circleHz * t;
+    spot.hands.forEach((hand, k) => {
+      const phase = w + k * Math.PI;   // (the two hands opposite each other)
+      const at = this.wv0.copy(spot.at[k]);
+      if (spot.circle) {
+        // (round in the plane of the skin there: along `move`, and across it)
+        this.wv1.crossVectors(spot.out[k], spot.move[k]).normalize();
+        at.addScaledVector(spot.move[k], Math.cos(phase) * spot.size).addScaledVector(this.wv1, Math.sin(phase) * spot.size);
+      } else at.addScaledVector(spot.move[k], Math.sin(phase * 0.7) * spot.size);
+      this.wv2.copy(spot.out[k]).negate();
+      hands.flatPose!(hand, at, this.wv2, spot.fingers[k], this.wM);
+      const i = handIndex(hand);
+      if (!this.washing[i]) { hands.reach(hand, this.wM, undefined, true); this.washing[i] = true; }
+      else hands.moveReach(hand, this.wM);
+      // (her fingers laid on the skin there, not curled into a fist: they close onto a thin slab lying along the skin's
+      //  plane under her palm, and so stay straight on it. Holding it also keeps the hand on its job: her elbow keeps
+      //  clear of her belly instead of the hand being pushed off it (armClear.ts))
+      hands.hold(hand, slabUnder(at, spot.out[k], spot.move[k], WASH_PAD_GAP), true);
+      hands.wrapThumb?.(hand, false);
+    });
+  }
+  private readonly washing: [boolean, boolean] = [false, false];
+
+
   // ---- FOR THE TESTS ---------------------------------------------------------------------------------------------------
+
+  /** MEASURED, for the tests: their skin under the duvet against it (homeCover.ts `measureAll`). */
+  private coverGaps(): { gapMm: number | null; through: number; under: number } {
+    if (!this.cover || !this.body.skinPoints || !this.body.neck) return { gapMm: null, through: 0, under: 0 };
+    const m = this.cover.measureAll({ skinPoints: this.body.skinPoints.bind(this.body), neck: (o) => this.body.neck!(o) });
+    return { gapMm: Number.isFinite(m.least) ? +(m.least * 1000).toFixed(1) : null, through: m.through, under: m.under };
+  }
+
+  /**
+   * MEASURED, for the tests: each washing hand's palm (its middle, where flatPose lays it) against their skin: how far
+   * it is from the nearest of their skin points (mm), and from where it was asked to be (mm).
+   */
+  private washGaps(): { palmMm: number[]; offMm: number[] } {
+    const spot = this.wash?.spot, hands = this.body.hands;
+    if (!spot || !hands || !this.body.skinPoints || !this.skinBuf) return { palmMm: [], offMm: [] };
+    const n = this.body.skinPoints(this.skinBuf, 2, true), p = this.skinBuf;
+    const palmMm: number[] = [], offMm: number[] = [];
+    const v = new THREE.Vector3(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), at = new THREE.Vector3();
+    spot.hands.forEach((hand, k) => {
+      // (the palm's middle now: the hand bone where flatPose would put it for the asked spot, moved as the bone really is)
+      hands.flatPose!(hand, spot.at[k], v.copy(spot.out[k]).negate(), spot.fingers[k], m);
+      m.decompose(at, q, s);
+      const bone = hands.handBone(hand);
+      bone.updateWorldMatrix(true, false);
+      const now = new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld);
+      const palm = new THREE.Vector3().copy(spot.at[k]).add(now).sub(at);
+      let best = Infinity;
+      for (let i = 0; i < n; i++) {
+        const dx = p[i * 3] - palm.x, dy = p[i * 3 + 1] - palm.y, dz = p[i * 3 + 2] - palm.z;
+        best = Math.min(best, dx * dx + dy * dy + dz * dz);
+      }
+      palmMm.push(+(Math.sqrt(best) * 1000).toFixed(1));
+      offMm.push(+(now.distanceTo(at) * 1000).toFixed(1));
+    });
+    return { palmMm, offMm };
+  }
 
   /**
    * What is going on, and MEASURED: the props in her hands against her face (`face`: how far in front of it the nearest
@@ -830,9 +1452,87 @@ export class HomeLife {
       lipsMm, shortMm, tested, onFace, phase: a?.phase ?? null, item: a?.item ?? null, bites: a?.bites ?? 0, cycle: a ? +a.cyc.toFixed(2) : 0, u: +this.lastU.toFixed(2),
       faceMm: Number.isFinite(face) ? +(face * 1000).toFixed(1) : null, bellyMm: Number.isFinite(belly) ? +(belly * 1000).toFixed(1) : null,
       leftovers: this.leftovers?.props.map((p) => p.id) ?? [],
+      cover: this.cover && this.cover.group.visible ? { drawn: +this.cover.drawn.toFixed(2), ...this.coverGaps() } : null,
       exercise: this.exKind ? { kind: this.exKind, phase: +(this.exPhase % 1).toFixed(2), weight: +this.exWeight.toFixed(2), work: this.hooks.mb.workload } : null,
+      gear: { off: this.beltOff, act: this.gearAct ? { kind: this.gearAct.kind, t: +this.gearAct.t.toFixed(2), done: this.gearAct.done, inHand: !!this.gearAct.held?.attached } : null, on: this.bundleOn?.id ?? null, bundle: this.bundle ? this.bundle.object.getWorldPosition(v).toArray().map((x) => +x.toFixed(3)) : null },
+      shower: this.wash ? { t: +this.wash.t.toFixed(1), spot: this.wash.spot?.kind ?? null, hands: this.wash.spot?.hands ?? [], water: !!this.water?.visible, ...this.washGaps() } : null,
     };
   }
+}
+
+/** GAME TUNING: their belt and guns off and on, seconds (real). */
+export const GEAR = {
+  /** off: both hands to the buckle, then the bundle carried down onto the nightstand (let go there at most `placeMost` on) */
+  buckle: 0.8, carry: 1.1, placeMost: 0.8,
+  /** on: a hand down to it, brought up to her belt, both hands at the buckle after */
+  reachIn: 1.0, bring: 0.9, buckleUp: 0.7,
+} as const;
+
+/** GAME TUNING: the shower. */
+export const SHOWER = {
+  /** the streaks of water: how many, how fast they fall (m/s), each one's length, the head's spread and how far a streak
+   *  spreads out each metre it falls */
+  drops: 90, fall: [3.4, 4.6] as const, streak: 0.1, headRadius: 0.07, spread: 0.09,
+  /** each washing spot this long (seconds), the hands circling at this many a second */
+  spotSeconds: [3, 4.5] as const, circleHz: 1.1,
+  /** looking up into the water every so often, this long */
+  lookUpEvery: [6, 10] as const, lookUpFor: 1.6,
+} as const;
+
+/**
+ * What the hands wash: their hair, their face, their belly, the back of their neck. (Each arm by the other hand was
+ * tried: reaching across her chest, her arm was kept off her breasts and stood up in the air, 19 cm short.)
+ */
+type WashKind = 'hair' | 'face' | 'belly' | 'neck';
+/** How often each is washed, against the others. */
+const WASH_WEIGHT: Readonly<Record<WashKind, number>> = { hair: 3, face: 1.5, belly: 2.5, neck: 1.5 };
+/** One washing spot: the hands on it, where each lies on their skin, which way it faces out, the fingers, how it moves. */
+interface WashSpot {
+  readonly kind: WashKind;
+  readonly hands: Hand[];
+  readonly at: THREE.Vector3[];
+  readonly out: THREE.Vector3[];
+  readonly fingers: THREE.Vector3[];
+  readonly move: THREE.Vector3[];
+  /** how far the hand goes along `move` (and round, for a circle), metres */
+  size: number;
+  circle: boolean;
+}
+/** A washing palm's fingers close onto a slab this far under the palm's own place (into the skin there), metres. */
+const WASH_PAD_GAP = 0.004;
+
+/** A thin slab along the skin's plane under a washing hand (world): its face `gap` under `at`, facing `out`. */
+function slabUnder(at: THREE.Vector3, out: THREE.Vector3, along: THREE.Vector3, gap: number): GripShape {
+  const across = new THREE.Vector3().crossVectors(out, along).normalize();
+  const a = new THREE.Vector3().crossVectors(across, out).normalize();
+  const half = 0.01;
+  const c = new THREE.Vector3().copy(at).addScaledVector(out, -(gap + half));
+  return { kind: 'box', centre: [c.x, c.y, c.z], axes: [[a.x, a.y, a.z], [across.x, across.y, across.z], [out.x, out.y, out.z]], half: [0.12, 0.12, half] };
+}
+
+/** The next washing spot, by WASH_WEIGHT, never the last one again. */
+function pickWash(last: WashKind | null): WashKind {
+  const kinds = (Object.keys(WASH_WEIGHT) as WashKind[]).filter((k) => k !== last);
+  let r = Math.random() * kinds.reduce((sum, k) => sum + WASH_WEIGHT[k], 0);
+  for (const k of kinds) { r -= WASH_WEIGHT[k]; if (r <= 0) return k; }
+  return kinds[0];
+}
+
+/**
+ * A copy of a gun turned to lie flat (its thinnest side down, its longest across): its own box measured, its axes
+ * swapped so (a turn, never a mirror).
+ */
+function layFlat(o: THREE.Object3D): void {
+  o.updateMatrixWorld(true);
+  const size = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+  const order = [0, 1, 2].sort((a, b) => size.getComponent(a) - size.getComponent(b));
+  const thin = order[0], mid = order[1], long = order[2];
+  const cols: THREE.Vector3[] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  cols[long].set(1, 0, 0); cols[thin].set(0, 1, 0); cols[mid].set(0, 0, 1);
+  const r = new THREE.Matrix4().makeBasis(cols[0], cols[1], cols[2]);
+  if (r.determinant() < 0) { cols[mid].set(0, 0, -1); r.makeBasis(cols[0], cols[1], cols[2]); }
+  o.quaternion.multiplyQuaternions(new THREE.Quaternion().setFromRotationMatrix(r), o.quaternion);
+  o.updateMatrixWorld(true);
 }
 
 /** A plate is let go this far over the table (her hand under it would be in the table any lower), metres. */
@@ -843,6 +1543,13 @@ const LOOK_UP_FROM = 0.3;
 const TABLE_TOP = 0.76;
 /** A sink's spout (homeScene.ts): its water falls from this height, this far in from the sink's back, metres. */
 export const SPOUT_Y = 1.03, SPOUT_REACH = 0.24;
+
+/** A bed's duvet colour, as homeScene.ts draws it: the double bed's blue, the spare beds' violet and green in turn. */
+function duvetColour(layout: HomeLayout, bed: SmartObject): number {
+  if (bed.tags?.includes('double')) return 0x5b7fa6;
+  const guests = layout.objects.filter((o) => o.type === 'bed' && !o.tags?.includes('double'));
+  return guests.indexOf(bed) % 2 === 0 ? 0x7d6aa6 : 0x5f9c84;
+}
 
 /** A chair's pulling hand, as homeMindBody.ts `goToChair` chooses it: the hand on her side nearer the chair's free side. */
 function chairHandFor(o: SmartObject): Hand {

@@ -407,6 +407,11 @@ export interface FastHeroine extends HeroineBody {
   faceGap(point: THREE.Vector3): number;
   /** For the tests: how far outside her belly's egg (+) or inside it (-) a world point is, metres; NaN with none. */
   bellyGap(point: THREE.Vector3): number;
+  /** HOME LIFE, THE DUVET (homeCover.ts): every `every`th point of her drawn skin, world, into `out`; `every` 0: how many. */
+  skinPoints(out: Float32Array, every: number, noHands?: boolean): number;
+  /** Her neck's place now, and her pelvis's, world. */
+  neck(out: THREE.Vector3): THREE.Vector3;
+  hipsAt(out: THREE.Vector3): THREE.Vector3;
   /** HOME LIFE, EXERCISE (exercisePose.ts): a routine's pose `phase` (0..1) through its loop, by `weight`; null: none. */
   setExercise(now: { kind: ExerciseKind; phase: number; weight: number; late: boolean } | null): void;
 }
@@ -613,7 +618,18 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
    * LYING DOWN ON A BED (LIE; `lieOn`): where her hip joints lie (world), and the way her feet point; how far lying she
    * is (0 sitting on the edge .. LIE.seconds lying), and the spot kept while she sits up again after `lieOn(null)`.
    */
-  type LieSpot = { x: number; y: number; z: number; yaw: number; side?: number; pillow?: boolean };
+  type LieSpot = { x: number; y: number; z: number; yaw: number; side?: number; pillow?: boolean; incline?: number };
+  // (a lie raised at her head by `incline`, dozing on the sofa with her head on its arm: her legs flexed by as much at
+  //  her hips, so they still lie along it; the pose made once for each incline)
+  const inclinedPose: { female: Map<number, typeof LIE_POSE.female>; male: Map<number, typeof LIE_POSE.male> } = { female: new Map(), male: new Map() };
+  const liePoseFor = (incline: number): typeof LIE_POSE.female => {
+    const own = male ? LIE_POSE.male : LIE_POSE.female;
+    if (!incline) return own;
+    const key = Math.round(incline * 1000), cache = male ? inclinedPose.male : inclinedPose.female;
+    let pose = cache.get(key);
+    if (!pose) { pose = { ...own, hips: own.hips + (incline * 180) / Math.PI }; cache.set(key, pose); }
+    return pose;
+  };
   let lieSpot: LieSpot | null = null, lieLast: LieSpot | null = null, lieW = 0;
   // EXERCISE (home life, exercisePose.ts): the routine asked for, how far through its loop, how much of it is on; her
   // legs as the pose has them (kept after her feet are set down), and the turns written for it
@@ -621,6 +637,25 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
   const exLegKeep: THREE.Quaternion[] = [];
   let exOut: JointTurn[] = [];
   const exAnkle = new THREE.Vector3();
+  const skinPointScratch = new THREE.Vector3();
+  // (which of her skin's points are her hands': most of their weight on a hand bone or a finger's; worked out once for
+  //  each detail level's skin as it is asked for)
+  const handPoints = new WeakMap<THREE.BufferGeometry, Uint8Array>();
+  const handPointsOf = (mesh: THREE.SkinnedMesh): Uint8Array => {
+    const known = handPoints.get(mesh.geometry);
+    if (known) return known;
+    const ofHand = new Set<number>();
+    for (const hand of ['left', 'right'] as const) arms[hand].hand.traverse((b) => { const k = mesh.skeleton.bones.indexOf(b as THREE.Bone); if (k >= 0) ofHand.add(k); });
+    const index = mesh.geometry.getAttribute('skinIndex'), weight = mesh.geometry.getAttribute('skinWeight');
+    const mask = new Uint8Array(index.count);
+    for (let i = 0; i < index.count; i++) {
+      let best = 0, bone = -1;
+      for (let c = 0; c < 4; c++) { const w = weight.getComponent(i, c); if (w > best) { best = w; bone = index.getComponent(i, c); } }
+      mask[i] = ofHand.has(bone) ? 1 : 0;
+    }
+    handPoints.set(mesh.geometry, mask);
+    return mask;
+  };
   /**
    * LYING ON HER SIDE OR BACK (the spot's `side`: +1 her LEFT side down, -1 her right, 0 her back): where she is now
    * between them (-1..1), and a turn over in hand (from, to, how far through it 0..1, over LIE.turnSeconds).
@@ -1957,6 +1992,7 @@ if (uHideHead > 0.5) {
       },
       touching: (hand) => touch.amount[handIndex(hand)],
       wrapThumb: (hand, on) => { touch.wrapThumb[handIndex(hand)] = on; },
+      flatPose: (hand, at, palmTo, fingers, out) => touch.flatPose(handIndex(hand), at, palmTo, fingers, out),
       palmPoint: (hand, out) => touch.palmPoint(handIndex(hand), out),
       fingersAlong: (hand, out) => touch.fingersAlong(handIndex(hand), out),
       lowering: () => ({ weight: lower.weight, mode: lower.mode, drop: lower.drop, bend: lower.hinge * 180 / Math.PI }),
@@ -1994,6 +2030,26 @@ if (uHideHead > 0.5) {
       if (up) up.copy(headUpLocal).applyQuaternion(eyeQ);
       return out.copy(headForwardLocal).multiplyScalar(EYE_AHEAD + lipsAhead).addScaledVector(headUpLocal, EYE_ABOVE + lipsDown).applyQuaternion(eyeQ).add(eyeSkull);
     },
+    // HER SKIN, SAMPLED (home life: the duvet laid over her, homeCover.ts): every `every`th point of her drawn skin, posed
+    // as she is now, world metres, into `out` (as many as fit); `every` 0: only how many points her skin has
+    // `noHands`: her hands' own skin left out (a washing palm measured against the rest of her, homeLife.ts)
+    skinPoints(out: Float32Array, every: number, noHands = false): number {
+      const count = skin.geometry.getAttribute('position').count;
+      if (every <= 0) return count;
+      skin.updateMatrixWorld(true);
+      const v = skinPointScratch;
+      const skip = noHands ? handPointsOf(skin) : null;
+      let n = 0;
+      for (let i = 0; i < count && n * 3 + 2 < out.length; i += every) {
+        if (skip && skip[i]) continue;
+        skin.localToWorld(skin.getVertexPosition(i, v));
+        out[n * 3] = v.x; out[n * 3 + 1] = v.y; out[n * 3 + 2] = v.z;
+        n++;
+      }
+      return n;
+    },
+    neck: (out: THREE.Vector3): THREE.Vector3 => neckBone.getWorldPosition(out),
+    hipsAt: (out: THREE.Vector3): THREE.Vector3 => bone(joints.pelvis).getWorldPosition(out),
     // (for the tests: how far in front of her face (+) or inside it (-) a world point is, metres; NaN off her face)
     faceGap: (point: THREE.Vector3): number => faceGapOf(point),
     // (for the tests: how far outside her belly's egg (+) or inside it (-) a world point is, metres; NaN with none)
@@ -2291,7 +2347,7 @@ if (uHideHead > 0.5) {
       const lieS = smooth(lieW);
       if (sitS > 0) motion.overlay(seatedTurns(motion.measure, motion.bind, male ? 0 : body.belly, sitOut), sitS * (1 - lieS));
       // (lying: her own lying pose, groundPose.ts LIE_POSE, laid over the sit as she lies back)
-      if (lieS > 0) motion.overlay(lieTurns(male ? LIE_POSE.male : LIE_POSE.female, motion.measure, motion.bind, lieOut), lieS);
+      if (lieS > 0) motion.overlay(lieTurns(liePoseFor(lieLast?.incline ?? 0), motion.measure, motion.bind, lieOut), lieS);
       // (on her side: her side pose over that, by how far over she is; mirrored for her right side)
       const sideShare = Math.abs(lieSide.now);
       if (lieS > 0 && sideShare > 0) motion.overlay(sideTurns(male ? SIDE_POSE.male : SIDE_POSE.female, lieSide.now > 0, lieSide.pillow, motion.measure, motion.bind, sideOut), lieS * sideShare);
@@ -2455,7 +2511,7 @@ if (uHideHead > 0.5) {
         lieShift.set(-lieSide.now * sidePose.backShift / Math.max(1e-6, root.scale.x), 0, 0).applyQuaternion(lieTurnQ);
         lieAt.add(lieShift);
         lieTurnQ.setFromAxisAngle(Y_UP, turn * lieS);
-        lieTipQ.setFromAxisAngle(X_AXIS, -(LIE.tip - LIE.incline) * lieS);
+        lieTipQ.setFromAxisAngle(X_AXIS, -(LIE.tip - LIE.incline - (lieLast.incline ?? 0)) * lieS);
         lieFlipQ.setFromAxisAngle(Y_UP, fitFlip);
         // (ROLLED onto her side about her own length before she is tipped back: a quarter turn about her upright, so
         //  her left faces down once she is tipped, for +1; her right for -1)

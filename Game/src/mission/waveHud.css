@@ -1,0 +1,112 @@
+/* ============================================================================
+   waveHud.css -- the look of the wave on the screen (waveHud.ts): the dome
+   ring, START WAVE, the Command Radar and the end card. Out of the bottom
+   corners (the player's controls), as every HUD piece is (hud.css).
+   ============================================================================ */
+
+/* THE DOME RING: top right, left of the 🚽 / 🔄 / gear row, clear of the rounds, the L / R pair and the prompt */
+.gd-dome-ring {
+  position: absolute;
+  right: calc(var(--safe-right) + 170px);
+  top: calc(var(--safe-top) + 6px);
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: pointer;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+}
+.gd-dome-ring canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.gd-dome-ring.is-alert canvas { animation: gd-ring-alert 1s ease-in-out infinite; }
+@keyframes gd-ring-alert { 50% { box-shadow: 0 0 0 2px rgba(255, 74, 94, 0.9), 0 0 14px rgba(255, 74, 94, 0.8); } }
+/* the line under it: the wave, how many are left, its time (never takes a touch of its own) */
+.gd-dome-ring-line {
+  position: absolute;
+  left: 50%;
+  top: 94px;
+  transform: translateX(-50%);
+  font: 700 9px/1 system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.06em;
+  color: #cfe8e2;
+  text-shadow: 0 1px 2px #000, 0 0 3px #000;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* START WAVE: under the ring, gold, only while no wave runs */
+.gd-wave-start {
+  position: absolute;
+  right: calc(var(--safe-right) + 162px);
+  top: calc(var(--safe-top) + 114px);
+  height: 30px;
+  min-width: 108px;
+  padding: 0 14px;
+  border-radius: 15px;
+  border-color: rgba(255, 213, 107, 0.9);
+  color: #ffe9b0;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.gd-hud.is-editing .gd-wave-start[hidden] { display: flex !important; }
+
+/* THE COMMAND RADAR: the whole screen, the game paused under it */
+.gd-radar {
+  position: absolute;
+  inset: 0;
+  z-index: 38; /* over the controls; under the pause menu (40) and the control editor (50) */
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 14px) calc(var(--safe-bottom) + 8px) calc(var(--safe-left) + 14px);
+  box-sizing: border-box;
+  background: rgba(2, 5, 11, 0.94);
+  color: #e6f0f8;
+  font: 13px system-ui, -apple-system, sans-serif;
+  touch-action: none;
+}
+.gd-radar[hidden] { display: none !important; }
+.gd-radar-head { display: flex; align-items: center; gap: 12px; height: 38px; flex: 0 0 auto; }
+.gd-radar-head b { font-size: 14px; letter-spacing: 0.16em; color: #ffd56b; }
+.gd-radar-paused { font-size: 10px; letter-spacing: 0.14em; color: #8fb3c9; border: 1px solid rgba(143, 179, 201, 0.5); border-radius: 6px; padding: 2px 6px; }
+.gd-radar-close {
+  margin-left: auto;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 17px;
+  border-color: rgba(94, 232, 200, 0.85);
+  font-size: 13px;
+}
+.gd-radar-body { flex: 1 1 auto; display: flex; gap: 14px; min-height: 0; align-items: stretch; }
+.gd-radar-map { flex: 0 0 auto; height: 100%; aspect-ratio: 1 / 1; max-width: 62%; }
+.gd-radar-panel { flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; overflow-y: auto; min-width: 0; padding-top: 4px; }
+.gd-radar-row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid rgba(94, 232, 200, 0.14); font-size: 12px; }
+.gd-radar-row span { color: #9fb7c8; white-space: nowrap; }
+.gd-radar-row b { font-weight: 700; text-align: right; }
+.gd-radar-legend-title { margin-top: 8px; font-size: 10px; letter-spacing: 0.12em; color: #9fb7c8; }
+.gd-radar-legend { display: grid; grid-template-columns: repeat(11, 1fr); gap: 2px; }
+.gd-radar-legend span { display: flex; align-items: center; justify-content: center; height: 20px; border-radius: 3px; font: 700 9px system-ui; color: #ffffff; text-shadow: 0 0 2px rgba(0, 0, 0, 0.8); }
+.gd-radar-hint { margin-top: 8px; font-size: 11px; line-height: 1.35; color: #8fa6b6; }
+
+/* THE END CARD: a little right of the middle and high (clear of the CAMERA stick), as the story's end card */
+.gd-wave-card {
+  position: absolute;
+  left: calc(50% + 40px);
+  top: 42%;
+  transform: translate(-50%, -50%);
+  width: min(400px, 52vw);
+  padding: 14px 18px 12px;
+  border-radius: 14px;
+  background: rgba(4, 7, 14, 0.92);
+  border: 1px solid rgba(255, 213, 107, 0.65);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6);
+  color: #e6f0f8;
+  font: 12px/1.45 system-ui, -apple-system, sans-serif;
+  z-index: 36;
+}
+.gd-wave-card[hidden] { display: none !important; }
+.gd-wave-card.is-lost { border-color: rgba(255, 74, 94, 0.75); }
+.gd-wave-card-title { font-size: 16px; font-weight: 800; letter-spacing: 0.14em; color: #ffd56b; margin-bottom: 6px; }
+.gd-wave-card.is-lost .gd-wave-card-title { color: #ff8a96; }
+.gd-wave-card-lines div { margin: 2px 0; }
+.gd-wave-card-buttons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
+.gd-wave-card-buttons .gd-button { height: 34px; padding: 0 18px; border-radius: 17px; font-size: 12px; }

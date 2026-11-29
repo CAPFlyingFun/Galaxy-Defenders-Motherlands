@@ -47,8 +47,10 @@ import { DOME_RADIUS, PALETTE, SECTION_MAX_HP } from './world/config';
 import { Dome } from './world/dome';
 import { createGround } from './world/ground';
 import { createSky } from './world/sky';
-import { SkyTargets } from './world/targets';
+import { SkyTargets, type AimTargets } from './world/targets';
 import { Tracers } from './world/tracers';
+// THE DOME WAVE (step 1a, the town map only: its code is fetched only there; src/mission/)
+import type { DomeWave } from './mission/domeWave';
 import { WeaponTable } from './world/weaponTable';
 import type { IslandWorld } from './world/island/islandWorld';
 import { PregnancyPlan, weekText } from './heroine/pregnancyPlan';
@@ -600,10 +602,23 @@ async function start(): Promise<void> {
     return groundY;
   };
 
-  const targets = new SkyTargets();
-  scene.add(targets.mesh);
+  const skyTargets = new SkyTargets();
+  scene.add(skyTargets.mesh);
   // (no sky beneath the island, and nothing to shoot at in the prologue or at home)
-  if (prologue || home) targets.mesh.visible = false;
+  if (prologue || home) skyTargets.mesh.visible = false;
+  // THE DOME WAVE (step 1a; CLAUDE.md, "1a = one playable wave"): on the town, START WAVE sends enemies at the dome
+  // from all round its sky, two rooftop turrets fire on them, she and John fight, the HUD's ring shows the twelve
+  // sections (src/mission/domeWave.ts). While a wave runs her auto-aim's targets are its enemies (`targets`); otherwise,
+  // and on every other map, the placeholder sky targets as before.
+  let domeWave: DomeWave | null = null;
+  if (onTown && city) {
+    const { DomeWave: Wave } = await import('./mission/domeWave');
+    // (`hud` is made further down; the wave only speaks once a wave runs)
+    domeWave = new Wave(scene, dome, city, skyTargets, sound, (text, seconds) => hud.showNotice(text, seconds));
+  }
+  const targets: AimTargets = domeWave?.aim ?? skyTargets;
+  /** Who fired, for the wave's count of who shot what down. */
+  const shooterOf = (c: { name: string } | null): 'blaze' | 'john' => (c?.name.toLowerCase() === 'john' ? 'john' : 'blaze');
   const tracers = new Tracers();
   scene.add(tracers.mesh);
 
@@ -1782,7 +1797,8 @@ async function start(): Promise<void> {
       danger: () => dangerNow,
       locate: (id) => {
         if (id === 'self') return { x: k.motion.x, z: k.motion.z };
-        if (id.startsWith('target:')) { const at = targets.position(Number(id.slice(7))); return { x: at.x, y: at.y, z: at.z }; }
+        // (an enemy of the dome wave shot down is no longer there: its order ends)
+        if (id.startsWith('target:')) { const i = Number(id.slice(7)); if (!targets.live(i)) return null; const at = targets.position(i); return { x: at.x, y: at.y, z: at.z }; }
         return null;
       },
       auto: () => c.autoFire === 'on',
@@ -1812,7 +1828,8 @@ async function start(): Promise<void> {
     c.brain = brain;
     c.needs = new NeedsRoutine(brain);
     // (the sky target in front of their shoulders, as the player's AUTO picks hers)
-    c.combat = new AutoCombat(brain, port, hooks, () => `target:${targets.pick(k.motion.x, k.motion.z, k.turn.shoulders)}`);
+    // (none while a dome wave has nothing in the sky: between its groups)
+    c.combat = new AutoCombat(brain, port, hooks, () => { const i = targets.pick(k.motion.x, k.motion.z, k.turn.shoulders); return i >= 0 ? `target:${i}` : null; });
     brain.setMode(c === playing ? 'player' : 'ai');
   };
   for (const c of [blaze, john]) if (c) setUpBrain(c);
@@ -2048,6 +2065,8 @@ async function start(): Promise<void> {
       else if (promptIs === 'grab') grabBar(which);
       else if (promptIs === 'door') useDoor(which);
       else if (promptIs === 'home') useHome();
+      // (the dome wave, on the town: REPAIR at the foot of a hurt section, or stop)
+      else if (promptIs === 'repair') domeWave?.tapRepair(motion.x, motion.z);
     },
     // THE ⇄ AT THE PROMPT'S END: the next way of using what is here (SIT, WATCH TV, NAP...)
     onPromptMore: () => { if (homeChoices.length > 1) homeChoiceAt = (homeChoiceAt + 1) % homeChoices.length; },
@@ -2082,6 +2101,17 @@ async function start(): Promise<void> {
   });
   // (🔄 shows once there is someone to swap to: John, made beside her; none in the prologue, where he is alone)
   hud.setSwap(bystander()?.name ?? null);
+  // THE DOME WAVE'S OWN HUD (the town): its ring of twelve sections, START WAVE, the Command Radar and the end card,
+  // in the HUD's root, made after its controls so they are drawn over them. Opening the radar pauses the game (the
+  // loop below) and lets go of whatever the player held, as the pause menu does.
+  {
+    const hudRoot = uiHost.querySelector<HTMLElement>('.gd-hud');
+    if (domeWave && hudRoot) domeWave.attachHud(hudRoot, (open) => {
+      if (!open) return;
+      controls.stickX = controls.stickY = controls.lookStickX = controls.lookStickY = 0;
+      controls.buttonFire = false;
+    });
+  }
   // (the prologue: no guns' buttons, and the flashlight's; the story's top layer over the controls)
   if (prologue) { hud.setStoryMode(true); hud.setLight(prologueJohn ? false : null); story?.overlay.liftAbove(); }
   if (johnFailed) hud.showNotice(`John couldn't load: ${johnFailed.slice(0, 60)}`, 8);
@@ -2109,7 +2139,7 @@ async function start(): Promise<void> {
   /** The hands picked for the bar she is about to take hold of (kept while her guns go away first). */
   let grabWhich: 'both' | Hand = 'both';
   /** What THE PROMPT is for this frame: the table, a bar, the door, the story, at home what can be done here, or nothing. */
-  let promptIs: 'table' | 'grab' | 'door' | 'story' | 'home' | null = null;
+  let promptIs: 'table' | 'grab' | 'door' | 'story' | 'home' | 'repair' | null = null;
   /**
    * AT HOME, WHAT THE ONE PLAYED CAN DO HERE (Joshua, 2026-11-26: "an interaction button when close to each other or
    * like the sink, toilet, bed, etc, and manually do stuff (will still play programmed animations)"; mind/interact.ts):
@@ -2269,7 +2299,7 @@ async function start(): Promise<void> {
   if (debug) {
     // Lets the browser console (and test scripts) reach the parts of the game.
     // (the played one's things are read when asked: a swap points them at the other one's kit)
-    (window as unknown as Record<string, unknown>).gdm = { cast: () => ({ blaze, john, playing }), swap: () => swapCharacter(), renderer, scene, dome, city, heroine, rig, controls, targets, walls, table, bars, door, island, home, homeWorld, homeSociety, liePose: LIE_POSE, sidePose: SIDE_POSE, kneePillowSize: KNEE_PILLOW, plan, hud, intake, vitalsPanel, tunnel, underground, hq, story, flashlight, flashProp, groundArrows, miniMap,
+    (window as unknown as Record<string, unknown>).gdm = { cast: () => ({ blaze, john, playing }), swap: () => swapCharacter(), renderer, scene, dome, city, heroine, rig, controls, targets, domeWave, walls, table, bars, door, island, home, homeWorld, homeSociety, liePose: LIE_POSE, sidePose: SIDE_POSE, kneePillowSize: KNEE_PILLOW, plan, hud, intake, vitalsPanel, tunnel, underground, hq, story, flashlight, flashProp, groundArrows, miniMap,
       get motion() { return motion; }, get turn() { return turn; }, get pace() { return pace; }, get vitals() { return vitals; },
       // (the game's own clock, seconds of play: for test pages that time things in game time, not the browser's)
       get elapsed() { return elapsed; },
@@ -2515,7 +2545,9 @@ async function start(): Promise<void> {
       (hand) => (body.hands?.hasGun(hand) ?? true) && k.tableUse.rounds[hand] > 0 && !k.holsterUse.handBusy(hand) && !k.beltReload.handBusy(hand),
       (hand) => {
         body.fire(hand);
-        tracers.fire(body.muzzle(hand, muzzle), k.aim);
+        // (on the town in a wave, the enemy the shot meets is hit, and its streak ends there)
+        const from = body.muzzle(hand, muzzle);
+        tracers.fire(from, domeWave?.shoot(from, k.aim, shooterOf(c)) ?? k.aim);
         k.tableUse.rounds[hand]--;
         k.wants.shots++;
         fired = true;
@@ -2564,6 +2596,11 @@ async function start(): Promise<void> {
 
   // ---- The loop --------------------------------------------------------------------
   const muzzle = new THREE.Vector3();
+  // (who is where, for the dome wave's ring: made once, filled each frame)
+  const wavePlayed = { name: 'Blaze', x: 0, z: 0, yaw: 0, played: true };
+  const waveOther = { name: 'John', x: 0, z: 0, yaw: 0, played: false };
+  const waveOthers: (typeof waveOther)[] = [];
+  const wavePeople = { played: wavePlayed, others: waveOthers };
   // One FrameInfo is reused every frame (nothing new is created inside the loop).
   const info = { dt: 0, elapsed: 0 };
   let last = performance.now();
@@ -2590,12 +2627,13 @@ async function start(): Promise<void> {
     // PAUSED: no time passes. `last` is kept at "now", so when the game resumes it carries on from this instant
     // and does not try to catch up (nothing jumps). Anything dragged or clicked meanwhile is thrown away. The
     // still picture is drawn again only when it is wanted (after the screen changed size, and now and then).
-    if (pause?.paused) {
+    // (THE COMMAND RADAR OPEN, the dome wave's: paused just the same, the radar's picture over the last one drawn)
+    if (pause?.paused || domeWave?.holdsGame) {
       last = now;
       wasPaused = true;
       sound.setPaused(true);   // (the sound stops with the game, and carries on with it)
       controls.takeLookX(); controls.takeLookY(); controls.takeZoom(); controls.takeClicks();
-      if (pause.wantsPicture(now)) renderer.render(scene, rig.camera);
+      if (pause?.paused && pause.wantsPicture(now)) renderer.render(scene, rig.camera);
       return;
     }
     // Carrying on after a pause: she is told, so the time she stood paused is not counted as one very slow frame
@@ -2878,6 +2916,10 @@ async function start(): Promise<void> {
     // (the story's prompt, where nothing else wants it: SCAN near markings in the prologue)
     const storyWord = story?.promptWord() ?? null;
     if (storyWord && !promptIs) { promptIs = 'story'; hud.setPrompt(storyWord); }
+    // (THE DOME WAVE on the town, where nothing else wants it: REPAIR at the foot of a hurt section; while she repairs,
+    //  how far it has come, a tap stopping it)
+    const repairWord = domeWave && !promptIs ? domeWave.repairWord(motion.x, motion.z) : null;
+    if (repairWord) { promptIs = 'repair'; hud.setPrompt(repairWord); }
     // (AT HOME, where nothing else wants it: what can be done here (mind/interact.ts), or, while they do what they
     //  asked for, GET UP (seated or lying) or STOP)
     // (the fridge's panel: closed once they walk away from it, start doing something, or the other one is played; while
@@ -2938,8 +2980,11 @@ async function start(): Promise<void> {
       // camera spun round (Joshua, 2026-11-18).
       const cameraFollows = rig.mode === 'first' || rig.style === 'shoulder';
       aimTarget = targets.pick(motion.x, motion.z, cameraFollows ? rig.viewYaw : turn.shoulders);
-      const at = targets.position(aimTarget);
-      turnInput.look = Math.atan2(at.x - motion.x, at.z - motion.z);
+      // (nothing to aim at: a dome wave between its groups. Then she looks nowhere in particular, and is not aimed)
+      if (aimTarget >= 0) {
+        const at = targets.position(aimTarget);
+        turnInput.look = Math.atan2(at.x - motion.x, at.z - motion.z);
+      } else turnInput.look = null;
     }
     // (while the table's action runs, she looks at the table)
     // (FIRST PERSON, holding on or working at something (Joshua, 2026-11-20: "When holding on to stuff like the bar or
@@ -3301,7 +3346,9 @@ async function start(): Promise<void> {
       (hand) => (heroine.hands?.hasGun(hand) ?? true) && tableUse.rounds[hand] > 0 && !holsterUse.handBusy(hand) && !beltReload.handBusy(hand),
       (hand) => {
         heroine.fire(hand);
-        tracers.fire(heroine.muzzle(hand, muzzle), aim);
+        // (on the town in a wave, the enemy the shot meets is hit, and its streak ends there)
+        const from = heroine.muzzle(hand, muzzle);
+        tracers.fire(from, domeWave?.shoot(from, aim, shooterOf(playing)) ?? aim);
         tableUse.rounds[hand]--;
         firedNow = true;
       });
@@ -3312,6 +3359,15 @@ async function start(): Promise<void> {
     }
     hud.setAmmo(heroine.hands?.hasGun('left') === false ? null : tableUse.rounds.left, heroine.hands?.hasGun('right') === false ? null : tableUse.rounds.right, burst.clicked !== null);
     tracers.update(info);
+    // 5a. THE DOME WAVE (the town): its enemies, turrets and effects move on, her repair goes on, its ring follows who is
+    //     where (the one played, and the other standing by; reused objects, nothing made a frame)
+    if (domeWave) {
+      wavePlayed.name = playing?.name ?? 'Blaze'; wavePlayed.x = motion.x; wavePlayed.z = motion.z; wavePlayed.yaw = turn.base;
+      const other = bystander();
+      waveOthers.length = 0;
+      if (other) { waveOther.name = other.name; waveOther.x = other.kit.motion.x; waveOther.z = other.kit.motion.z; waveOther.yaw = other.kit.turn.base; waveOthers.push(waveOther); }
+      domeWave.update(dt, elapsed, rig.camera, wavePeople);
+    }
 
     // 5b. Her vitals: what she just did (how fast she moved, whether she is shooting) moves her heart, her breath,
     // her stamina, her food and her water on; her body and the card along the top show them.
@@ -3535,6 +3591,8 @@ async function start(): Promise<void> {
         if (gpuTally) lines.push(`GPU est ${Math.round(gpuTally.totalMB())}MB · tex ${Math.round(gpuTally.textureBytes / 1048576)}`);
         // (the texture sizes in force: characters / world, core/textureSizes.ts)
         lines.push(`textures ${textureCap('character')} / ${textureCap('world')}`);
+        // (the dome wave on the town: its state, its enemies and core, and its own draws and triangles)
+        if (domeWave) lines.push(...domeWave.readout());
         for (const step of lastStartSteps()) lines.push(`last: ${step}`);
         hud.setReadout(lines.join('\n'));
         readoutTimer = 0;

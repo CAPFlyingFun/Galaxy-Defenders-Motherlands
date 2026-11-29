@@ -49,6 +49,12 @@ export interface City {
   readonly boxCount: number;
   /** Where every building stands on the ground, for what she cannot walk through (src/world/collision.ts). */
   readonly footprints: readonly Footprint[];
+  /**
+   * A turret now stands on this section's pad (the dome wave, src/mission/): its floating "+" (which marks a FREE pad,
+   * to be found from the street) is pressed down onto the roof, inside the turret's foot, and its disc and rim stay
+   * round the turret.
+   */
+  occupyPad(section: number): void;
   dispose(): void;
 }
 
@@ -377,11 +383,20 @@ export function createCity(): City {
   padMesh.computeBoundingSphere();
   group.add(padMesh);
 
+  // (an occupied pad drawn this much its own height: its disc a couple of centimetres thick, the "+" 0.76 m up, inside
+  //  the turret's pedestal; the same one draw)
+  const OCCUPIED_SQUASH = 0.18;
   return {
     group,
     turretPads: pads,
     boxCount,
     footprints: footprintsOf(boxes),
+    occupyPad(section: number) {
+      const i = pads.findIndex((pad) => pad.section === section);
+      if (i < 0) return;
+      padMesh.setMatrixAt(i, matrix.compose(pads[i].position, noTurn, scale.set(1, OCCUPIED_SQUASH, 1)));
+      padMesh.instanceMatrix.needsUpdate = true;
+    },
     dispose() {
       for (const child of group.children) (child as THREE.InstancedMesh).dispose();
       boxGeometry.dispose();

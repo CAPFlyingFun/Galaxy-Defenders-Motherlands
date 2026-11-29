@@ -294,7 +294,11 @@ use the game's single copy of three.js.
 - Outfits (Joshua, 2026-11-16): the first 3D armor "looks too boxy". Helmet, armor, guns and boots stay 3D
   pieces but must be reshaped to match the attire in his images; NO body paint until the armor matches. Some
   outfits show the bare belly (as his images do).
-- THE BUILDER, v0.9.76 (copied 2026-11-25 from its `main` 0e66b62 at Joshua's word, "CCBS got updated": a character's
+- THE BUILDER, v0.9.79 (copied 2026-11-28 from its `main` 0380150 at Joshua's word, "Grab the latest CCBS version": THE
+  POSE LIBRARY, sixteen fixed poses for any body by role, `actor/poseLibrary.ts`, `bodyAngles.ts`, and THE POSE BUILDER,
+  Beyond Extinction's editor brought into the builder, `sarahlab/poseBuilderPanel.ts`, `poseStore.ts`, `ccbs-poses.json`;
+  her armpits in held poses; A CHARACTER FOR A GAME, `gameExport.ts`; see v0.2.185; every outfit re-baked on it, no
+  change seen). Before that v0.9.76 (copied 2026-11-25 from its `main` 0e66b62 at Joshua's word, "CCBS got updated": a character's
   own LUNGS and HEART, `actor/vitals.ts` `Lungs`, `Heart`, `MALE_LUNGS`, `MALE_HEART`; since v0.9.75 a painted shirt's
   hem PAINTED with a stitched band, no drape; see v0.2.176). Before that v0.9.74 (copied 2026-11-23 from its `main` 00bb88e at Joshua's word, "the other agent is pushing V0.9.74
   of CCBS now so you can use what it did for the leggings": the under-belly leggings' waistband follows the belly slider
@@ -1974,6 +1978,57 @@ use the game's single copy of three.js.
   💧60 🍽️70 🔋80 ⚠️30"; at home the mind's (main.ts) "John · Exercising" / "🍽️57 💧100 🚽10 🔋100", a 💤 asleep and a
   ✗ when something has just failed. MEASURED in the built game at 932 x 430: the town's bubble 185 x 100 px as Show,
   129 x 30 as Compact; at home 209 x 74 and 129 x 30; no errors.
+- v0.2.185: THE OVERNIGHT BATCH, SIX HELPER AGENTS (Joshua, 2026-11-28: "What's next to build for the game?"; "Can you use
+  multiple agents to maybe work on all of the things you mentioned?"; then "save to your branch and in the morning you can
+  push to main once I see the screenshots"). Each was built in its own worktree and merged into claude-work by the lead;
+  each agent's full notes, files and measurements are in `docs/agents/<name>.md` (read them before changing that part).
+  (1) THE BUILDER v0.9.79 (see THE BUILDER above). (2) TRAINING EARNED BY DOING, AS BEYOND EXTINCTION'S (`vitals/training.ts`,
+  `trainingKeeper.ts`, `scripts/sim_training.ts`; Joshua: "like how we have in Beyond Extinction (Godot) with automatic
+  gradual improvements over time"): fitness (floor 20), endurance, recovery and strength each `cap x xp / (xp + halfway)`,
+  fed by real seconds of the matching effort, nothing fades; each character their own, kept as 'gdm.training.mary' /
+  '.john'; the quiet cue "💪 Mary's endurance improved" for THE ONE PLAYED ONLY (Joshua: "yes", as Beyond Extinction);
+  TEST TOOLS' four sliders show and set the played one's, Training speed 1x/10x/100x, Reset training. About 28 fitness
+  after an hour of play, 44 after four (a sprint to empty 41 s -> 51 s); at the starting training every figure as before.
+  (3) THE POSE BUILDER AND PLAYER (docs/agents/pose-builder.md): the BUILDER'S OWN pose builder, poses and file format
+  through @charb (no second format): `pose-lab.html` (Settings -> TEST TOOLS -> Pose builder; Mary or John, a belly slider,
+  EXPORT ALL to the share sheet), `heroine/fast/posePlayer.ts` (`heroine.poses`: `to`, `play`, `sequence`, `stop`, eased,
+  weight 0..1), `heroine/poses/library/` for his `ccbs-poses.json` files. Nothing in play asks for a pose yet.
+  (4) THE WAILUA REGION (docs/agents/wailua-region.md): Settings -> WORLD -> Beach sand (`gdm.beachSand`, `?sand=`): BY
+  HEIGHT, the default (his rule), or BY THE SHORE (sand from the distance to the sea inside the 1 m square, worked out in a
+  worker from Mow & Grow's coast picture); trees and flora re-seated whenever the 1 m ground's detail changes (before,
+  half the hill trees floated up to 8 m); the region's own flora (beach, banks, lawns, hills) with its night glow.
+  (5) THE PROLOGUE, SCENES 2-4 (docs/agents/prologue.md; blockout): the chamber (scan three symbols, examine the mechanism,
+  the easy compare puzzle, the warning, the symbols lit), the seal (the barrier, the escape that cannot be won, the
+  archway over the huge tunnel, the title card), Mary at A.R.C.H. headquarters (Day 10, READ REPORTS ends the demo; Continue
+  saves `gdm.prologueScene`; `?scene=2|3|4`). HIS FLASHLIGHT IS A REAL TORCH IN HIS FIST (Joshua: "that's not how you hold a
+  flashlight... we already have holding a railing and pole"): a 21.5 cm tube held with the bar grip's fingers, the thumb
+  along the top (fingerTouch.ts `thumbWraps`, `wrapThumb`), its place in his fist searched once, his arm a torch-holder's.
+  THE STORY'S PREGNANCY RULE (`story/chapters/chapterData.ts`; Joshua: "keep belly size at 10%, pregnancy off..., on day 13
+  ... pregnancy is on and then it starts"): before Day 13 10% and not pregnant, from Day 13 on at 10%; laid on Scene 4
+  without touching his Settings.
+  (6) THE OUTFITS (docs/agents/outfits.md): every look re-baked on v0.9.79 (no visible change, all packed, lowest 48.6
+  dB); THE GREEN AND GOLD CATSUIT (`greenGoldSuit`, its gold pieces drawn live from a stencil); JOHN'S OUTFIT, a setting
+  (Settings -> HEROINE -> John's outfit, `gdm.johnOutfit`, `?john_look=`; his black and neon the default): `johnSuit`, dark
+  hunter green with neon, and `johnSuitCamo`; THE A.R.C.H. EMBLEM drawn live on M1-M3 and John's suits (sharp at 1024).
+  Known: a small notch at the top of the shoulder where a yoke's edge meets the sleeve.
+  (7) STEP 1a, ONE PLAYABLE DOME WAVE (docs/agents/dome-wave.md; `src/mission/`, the town map only): START WAVE, 56 wisps
+  and tanks from all round the sky, section damage and breaches, the city core, the Flak and Laser Lance turrets on the
+  roofs, REPAIR at a section's foot, the HUD ring and the full-screen Command Radar (paused), object pools, sounds in code.
+  `scripts/sim_wave.ts`: turrets alone win 2 of 40, with Blaze 37, Blaze and John 40 (turrets 55-70% of the kills). The
+  11-stop colours are a reading of his words: his codes wanted.
+  (8) HOME LIFE (docs/agents/home-life.md; `world/home/homeLife.ts`, `homeProps.ts`, `homeCover.ts`,
+  `heroine/fast/exercisePose.ts`): eating and drinking WITH THEIR HANDS (props made in code, a full meal on a plate eaten
+  with a fork at the table, a glass filled at the tap, bites and sips at her lips), EXERCISE that moves (six routines,
+  gentler from 28 weeks), UNDER THE DUVET (turned back, drawn up, follows a turn), DOZING lying along the sofa, A SHOWER
+  (water, washing, her skin wet), THE BELT AND GUNS OFF AT THE NIGHTSTAND for the night and, Joshua's addition ("Yes, add
+  it…"), ON OR OFF ANY TIME AT HOME (TAKE OFF BELT / PUT ON BELT at their own nightstand; the AI leaves it off some
+  evenings; DRAW or FIRE with it off fetches it first; always on on every other map). The household simulation: 39 of 39.
+  The two thumb grips were merged side by side: home life's thumb closing as a finger does is `thumbCloses` (the body's
+  `wrapThumb(hand, on)`), the torch's search is `thumbWraps` / `wrapThumb()`.
+  CHECKED BY THE LEAD in the built game at 932 x 430: the island, the town, the prologue (Scene 2) and the home load with
+  no errors; at home Mary took a pasta from the fridge, sat at the table and ate (food 57% -> 70%), then lay along the
+  sofa; John exercised in the living room. Not seen in the check: the follow camera can go through the other person's
+  head (it keeps clear of walls only).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

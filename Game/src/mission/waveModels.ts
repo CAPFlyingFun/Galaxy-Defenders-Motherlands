@@ -152,7 +152,7 @@ export function lanceShapes(pivot: number): TurretShapes {
   const steel = '#24384f', dark = '#152234';
   const base = merge([
     paint(new THREE.CylinderGeometry(1.8, 2.2, 0.6, 16).translate(0, 0.3, 0), dark, 1.2),
-    paint(new THREE.CylinderGeometry(0.8, 1.2, pivot - 0.9, 12).translate(0, 0.6 + (pivot - 0.9) / 2, 0), steel, 1.0),
+    paint(new THREE.CylinderGeometry(0.9, 1.3, pivot - 0.9, 12).translate(0, 0.6 + (pivot - 0.9) / 2, 0), steel, 1.0),
     paint(new THREE.TorusGeometry(1.85, 0.08, 6, 28).rotateX(Math.PI / 2).translate(0, 0.62, 0), WAVE_COLOURS.lanceBeam, 0.7),
   ]);
   const head = merge([

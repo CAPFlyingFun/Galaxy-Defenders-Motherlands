@@ -119,6 +119,8 @@ export class DomeWave {
     view = new WaveView(this.sim);
     this.view = view;
     scene.add(view.group);
+    // (the pads the turrets stand on lose their floating "free pad" sign)
+    for (const t of this.sim.turrets) city.occupyPad(t.section);
 
     // HER AUTO-AIM: the enemies while a wave goes on, else the placeholder sky targets as before
     const sim = this.sim;

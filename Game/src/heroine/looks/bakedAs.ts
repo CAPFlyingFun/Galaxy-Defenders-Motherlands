@@ -15,4 +15,7 @@ export const BAKED_AS: Readonly<Record<string, string>> = Object.fromEntries([''
   [`catsuitGoldBlack${style}`, `catsuitBlack${style}`],
   /** black above, silver below */
   [`catsuitBlackSilver${style}`, `catsuitSilver${style}`],
+]).concat([
+  /** John's suit in camouflage: his hunter green suit's bake, its green covered by the camouflage (johnSuit.ts) */
+  ['johnSuitCamo', 'johnSuit'],
 ]));

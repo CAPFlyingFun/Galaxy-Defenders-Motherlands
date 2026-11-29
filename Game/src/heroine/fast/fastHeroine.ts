@@ -73,6 +73,8 @@ import { LOOK_GEAR } from '../looks/gear';
 import { loadFastHair, type FastHair } from './fastHair';
 import { FINE_FROM_DETAIL, makeSkinMaterials, SUIT_KNITS, type ClothShine, type SkinMaterials } from './outfitMaterial';
 import { addSkinTexture, loadSkinPictures, type SkinPictures } from './skinTexture';
+import { emblemFrame, jointAtBind } from './emblem';
+import { frontPanelFrame } from './frontPanels';
 import { addSkinShine, shineUniforms, SkinWetness } from './skinShine';
 import { shapeWeightsAt } from './shapedBody';
 import { MALE_BREATH_MARKS, SkinBreath } from './skinBreath';
@@ -890,6 +892,19 @@ const hipsInFit = fit.worldToLocal(bones[joints.hipL].getWorldPosition(new THREE
     const armBones: number[] = [];
     for (const shoulder of [arms.left.upper, arms.right.upper]) shoulder.traverse((node) => { const i = bones.indexOf(node as THREE.Bone); if (i >= 0) armBones.push(i); });
     (materials as SkinMaterials).setToneArms(armBones, skin.geometry.boundingBox!.min.y);
+  }
+  // THE A.R.C.H. EMBLEM (emblem.ts; a look's `clothShine.emblem`): where it lies on the front of her chest, found once
+  // from her baked shape and where the base of her neck and her shoulders were bound
+  const emblemStyle = lookGear?.clothShine?.emblem;
+  if (emblemStyle && 'setEmblem' in materials) {
+    const frame = emblemFrame(look.shape.position, look.shape.normal, jointAtBind(skin, joints.neck), jointAtBind(skin, joints.shoulderL), jointAtBind(skin, joints.shoulderR), emblemStyle, unitsPerMetre);
+    if (!frame) console.warn(`[emblem] no skin found in front of her chest for "${options.look}": no emblem`);
+    (materials as SkinMaterials).setEmblem(frame);
+  }
+  // THE FRONT PANELS (frontPanels.ts; a look's `clothShine.frontPanels`): laid on from her hip joints, the base of her
+  // neck and her shoulders as she was bound
+  if (lookGear?.clothShine?.frontPanels && 'setFrontPanels' in materials) {
+    (materials as SkinMaterials).setFrontPanels(frontPanelFrame(jointAtBind(skin, joints.hipL), jointAtBind(skin, joints.hipR), jointAtBind(skin, joints.neck), jointAtBind(skin, joints.shoulderL), jointAtBind(skin, joints.shoulderR), unitsPerMetre));
   }
   const aim = new ArmAim({ spine: bone(joints.spine), chest: bone(joints.chest), ...arms });
   // Her head: the builder's `head` joint is the very top of her head (a tip that carries nothing); the bone that

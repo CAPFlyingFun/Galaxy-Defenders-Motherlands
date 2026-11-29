@@ -1,11 +1,11 @@
 {
   "version": 1,
   "look": "maryExplorerSuit",
-  "bakedAt": "2026-11-26T03:32:47.158Z",
-  "builderVersion": "0.9.76",
+  "bakedAt": "2026-11-29T01:34:57.682Z",
+  "builderVersion": "0.9.79",
   "belly": 10,
   "vertexCount": 115710,
-  "barefootHeightMetres": 1.7003796373085027,
+  "barefootHeightMetres": 1.7004491638100507,
   "navel": 20,
   "motion": {
     "walkBob": 200,
@@ -46,11 +46,11 @@
     "extraPieces": [],
     "lowestPointOverTheFloorMetres": 7.24401853665196e-05,
     "solesOverTheFloorMetres": 7.24401853665196e-05,
-    "crownOverTheFloorMetres": 1.7004520774938692,
-    "pointsTheBuilderMoved": 51728,
-    "movedMostGeometryUnits": 0.1508153447282388,
+    "crownOverTheFloorMetres": 1.7005216039954172,
+    "pointsTheBuilderMoved": 51706,
+    "movedMostGeometryUnits": 0.15113828132590923,
     "pointsWithChangedBones": 13408,
-    "restSkinSpread": 0.16343655759112347,
+    "restSkinSpread": 0.16324423359963136,
     "captureMissing": {
       "position": 0,
       "normal": 0
@@ -75,6 +75,6 @@
     "normal": "normal.ktx2",
     "surface": "surface.ktx2",
     "albedoSmall": "albedo-small.webp",
-    "packedAt": "2026-11-26T04:10:58+00:00"
+    "packedAt": "2026-11-29T03:16:26+00:00"
   }
 }

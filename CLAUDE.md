@@ -938,7 +938,7 @@ use the game's single copy of three.js.
   the view (`lostpointercapture`) or is lifted anywhere on the page (window `pointerup`/`pointercancel`) is let go.
   Tested on the built game: a lost finger, then a new drag turns the view (no zoom), nothing left in the list; a real
   two-finger pinch still zooms.
-- v0.2.158: MARY "BLAZE" FISHER AND JOHN "SPARKS" FISHER, THEIR FACES (Joshua, 2026-11-22, with ChatGPT's reference
+- v0.2.158: MARY "BLAZE" FISHER AND JOHN "SPARKS" FISHER (SPARKS, with the s: Joshua, 2026-11-28), THEIR FACES (Joshua, 2026-11-22, with ChatGPT's reference
   portraits and sheet, kept OUT of the repo: Mary 30, auburn hair loosely tied back, hazel-green eyes, freckles; John
   32, bald, blue-gray eyes, strong brows, light stubble). BLAZE IS MARY: `looks/maryHead.ts` `MARY_HEAD` (the builder's
   WAVY LOW PONYTAIL in auburn #4e2716 at 0.6 length, her own hazel eyes, auburn-brown brows, her lips' own tint) and

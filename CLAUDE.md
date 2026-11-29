@@ -269,7 +269,7 @@ use the game's single copy of three.js.
   line under it (full readout only with "Show full readout"; dome test buttons in Settings -> TEST TOOLS); a rail of
   square buttons on the right edge that show only when needed (HOLSTER/DRAW, RELOAD at the table or from the belt, CAM,
   AUTO/MANUAL); L/R beside it pick the hand for the next action; one prompt bubble near the table or a bar; FIRE always
-  on screen. Every control is in Edit controls (`layoutEditor.ts`). Aim/fire/reload start MANUAL (`gdm.autoFire2`).
+  on screen. Every control is in Edit controls (`layoutEditor.ts`); another game using this HUD (Mow & Grow, v0.2.185) adds its own pieces to it with `addControls`, and keeps its own arrangement (`<meta name="gdm-layout-key">`); its controls can sit on their own tabs of Edit controls (`group`, v0.2.186), and Reset puts the arrangement back without restarting the game. Aim/fire/reload start MANUAL (`gdm.autoFire2`).
 - Heroine: the builder's full body with its real painted clothing and cloth simulation (one heroine on screen).
   Aiming is procedural. Six heroines: Blaze, Coral, Vela, Nova, Tessa, Aurora. Their outfits are built in `Game/`.
 - Outfits are ARMOR FIRST (Joshua, 2026-11-16): real 3D armor built in code (`Game/src/armor/`). Rigid pieces
@@ -297,7 +297,7 @@ use the game's single copy of three.js.
 - THE BUILDER, v0.9.79 (copied 2026-11-28 from its `main` 0380150 at Joshua's word, "Grab the latest CCBS version": THE
   POSE LIBRARY, sixteen fixed poses for any body by role, `actor/poseLibrary.ts`, `bodyAngles.ts`, and THE POSE BUILDER,
   Beyond Extinction's editor brought into the builder, `sarahlab/poseBuilderPanel.ts`, `poseStore.ts`, `ccbs-poses.json`;
-  her armpits in held poses; A CHARACTER FOR A GAME, `gameExport.ts`; see v0.2.185; every outfit re-baked on it, no
+  her armpits in held poses; A CHARACTER FOR A GAME, `gameExport.ts`; see v0.2.187; every outfit re-baked on it, no
   change seen). Before that v0.9.76 (copied 2026-11-25 from its `main` 0e66b62 at Joshua's word, "CCBS got updated": a character's
   own LUNGS and HEART, `actor/vitals.ts` `Lungs`, `Heart`, `MALE_LUNGS`, `MALE_HEART`; since v0.9.75 a painted shirt's
   hem PAINTED with a stitched band, no drape; see v0.2.176). Before that v0.9.74 (copied 2026-11-23 from its `main` 00bb88e at Joshua's word, "the other agent is pushing V0.9.74
@@ -1978,7 +1978,8 @@ use the game's single copy of three.js.
   💧60 🍽️70 🔋80 ⚠️30"; at home the mind's (main.ts) "John · Exercising" / "🍽️57 💧100 🚽10 🔋100", a 💤 asleep and a
   ✗ when something has just failed. MEASURED in the built game at 932 x 430: the town's bubble 185 x 100 px as Show,
   129 x 30 as Compact; at home 209 x 74 and 129 x 30; no errors.
-- v0.2.185: THE OVERNIGHT BATCH, SIX HELPER AGENTS (Joshua, 2026-11-28: "What's next to build for the game?"; "Can you use
+- v0.2.187: THE OVERNIGHT BATCH, SIX HELPER AGENTS (built as v0.2.185 on claude-work; renumbered when main's v0.2.185-186,
+  Edit controls for Mow & Grow, were merged in) (Joshua, 2026-11-28: "What's next to build for the game?"; "Can you use
   multiple agents to maybe work on all of the things you mentioned?"; then "save to your branch and in the morning you can
   push to main once I see the screenshots"). Each was built in its own worktree and merged into claude-work by the lead;
   each agent's full notes, files and measurements are in `docs/agents/<name>.md` (read them before changing that part).

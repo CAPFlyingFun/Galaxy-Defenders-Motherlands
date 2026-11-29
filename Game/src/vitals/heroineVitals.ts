@@ -35,6 +35,8 @@ import { PREGNANT_BREATH, STAMINA, beatOf, breathOf, heartDefault, lungsDefault,
 import { ABDOMEN_PLACE, RECTUM, STOMACH } from '@charb/actor/abdominalOrgans';
 import { BLADDER } from '@charb/actor/pelvicOrgans';
 import { eat as gutEat, GUT, gutNeeds, restingGut, stepGut, type GutNeeds, type GutState } from '@charb/actor/gut';
+// (her training, earned by doing: only its types here, so the two files do not need each other to load)
+import type { Training, TrainingFeed } from './training';
 
 /** Her food bar (0..1) from the food in her stomach, millilitres (VITALS_TUNING.foodBar). */
 export function foodBarOf(stomachFoodMl: number): number {
@@ -144,12 +146,38 @@ export const VITALS_TUNING = {
   heartDrift: { driftMost: 8, driftSeconds: 30 },
   /**
    * TRAINING AND UPGRADES (Joshua approved all four, 2026-11-25), each 0 .. 1, per character (HeroineVitals `fitness`,
-   * `endurance`, `recovery`, `strength`; Settings -> TEST TOOLS sets them until they are earned). FITNESS (cardio,
-   * shown 0-100; both start at `startFitness`, 20) is her capacity above. ENDURANCE: her pool up to `enduranceMore`
-   * more (100 -> 150). RECOVERY: her refill x (1 + `recoveryMore` x it). STRENGTH: `strengthEase` x it off the extra
-   * work hills and loads add.
+   * `endurance`, `recovery`, `strength`). FITNESS (cardio, shown 0-100; both start at `startFitness`, 20) is her
+   * capacity above. ENDURANCE: her pool up to `enduranceMore` more (100 -> 150). RECOVERY: her refill x (1 +
+   * `recoveryMore` x it). STRENGTH: `strengthEase` x it off the extra work hills and loads add.
+   * EARNED BY DOING (Joshua, 2026-11-28: "like how we have in Beyond Extinction (Godot) with automatic gradual
+   * improvements over time"; vitals/training.ts): no points to spend, each fed by what trains it, Beyond Extinction's
+   * curve: bonus = `cap` x xp / (xp + `halfway`) (fitness's bonus on top of its floor of 20, so it climbs toward 100
+   * and never reaches it; the upgrades toward their whole). XP is REAL SECONDS of the effort that trains each (her body
+   * works in real seconds, not game hours), weighted as `feed` says:
+   *   fitness    a second at a run's relative effort is 1 (`hardAt` 0.8); nothing under `hardFrom` (0.45: a walk is
+   *              0.3, a jog 0.6, so a jog is 0.43 a second), on along the line above (a sprint about 1.6), at most
+   *              `hardMost`
+   *   endurance  a second while her pool drains is 1, up to 1 + `enduranceDeep` near empty
+   *   recovery   a second refilling under `recoveryUnder` of her pool is 1; once she has run empty (under `emptyBelow`)
+   *              the whole way back to `recoveryAfterEmpty`
+   *   strength   1 a second for every `strengthUnit` of extra work hills and loads add (0.2: a jog up 8%, a walk up
+   *              5.5%, her pregnancy at full term walking is 0.3 a second)
+   * THE HALFWAYS were chosen with `scripts/sim_training.ts` (its typical mix of play, about 10 minutes a round: some
+   * standing, walking, jogging, a few hills, short runs and sprints, a fight): fitness about 28 after an hour of it and
+   * about 44 after four (Joshua's guide was 30 and 40: Beyond Extinction's curve cannot give both and still climb toward
+   * 100, so the halfway sits between), about 60 after ten, 75 after 25; Endurance and Strength about a tenth of the way
+   * after an hour, a third after four, half after ten; Recovery the same at first, then it slows (about 37% at ten
+   * hours) as she runs low less and less often: to train it she must run herself out. A cue every `levelStep` of bonus
+   * (BE's 0.08: fitness 28, 36, 44...), at most one every `cueGap` seconds.
    */
-  training: { startFitness: 0.2, enduranceMore: 0.5, recoveryMore: 0.3, strengthEase: 0.15 },
+  training: {
+    startFitness: 0.2, enduranceMore: 0.5, recoveryMore: 0.3, strengthEase: 0.15,
+    cap: { fitness: 0.8, endurance: 1, recovery: 1, strength: 1 },
+    halfway: { fitness: 10500, endurance: 18000, recovery: 900, strength: 5000 },
+    levelStep: 0.08,
+    cueGap: 4,
+    feed: { hardFrom: 0.45, hardAt: 0.8, hardMost: 2, enduranceDeep: 1, emptyBelow: 0.01, recoveryUnder: 0.3, recoveryAfterEmpty: 0.5, strengthUnit: 0.2 },
+  },
   /**
    * HER OWN BODY (Joshua: "Equal starting endurance, individual physiology"): her weight, kg (a load is read against
    * it). HER LUNGS AND HEART ARE THE BUILDER'S since v0.9.76 (Joshua: "Implement in CCBS"; Char_B actor/vitals.ts
@@ -536,13 +564,31 @@ export class HeroineVitals {
   private vitals: Vitals = restingVitals();
   /**
    * HER TRAINING (VITALS_TUNING.training), 0 .. 1 each: her fitness (cardio; she starts at 20 of 100), and the three
-   * upgrades, Endurance (her pool), Recovery (her refill) and Strength (hills and loads). Set by Settings -> TEST TOOLS
-   * until they are earned.
+   * upgrades, Endurance (her pool), Recovery (her refill) and Strength (hills and loads). With a `training` attached
+   * (the game's, since 2026-11-28) they come from it every step; without one (the simulations) they are as set.
    */
   fitness: number = VITALS_TUNING.training.startFitness;
   endurance = 0;
   recovery = 0;
   strength = 0;
+  /**
+   * HER TRAINING, EARNED BY DOING (vitals/training.ts): when attached (`train`), every step feeds it what she did and
+   * takes her four values back from it. Left null, nothing is trained (the physiology simulations, which set the values).
+   */
+  private trainedBy: Training | null = null;
+  get training(): Training | null { return this.trainedBy; }
+  /**
+   * HER TRAINING ATTACHED (or taken off: null): her four values taken from it at once, and her stamina filled to her
+   * pool as it now is (her Endurance may make it bigger), as a body just made starts full.
+   */
+  train(training: Training | null): void {
+    this.trainedBy = training;
+    if (!training) return;
+    this.fitness = training.fitness; this.endurance = training.endurance; this.recovery = training.recovery; this.strength = training.strength;
+    this.staminaPoints = this.poolPoints();
+  }
+  /** The one feed handed to her training each step (filled in place: nothing new made each frame). */
+  private readonly trainFeed: TrainingFeed = { dt: 0, effort: 0, staminaBefore: 0, staminaAfter: 0, pool: 0, rate: 0, extraWork: 0 };
   /** Her fear now, 0..1 (VITALS_TUNING.stress): rises toward the danger she is in, fades after it. */
   private fear = 0;
   /** What thirst, pain and fear add to her heart (beats a minute) and breathing (breaths a minute) now: they lag behind. */
@@ -695,6 +741,10 @@ export class HeroineVitals {
     if (dt <= 0) return;
     const tuning = VITALS_TUNING, X = tuning.exertion, st = tuning.stress, ad = tuning.adrenaline, en = tuning.energy;
 
+    // 0. HER TRAINING (vitals/training.ts), if she has one: her four values as she has earned them so far
+    const trained = this.trainedBy;
+    if (trained) { this.fitness = trained.fitness; this.endurance = trained.endurance; this.recovery = trained.recovery; this.strength = trained.strength; }
+
     // 1. WHAT SHE FEELS: fear follows the danger; adrenaline the worst of fear and a fight (fading, she crashes: her
     //    energy pays); pain from her health, dulled while her adrenaline is up; thirst from her water
     const threat = clamp(input.threat ?? 0, 0, 1);
@@ -729,9 +779,19 @@ export class HeroineVitals {
     let rate = staminaAtEffort(this.effort) * (tuning.staminaPoints / 100);
     if (rate > 0) rate *= 1 + tuning.training.recoveryMore * clamp(this.recovery, 0, 1);
     const pool = this.poolPoints();
+    const staminaBefore = this.staminaPoints;
     this.staminaPoints = clamp(this.staminaPoints + rate * dt, 0, pool);
     // (the share of her pool she has spent: none when she has no pool to spend)
     const spent = pool > 0.5 ? 1 - this.staminaPoints / pool : 0;
+
+    // 4b. WHAT THIS STEP TRAINS (vitals/training.ts): her effort, her stamina's draining or refilling, and the extra work
+    //     a slope or a load asked of her (before Strength's ease)
+    if (trained) {
+      const f = this.trainFeed;
+      f.dt = dt; f.effort = this.effort; f.staminaBefore = staminaBefore; f.staminaAfter = this.staminaPoints; f.pool = pool;
+      f.rate = rate; f.extraWork = harder > 1 ? flat * (harder - 1) : 0;
+      trained.feed(f);
+    }
 
     // 5. HER EXERTION (VITALS_TUNING.exertion): up at Joshua's "one second per mph" (her heart at two), down slower,
     //    fitter quicker; never restarted, it chases from wherever it is

@@ -180,11 +180,29 @@ const BELLY_EVERY = 0.1;
 /** How far her fingers are curled round the guns' grips, percent (the builder's FINGERS slider). */
 const GRIP_CURL = 55;
 /**
- * A FLASHLIGHT held out ahead (the prologue, `holdLight`): this much more bend in that elbow than a gun's aim (aimArms.ts
- * AIM.elbowBend 22): about 72 degrees in all (pictured at 57: from the side it still read as a gun held out), his hand
- * about three quarters of an arm out in front of his shoulder. GAME TUNING.
+ * HOW HE HOLDS A TORCH (the prologue, `holdLight`; Joshua, 2026-11-28: "that's not how you hold a flashlight 🔦 haha… I
+ * thought in BE, it actually holds it in the hands 🙌 with grip… we already have holding a railing and pole, so holding
+ * a flashlight is no problem"). Until then it was a pistol-grip lamp in a gun's seat, his arm aimed like a gun's.
+ * Now the torch lies in his palm as a bar does (fingerTouch.ts), and his ARM holds it as a person holds a torch: the
+ * fist in front of him a little below his chest, his elbow bent and low at his side (the reach's own elbow, which hangs
+ * down: handReach.ts), the forearm pointing it, the wrist cocked so the lens looks where his eyes look. GAME TUNING.
  */
-const LIGHT_ELBOW_EXTRA = 50 * DEG;
+const TORCH_HOLD = {
+  /**
+   * The tube across his palm, turned this far from straight across it toward his fingertips, degrees: a DIAGONAL grip,
+   * as a hammer's handle lies (from the heel of his hand out between his thumb and index finger). Straight across, a
+   * fist held level points a torch straight up; diagonal, a little cock of the wrist points it ahead.
+   */
+  diagonal: 40,
+  /** Where his fist is, from his shoulder: so far down, ahead, and in toward his middle (metres). */
+  down: 0.27, ahead: 0.33, inward: 0.07,
+  /** ...higher by so much looking right up, lower by so much looking right down (metres). */
+  upMore: 0.16, downMore: 0.1,
+  /** How far round toward where he looks his fist goes (0: ahead of his shoulders; 1: the way he looks). */
+  follow: 0.55,
+  /** His palm faces in toward his middle, tipped this much down (a sine). */
+  palmDown: 0.3,
+} as const;
 /** A quiet breath at rest, for when the game gives no vitals (its `breath` is rewritten each frame). */
 const REST_BREATH = { breath: 0, breathLitres: 0.5, breathsPerMinute: 14, stomachMl: 0 };
 /**
@@ -332,6 +350,8 @@ export interface FastHeroine extends HeroineBody {
   bellyHandNow(): number;
   /** For test pages: each hand's reach this frame. */
   reachNow(): unknown;
+  /** (test pages) The torch in his fist: his fingers' skin off its tube, how far it points off his look, his arm. */
+  torchNow(): unknown;
   /** For test pages: how far each part of a hand really is from her skin (mm). */
   handGaps(hand: 0 | 1): unknown;
   /**
@@ -1652,6 +1672,55 @@ if (uHideHead > 0.5) {
   // THE FLASHLIGHT IN HIS RIGHT HAND (the prologue; `holdLight`): the prop, where it is pointed (world), null for none
   let lightProp: THREE.Object3D | null = null;
   let lightTarget: THREE.Vector3 | null = null;
+  /** The torch's grip (its own space: the part of the tube his fist closes round), and the bar his fingers close on. */
+  let lightGrip: { radius: number; from: number; to: number } = { radius: 0.0185, from: -0.09, to: 0.055 };
+  const lightShape = { kind: 'cylinder' as const, a: [0, 0, 0] as [number, number, number], b: [0, 0, 0] as [number, number, number], radius: 0.0185 };
+  /** His right hand has the torch's job (handReach.ts): it holds the torch up in front of him. */
+  let lightJob = false;
+  const lightWorld = new THREE.Matrix4(), lightHandPose = new THREE.Matrix4(), lightSeatInv = new THREE.Matrix4();
+  const tShoulder = new THREE.Vector3(), tFwd = new THREE.Vector3(), tLeft = new THREE.Vector3(), tFlat = new THREE.Vector3();
+  const tFist = new THREE.Vector3(), tAxis = new THREE.Vector3(), tPalm = new THREE.Vector3(), tX = new THREE.Vector3(), tTo = new THREE.Vector3();
+  const tA = new THREE.Vector3(), tB = new THREE.Vector3();
+  /**
+   * WHERE THE TORCH SITS IN HIS FIST (in his hand bone's frame), worked out from his palm as measured (fingerTouch.ts):
+   * the tube laid across his palm where a bar lies, a palm's flesh and its own radius off it, turned DIAGONALLY
+   * (TORCH_HOLD.diagonal) toward his fingertips, its lens out on his thumb's side (past his index finger).
+   */
+  const torchSeat = (radius: number, out: THREE.Matrix4): THREE.Matrix4 => {
+    const hand = arms.right.hand;
+    root.updateMatrixWorld(true);
+    const palm = touch.palmFace(1);
+    // (which way across his palm his thumb is: the lens goes out on that side)
+    const thumb = motion.fingers.find((f) => f.hand === 1 && f.thumb);
+    const towardThumb = tA.copy(palm.across);
+    if (thumb && thumb.bones[0].getWorldPosition(tB).sub(palm.point).dot(palm.across) < 0) towardThumb.negate();
+    // (wrist to knuckles, square to the palm's facing)
+    hand.getWorldPosition(tB);
+    const knuckles = tTo.set(0, 0, 0);
+    for (const k of arms.right.knuckles) knuckles.add(k.getWorldPosition(tX));
+    knuckles.multiplyScalar(1 / Math.max(1, arms.right.knuckles.length)).sub(tB);
+    knuckles.addScaledVector(palm.out, -knuckles.dot(palm.out)).normalize();
+    const d = TORCH_HOLD.diagonal * DEG;
+    tAxis.copy(towardThumb).multiplyScalar(Math.cos(d)).addScaledVector(knuckles, Math.sin(d)).normalize();
+    tPalm.copy(palm.out);
+    tX.crossVectors(tPalm, tAxis).normalize();
+    // (the tube crosses the base of his INDEX finger where a bar lies, and runs back from there into his palm toward
+    //  its heel: its middle is that far toward his wrist. Laid with its middle on the bar's own place, the diagonal tube
+    //  went through his index finger, measured 12-24 mm into it.)
+    let indexAcross = 0.03, nearest = Infinity;
+    if (thumb) {
+      thumb.bones[0].getWorldPosition(tB);
+      for (const k of arms.right.knuckles) {
+        k.getWorldPosition(tFist);
+        const dist = tFist.distanceTo(tB);
+        if (dist < nearest) { nearest = dist; indexAcross = tFist.sub(palm.point).dot(towardThumb); }
+      }
+    }
+    tFist.copy(palm.point).addScaledVector(palm.out, radius + touch.palmThick(1)).addScaledVector(knuckles, -Math.max(0, indexAcross) * Math.tan(d));
+    lightWorld.makeBasis(tX, tPalm, tAxis).setPosition(tFist);
+    hand.updateWorldMatrix(true, false);
+    return out.copy(hand.matrixWorld).invert().multiply(lightWorld);
+  };
   let bellyWanted = body.belly, bellyWait = 0;
   let updateMs = 0, lastUpdateAt = performance.now();
   let disposed = false;
@@ -1738,6 +1807,36 @@ if (uHideHead > 0.5) {
       const palm = touch.palmFace(hand).point;
       return { near: near.length, palm: [+((gap(palm) - touch.palmThick(hand)) * 1000).toFixed(1), +((pg(palm) - touch.palmThick(hand)) * 1000).toFixed(1)], fingers: out };
     },
+    // (for test pages: THE TORCH IN HIS FIST, as posed now: each of his right hand's finger bones' skin off its tube, mm
+    //  (the middle of the bone, and its end; below 0 is into it), his palm's; how far the tube points off the spot he
+    //  looks at, degrees; his elbow's bend, degrees; his fist below his shoulder, metres)
+    torchNow(): unknown {
+      if (!lightProp) return null;
+      root.updateMatrixWorld(true);
+      lightWorld.multiplyMatrices(arms.right.hand.matrixWorld, lightProp.matrix);
+      const a0 = new THREE.Vector3(0, 0, lightGrip.from).applyMatrix4(lightWorld), b0 = new THREE.Vector3(0, 0, lightGrip.to).applyMatrix4(lightWorld);
+      const ax = b0.clone().sub(a0).normalize();
+      const off = (p: THREE.Vector3): number => {
+        const rel = p.clone().sub(a0), t = Math.max(0, Math.min(a0.distanceTo(b0), rel.dot(ax)));
+        return rel.sub(ax.clone().multiplyScalar(t)).length() - lightGrip.radius;
+      };
+      const fingers: unknown[] = [];
+      motion.fingers.forEach((f, i) => {
+        if (f.hand !== 1) return;
+        const pads = touch.pads?.pad[i] ?? [];
+        fingers.push({ thumb: f.thumb, mm: f.bones.map((b, k) => {
+          const p0 = b.getWorldPosition(new THREE.Vector3()), p1 = (k + 1 < f.bones.length ? f.bones[k + 1] : f.tip).getWorldPosition(new THREE.Vector3());
+          const pad = pads[k] ?? 0.009;
+          return [+((off(p0.clone().add(p1).multiplyScalar(0.5)) - pad) * 1000).toFixed(1), +((off(p1) - pad) * 1000).toFixed(1)];
+        }) });
+      });
+      const palm = touch.palmFace(1).point;
+      const sh = arms.right.upper.getWorldPosition(new THREE.Vector3()), el = arms.right.fore.getWorldPosition(new THREE.Vector3()), wr = arms.right.hand.getWorldPosition(new THREE.Vector3());
+      const bend = 180 - sh.clone().sub(el).angleTo(wr.clone().sub(el)) * 180 / Math.PI;
+      const centre = new THREE.Vector3(0, 0, 0).applyMatrix4(lightWorld);
+      const off2 = lightTarget ? ax.angleTo(lightTarget.clone().sub(centre)) * 180 / Math.PI : null;
+      return { fingers, palm: +((off(palm) - touch.palmThick(1)) * 1000).toFixed(1), offSpotDeg: off2 === null ? null : +off2.toFixed(1), elbowBend: +bend.toFixed(0), fistBelowShoulder: +(sh.y - centre.y).toFixed(2), elbowBelowShoulder: +(sh.y - el.y).toFixed(2), amount: touch.amount[1], job: lightJob, closed: Array.from(touch.touched.filter((_, i) => motion.fingers[i].hand === 1).map((t) => Array.from(t).map((v) => Math.round(v)))) };
+    },
     // (for test pages: each hand's reach this frame: how far it fell short, and its job's weight)
     reachNow(): unknown { return { short: [...reach.short], weight: [reach.weight(0), reach.weight(1)], progress: [reach.progress(0), reach.progress(1)], wrist: reach.wristInfo, guard: { ...joints2.excess }, amount: [...touch.amount], closed: touch.touched.map((t) => Array.from(t).map((v) => Math.round(v))), shape: touch.shapes.map((x) => x ? JSON.stringify(x) : null) }; },
     // (for test pages: a kick on her belly's egg, `round` radians round from her front (+ toward her left), `up` up it)
@@ -1791,16 +1890,28 @@ if (uHideHead > 0.5) {
       if (!point) { target = null; return; }
       (target ??= new THREE.Vector3()).copy(point);
     },
-    // THE FLASHLIGHT (the prologue, world/prologue/flashlightProp.ts): held in his right hand in a gun's own seat (its
-    // grip where a gun's is), until it is let go (null). Asked again every frame, it does nothing new.
+    // THE FLASHLIGHT (the prologue, world/prologue/flashlightProp.ts): held in his right FIST, its tube laid in his
+    // palm where his fingers close round it as round a bar (`torchSeat`; Joshua, 2026-11-28), until it is let go
+    // (null). Asked again every frame, it does nothing new.
     holdLight(prop: THREE.Object3D | null): void {
       if (prop === lightProp && (!prop || prop.parent === arms.right.hand)) return;
       lightProp?.removeFromParent();
       lightProp = prop;
-      if (!prop) return;
+      if (!prop) {
+        // (let go: his fingers off it, his arm back to his own pose)
+        touch.shapes[1] = null; touch.firm[1] = false;
+        if (lightJob) { reach.setJob(1, null); lightJob = false; }
+        return;
+      }
+      lightGrip = (prop.userData.grip as typeof lightGrip | undefined) ?? lightGrip;
+      lightShape.radius = lightGrip.radius;
       prop.matrixAutoUpdate = false;
-      prop.matrix.copy(seat.right);
+      torchSeat(lightGrip.radius, prop.matrix);
+      lightSeatInv.copy(prop.matrix).invert();
       arms.right.hand.add(prop);
+      // (his fingers stay closed on it as his hand moves: a held thing, not one he is reaching for)
+      touch.shapes[1] = lightShape; touch.firm[1] = true; touch.gapMore[1] = 0;
+      reach.holding[1] = true; reach.opening[1] = false;
     },
     lightAt(point: THREE.Vector3 | null): void {
       if (!point) { lightTarget = null; return; }
@@ -2514,16 +2625,12 @@ if (uHideHead > 0.5) {
       // The aim goes on top of that pose, in the game's own world (her bones are ordinary objects in it).
       // (her shoulders face `shouldersYaw`: her arms point from there, as far to each side as arms go)
       // (each arm aims only with its gun in its hand, and not while it reaches for something)
-      // A FLASHLIGHT IN HIS RIGHT HAND (the prologue, `holdLight`): with no gun in that hand, his right arm points it
-      // where it is asked to (`lightAt`), as an arm points a gun, its elbow more bent (a light is held nearer than a gun
-      // is aimed); with no gun in either hand his upper body does not turn for it (only his arm does). Not while he is
-      // down on his belly or all fours, where his arms are on the ground: the light still shines from its lens.
+      // (a FLASHLIGHT in his right hand is not aimed like a gun any more: it is held as a torch, below)
       const lightHeld = lightProp !== null && lightTarget !== null && !gunIn.right;
-      const gunsUp = gunIn.left || gunIn.right;
-      const aimPoint = lightHeld && !gunsUp ? lightTarget : target;
+      const aimPoint = target;
       aim.armWeight.left = gunIn.left ? 1 - reach.weight(0) : 0;
-      aim.armWeight.right = gunIn.right ? 1 - reach.weight(1) : lightHeld ? (1 - reach.weight(1)) * upright : 0;
-      aim.elbowExtra.right = lightHeld ? LIGHT_ELBOW_EXTRA : 0;
+      aim.armWeight.right = gunIn.right ? 1 - reach.weight(1) : 0;
+      aim.elbowExtra.right = 0;
       aim.advance(frame.dt, aimPoint !== null);
       root.updateMatrixWorld(true);
       if (aim.weight > 0) {
@@ -2534,6 +2641,33 @@ if (uHideHead > 0.5) {
         aim.torsoShare = target !== null ? upright : 0;
         aim.apply(aimPoint);
       }
+      // THE TORCH HELD AS A TORCH (TORCH_HOLD; Joshua, 2026-11-28): his right hand's job is the pose that holds it in
+      // front of him, its lens toward the spot his eyes look at (`lightAt`); his arm reaches it as it reaches a bar
+      // (handReach.ts: the elbow hanging down at his side, bent), and his fingers stay closed round the tube. Not while
+      // he is down on his belly or all fours, or lying (his arms are his own there: the torch stays in his fist). Winded
+      // or seated it stays up, pointed where his bowed head looks: only his other hand goes to his knee.
+      if (lightHeld && upright > 0.5 && lieW <= 0 && lightTarget) {
+        const sy = bellyYaw + backTurn;
+        tFwd.set(Math.sin(sy), 0, Math.cos(sy));
+        tLeft.set(Math.cos(sy), 0, -Math.sin(sy));
+        arms.right.upper.getWorldPosition(tShoulder);
+        tTo.copy(lightTarget).sub(tShoulder);
+        const reachTo = tTo.length() || 1, tip = Math.max(-1, Math.min(1, tTo.y / reachTo));
+        // (round toward where he looks, but never behind his shoulders)
+        tFlat.set(tTo.x, 0, tTo.z);
+        if (tFlat.lengthSq() < 1e-8 || tFlat.normalize().dot(tFwd) < -0.2) tFlat.copy(tFwd);
+        tFlat.multiplyScalar(TORCH_HOLD.follow).addScaledVector(tFwd, 1 - TORCH_HOLD.follow).normalize();
+        tFist.copy(tShoulder).addScaledVector(tFlat, TORCH_HOLD.ahead).addScaledVector(tLeft, TORCH_HOLD.inward);
+        tFist.y += -TORCH_HOLD.down + TORCH_HOLD.upMore * Math.max(0, tip) - TORCH_HOLD.downMore * Math.max(0, -tip);
+        // (the tube toward the spot; his palm facing in toward his middle, tipped a little down)
+        tAxis.copy(lightTarget).sub(tFist).normalize();
+        tPalm.copy(tLeft).addScaledVector(Y_UP, -TORCH_HOLD.palmDown);
+        tPalm.addScaledVector(tAxis, -tPalm.dot(tAxis)).normalize();
+        tX.crossVectors(tPalm, tAxis).normalize();
+        lightWorld.makeBasis(tX, tPalm, tAxis).setPosition(tFist);
+        lightHandPose.multiplyMatrices(lightWorld, lightSeatInv);
+        if (!lightJob) { reach.setJob(1, lightHandPose); lightJob = true; } else reach.moveJob(1, lightHandPose);
+      } else if (lightJob) { reach.setJob(1, null); lightJob = false; }
 
       // Her joints within their real ranges (jointGuard.ts), then her arms kept clear of her belly and her breasts
       // (armClear.ts), then her joints checked once more (so keeping clear never bends one past its limit). After
@@ -2574,6 +2708,16 @@ if (uHideHead > 0.5) {
       joints2.update();
       // (her wrists within their limits once more: the corrections above may have turned a hand)
       reach.holdWrists();
+      // (the torch in his fist: the bar his fingers close round is its tube, where his hand has it now)
+      if (lightProp && lightProp.parent === arms.right.hand) {
+        arms.right.hand.updateWorldMatrix(true, false);
+        lightWorld.multiplyMatrices(arms.right.hand.matrixWorld, lightProp.matrix);
+        tA.set(0, 0, lightGrip.from).applyMatrix4(lightWorld);
+        tB.set(0, 0, lightGrip.to).applyMatrix4(lightWorld);
+        lightShape.a[0] = tA.x; lightShape.a[1] = tA.y; lightShape.a[2] = tA.z;
+        lightShape.b[0] = tB.x; lightShape.b[1] = tB.y; lightShape.b[2] = tB.z;
+        touch.shapes[1] = lightShape; touch.firm[1] = true; touch.gapMore[1] = 0; touch.surface[1] = null;
+      }
       // Her fingers closed onto a bar she holds, each until it touches (fingerTouch.ts): last, over her finished pose.
       touch.apply(frame.dt, reach.grip, [reach.progress(0), reach.progress(1)]);
       // A POSE OF THE LIBRARY (posePlayer.ts), over all of that: her whole body as the pose has it, mixed by its weight

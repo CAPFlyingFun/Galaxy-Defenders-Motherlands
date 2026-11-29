@@ -74,6 +74,7 @@ import type { Tunnel } from './world/prologue/tunnel';
 import type { Underground } from './world/prologue/underground';
 import type { Headquarters } from './world/prologue/headquarters';
 import { prologueSceneAtStart, clearPrologueSave, saveMarysChapter, dropSceneFromAddress, type PrologueScene } from './story/prologueSave';
+import { CHAPTERS, chapterPregnancy, type StoryPregnancy } from './story/chapters/chapterData';
 import type { HomeScene } from './world/home/homeScene';
 import type { Interaction, Mind, MindWorld } from './mind';
 import { FoodPanel } from './ui/foodPanel';
@@ -459,6 +460,10 @@ async function start(): Promise<void> {
   const prologueScene: PrologueScene = prologue ? prologueSceneAtStart() : 1;
   const prologueJohn = prologue && prologueScene < 4;
   const prologueMary = prologue && prologueScene === 4;
+  // MARY'S PREGNANCY AS THE STORY HAS IT in the chapter played (story/chapters/chapterData.ts; Joshua, 2026-11-28: "keep
+  // belly size at 10%, pregnancy off…, on day 13… pregnancy is on"): Scene 4 is Day 10, not pregnant, 10%. For that
+  // chapter only: her Settings are not changed or saved over. Null outside the story (Settings have it, as ever).
+  const storyPregnancyNow: StoryPregnancy | null = prologueMary ? chapterPregnancy(CHAPTERS.maryHeadquarters) : null;
   // THE FISHERS' HOME (v0.2.179; Joshua, 2026-11-26, the AI Brain & Home plan, his 1a: "Separate Home map initially,
   // then integrate it into the island later"): their house, drawn from the same layout the minds live in
   // (world/home/homeScene.ts), under the procedural sky. Settings -> WORLD -> Map -> The Fishers' home, or ?map=home.
@@ -1182,8 +1187,8 @@ async function start(): Promise<void> {
   const plan = new PregnancyPlan((ALL_LOOKS[tableLook]?.body as { pregnancy?: unknown } | undefined)?.pregnancy);
   if (graphics.pregnant === null) graphics.pregnant = plan.lookPregnant ? 'on' : 'off';
   if (graphics.belly === null) graphics.belly = Math.round(heroine.bellyNow?.() ?? plan.start);
-  /** Pregnancy is on in Settings (it is BLAZE's: her body, her vitals). */
-  const herPregnant = (): boolean => graphics.pregnant === 'on';
+  /** Pregnancy is on in Settings (it is BLAZE's: her body, her vitals), or in the story's chapter while it plays. */
+  const herPregnant = (): boolean => storyPregnancyNow ? storyPregnancyNow.on : graphics.pregnant === 'on';
   /** The one being PLAYED is pregnant: Blaze, with Pregnancy on (her crawl, her carrying, her week chip). */
   const pregnantNow = (): boolean => herPregnant() && playingBlaze();
   /** Blaze's body, whether or not she is played. */
@@ -1202,7 +1207,7 @@ async function start(): Promise<void> {
   const applyPregnancy = (): void => {
     // (Blaze's alone: in the prologue there is no Blaze, and nothing of hers is put on John)
     if (!blaze) return;
-    const belly = graphics.belly ?? plan.start;
+    const belly = storyPregnancyNow?.belly ?? graphics.belly ?? plan.start;
     // (always on BLAZE, whoever is played)
     herBody().setPregnant?.(herPregnant());
     herBody().setBelly(belly);
@@ -2084,6 +2089,8 @@ async function start(): Promise<void> {
   hud.setSwap(bystander()?.name ?? null);
   // (the prologue: no guns' buttons, and the flashlight's; the story's top layer over the controls)
   if (prologue) { hud.setStoryMode(true); hud.setLight(prologueJohn ? false : null); story?.overlay.liftAbove(); }
+  // (Settings -> PREGNANCY shows the chapter's own while it plays: nothing saved)
+  if (storyPregnancyNow) hud.showBelly(storyPregnancyNow.belly, storyPregnancyNow.on);
   if (johnFailed) hud.showNotice(`John couldn't load: ${johnFailed.slice(0, 60)}`, 8);
   // (their training's quiet cue as a notice, "💪 Mary's endurance improved", and TEST TOOLS' sliders kept up to date)
   training.onCue = (text) => hud.showNotice(text, 2.6);

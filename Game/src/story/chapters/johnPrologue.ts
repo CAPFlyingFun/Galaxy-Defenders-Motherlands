@@ -11,25 +11,44 @@
 //   inscription, several symbols unidentified. A faint vibration: "Did anyone else feel that?"
 //   Further on, the vibration again, a little stronger. At the passage's end, the chamber's blue light through a gap.
 //
-// The scene ends there for now (Scene 2, the chamber, is the next version): a card says so, with Play again.
 // Two more walls of markings can be found and scanned on the way (not needed): their symbols repeat the first
 // wall's, and not quite, which is where Scene 2's "almost like... instructions" begins.
+//
+// SINCE 2026-11-28 THE SCENE GOES ON: through the gap (a crack at the passage's end) into the chamber, where the
+// expedition is: "Rejoin the expedition" is done as he steps in, and Scenes 2 and 3 follow without a cut
+// (story/chapters/johnChamber.ts). `playJohnPrologue` runs the three in order; a test start (?scene=2, 3) skips ahead.
 // ============================================================================
 
 import type { StoryDirector, ScanReport } from '../storyDirector';
 import type { Tunnel } from '../../world/prologue/tunnel';
 import type { Flashlight } from '../../world/prologue/flashlight';
 import type { CaveSounds } from '../../world/prologue/caveSounds';
+import type { Underground } from '../../world/prologue/underground';
+import { playTheChamber } from './johnChamber';
 
 /** What the script works with in the scene. */
 export interface PrologueWorld {
   readonly tunnel: Tunnel;
+  /** The whole place: the passage, the chamber, the expedition, what lies past the arch (world/prologue/underground.ts). */
+  readonly underground: Underground;
   readonly flashlight: Flashlight;
   readonly sounds: CaveSounds;
+  /** The scene this start begins at (1; 2 or 3 for a test start: story/prologueSave.ts). */
+  readonly startScene: number;
   /** How far along the passage John is (metres from its start). */
   progress(): number;
-  /** The scene again from the start (the game restarts, on the prologue). */
+  /** Where John stands now. */
+  john(): { x: number; z: number };
+  /** The demo again from the start (nothing kept; the game restarts, on the prologue). */
   playAgain(): void;
+  /** On to Scene 4, Mary at headquarters (kept, and the game restarts into it); null if it is not there. */
+  readonly toHeadquarters: (() => void) | null;
+}
+
+/** JOHN'S PROLOGUE, Scenes 1 to 3, in order, from the scene this start begins at. */
+export async function playJohnPrologue(story: StoryDirector, w: PrologueWorld): Promise<void> {
+  if (w.startScene <= 1) await playBeneathTheIsland(story, w);
+  await playTheChamber(story, w, w.startScene <= 1 ? 2 : w.startScene);
 }
 
 /** The three walls that can be scanned, in the order they are passed. */
@@ -72,7 +91,7 @@ function scannedLine(story: StoryDirector): string {
   return n === 0 ? 'Follow the passage' : `Follow the passage · markings ${n} / ${WALLS.length}`;
 }
 
-/** Scene 1. Runs from the first frame of play to the end of the passage. */
+/** Scene 1. Runs from the first frame of play until he steps into the chamber. */
 export async function playBeneathTheIsland(story: StoryDirector, w: PrologueWorld): Promise<void> {
   const wallA = w.tunnel.markings.find((m) => m.id === 'markingA');
   story.addScannables(w.tunnel.markings.filter((m) => m.scannable));
@@ -140,17 +159,13 @@ export async function playBeneathTheIsland(story: StoryDirector, w: PrologueWorl
   w.flashlight.flicker([0.35, 0.42, 1.1, 1.16, 1.3, 1.42], true);
 
   // ---- The passage's end: the chamber's light through the gap. ------------------------------------------------------
-  await story.until(() => w.progress() > w.tunnel.length - 7);
+  await story.until(() => w.progress() > w.tunnel.crackFrom - 5);
+  // (PROVISIONAL, mine, not the draft's: the leader calls him on through the gap, so the way on is clear)
+  story.objectiveLine('Through the gap');
+  await story.say('EXPEDITION LEADER', 'See the light? Squeeze through. You’ll want to see this.', { radio: true });
+
+  // ---- Through the crack and into the chamber: he has rejoined them. -------------------------------------------------
+  await story.until(() => w.underground.inChamber(w.john().x, w.john().z));
   story.objectiveDone();
   story.setWaypoint(null);
-  await story.wait(1.6);
-  const found = story.scannedOf(WALLS);
-  story.overlay.showCard('SCENE 1 COMPLETE', [
-    'Beneath the Island · Rejoin the expedition ✓',
-    `Markings scanned: ${found} of ${WALLS.length}`,
-    'Next: Scene 2, The Chamber (the next version)',
-  ], [
-    { label: 'Play again', act: () => w.playAgain() },
-    { label: 'Keep exploring', act: () => { story.overlay.hideCard(); story.overlay.setObjective(null); } },
-  ]);
 }

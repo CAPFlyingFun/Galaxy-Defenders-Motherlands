@@ -70,6 +70,10 @@ import { BreathSound, loadBreathVoice } from './audio/breathSound';
 import { TrainingKeeper } from './vitals/trainingKeeper';
 // THE PROLOGUE (v0.2.153; Joshua's opening demo, Draft 1): its code is fetched only when it is the map (types here)
 import type { Tunnel } from './world/prologue/tunnel';
+// (2026-11-28: the passage joined to the chamber at its end, Scenes 2 and 3; Mary's headquarters, Scene 4)
+import type { Underground } from './world/prologue/underground';
+import type { Headquarters } from './world/prologue/headquarters';
+import { prologueSceneAtStart, clearPrologueSave, saveMarysChapter, dropSceneFromAddress, type PrologueScene } from './story/prologueSave';
 import type { HomeScene } from './world/home/homeScene';
 import type { Interaction, Mind, MindWorld } from './mind';
 import { FoodPanel } from './ui/foodPanel';
@@ -450,6 +454,11 @@ async function start(): Promise<void> {
   // opening, John alone in a passage beneath the island (world/prologue/, story/). Its own small scene: no island, no
   // town, no Blaze (so no live body), only him. Settings -> WORLD -> Map -> Prologue, or ?map=prologue.
   const prologue = graphics.map === 'prologue';
+  // WHICH SCENE OF IT (2026-11-28; story/prologueSave.ts): John's Scenes 1-3 beneath the island, or, once they are over
+  // (kept on the phone), Scene 4, Mary at A.R.C.H. headquarters: a separate small scene with her body, not his
+  const prologueScene: PrologueScene = prologue ? prologueSceneAtStart() : 1;
+  const prologueJohn = prologue && prologueScene < 4;
+  const prologueMary = prologue && prologueScene === 4;
   // THE FISHERS' HOME (v0.2.179; Joshua, 2026-11-26, the AI Brain & Home plan, his 1a: "Separate Home map initially,
   // then integrate it into the island later"): their house, drawn from the same layout the minds live in
   // (world/home/homeScene.ts), under the procedural sky. Settings -> WORLD -> Map -> The Fishers' home, or ?map=home.
@@ -499,6 +508,10 @@ async function start(): Promise<void> {
   // background, and black fog so the passage fades into it beyond the flashlight. Its flashlight, its sounds and the
   // story (the overlay is made here, before the game's controls, so every control is drawn over it) come with it.
   let tunnel: Tunnel | null = null;
+  /** THE WHOLE PLACE beneath the island (2026-11-28): the passage, the chamber at its end, the expedition, the arch. */
+  let underground: Underground | null = null;
+  /** MARY'S HEADQUARTERS (2026-11-28, Scene 4): its own small scene. */
+  let hq: Headquarters | null = null;
   let flashlight: Flashlight | null = null;
   /** THE FLASHLIGHT HE HOLDS (Joshua's handoff, 2026-11-23): the lamp in his right hand, whose lens the beam leaves. */
   let flashProp: FlashlightProp | null = null;
@@ -512,16 +525,19 @@ async function start(): Promise<void> {
   let prologueProgress = 0;
   /** The objective's place along the passage (metres), worked out when it changes. */
   let waypointWas: { x: number; z: number } | null = null, waypointS: number | null = null;
-  if (prologue) {
+  if (prologueJohn) {
     meter.step('tunnel', 'Beneath the island: the passage…');
-    const [{ Tunnel }, { Flashlight }, { CaveSounds }, { StoryDirector }, { GroundArrows }, { MiniMap }, { createFlashlightProp }] = await Promise.all([
-      import('./world/prologue/tunnel'), import('./world/prologue/flashlight'), import('./world/prologue/caveSounds'), import('./story/storyDirector'),
+    const [{ Underground }, { Flashlight }, { CaveSounds }, { StoryDirector }, { GroundArrows }, { MiniMap }, { createFlashlightProp }] = await Promise.all([
+      import('./world/prologue/underground'), import('./world/prologue/flashlight'), import('./world/prologue/caveSounds'), import('./story/storyDirector'),
       import('./world/prologue/groundArrows'), import('./ui/miniMap'), import('./world/prologue/flashlightProp'),
     ]);
-    tunnel = new Tunnel();
-    scene.add(tunnel.group);
+    // (the passage and, at its end, the chamber: one place, walked through without a cut)
+    underground = new Underground();
+    tunnel = underground.tunnel;
+    scene.add(underground.group);
     scene.background = new THREE.Color(0x000000);
     scene.fog = new THREE.FogExp2(0x000000, 0.045);
+    underground.fog = scene.fog as THREE.FogExp2;
     // (BEYOND EXTINCTION'S TONE MAPPING, which its lab's flashlight is lit with: ACES filmic, exposure 1.15. A torch
     //  close to the rock is far brighter than one down the passage; without it the wall in front of him went flat
     //  white. Only here: the island and the town keep the game's own look.)
@@ -535,7 +551,29 @@ async function start(): Promise<void> {
     story.overlay.fade(1, 0);
     groundArrows = new GroundArrows(tunnel);
     scene.add(groundArrows.group);
-    miniMap = new MiniMap(story.overlay.top, tunnel.outline());
+    miniMap = new MiniMap(story.overlay.top, tunnel.outline(), underground.mapAreas());
+    miniMap.setShown(false);
+    await breathe();
+  }
+  // MARY'S HEADQUARTERS (2026-11-28, Scene 4 of the opening demo; world/prologue/headquarters.ts): built in code, a
+  // morning office; its story (story/chapters/maryHeadquarters.ts) and its few sounds
+  if (prologueMary) {
+    meter.step('hq', 'A.R.C.H. headquarters…');
+    const [{ Headquarters }, { CaveSounds }, { StoryDirector }, { GroundArrows }, { MiniMap }] = await Promise.all([
+      import('./world/prologue/headquarters'), import('./world/prologue/caveSounds'), import('./story/storyDirector'),
+      import('./world/prologue/groundArrows'), import('./ui/miniMap'),
+    ]);
+    hq = new Headquarters();
+    scene.add(hq.group);
+    scene.background = new THREE.Color(0xbcd3e6);
+    scene.fog = new THREE.Fog(0xbcd3e6, 30, 90);
+    caveSounds = new CaveSounds(sound);
+    caveSounds.drips = false;
+    story = new StoryDirector(uiHost, caveSounds);
+    story.overlay.fade(1, 0);
+    groundArrows = new GroundArrows({ length: 0, pointAt: (_s, out) => out });
+    scene.add(groundArrows.group);
+    miniMap = new MiniMap(story.overlay.top, { left: [], right: [] }, hq.mapAreas());
     miniMap.setShown(false);
     await breathe();
   }
@@ -565,7 +603,7 @@ async function start(): Promise<void> {
   const targets = new SkyTargets();
   scene.add(targets.mesh);
   // (no sky beneath the island, and nothing to shoot at in the prologue or at home)
-  if (tunnel || home) targets.mesh.visible = false;
+  if (prologue || home) targets.mesh.visible = false;
   const tracers = new Tracers();
   scene.add(tracers.mesh);
 
@@ -633,6 +671,10 @@ async function start(): Promise<void> {
   // (beneath the island there is no sky and no sun: only the faintest light, so he is never quite lost in the black;
   //  his flashlight does the rest)
   if (tunnel) { skyLight.color.set(0x8a9bb5); skyLight.groundColor.set(0x1a140e); skyLight.intensity = 0.07; keyLight.intensity = 0; }
+  // (the chamber's air: the faint light rises there, and the fog thins: underground.ts, from where the camera is)
+  if (underground) underground.ambient = skyLight;
+  // (HEADQUARTERS: morning sun through its tall windows, and the sky's light; headquarters.ts sets them)
+  if (hq) hq.light(skyLight, keyLight, keyDirNow);
 
   // REAL SHADOWS (Joshua, 2026-11-17: "Allow real shadows"; the DEV Room's "Shadows: on", with its own numbers: a
   // 2048-pixel shadow picture, softened). The key light draws her once more, from where it stands, into a picture of
@@ -689,7 +731,7 @@ async function start(): Promise<void> {
   // What she is doing while she loads goes to the splash: each line she reports is one step of the load.
   // (her body is the first heavy step: a pause before it, v0.2.151)
   // (THE PROLOGUE: John is the first, and only, one made)
-  await pauseBefore(prologue ? 'John' : 'Blaze');
+  await pauseBefore(prologueJohn ? 'John' : 'Blaze');
   // HER OUTFIT NOW: the address's ?look= wins at the start, else the one chosen in Settings. A change in Settings
   // changes her outfit WHILE THE GAME RUNS (see `changeOutfit` below), and this follows it.
   // (a catsuit in the style chosen under Catsuit style: heroineSettings.ts outfitLook)
@@ -702,10 +744,10 @@ async function start(): Promise<void> {
    * (`bodyNow`): a JavaScript Proxy. A change of outfit swaps `bodyNow` for the new body, and everything keeps working
    * with no new hand-over: they all ask `heroine.hands`, `heroine.root` and so on afresh each time.
    */
-  let bodyNow: GameHeroine = prologue
+  let bodyNow: GameHeroine = prologueJohn
     ? await createHeroine(renderer, scene, johnSettings(), (text) => meter.step(text, text), 'john', true, johnParts())
     : await createHeroine(renderer, scene, graphics, (text) => meter.step(text, text), outfitNow);
-  markStart(prologue ? 'John made' : 'Blaze made');
+  markStart(prologueJohn ? 'John made' : 'Blaze made');
   /**
    * THE TWO OF THEM (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character to change and switch
    * between like how Beyond Extinction does it"). Blaze and John, Blaze's husband (heroine/looks/john.ts), each with
@@ -828,7 +870,7 @@ async function start(): Promise<void> {
     realShadows = graphics.shadows === 'on';
     renderer.shadowMap.enabled = realShadows;
     keyLight.castShadow = realShadows && !tunnel;
-    shadowFloor.visible = realShadows && !island && !tunnel && !home; // (on the island the ground itself takes her shadow; in the prologue's passage, its rock; at home, its floors)
+    shadowFloor.visible = realShadows && !island && !prologue && !home; // (on the island the ground itself takes her shadow; in the prologue's passage, its rock; at home, its floors)
     heroine.root.traverse((node) => { if ((node as THREE.Mesh).isMesh) node.castShadow = realShadows; });
     // (and whoever is not being played)
     bystanderBody()?.root.traverse((node) => { if ((node as THREE.Mesh).isMesh) node.castShadow = realShadows; });
@@ -868,7 +910,7 @@ async function start(): Promise<void> {
   // src/input/bodyTurn.ts) are her own, in her kit (`makeKit`, below).
   const startMotion = new PlayerMotion();
   // (at home: Mary at her own spawn in the living room, homeLayout.ts `residents`)
-  const START = tunnel ? tunnel.start : island ? { x: 0, z: 0, yaw: island.arrivalFacing } : home ? (home.starts.mary ?? { x: 0, z: 0, yaw: 0 }) : { x: startMotion.x, z: startMotion.z, yaw: 0 };
+  const START = underground ? underground.startFor(prologueScene) : hq ? hq.start : island ? { x: 0, z: 0, yaw: island.arrivalFacing } : home ? (home.starts.mary ?? { x: 0, z: 0, yaw: 0 }) : { x: startMotion.x, z: startMotion.z, yaw: 0 };
 
   // THE WEAPON TABLE (Joshua, 2026-11-17: "a table you can actually grab to pick up and drop your guns"): beside
   // where she starts, so she can walk up to it, put her guns down on it and take them up again
@@ -880,19 +922,19 @@ async function start(): Promise<void> {
   // (NOT IN THE PROLOGUE: John is on an expedition, not at the armoury. They are made, as everything that asks after
   //  them expects them, but far off and not added to the scene)
   // (nor at home: the house has its own things)
-  const away = tunnel || home ? 5000 : 0;
+  const away = prologue || home ? 5000 : 0;
   table.place(1.6 + away, 9.85, 0);
-  if (!tunnel && !home) scene.add(table.root);
+  if (!prologue && !home) scene.add(table.root);
   // THINGS TO TAKE HOLD OF (Joshua's step #4, 2026-11-18): an upright pole and a waist-high rail beside the table, the
   // other side of the street (src/world/grabBars.ts; her fingers: src/heroine/fast/fingerTouch.ts).
   const bars = new GrabBars();
   bars.place('pole', -1.3 + away, 10.1, 0);
   bars.place('rail', -3.0 + away, 10.3, 0);
-  if (!tunnel && !home) scene.add(bars.pole, bars.rail);
+  if (!prologue && !home) scene.add(bars.pole, bars.rail);
   // THE DOOR (Joshua, 2026-11-18; src/world/door.ts): beside the rail, its pull side (the lever) toward the plaza
   const door = new Door();
   door.place(-5.2 + away, 10.2, Math.PI);
-  if (!tunnel && !home) scene.add(door.root);
+  if (!prologue && !home) scene.add(door.root);
   // (on the island the table, bars and door stand on the beach beside her, on the sand's own height)
   if (island) {
     table.root.position.y = groundUnder(1.6, 9.85);
@@ -964,7 +1006,7 @@ async function start(): Promise<void> {
   const makeKit = (self: GameHeroine, x: number, z: number, yaw: number): Kit => {
     // (at home each walker has walls of their own, which let them through the thing they use: a seat, a bed)
     const homeWalls = home ? home.walkerWalls() : null;
-    const motion = new PlayerMotion(island ? island.walls : tunnel ? tunnel.walls : homeWalls ?? walls);
+    const motion = new PlayerMotion(island ? island.walls : underground ? underground.walls : hq ? hq.walls : homeWalls ?? walls);
     motion.x = x; motion.z = z;
     // (a body that can turn its parts apart is handed its turning once, and reads it every frame)
     const turn = new BodyTurn();
@@ -1086,9 +1128,9 @@ async function start(): Promise<void> {
   const trainVitals = (v: HeroineVitals, name: string): HeroineVitals => training.attach(name, v);
   // (John's lungs and heart as his look keeps them: builder v0.9.76; hers are the female body's own)
   const johnBody: VitalsBodyOf = { ...JOHN_BODY, ...lungsOfSave((await import('./heroine/looks')).LOOKS.john.body) };
-  let vitals = trainVitals(prologue ? new HeroineVitals(johnBody) : new HeroineVitals({ age: 28, weeks: heroine.weeks ?? 40 }), prologue ? 'John' : 'Blaze');
-  const firstOne: Character = { name: prologue ? 'John' : 'Blaze', body: bodyNow, vitals, kit: blazeKit, cam: null, autoFire: graphics.autoFire === 'on' ? 'on' : 'off', brain: null, port: null, needs: null, combat: null };
-  if (prologue) john = firstOne; else blaze = firstOne;
+  let vitals = trainVitals(prologueJohn ? new HeroineVitals(johnBody) : new HeroineVitals({ age: 28, weeks: heroine.weeks ?? 40 }), prologueJohn ? 'John' : 'Blaze');
+  const firstOne: Character = { name: prologueJohn ? 'John' : 'Blaze', body: bodyNow, vitals, kit: blazeKit, cam: null, autoFire: graphics.autoFire === 'on' ? 'on' : 'off', brain: null, port: null, needs: null, combat: null };
+  if (prologueJohn) john = firstOne; else blaze = firstOne;
   playing = firstOne;
 
   // ---- JOHN, made beside her (heroine/looks/john.ts: the builder's male body as Joshua saved him, in black and neon
@@ -1237,7 +1279,7 @@ async function start(): Promise<void> {
   const standingByLookAt = new THREE.Vector3(), standingByEye = new THREE.Vector3();
   let askedAtOn = false, askedFreed = false;
   /** (the prologue: where the camera looks, his eyes, and the shake's offset; kept for each frame) */
-  const storyLook = new THREE.Vector3(), storyEye = new THREE.Vector3(), shakeBy = new THREE.Vector3();
+  const storyLook = new THREE.Vector3(), storyEye = new THREE.Vector3(), shakeBy = new THREE.Vector3(), storyAt = new THREE.Vector3();
   // (the prologue's flashlight: where his eyes are and look, and its lens, world)
   const lightEye = new THREE.Vector3(), lightTurn = new THREE.Quaternion(), lightLook = new THREE.Vector3(), lensAt = new THREE.Vector3();
   const busyView = { on: false, yaw: 0, pitch: 0, lookYaw: 0, lookPitch: 0, setYaw: 0, setPitch: 0, idle: 0, fromYaw: 0, fromPitch: 0, dragging: false, returnSeconds: 1.5 };
@@ -1265,11 +1307,20 @@ async function start(): Promise<void> {
     rig.droneLimit = Infinity;
     rig.faceAtOnce(island.arrivalFacing);
   }
-  if (tunnel) {
-    // the passage: the camera kept out of the rock (cameraRig.ts `keepClear`), looking along the passage at the start
-    const t = tunnel;
-    rig.keepClear = (from, to) => t.keepClear(from, to);
-    rig.faceAtOnce(t.start.yaw);
+  if (underground) {
+    // the passage and the chamber: the camera kept out of the rock (cameraRig.ts `keepClear`), looking the way he
+    // starts (along the passage; or, a test start, into the chamber)
+    const u = underground;
+    rig.keepClear = (from, to) => u.keepClear(from, to);
+    rig.faceAtOnce(START.yaw);
+  }
+  if (hq) {
+    // headquarters: the camera kept inside its walls and under its ceiling
+    const h = hq;
+    rig.keepClear = (from, to) => h.keepClear(from, to);
+    rig.pivotCeiling = h.ceiling - 0.6;
+    rig.cameraCeiling = h.ceiling - 0.12;
+    rig.faceAtOnce(START.yaw);
   }
   if (home) {
     // the home: the camera kept off its walls and shut doors (above them it looks in), facing the way she faces
@@ -1392,7 +1443,7 @@ async function start(): Promise<void> {
     const hx = x - ax * back, hz = z - az * back, far = back + TOILET_SIZE.behind;
     const spots = [[hx, hz], [x - ax * far, z - az * far], [hx + lx * TOILET_SIZE.halfWidth, hz + lz * TOILET_SIZE.halfWidth], [hx - lx * TOILET_SIZE.halfWidth, hz - lz * TOILET_SIZE.halfWidth]];
     for (const [px, pz] of spots) { const g = groundUnder(px, pz); if (Number.isFinite(g) && Math.abs(g - floor) > 0.1) return false; }
-    const stops = island ? island.walls : tunnel ? tunnel.walls : home ? home.walls : walls;
+    const stops = island ? island.walls : underground ? underground.walls : hq ? hq.walls : home ? home.walls : walls;
     if (stops) {
       const out = { x: 0, z: 0 };
       // (from where they stand, back to its tank's back; then from under their hips out to each side)
@@ -2032,7 +2083,7 @@ async function start(): Promise<void> {
   // (🔄 shows once there is someone to swap to: John, made beside her; none in the prologue, where he is alone)
   hud.setSwap(bystander()?.name ?? null);
   // (the prologue: no guns' buttons, and the flashlight's; the story's top layer over the controls)
-  if (prologue) { hud.setStoryMode(true); hud.setLight(false); story?.overlay.liftAbove(); }
+  if (prologue) { hud.setStoryMode(true); hud.setLight(prologueJohn ? false : null); story?.overlay.liftAbove(); }
   if (johnFailed) hud.showNotice(`John couldn't load: ${johnFailed.slice(0, 60)}`, 8);
   // (their training's quiet cue as a notice, "💪 Mary's endurance improved", and TEST TOOLS' sliders kept up to date)
   training.onCue = (text) => hud.showNotice(text, 2.6);
@@ -2218,7 +2269,7 @@ async function start(): Promise<void> {
   if (debug) {
     // Lets the browser console (and test scripts) reach the parts of the game.
     // (the played one's things are read when asked: a swap points them at the other one's kit)
-    (window as unknown as Record<string, unknown>).gdm = { cast: () => ({ blaze, john, playing }), swap: () => swapCharacter(), renderer, scene, dome, city, heroine, rig, controls, targets, walls, table, bars, door, island, home, homeWorld, homeSociety, liePose: LIE_POSE, sidePose: SIDE_POSE, kneePillowSize: KNEE_PILLOW, plan, hud, intake, vitalsPanel, tunnel, story, flashlight, flashProp, groundArrows, miniMap,
+    (window as unknown as Record<string, unknown>).gdm = { cast: () => ({ blaze, john, playing }), swap: () => swapCharacter(), renderer, scene, dome, city, heroine, rig, controls, targets, walls, table, bars, door, island, home, homeWorld, homeSociety, liePose: LIE_POSE, sidePose: SIDE_POSE, kneePillowSize: KNEE_PILLOW, plan, hud, intake, vitalsPanel, tunnel, underground, hq, story, flashlight, flashProp, groundArrows, miniMap,
       get motion() { return motion; }, get turn() { return turn; }, get pace() { return pace; }, get vitals() { return vitals; },
       // (the game's own clock, seconds of play: for test pages that time things in game time, not the browser's)
       get elapsed() { return elapsed; },
@@ -2302,16 +2353,29 @@ async function start(): Promise<void> {
     // THE ISLAND'S OTHER TILES, ITS WATER AND ITS FOREST come in now, one at a time (v0.2.150; Joshua, 2026-11-22: "the
     // rest actually in the game not before"): before play only the tile under her was loaded
     island?.startStreaming();
-    // THE PROLOGUE'S STORY begins with the first frame of play (story/chapters/johnPrologue.ts)
-    if (story && tunnel && flashlight && caveSounds) {
+    // THE PROLOGUE'S STORY begins with the first frame of play: John's Scenes 1-3 (story/chapters/johnPrologue.ts,
+    // johnChamber.ts), or Mary's Scene 4 (maryHeadquarters.ts). "Play again" starts it all over (nothing kept);
+    // "Continue" after John's title card keeps Mary's chapter and starts the game again into it.
+    const playAgain = (): void => { clearPrologueSave(); dropSceneFromAddress(); restartGame(); };
+    if (story && tunnel && underground && flashlight && caveSounds) {
       const world: PrologueWorld = {
-        tunnel, flashlight, sounds: caveSounds,
+        tunnel, underground, flashlight, sounds: caveSounds, startScene: prologueScene,
         progress: () => prologueProgress,
-        playAgain: () => restartGame(),
+        john: () => ({ x: kitNow().motion.x, z: kitNow().motion.z }),
+        playAgain,
+        toHeadquarters: () => { saveMarysChapter(); dropSceneFromAddress(); restartGame(); },
       };
       const director = story;
-      void import('./story/chapters/johnPrologue').then(({ playBeneathTheIsland }) => playBeneathTheIsland(director, world))
+      void import('./story/chapters/johnPrologue').then(({ playJohnPrologue }) => playJohnPrologue(director, world))
         .catch((error) => console.error('The prologue\'s story stopped:', error));
+    }
+    if (story && hq && caveSounds) {
+      const director = story, place = hq, sounds = caveSounds;
+      void import('./story/chapters/maryHeadquarters').then(({ playHeadquarters }) => playHeadquarters(director, {
+        hq: place, sounds, mary: () => ({ x: kitNow().motion.x, z: kitNow().motion.z }), playAgain,
+        // ("the camera moves behind her and the player takes over": third person, follow)
+        behindHer: () => { if (rig.mode === 'first') toggleView(); },
+      })).catch((error) => console.error('Mary\'s chapter stopped:', error));
     }
     // (this load is remembered as a guide for the next only if it went the way its kind says it should)
     meter.finish(loadedAsPlanned(loadIs, { fastBody: !!heroine.attachLive, liveBody: liveOpened }));
@@ -3127,13 +3191,15 @@ async function start(): Promise<void> {
     // THE PROLOGUE, once the camera is placed: the flashlight IN HIS RIGHT HAND (Joshua's handoff, 2026-11-23), its beam
     // from its lens to the spot his eyes look at (first person his eyes are the camera), his arm pointing it there; the
     // gap's light, the drips, the story's beats, and the stone's shake on the camera
-    if (tunnel && flashlight && caveSounds && story) {
+    if (tunnel && underground && flashlight && caveSounds && story) {
       rig.camera.getWorldDirection(storyLook);
       heroine.eye(storyEye);
       // (where his eyes look: his head's own way; without a head camera, from his eyes along the camera's look)
       if (heroine.eyeView) { heroine.eyeView(lightEye, lightTurn); lightLook.set(0, 0, -1).applyQuaternion(lightTurn); }
       else { lightEye.copy(storyEye); lightLook.copy(storyLook); }
-      const rockAt = (from: THREE.Vector3, dir: THREE.Vector3, most: number) => tunnel.rayLength(from, dir, most);
+      // (the rock is the passage's or the chamber's: 2026-11-28, underground.ts)
+      const place = underground;
+      const rockAt = (from: THREE.Vector3, dir: THREE.Vector3, most: number) => place.rayLength(from, dir, most);
       if (flashProp) {
         // (held in his right hand: asked every frame, so a body made again takes it up again)
         heroine.holdLight?.(flashProp.object);
@@ -3146,23 +3212,44 @@ async function start(): Promise<void> {
       } else lensAt.copy(storyEye);
       flashlight.update(dt, lensAt, lightEye, lightLook, rockAt);
       flashProp?.setLit(flashlight.lit);
-      tunnel.update(dt);
+      // (the passage's light and the chamber's, its expedition, the arch; the air by where the camera is)
+      underground.update(dt, storyAt.set(motion.x, 0, motion.z), rig.camera.position);
       caveSounds.update(dt);
       story.update(dt, motion.x, motion.z, rig.camera.position, storyLook);
       const shake = story.shakeNow;
       if (shake > 0) rig.camera.position.add(shakeBy.set((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2).multiplyScalar(shake));
       hud.setLight(flashlight.on);
-      // THE WAY TO THE OBJECTIVE: where it is along the passage (worked out when it changes), the arrows on the floor
-      // toward it, how far it is on the objective, and the minimap (turned with the view: the camera's yaw)
+      // THE WAY TO THE OBJECTIVE: the arrows on the floor along the passage while he is in it (to the doorway, for a
+      // place in the chamber), and straight at it across the chamber; how far it is on the objective; the minimap
+      // (turned with the view: the camera's yaw)
       const wp = story.waypoint;
-      if (wp !== waypointWas) { waypointWas = wp; waypointS = wp ? tunnel.sOf(wp.x, wp.z) : null; }
-      groundArrows?.update(dt, prologueProgress, waypointS, story.locked);
-      story.overlay.setDistance(waypointS === null ? null : Math.abs(waypointS - prologueProgress));
+      if (wp !== waypointWas) { waypointWas = wp; waypointS = underground.passageTarget(motion.x, motion.z, wp); }
+      const alongTo = underground.passageTarget(motion.x, motion.z, wp);
+      if (alongTo !== null || !wp) groundArrows?.update(dt, prologueProgress, alongTo ?? waypointS, story.locked || !wp);
+      else groundArrows?.updateToward(dt, motion.x, motion.z, wp, story.locked);
+      story.overlay.setDistance(underground.distanceTo(motion.x, motion.z, prologueProgress, wp));
       if (miniMap) {
         miniMap.setShown(!story.locked);
         miniMap.setPlayer(motion.x, motion.z, Math.atan2(storyLook.x, storyLook.z));
         miniMap.setTarget(wp);
-        miniMap.setPoints(tunnel.markings.filter((m) => m.scannable).map((m) => ({ x: m.at.x, z: m.at.z, done: story!.isScanned(m.id) })));
+        miniMap.setPoints([...tunnel.markings.filter((m) => m.scannable), ...underground.chamber.symbols].map((m) => ({ x: m.at.x, z: m.at.z, done: story!.isScanned(m.id) })));
+        miniMap.render(dt);
+      }
+    }
+    // MARY'S HEADQUARTERS (Scene 4): its people and screens, her story, the way to the objective (straight: it is open)
+    if (hq && caveSounds && story) {
+      rig.camera.getWorldDirection(storyLook);
+      hq.update(dt, storyAt.set(motion.x, 0, motion.z), rig.camera.position);
+      caveSounds.update(dt);
+      story.update(dt, motion.x, motion.z, rig.camera.position, storyLook);
+      const wp = story.waypoint;
+      groundArrows?.updateToward(dt, motion.x, motion.z, wp, story.locked);
+      story.overlay.setDistance(wp ? Math.hypot(wp.x - motion.x, wp.z - motion.z) : null);
+      if (miniMap) {
+        miniMap.setShown(!story.locked);
+        miniMap.setPlayer(motion.x, motion.z, Math.atan2(storyLook.x, storyLook.z));
+        miniMap.setTarget(wp);
+        miniMap.setPoints(hq.mapPoints());
         miniMap.render(dt);
       }
     }

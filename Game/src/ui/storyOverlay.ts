@@ -18,6 +18,10 @@
 //                OVER HER VITALS CARD, top left (Joshua, 2026-11-22, after v0.2.153: "the UI does kind of get in the
 //                way": in the middle of the screen it covered the view and CROUCH and PRONE were drawn over it).
 //   END CARD     the scene complete: what comes next, and two buttons.
+//   SCENE CHIP   (2026-11-28) a scene's heading over the play itself, small, top middle, fading: "07:51 · THE CHAMBER"
+//                (Scenes 2 and 3 follow on without a cut, so their headings are not on a black screen).
+//   TITLE        (2026-11-28) the game's title on the black at the end of Scene 3: GALAXY DEFENDERS / MOTHERLANDS.
+//   A WARNING    the scanner's display in amber, with no symbols: UNKNOWN ENERGY ACTIVITY, a signal.
 //
 // Nothing here takes a touch but the scanner's display, the end card's buttons and the minimap (ui/miniMap.ts): the
 // game is played through it. TWO LAYERS: the subtitles, objective and hints are made before the game's controls
@@ -57,6 +61,9 @@ export class StoryOverlay {
   private readonly scanWords: HTMLElement;
   private readonly display: HTMLElement;
   private readonly card: HTMLElement;
+  private readonly chip: HTMLElement;
+  private readonly title: HTMLElement;
+  private chipTimer = 0;
   private hintTimer = 0;
   private typing = 0;
   private displayClose: (() => void) | null = null;
@@ -66,6 +73,8 @@ export class StoryOverlay {
     this.root = make('div', 'st-root', host);
     this.fadeLayer = make('div', 'st-fade', this.root);
     this.timeCard = make('div', 'st-timecard', this.root);
+    this.title = make('div', 'st-title', this.root);
+    this.chip = make('div', 'st-chip', this.root);
     this.subtitle = make('div', 'st-sub', this.root);
     this.subtitleWho = make('div', 'st-sub-who', this.subtitle);
     this.subtitleText = make('div', 'st-sub-text', this.subtitle);
@@ -81,7 +90,7 @@ export class StoryOverlay {
     this.top = make('div', 'st-root st-top', host);
     this.display = make('div', 'st-display', this.top);
     this.card = make('div', 'st-card', this.top);
-    for (const node of [this.timeCard, this.subtitle, this.objective, this.hint, this.scanBar, this.display, this.card]) node.hidden = true;
+    for (const node of [this.timeCard, this.title, this.chip, this.subtitle, this.objective, this.hint, this.scanBar, this.display, this.card]) node.hidden = true;
     // (the scanner's display closes at a tap anywhere on it)
     this.display.addEventListener('pointerdown', (event) => { event.stopPropagation(); this.displayClose?.(); });
   }
@@ -114,6 +123,29 @@ export class StoryOverlay {
       this.timeCard.textContent = text.slice(0, shown);
       if (shown >= text.length) window.clearInterval(this.typing);
     }, 38);
+  }
+
+  /** A scene's heading over the play, small at the top, for `seconds` (then it fades). */
+  showChip(text: string, seconds: number): void {
+    window.clearTimeout(this.chipTimer);
+    this.chip.textContent = text;
+    this.chip.hidden = false;
+    this.chip.classList.remove('is-going');
+    this.chipTimer = window.setTimeout(() => {
+      this.chip.classList.add('is-going');
+      this.chipTimer = window.setTimeout(() => { this.chip.hidden = true; }, 900);
+    }, seconds * 1000);
+  }
+
+  /** THE TITLE on the black: its lines, the first big (null: gone, faded). */
+  showTitle(lines: readonly string[] | null): void {
+    if (lines === null) { this.title.classList.add('is-going'); window.setTimeout(() => { this.title.hidden = true; }, 1200); return; }
+    this.title.replaceChildren();
+    lines.forEach((line, k) => make('div', k === 0 ? 'st-title-top' : 'st-title-main', this.title, line));
+    this.title.hidden = false;
+    this.title.classList.remove('is-going', 'is-in');
+    // (faded in: shown first at nothing, then on the next frame its own transition takes it up)
+    requestAnimationFrame(() => requestAnimationFrame(() => this.title.classList.add('is-in')));
   }
 
   /** A line spoken: who (and whether over the radio) and what; null clears it. */
@@ -166,13 +198,16 @@ export class StoryOverlay {
    * THE SCANNER'S DISPLAY: the inscription (story/glyphs.ts), a title, and its lines; `onClose` once it is closed (a
    * tap, or by itself after `seconds`).
    */
-  showDisplay(title: string, ins: Inscription, lines: readonly string[], seconds: number, onClose: () => void): void {
+  showDisplay(title: string, ins: Inscription | null, lines: readonly string[], seconds: number, onClose: () => void, warn = false): void {
     this.display.replaceChildren();
+    this.display.classList.toggle('is-warn', warn);
     make('div', 'st-display-title', this.display, title);
-    // (drawn at twice its size on screen, for the phone's sharp screen: 326 x 34 a row)
-    const picture = scannerCanvas(ins, 652, 68 * ins.rows.length);
-    picture.className = 'st-display-picture';
-    this.display.appendChild(picture);
+    // (drawn at twice its size on screen, for the phone's sharp screen: 326 x 34 a row; a warning has no symbols)
+    if (ins) {
+      const picture = scannerCanvas(ins, 652, 68 * ins.rows.length);
+      picture.className = 'st-display-picture';
+      this.display.appendChild(picture);
+    }
     for (const line of lines) make('div', 'st-display-line', this.display, line);
     make('div', 'st-display-close', this.display, 'tap to close');
     this.display.hidden = false;
@@ -193,8 +228,10 @@ export class StoryOverlay {
   get displayOpen(): boolean { return !this.display.hidden; }
 
   /** THE END CARD: a heading, lines, and buttons (each with what it does). */
-  showCard(heading: string, lines: readonly string[], buttons: readonly { label: string; act: () => void }[]): void {
+  showCard(heading: string, lines: readonly string[], buttons: readonly { label: string; act: () => void }[], low = false): void {
     this.card.replaceChildren();
+    // (low on the screen, under the title when the title is up: 2026-11-28)
+    this.card.classList.toggle('is-low', low);
     make('div', 'st-card-heading', this.card, heading);
     for (const line of lines) make('div', 'st-card-line', this.card, line);
     const row = make('div', 'st-card-buttons', this.card);
@@ -207,9 +244,13 @@ export class StoryOverlay {
 
   hideCard(): void { this.card.hidden = true; }
 
+  /** Close the scanner's display now (as a tap does). */
+  closeDisplay(): void { this.displayClose?.(); }
+
   dispose(): void {
     window.clearInterval(this.typing);
     window.clearTimeout(this.hintTimer);
+    window.clearTimeout(this.chipTimer);
     this.root.remove();
     this.top.remove();
   }

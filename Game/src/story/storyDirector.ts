@@ -22,6 +22,11 @@
 // And the CAMERA SHAKE when the stone vibrates (`shake`, read each frame by the game: `shakeNow`), and WHERE TO GO: the
 // objective's place (`setWaypoint`), which the game shows with arrows on the floor, the minimap's dot or rim arrow and
 // the distance on the objective (Joshua, 2026-11-22: "something to tell you which way towards your objective").
+//
+// THINGS TO DO SOMETHING WITH (2026-11-28, the chamber and headquarters): besides the scanner, a chapter can put a thing
+// in the world with its own word on the prompt (EXAMINE the damaged mechanism, COMPARE, TALK, READ REPORTS): near it and
+// looking at it, the prompt says its word, and a tap does what the chapter gave it (`addThing`). While a chapter's own
+// panel is open (the comparison puzzle), the prompt says nothing (`panelOpen`).
 // ============================================================================
 
 import * as THREE from 'three';
@@ -35,6 +40,16 @@ export interface Scannable {
   readonly facing: THREE.Vector3;
   readonly inscription: Inscription;
   setGlow(amount: number): void;
+}
+
+/** Something to do something with: near it and looking at it, the prompt says `word`; a tap calls `act`. */
+export interface StoryThing {
+  readonly id: string;
+  readonly at: THREE.Vector3;
+  readonly word: string;
+  /** How near (metres, his feet to its middle along the ground); 2.4 if not given. */
+  readonly reach?: number;
+  act(): void;
 }
 
 /** What the scanner's display says of a scan: its title and its lines (the chapter writes them). */
@@ -78,6 +93,12 @@ export class StoryDirector {
   reportFor: ((id: string) => ScanReport) | null = null;
   private scanning: { item: Scannable; done: number } | null = null;
   private near: Scannable | null = null;
+  private readonly things = new Map<string, StoryThing>();
+  private nearThing: StoryThing | null = null;
+  /** A chapter's own panel is open (the prompt says nothing meanwhile). */
+  panelOpen = false;
+  /** Told of every line as it is spoken: who, and for how long (the expedition's stand-ins turn and gesture). */
+  onSay: ((who: string, seconds: number) => void) | null = null;
   private shakeNowAmount = 0;
   private shaking: { strength: number; seconds: number; t: number } | null = null;
   private readonly toward = new THREE.Vector3();
@@ -108,6 +129,7 @@ export class StoryDirector {
     const seconds = options.seconds ?? Math.min(6, Math.max(2.2, 1.5 + words * 0.32));
     if (options.radio) this.sounds.radioOn();
     this.overlay.say(who, text, !!options.radio);
+    if (!options.radio) this.onSay?.(who, seconds);
     await this.wait(seconds);
     if (options.radio) this.sounds.radioOff();
     this.overlay.say(null);
@@ -131,6 +153,10 @@ export class StoryDirector {
   /** Things that can be scanned from now on. */
   addScannables(items: readonly Scannable[]): void { for (const item of items) this.scannables.set(item.id, item); }
 
+  /** Something to do something with, from now on (or `removeThing` it). */
+  addThing(thing: StoryThing): void { this.things.set(thing.id, thing); }
+  removeThing(id: string): void { this.things.delete(id); if (this.nearThing?.id === id) this.nearThing = null; }
+
   /** Has this been scanned? */
   isScanned(id: string): boolean { return this.scannedIds.has(id); }
   /** How many of these have been scanned. */
@@ -148,13 +174,14 @@ export class StoryDirector {
 
   /** The prompt bubble's word now: SCAN near something to scan (null: nothing for the story). */
   promptWord(): string | null {
-    if (this.scanning || this.overlay.displayOpen || this.locked) return null;
-    return this.near ? 'SCAN' : null;
+    if (this.scanning || this.overlay.displayOpen || this.locked || this.panelOpen) return null;
+    return this.near ? 'SCAN' : this.nearThing ? this.nearThing.word : null;
   }
 
-  /** The prompt bubble was tapped: scan what he is near. */
+  /** The prompt bubble was tapped: scan what he is near, or do the thing he is at. */
   act(): void {
-    if (!this.near || this.scanning || this.locked) return;
+    if (this.scanning || this.locked || this.panelOpen) return;
+    if (!this.near) { const thing = this.nearThing; if (thing && !this.overlay.displayOpen) thing.act(); return; }
     this.scanning = { item: this.near, done: 0 };
     this.sounds.scanner('start');
     this.sounds.scanner('sweep', SCAN_SECONDS);
@@ -185,6 +212,19 @@ export class StoryDirector {
         if (front < 0.2 || this.toward.dot(this.look) < 0.35) continue;
         best = ground;
         this.near = item;
+      }
+    }
+    // (and the things to do something with: the nearest in reach that the camera is turned toward)
+    this.nearThing = null;
+    if (!this.scanning && !this.near) {
+      let best = Infinity;
+      for (const thing of this.things.values()) {
+        const ground = Math.hypot(thing.at.x - x, thing.at.z - z);
+        if (ground > (thing.reach ?? 2.4) || ground >= best) continue;
+        this.toward.copy(thing.at).sub(this.camera).normalize();
+        if (this.toward.dot(this.look) < 0.2 && ground > 1.0) continue;
+        best = ground;
+        this.nearThing = thing;
       }
     }
     if (this.scanning) {
@@ -233,8 +273,12 @@ export class StoryDirector {
     }
   }
 
+  /** The story's own clock now (seconds of play since it began). */
+  get now(): number { return this.time; }
+
   dispose(): void {
     this.waits = [];
+    this.things.clear();
     this.overlay.dispose();
   }
 }

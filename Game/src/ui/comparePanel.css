@@ -1,0 +1,64 @@
+/* ============================================================================
+   comparePanel.css -- the look of the chamber's comparison puzzle (ui/comparePanel.ts).
+
+   Where the scanner's display goes: over her vitals card, top left, in the story's top layer (no button over it).
+   Checked at 932 x 430 (Joshua's iPhone on its side): 340 px wide, three rows of 60 px, clear of the MOVE stick.
+   ============================================================================ */
+
+.st-compare {
+  position: absolute;
+  left: calc(var(--safe-left, 0px) + 10px);
+  top: calc(var(--safe-top, 0px) + 8px);
+  width: 340px;
+  padding: 7px 10px 6px;
+  border-radius: 12px;
+  background: rgba(3, 10, 16, 0.92);
+  border: 1px solid rgba(94, 232, 200, 0.7);
+  box-shadow: 0 0 24px rgba(94, 232, 200, 0.25);
+  pointer-events: auto;
+  font-family: system-ui, -apple-system, sans-serif;
+  color: #d9fff6;
+}
+.st-compare[hidden] { display: none !important; }
+.st-compare-head { display: flex; align-items: center; justify-content: space-between; }
+.st-compare-title { font-size: 9px; font-weight: 800; letter-spacing: 0.12em; color: #5ee8c8; }
+.st-compare-close {
+  font: 700 12px system-ui, sans-serif;
+  color: rgba(217, 255, 246, 0.7);
+  background: none;
+  border: 1px solid rgba(94, 232, 200, 0.4);
+  border-radius: 8px;
+  padding: 1px 8px;
+}
+.st-compare-hint { font-size: 10px; color: rgba(217, 255, 246, 0.7); margin: 2px 0 4px; }
+.st-compare-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 4px;
+  border-radius: 8px;
+  transition: background 0.3s ease;
+}
+.st-compare-row.is-solved { background: rgba(94, 232, 200, 0.14); }
+.st-compare-mine { display: flex; flex-direction: column; align-items: center; width: 52px; }
+.st-compare-label { font-size: 8px; font-weight: 700; letter-spacing: 0.08em; color: rgba(217, 255, 246, 0.75); }
+.st-compare-arrow { font-size: 14px; color: rgba(94, 232, 200, 0.6); }
+.st-compare-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 58px;
+  padding: 3px 0 2px;
+  border-radius: 9px;
+  border: 1px solid rgba(160, 190, 210, 0.35);
+  background: rgba(16, 26, 40, 0.9);
+}
+.st-compare-choice.is-right { border-color: #5ee8c8; background: rgba(94, 232, 200, 0.22); }
+.st-compare-choice.is-wrong { animation: st-compare-shake 0.4s ease; border-color: rgba(255, 120, 100, 0.8); }
+@keyframes st-compare-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+.st-compare-status { flex: 1; font-size: 9.5px; text-align: center; color: #ffd77a; }
+.st-compare-row.is-solved .st-compare-status { color: #5ee8c8; font-size: 18px; font-weight: 800; }

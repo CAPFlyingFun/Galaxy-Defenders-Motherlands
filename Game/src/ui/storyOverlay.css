@@ -38,6 +38,49 @@
 }
 .st-timecard.is-going { opacity: 0; }
 
+/* THE SCENE CHIP (2026-11-28): a scene's heading over the play, small, top middle (under the objective's row), fading */
+.st-chip {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-top, 0px) + 46px);
+  transform: translateX(-50%);
+  padding: 4px 14px;
+  border-radius: 10px;
+  background: rgba(4, 7, 14, 0.55);
+  font: 600 12px ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: 0.2em;
+  color: #c9fff1;
+  white-space: nowrap;
+  transition: opacity 0.9s ease;
+}
+.st-chip.is-going { opacity: 0; }
+
+/* THE TITLE (2026-11-28): the game's name on the black at the end of John's prologue */
+.st-title {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 2.4s ease;
+}
+.st-title.is-in { opacity: 1; }
+.st-title.is-going { opacity: 0; transition-duration: 1.2s; }
+.st-title-top {
+  font: 700 16px system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.62em;
+  color: #9fb8d6;
+  margin-bottom: 6px;
+}
+.st-title-main {
+  font: 800 44px system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.2em;
+  color: #eaf2ff;
+  text-shadow: 0 0 22px rgba(79, 166, 255, 0.55);
+}
+
 /* THE SUBTITLE: who speaks and what, low down, right of the CAMERA stick (it sits bottom left beside MOVE in MANUAL)
    and left of the view switch */
 .st-sub {
@@ -131,6 +174,9 @@
 .st-display-title { font-size: 9px; font-weight: 800; letter-spacing: 0.14em; color: #5ee8c8; margin-bottom: 4px; }
 .st-display-picture { display: block; width: 100%; height: auto; margin-bottom: 4px; }
 .st-display-line { font-size: 10.5px; line-height: 1.3; color: #d9fff6; }
+.st-display.is-warn { border-color: rgba(255, 170, 70, 0.85); box-shadow: 0 0 24px rgba(255, 140, 40, 0.3); }
+.st-display.is-warn .st-display-title { color: #ffb347; font-size: 11px; }
+.st-display.is-warn .st-display-line { color: #ffe2bd; }
 .st-display-close { font-size: 8px; letter-spacing: 0.12em; color: rgba(217, 255, 246, 0.5); text-align: right; margin-top: 2px; }
 
 /* THE MINIMAP AND COMPASS (ui/miniMap.ts): small and round, top right beside the rail (under the 🚽 / 🔄, clear of the
@@ -184,6 +230,7 @@
   text-align: center;
   pointer-events: auto;
 }
+.st-card.is-low { top: 70%; }
 .st-card-heading { font-size: 14px; font-weight: 800; letter-spacing: 0.16em; color: #ffd77a; margin-bottom: 6px; }
 .st-card-line { font-size: 13px; line-height: 1.4; }
 .st-card-buttons { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }

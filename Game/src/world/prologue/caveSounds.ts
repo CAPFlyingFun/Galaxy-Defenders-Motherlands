@@ -12,6 +12,15 @@
 //   SCANNER    the A.R.C.H. scanner's chirps: a start, a sweep while it reads, and a done.
 //   CLICK      the flashlight's switch.
 //
+// 2026-11-28, the chamber (Scenes 2 and 3) and headquarters (Scene 4):
+//   HUM        the central structure's low hum, rising in pitch and loudness with its energy (`setHum`).
+//   CHIME      a soft tone as each symbol lights; a BUZZ for a wrong pick in the comparison.
+//   WARNING    the scanner's alarm: UNKNOWN ENERGY ACTIVITY.
+//   GRIND      stone dragging on stone (the barrier coming down, the arch's slab sinking); the SLAM as it lands.
+//   STATIC     a broken radio: crackle with the voice cut in and out.
+//   PULSE      the low mechanical pulse in the black after the lights go out (`setPulse`).
+//   ROOM TONE  headquarters' quiet: air handling and a far-off hum (`setRoomTone`); the COFFEE machine.
+//
 // While the game is paused the whole sound context is paused with it (audio/sound.ts), so nothing here needs to know.
 // ============================================================================
 
@@ -23,6 +32,15 @@ export class CaveSounds {
   private echo: { input: GainNode } | null = null;
   private dripIn = 1.5;
   private hiss: { gain: GainNode; source: AudioBufferSourceNode } | null = null;
+  /** The structure's hum while it plays (two low tones and some breath of noise), and its level now. */
+  private hum: { gain: GainNode; a: OscillatorNode; b: OscillatorNode; noise: AudioBufferSourceNode } | null = null;
+  /** The pulse in the black: on, and seconds to the next beat. */
+  private pulseOn = false;
+  private pulseIn = 0;
+  /** Headquarters' room tone while it plays. */
+  private tone: { gain: GainNode; noise: AudioBufferSourceNode; mains: OscillatorNode } | null = null;
+  /** The drips are the passage's and the chamber's: none at headquarters. */
+  drips = true;
 
   constructor(private readonly sound: Sound) {}
 
@@ -75,12 +93,185 @@ export class CaveSounds {
     source.stop(at + seconds + 0.05);
   }
 
-  /** Once a frame: the drips, now and then. */
+  /** Once a frame: the drips, now and then; the pulse's beats. */
   update(dt: number): void {
+    if (this.pulseOn) {
+      this.pulseIn -= dt;
+      if (this.pulseIn <= 0) { this.pulseIn = 1.75; this.pulseBeat(); }
+    }
+    if (!this.drips) return;
     this.dripIn -= dt;
     if (this.dripIn > 0) return;
     this.dripIn = 1.8 + Math.random() * 4.5;
     this.drip();
+  }
+
+  /** A tone from `from` to `to` Hz over `long` seconds, as loud as `level`, starting `when` (the context's time). */
+  private tone1(ctx: AudioContext, out: AudioNode, when: number, from: number, to: number, long: number, level: number, type: OscillatorType = 'sine'): void {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, when);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(1, to), when + long);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, when);
+    gain.gain.linearRampToValueAtTime(level, when + Math.min(0.015, long * 0.2));
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + long);
+    osc.connect(gain).connect(out);
+    osc.start(when);
+    osc.stop(when + long + 0.02);
+  }
+
+  /** THE STRUCTURE'S HUM at `level` (0 off .. 1 full): low, and higher and louder as it rises. */
+  setHum(level: number): void {
+    const r = this.ready();
+    if (!r || !this.noise) return;
+    const { ctx, out } = r;
+    const at = ctx.currentTime + 0.02;
+    if (!this.hum && level > 0) {
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      const a = ctx.createOscillator(); a.type = 'sine'; a.frequency.value = 52;
+      const b = ctx.createOscillator(); b.type = 'triangle'; b.frequency.value = 104.6;
+      const bGain = ctx.createGain(); bGain.gain.value = 0.35;
+      const noise = ctx.createBufferSource(); noise.buffer = this.noise; noise.loop = true;
+      const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = 220; band.Q.value = 3;
+      const nGain = ctx.createGain(); nGain.gain.value = 0.4;
+      a.connect(gain); b.connect(bGain).connect(gain); noise.connect(band).connect(nGain).connect(gain);
+      gain.connect(out);
+      a.start(at); b.start(at); noise.start(at);
+      this.hum = { gain, a, b, noise };
+    }
+    if (!this.hum) return;
+    const h = this.hum;
+    h.gain.gain.cancelScheduledValues(at);
+    h.gain.gain.setTargetAtTime(0.11 * level, at, 0.4);
+    h.a.frequency.setTargetAtTime(48 + 30 * level, at, 0.6);
+    h.b.frequency.setTargetAtTime(97 + 75 * level, at, 0.6);
+    if (level <= 0) {
+      const stopAt = at + 1.5;
+      h.a.stop(stopAt); h.b.stop(stopAt); h.noise.stop(stopAt);
+      this.hum = null;
+    }
+  }
+
+  /** A soft tone as a symbol lights (`k` from 0 up: each a step higher). */
+  chime(k: number): void {
+    const r = this.ready();
+    if (!r) return;
+    const { ctx, out } = r;
+    const at = ctx.currentTime + 0.01;
+    const f = 392 * Math.pow(2, ((k * 2) % 12) / 12) * (k >= 6 ? 2 : 1);
+    this.tone1(ctx, out, at, f, f * 0.998, 1.1, 0.035);
+    this.tone1(ctx, out, at, f * 2.01, f * 2.0, 0.5, 0.012);
+  }
+
+  /** A wrong pick: a short low buzz. */
+  buzz(): void {
+    const r = this.ready();
+    if (!r) return;
+    this.tone1(r.ctx, r.out, r.ctx.currentTime + 0.01, 150, 120, 0.18, 0.03, 'sawtooth');
+  }
+
+  /** The scanner's alarm: three falling beeps, twice. */
+  warning(): void {
+    const r = this.ready();
+    if (!r) return;
+    const { ctx, out } = r;
+    const at = ctx.currentTime + 0.01;
+    for (let k = 0; k < 6; k++) this.tone1(ctx, out, at + k * 0.19 + (k >= 3 ? 0.35 : 0), k % 3 === 0 ? 1175 : k % 3 === 1 ? 988 : 784, k % 3 === 0 ? 1170 : 980, 0.14, 0.05, 'square');
+  }
+
+  /** Stone dragging on stone for `seconds`, as loud as `strength` (0..1): the barrier, the arch's slab. */
+  grind(seconds: number, strength: number): void {
+    const r = this.ready();
+    if (!r || !this.noise) return;
+    const { ctx, out } = r;
+    const at = ctx.currentTime + 0.01;
+    const source = ctx.createBufferSource(); source.buffer = this.noise; source.loop = true;
+    const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = 380; band.Q.value = 0.9;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(0.3 * strength, at + 0.25);
+    gain.gain.setValueAtTime(0.3 * strength, at + seconds - 0.3);
+    gain.gain.linearRampToValueAtTime(0, at + seconds);
+    // (its roughness: the loudness shaken by a slow, uneven wobble)
+    const wobble = ctx.createOscillator(); wobble.frequency.value = 7.3;
+    const depth = ctx.createGain(); depth.gain.value = 0.12 * strength;
+    wobble.connect(depth).connect(gain.gain);
+    source.connect(band).connect(gain).connect(out);
+    source.start(at, Math.random()); wobble.start(at);
+    source.stop(at + seconds + 0.05); wobble.stop(at + seconds + 0.05);
+    this.rumble(seconds, 0.35 * strength);
+  }
+
+  /** A heavy stone landing: a deep thud and a burst of grit. */
+  slam(strength = 1): void {
+    const r = this.ready();
+    if (!r) return;
+    const { ctx, out } = r;
+    const at = ctx.currentTime + 0.01;
+    this.tone1(ctx, out, at, 85, 32, 0.9, 0.5 * strength);
+    this.noiseBurst(ctx, out, at, 0.5, 0.35 * strength, 'lowpass', 500);
+    this.noiseBurst(ctx, out, at + 0.05, 0.25, 0.08 * strength, 'highpass', 2500);
+  }
+
+  /** A broken radio for `seconds`: crackle, cut in and out (the voice under it is a subtitle). */
+  brokenRadio(seconds: number): void {
+    const r = this.ready();
+    if (!r) return;
+    const { ctx, out } = r;
+    const at = ctx.currentTime + 0.01;
+    let t = 0;
+    while (t < seconds) {
+      const long = 0.05 + Math.random() * 0.25;
+      this.noiseBurst(ctx, out, at + t, long, 0.05 + Math.random() * 0.09, 'bandpass', 1800 + Math.random() * 1800, 0.7);
+      t += long + Math.random() * 0.12;
+    }
+  }
+
+  /** THE PULSE in the black (Scene 3's end): a low mechanical beat every 1.75 s while on. */
+  setPulse(on: boolean): void { this.pulseOn = on; if (on) this.pulseIn = 0.4; }
+
+  private pulseBeat(): void {
+    const r = this.ready();
+    if (!r) return;
+    const { ctx, out } = r;
+    const at = ctx.currentTime + 0.01;
+    this.tone1(ctx, out, at, 58, 38, 1.1, 0.32);
+    this.tone1(ctx, out, at + 0.02, 116, 110, 0.5, 0.05, 'triangle');
+    this.noiseBurst(ctx, out, at, 0.18, 0.05, 'lowpass', 300);
+    this.tone1(ctx, out, at + 0.3, 233, 231, 0.6, 0.008);
+  }
+
+  /** HEADQUARTERS' ROOM TONE, `level` 0 (off) .. 1: the air handling and the building's faint mains hum. */
+  setRoomTone(level: number): void {
+    const r = this.ready();
+    if (!r || !this.noise) return;
+    const { ctx, out } = r;
+    const at = ctx.currentTime + 0.02;
+    if (!this.tone && level > 0) {
+      const gain = ctx.createGain(); gain.gain.value = 0;
+      const noise = ctx.createBufferSource(); noise.buffer = this.noise; noise.loop = true;
+      const low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 520;
+      const mains = ctx.createOscillator(); mains.frequency.value = 60;
+      const mGain = ctx.createGain(); mGain.gain.value = 0.06;
+      noise.connect(low).connect(gain); mains.connect(mGain).connect(gain);
+      gain.connect(out);
+      noise.start(at); mains.start(at);
+      this.tone = { gain, noise, mains };
+    }
+    if (!this.tone) return;
+    this.tone.gain.gain.setTargetAtTime(0.05 * level, at, 0.8);
+  }
+
+  /** The coffee machine: a whirr, then gurgles. */
+  coffee(): void {
+    const r = this.ready();
+    if (!r) return;
+    const { ctx, out } = r;
+    const at = ctx.currentTime + 0.01;
+    this.tone1(ctx, out, at, 180, 175, 1.6, 0.025, 'sawtooth');
+    for (let k = 0; k < 9; k++) this.noiseBurst(ctx, out, at + 1.2 + k * 0.17 + Math.random() * 0.08, 0.09, 0.05, 'bandpass', 500 + Math.random() * 500, 4);
   }
 
   /** One drip: a little "plink" falling in pitch, quiet, into the echo. */
@@ -217,5 +408,8 @@ export class CaveSounds {
 
   dispose(): void {
     if (this.hiss) { try { this.hiss.source.stop(); } catch { /* already stopped */ } this.hiss = null; }
+    if (this.hum) { try { this.hum.a.stop(); this.hum.b.stop(); this.hum.noise.stop(); } catch { /* already stopped */ } this.hum = null; }
+    if (this.tone) { try { this.tone.noise.stop(); this.tone.mains.stop(); } catch { /* already stopped */ } this.tone = null; }
+    this.pulseOn = false;
   }
 }

@@ -13,6 +13,8 @@
 //   TAPPED, THE WHOLE MAP: north up, all of it fitted in (BE's letterbox fit), the player's arrow showing the way the
 //            view looks, the objective's dot. Tapped again, small again.
 //
+// AREAS (2026-11-28): rooms drawn as their own floor shapes besides the passage (the chamber's round floor at its end).
+//
 // The things to find (the markings on the walls) are small teal dots, grey once done. Drawn about 30 times a second;
 // a few lines and dots on a canvas of 96 pixels: nothing to the game's speed. Its one touch is its own (a tap).
 // ============================================================================
@@ -47,7 +49,7 @@ export class MiniMap {
   private sinceDrawn = 1;
   private readonly bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
 
-  constructor(host: HTMLElement, private readonly shape: MapShape) {
+  constructor(host: HTMLElement, private readonly shape: MapShape, private readonly areas: readonly (readonly number[])[] = []) {
     this.root = document.createElement('div');
     this.root.className = 'st-map';
     this.canvas = document.createElement('canvas');
@@ -61,7 +63,7 @@ export class MiniMap {
     // (a tap, as the finger lands: the big view, or back)
     this.root.addEventListener('pointerdown', (event) => { event.stopPropagation(); event.preventDefault(); this.toggle(); });
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    for (const line of [shape.left, shape.right]) {
+    for (const line of [shape.left, shape.right, ...areas]) {
       for (let i = 0; i < line.length; i += 2) {
         minX = Math.min(minX, line[i]); maxX = Math.max(maxX, line[i]);
         minZ = Math.min(minZ, line[i + 1]); maxZ = Math.max(maxZ, line[i + 1]);
@@ -194,6 +196,15 @@ export class MiniMap {
     g.strokeStyle = COLOUR.wall;
     g.lineWidth = 1.5;
     g.stroke();
+    // (the rooms: each a closed floor shape)
+    for (const area of this.areas) {
+      g.beginPath();
+      for (let i = 0; i < area.length; i += 2) { const x = mx(area[i], area[i + 1]), y = my(area[i], area[i + 1]); if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+      g.closePath();
+      g.fillStyle = COLOUR.floor;
+      g.fill();
+      g.stroke();
+    }
   }
 
   private drawPoints(g: CanvasRenderingContext2D, mx: (x: number, z: number) => number, my: (x: number, z: number) => number, r: number): void {

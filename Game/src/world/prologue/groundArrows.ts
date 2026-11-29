@@ -12,6 +12,9 @@
 //
 // In the story they are the A.R.C.H. field scanner's guide, projected ahead of him. Four small flat squares with one
 // picture made in code: next to nothing to draw.
+//
+// IN THE CHAMBER (2026-11-28, Scenes 2 and 3) the room is open, so they lie in a STRAIGHT line from him toward the
+// objective (`updateToward`), the same ripple running along them.
 // ============================================================================
 
 import * as THREE from 'three';
@@ -105,6 +108,28 @@ export class GroundArrows {
       // (the picture's "up" laid along the way to go: see the rotation order above)
       mesh.rotation.y = Math.atan2(-p.tx * way, -p.tz * way);
       // (a ripple running ahead: each arrow brightest a moment after the one behind it)
+      const wave = 0.5 + 0.5 * Math.sin((this.time * 1.8 - k * 0.32) * Math.PI * 2);
+      material.opacity = this.shown * (0.22 + 0.5 * wave) * (1 - k * 0.12);
+    }
+  }
+
+  /**
+   * Once a frame, in an open room: he is at (x, z), the objective at `to` (null: none); the arrows lie on the straight
+   * line from him to it, and stop short of it.
+   */
+  updateToward(dt: number, x: number, z: number, to: { x: number; z: number } | null, hide: boolean): void {
+    this.time += dt;
+    const far = to ? Math.hypot(to.x - x, to.z - z) : 0;
+    const want = to !== null && !hide && far > NEAR_ENOUGH ? 1 : 0;
+    this.shown += (want - this.shown) * (1 - Math.exp(-dt / 0.35));
+    const ux = to && far > 0 ? (to.x - x) / far : 0, uz = to && far > 0 ? (to.z - z) / far : 1;
+    for (let k = 0; k < ARROWS; k++) {
+      const { mesh, material } = this.arrows[k];
+      const d = FIRST_AHEAD + k * APART;
+      if (!to || d > far - 1.2 || this.shown < 0.01) { mesh.visible = false; continue; }
+      mesh.visible = true;
+      mesh.position.set(x + ux * d, 0.03, z + uz * d);
+      mesh.rotation.y = Math.atan2(-ux, -uz);
       const wave = 0.5 + 0.5 * Math.sin((this.time * 1.8 - k * 0.32) * Math.PI * 2);
       material.opacity = this.shown * (0.22 + 0.5 * wave) * (1 - k * 0.12);
     }

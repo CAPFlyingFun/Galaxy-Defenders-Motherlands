@@ -42,8 +42,17 @@ export const TORCH = {
   bandWidth: 0.008,
 } as const;
 
-/** The part of the tube his fist closes round: its axis from `from` to `to` (its own z), and how thick it is. */
-export interface TorchGrip { readonly radius: number; readonly from: number; readonly to: number }
+/**
+ * The part of the tube his fist closes round: its axis from `from` to `to` (its own z), and how thick it is. And the
+ * WHOLE torch's outline, tail to lens, as [z, radius] pairs along it (`outline`): his fingers and thumb are kept off all
+ * of it (the wider head too: his thumb along the top would otherwise run into the head's flare).
+ */
+export interface TorchGrip {
+  readonly radius: number;
+  readonly from: number;
+  readonly to: number;
+  readonly outline: readonly (readonly [number, number])[];
+}
 
 /** The lens's glow while the light is on, and its dark glass while it is off. */
 const LENS_LIT = 0xfff4de;
@@ -98,7 +107,10 @@ export function createFlashlightProp(): FlashlightProp {
   // (no shadow of its own: the prologue's only shadows are the passage's, and a torch this small would only flicker)
   object.castShadow = false;
   // (his fist closes round the body, behind the head and in front of the tail cap)
-  const grip: TorchGrip = { radius: t.radius, from: t.bodyFrom, to: t.bodyTo - 0.004 };
+  const grip: TorchGrip = {
+    radius: t.radius, from: t.bodyFrom, to: t.bodyTo - 0.004,
+    outline: [[t.tailFrom - 0.004, t.radius * 1.06], [t.bodyFrom, t.radius * 1.06], [t.bodyTo, t.radius], [t.headTo, t.headRadius], [t.bezelTo, t.headRadius * 1.03]],
+  };
   object.userData.grip = grip;
   const lensMaterial = materials[3] as THREE.MeshBasicMaterial;
   let lit = false;

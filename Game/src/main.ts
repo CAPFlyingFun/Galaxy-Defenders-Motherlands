@@ -1962,7 +1962,10 @@ async function start(): Promise<void> {
       // (her pregnancy and belly take hold at once)
       if (key === 'pregnant' || key === 'belly' || key === 'bellyUnlocked') {
         applyPregnancy();
-        hud.showBelly(graphics.belly ?? plan.start);
+        // (in a chapter that sets her pregnancy, its numbers stay on show: the story's rule wins there; his setting is
+        //  kept for the rest of the game: story/chapters/chapterData.ts)
+        if (storyPregnancyNow) hud.showBelly(storyPregnancyNow.belly, storyPregnancyNow.on);
+        else hud.showBelly(graphics.belly ?? plan.start);
         return;
       }
       // Detail, the target frame rate and sharpness take hold at once; a different body (or its skin) is a different

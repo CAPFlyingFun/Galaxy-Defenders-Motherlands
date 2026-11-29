@@ -101,7 +101,20 @@ const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(),
 const wrist = new THREE.Vector3(), centre = new THREE.Vector3(), index = new THREE.Vector3(), little = new THREE.Vector3();
 const thumbAt = new THREE.Vector3(), handQ = new THREE.Quaternion(), handS = new THREE.Vector3(), handT = new THREE.Vector3();
 const world = new THREE.Matrix4(), rotation = new THREE.Matrix4(), q = new THREE.Quaternion(), offset = new THREE.Vector3();
+/**
+ * A thumb closing round a tube (`wrapThumb`): how far its base is tipped up off the palm (degrees; below 0, back), each
+ * tried; and where it closes from, percent (the thumbs-up first, then opened further out if that is already in the tube).
+ */
+const TOUCH_WRAP = Object.freeze({
+  tips: [-40, -25, -10, 0, 10, 25, 40, 55, 70, 85],
+  opens: [-15, -50, -100],
+  /** A thumb lying ALONG a tube toward its far end (a torch: the thumb along the top, toward the lens) is better by up
+   *  to this much (metres of snugness) than one across it. */
+  along: 0.03,
+});
+
 const point: [number, number, number] = [0, 0, 0];
+const wrapLine = new THREE.Vector3(), wrapBase = new THREE.Vector3(), wrapDir = new THREE.Vector3();
 
 const tipFacing = new THREE.Vector3(), tipAlong = new THREE.Vector3(), tipBase = new THREE.Vector3(), tipAxis = new THREE.Vector3();
 const tipQ = new THREE.Quaternion(), tipParent = new THREE.Quaternion(), tipTurn = new THREE.Quaternion();
@@ -120,6 +133,12 @@ export class FingerTouch {
    * that the hand holds something, and how far round to look).
    */
   readonly surface: [((point: THREE.Vector3) => number) | null, ((point: THREE.Vector3) => number) | null] = [null, null];
+  /**
+   * A THUMB THAT WRAPS ROUND what its hand holds, as a fist round a torch's tube (the prologue: fastHeroine.ts
+   * `holdLight`), instead of resting along a bar in the thumbs-up (`restThumb`): it closes from the thumbs-up until it
+   * touches, as the fingers close (`wrapThumb`).
+   */
+  readonly thumbWraps: [boolean, boolean] = [false, false];
   /**
    * HER FINGERS', THUMBS' AND PALMS' OWN THICKNESS, measured from her skin (handPads.ts; Joshua, 2026-11-20): each bone's
    * skin stands this far off its line. Null until measured: the old guesses (`PAD_FALLBACK`) serve.
@@ -211,7 +230,11 @@ export class FingerTouch {
           const flat = this.gapMore[h] > 0;
           // (laid on her belly, the thumb's place is searched once a touch, as the hand arrives: some 300 tries)
           if (finger.thumb) {
-            if (!flat) this.restThumb(i, shape, touched);
+            if (!flat) {
+              // (wrapped round a tube: searched once a shape, then held; resting on a bar: every frame)
+              if (!this.thumbWraps[h]) this.restThumb(i, shape, touched);
+              else if (this.thumbWrappedOn[h] !== shape) { this.wrapThumb(i, shape, touched); this.thumbWrappedOn[h] = shape; }
+            }
             else if (this.thumbLaidOn[h] !== shape && reached[h] >= TOUCH.arrivedFrom) { this.layThumb(i, shape, touched); this.thumbLaidOn[h] = shape; }
           }
           else touched.fill(0);
@@ -237,7 +260,7 @@ export class FingerTouch {
         for (let j = 0; j < n; j++) this.trying[j] = base[h] + (touched[j] - base[h]) * this.amount[h];
         this.motion.curlFingerJoints(i, this.trying);
         // (a thumb laid on her belly: tipped down at its base too, as much as it was found to need, eased in the same)
-        if (finger.thumb && shape && this.gapMore[h] > 0) this.tipThumb(i, h, this.thumbTip[h] * this.amount[h]);
+        if (finger.thumb && shape && (this.gapMore[h] > 0 || this.thumbWraps[h])) this.tipThumb(i, h, this.thumbTip[h] * this.amount[h]);
         finger.bones[0].updateMatrixWorld(true);
       }
     }
@@ -289,6 +312,48 @@ export class FingerTouch {
       if (score < bestScore) { bestScore = score; best = percent; }
     }
     out.fill(best);
+  }
+
+  /**
+   * A THUMB CLOSED ROUND A TUBE (`thumbWraps`), as a fist's thumb comes over a torch: its base TIPPED up off the palm
+   * toward the way the palm faces (`tipThumb`: a thumb's own reach out of the palm), then all its joints closed together
+   * from the thumbs-up (`TOUCH.thumbUp`; opened further out if that is already in the tube) until it touches, as a finger closes (measured from its second bone out: its
+   * first lies under the ball of the palm). Each tip in `TOUCH_WRAP.tips` is tried; of those where it closes onto the
+   * tube, the one whose farthest part lies nearest it (snug round it), and that points most along the tube toward its far
+   * end (`TOUCH_WRAP.along`: a torch's thumb lies along the top toward the lens). None: it rests as on a bar (`restThumb`).
+   * Leaves its curl in `out` and its tip in `thumbTip`.
+   */
+  private wrapThumb(i: number, shape: GripShape, out: Float32Array): void {
+    const h = this.ofHand[0].includes(i) ? 0 : 1, finger = this.motion.fingers[i], n = out.length;
+    // (its joints closed so far, its base tipped so far: how far its nearest part is off the tube)
+    const posed = (percent: number, tip: number): number => {
+      for (let j = 0; j < n; j++) this.trying[j] = percent;
+      this.motion.curlFingerJoints(i, this.trying);
+      this.tipThumb(i, h, tip);
+      finger.bones[0].updateMatrixWorld(true);
+      return this.clearanceAsIs(i, shape, 1);
+    };
+    // (the tube's line toward its far end: a cylinder's a to b)
+    const line = shape.kind === 'cylinder' ? wrapLine.fromArray(shape.b).sub(wrapBase.fromArray(shape.a)).normalize() : null;
+    let best = NaN, bestTip = 0, bestFar = Infinity;
+    for (const degrees of TOUCH_WRAP.tips) {
+      const tip = degrees * Math.PI / 180;
+      const start = TOUCH_WRAP.opens.find((open) => posed(open, tip) >= 0);
+      if (start === undefined) continue;
+      const found = closeToTouch((closure) => posed(start + closure * (100 - start), tip), 1, 0.0015, TOUCH.steps, TOUCH.halvings);
+      if (!found.touched) continue;
+      const percent = start + found.closure * (100 - start);
+      posed(percent, tip);
+      let far = this.farthest;
+      if (line) {
+        const along = wrapDir.setFromMatrixPosition(finger.tip.matrixWorld).sub(wrapBase.setFromMatrixPosition(finger.bones[1].matrixWorld)).normalize().dot(line);
+        far += TOUCH_WRAP.along * (1 - along);
+      }
+      if (far < bestFar) { bestFar = far; best = percent; bestTip = tip; }
+    }
+    if (Number.isNaN(best)) { this.thumbTip[h] = 0; this.restThumb(i, shape, out); return; }
+    out.fill(best);
+    this.thumbTip[h] = bestTip;
   }
 
   /**
@@ -403,6 +468,10 @@ export class FingerTouch {
   /** Each hand's thumb tipped at its base for lying on a surface, radians (`layThumb`), and the shape it was laid on. */
   private readonly thumbTip: [number, number] = [0, 0];
   private readonly thumbLaidOn: [GripShape | null, GripShape | null] = [null, null];
+  /** (for test pages: how far each hand's thumb base is tipped, radians) */
+  thumbTipOf(h: 0 | 1): number { return this.thumbTip[h]; }
+  /** The shape each hand's thumb was last wrapped round (`wrapThumb`, searched once a shape). */
+  private readonly thumbWrappedOn: [GripShape | null, GripShape | null] = [null, null];
 
   /**
    * Tip a thumb at its base toward the way her palm faces (+) or away (-) by `angle`: about the line square to both the
@@ -441,6 +510,70 @@ export class FingerTouch {
     const more = this.gapMore[this.ofHand[0].includes(i) ? 0 : 1];
     this.farthest = farthest - more;
     return nearest - more;
+  }
+
+  /**
+   * HOW WELL A HAND WOULD CLOSE ROUND A SHAPE (or its `surface`, where it has one) where the hand is now, for choosing where a held thing sits in it (the
+   * prologue's torch: fastHeroine.ts `torchSeat`). Each finger but the thumb is closed from straight as `apply` closes
+   * it (joint by joint, each until the finger touches; the thumb too where it wraps, `thumbWraps`), then every bone's
+   * middle and end is measured:
+   * - `worst`: the nearest any of them comes to the surface, metres (below 0 is INTO it: a bone through the torch);
+   * - `mean`: their mean gap (small: the fingers lie snug round it).
+   * The fingers are left so posed: bodyMotion.ts poses them again next frame, as after `palm`'s own measuring.
+   */
+  gripFit(hand: 0 | 1, shape: GripShape): { worst: number; mean: number } {
+    // (measured against the hand's surface if it has one, `surface` (the whole torch), else the shape; no extra gap)
+    const keepMore = this.gapMore[hand];
+    this.gapMore[hand] = 0;
+    let worst = Infinity, sum = 0, count = 0;
+    for (const i of this.ofHand[hand]) {
+      const finger = this.motion.fingers[i];
+      const bones = finger.bones, n = bones.length, closed = new Float32Array(n);
+      // (the thumb, where it wraps, as `apply` closes it; measured from its second bone out)
+      if (finger.thumb) {
+        if (!this.thumbWraps[hand]) continue;
+        this.wrapThumb(i, shape, closed);
+        this.motion.curlFingerJoints(i, closed);
+        this.tipThumb(i, hand, this.thumbTip[hand]);
+        bones[0].updateMatrixWorld(true);
+        const pads = this.pads?.pad[i];
+        for (let k = 1; k < n; k++) {
+          bones[k].getWorldPosition(a);
+          (k + 1 < n ? bones[k + 1] : finger.tip).getWorldPosition(b);
+          const pad = pads?.[k] ?? TOUCH.thumbPad;
+          const mid = this.distance(shape, c.copy(a).add(b).multiplyScalar(0.5), i) - pad, end = this.distance(shape, b, i) - pad;
+          worst = Math.min(worst, mid, end);
+          sum += mid + end; count += 2;
+        }
+        continue;
+      }
+      for (let k = 0; k < n; k++) {
+        const found = closeToTouch((closure) => {
+          for (let j = 0; j < n; j++) this.trying[j] = j < k ? closed[j] : closure * 100;
+          return this.clearance(i, this.trying, shape, k);
+        }, 1, 0.0015, TOUCH.steps, TOUCH.halvings);
+        if (!found.touched) {
+          for (let j = k; j < n; j++) closed[j] = Math.min(found.closure * 100, TOUCH.missMost * 100);
+          break;
+        }
+        for (let j = k; j < n; j++) closed[j] = found.closure * 100;
+      }
+      this.motion.curlFingerJoints(i, closed);
+      bones[0].updateMatrixWorld(true);
+      const pads = this.pads?.pad[i];
+      for (let k = 0; k < n; k++) {
+        bones[k].getWorldPosition(a);
+        (k + 1 < n ? bones[k + 1] : finger.tip).getWorldPosition(b);
+        const pad = pads?.[k] ?? TOUCH.pad;
+        const mid = this.distance(shape, c.copy(a).add(b).multiplyScalar(0.5), i) - pad, end = this.distance(shape, b, i) - pad;
+        worst = Math.min(worst, mid, end);
+        sum += mid + end; count += 2;
+      }
+    }
+    this.gapMore[hand] = keepMore;
+    // (its thumb is wrapped again for the place chosen, on the next frame)
+    this.thumbWrappedOn[hand] = null;
+    return { worst, mean: sum / Math.max(1, count) };
   }
 
   /** The farthest part of the finger last measured by `clearanceAsIs`, metres off (the gap taken off). */

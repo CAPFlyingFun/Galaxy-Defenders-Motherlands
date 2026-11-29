@@ -1,0 +1,66 @@
+{
+  "format": "ccbs-poses",
+  "version": 1,
+  "poses": [
+    {
+      "id": "gdm-01-wave-hello",
+      "name": "Wave hello (right hand up)",
+      "sheet": "gdm",
+      "ref": "made in the game's pose builder, 2026-11-28 (an example: the wave clip's first key)",
+      "tags": ["talk", "greet"],
+      "support": "feet",
+      "angles": {
+        "neck": { "side": -4, "twist": 4 },
+        "armL": { "raise": 15, "toward": -12, "elbow": 12 },
+        "armR": { "raise": 110, "toward": 0, "twist": 90, "elbow": 70 },
+        "legL": { "abduct": 2, "twist": -6 },
+        "legR": { "abduct": 2, "twist": -6 }
+      },
+      "contacts": ["soleL", "soleR"]
+    },
+    {
+      "id": "gdm-02-stretch-up",
+      "name": "Stretch (both arms up)",
+      "sheet": "gdm",
+      "ref": "made in the game's pose builder, 2026-11-28 (an example)",
+      "tags": ["idle", "stretch", "exercise"],
+      "support": "feet",
+      "angles": {
+        "back": { "flex": -6 },
+        "neck": { "flex": -18 },
+        "armL": { "raise": 168, "toward": 15, "twist": 0, "elbow": 8, "fingers": 0.1 },
+        "armR": { "raise": 168, "toward": 15, "twist": 0, "elbow": 8, "fingers": 0.1 },
+        "legL": { "abduct": 3, "twist": -5 },
+        "legR": { "abduct": 3, "twist": -5 }
+      },
+      "contacts": ["soleL", "soleR"]
+    }
+  ],
+  "clips": [
+    {
+      "id": "gdm-wave",
+      "name": "Wave (looping)",
+      "tags": ["talk", "greet"],
+      "loop": true,
+      "keys": [
+        { "t": 0, "pose": "gdm-01-wave-hello" },
+        {
+          "t": 0.35,
+          "pose": {
+            "id": "gdm-wave-key-2", "name": "Wave (hand toward her head)", "sheet": "gdm", "ref": "the wave clip's second key",
+            "tags": ["talk"], "support": "feet",
+            "angles": {
+              "neck": { "side": -4, "twist": 4 },
+              "armL": { "raise": 15, "toward": -12, "elbow": 12 },
+              "armR": { "raise": 110, "toward": 0, "twist": 90, "elbow": 98, "wristSide": 8 },
+              "legL": { "abduct": 2, "twist": -6 },
+              "legR": { "abduct": 2, "twist": -6 }
+            },
+            "contacts": ["soleL", "soleR"]
+          }
+        },
+        { "t": 0.7, "pose": "gdm-01-wave-hello" }
+      ]
+    }
+  ]
+}

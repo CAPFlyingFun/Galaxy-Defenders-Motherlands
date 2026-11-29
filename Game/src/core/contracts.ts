@@ -131,6 +131,12 @@ export interface HeroineHands {
    * `firm`: it already has hold and keeps it while it moves (a clip she carries).
    */
   hold(hand: Hand, shape: GripShape | null, firm?: boolean): void;
+  /** Her thumb closes round what this hand holds as her fingers do (a glass, a sandwich: home life), instead of standing
+   *  out to the side as on a bar. Optional. */
+  wrapThumb?(hand: Hand, on: boolean): void;
+  /** The pose her hand bone must have for the middle of her palm to rest on `at`, facing `palmTo` (into what it rests
+   *  on), her fingers along `fingers` (fingerTouch.ts `flatPose`): home life's washing hands, the belt. Optional. */
+  flatPose?(hand: Hand, at: THREE.Vector3, palmTo: THREE.Vector3, fingers: THREE.Vector3, out: THREE.Matrix4): THREE.Matrix4;
   /** The middle of a hand's palm where a bar lies across it (the hand bone's own space). */
   palmPoint(hand: Hand, out: THREE.Vector3): THREE.Vector3;
   /** Which way a hand's fingers run (the hand bone's own space). */
@@ -232,7 +238,7 @@ export interface HeroineBody {
    * metres: on the mattress) and her feet toward `yaw` (the bed's foot end, compass yaw). null: she sits up, then gets
    * up, where she sat. Asked each frame it is wanted (as it is now).
    */
-  lieOn?(spot: { x: number; y: number; z: number; yaw: number; side?: number; pillow?: boolean } | null): void;
+  lieOn?(spot: { x: number; y: number; z: number; yaw: number; side?: number; pillow?: boolean; incline?: number } | null): void;
   /** How far lying down she is: 0 not at all (standing or sitting) .. 1 lying. */
   lieInfo?(): number;
   /** Lying, where she is between her sides: +1 on her left, -1 on her right, 0 on her back (turning over, between). */

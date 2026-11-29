@@ -85,6 +85,7 @@ import { BODY_RADIUS as HOME_BODY_RADIUS, PEOPLE_APART, PLAYER_APART } from './w
 import type { GripShape } from '@charb/actor/handGrip';
 import { KNEE_PILLOW, LIE_POSE, SIDE_POSE } from './heroine/fast/groundPose';
 import type { HomeMindBody } from './world/home/homeMindBody';
+import type { HomeLife } from './world/home/homeLife';
 /** The home's walls and ceilings, metres (homeScene.ts WALL_HEIGHT; a number here so the module loads only on its map). */
 const HOME_WALL_HEIGHT = 2.7;
 import type { Flashlight } from './world/prologue/flashlight';
@@ -337,7 +338,7 @@ const ASKED_LOOK_NEAR = 1.8, ASKED_VIEW_SECONDS = 0.35;
 const THING_LOOK_HEIGHT: Record<string, number> = {
   fridge: 1.15, sink: 0.85, cabinet: 1.05, counter: 0.9, stove: 0.9, toilet: 0.42, shower: 1.0, bed: 0.55,
   sofa: 0.45, armchair: 0.45, diningChair: 0.45, deskChair: 0.45, diningTable: 0.75, desk: 0.75, screen: 1.1,
-  wardrobe: 1.2, window: 1.3, floorSpot: 0.05,
+  wardrobe: 1.2, window: 1.3, floorSpot: 0.05, nightstand: 0.6,
 };
 /** The things sat or lain on: turning to sit, she looks ahead (her glance at the seat is the sit's own). */
 const SEATS = new Set(['toilet', 'bed', 'sofa', 'armchair', 'diningChair', 'deskChair']);
@@ -802,6 +803,8 @@ async function start(): Promise<void> {
      *  pastimes are the mind's ('manual' while played, 'autonomous' standing by); its body the game's. null elsewhere. */
     mind?: Mind | null;
     mindBody?: HomeMindBody | null;
+    /** THEIR HOME LIFE (world/home/homeLife.ts): what their hands and body do while their mind has them eat, drink... */
+    life?: HomeLife | null;
   }
   let john: Character | null = null, blaze: Character | null = null;
   /** Who is being played now (Blaze until the first swap). */
@@ -1934,8 +1937,8 @@ async function start(): Promise<void> {
   let interactionsNear: typeof import('./mind').interactionsNear | null = null;
   let nearestInteraction: typeof import('./mind').nearestInteraction | null = null;
   if (home) {
-    const [{ Mind, Society, MARY_PROFILE, JOHN_PROFILE, interactionsNear: near, nearestInteraction: nearest }, { HomeWorld }, { HomeMindBody }] = await Promise.all([
-      import('./mind'), import('./world/home/homeWorld'), import('./world/home/homeMindBody'),
+    const [{ Mind, Society, MARY_PROFILE, JOHN_PROFILE, interactionsNear: near, nearestInteraction: nearest }, { HomeWorld }, { HomeMindBody }, { HomeLife: Life }] = await Promise.all([
+      import('./mind'), import('./world/home/homeWorld'), import('./world/home/homeMindBody'), import('./world/home/homeLife'),
     ]);
     const world = new HomeWorld(home.layout);
     const society = new Society();
@@ -1990,6 +1993,8 @@ async function start(): Promise<void> {
           else { hands.moveReach(hand, railPose[hand]); hands.hold(hand, shape, true); }
         },
         gripped: (hand) => c.body.hands?.reached(hand) ?? 1,
+        // (home life: their belt and guns on, or laid on their nightstand for the night)
+        wearing: () => !(c.life?.beltOff ?? false),
       }, h.layout, h.nav, h.chairs);
       // HER BELLY IS SOLID TOO (v0.2.182; Joshua: "make sure with Mary's large belly, her belly doesn't clip the table or
       // even like standing at the sink"): where it stands out past her body's circle, a second circle at its front is
@@ -2002,6 +2007,8 @@ async function start(): Promise<void> {
       };
       c.mindBody = mb;
       c.mind = new Mind(profile, mb, world, society, { mode: c === playing ? 'manual' : 'autonomous' });
+      // (their hands and body at it: the bites of a meal, a glass at the sink... world/home/homeLife.ts)
+      c.life = new Life(c.body, { mind: c.mind, mb, layout: h.layout, chairs: h.chairs, scene: h.group, facing: () => k.turn.base, weeks: () => c.vitals.weeksPregnant });
       // THE OTHER PERSON IS SOLID (v0.2.181; Joshua: "set collisions with each other"): each step of theirs is kept off
       // the other one standing (sitting or lying, they are in a seat or a bed, which is solid already). The one standing
       // by keeps the one played PEOPLE_APART off (and so is shouldered aside: main.ts pushes them each frame); the one
@@ -2177,6 +2184,8 @@ async function start(): Promise<void> {
     },
     onHolster: (which) => {
       if (busyNow() || tableAfterDraw || grabAfterHolster || beltReload.busy || holsterUse.busy) return;
+      // (at home with the belt off: to the nightstand for it first, then the guns drawn)
+      if (beltFirst(which)) return;
       // (on all fours: ONE gun at most, the other hand stays on the ground; drawn only while she is still)
       if (stance === 'down' && pregnantNow()) {
         const h = heroine.hands, held = (['left', 'right'] as const).filter((hand) => h?.hasGun(hand));
@@ -2268,6 +2277,8 @@ async function start(): Promise<void> {
     if (thing && place) at.set(place.x, chair ? CHAIR_LOOK_HEIGHT : THING_LOOK_HEIGHT[thing.type] ?? 0.8, place.z);
     const toThing = place ? Math.atan2(place.x - m.x, place.z - m.z) : null;
     const walkTo = mb.walkTo;
+    // (their hands at work, home life: at the food in their hand or on the plate, standing or seated)
+    if (!walkTo && c.life?.lookPoint(at)) return { yaw: Math.atan2(at.x - m.x, at.z - m.z), hold: mb.holdYaw, atOn: true };
     // (backing up with a chair as they pull it out, or walking it back in: facing the table, looking at the chair)
     if (walkTo && mb.faceWalking !== null) return { yaw: toThing ?? mb.faceWalking, hold: mb.faceWalking, atOn: toThing !== null };
     if (walkTo) {
@@ -2326,6 +2337,43 @@ async function start(): Promise<void> {
       return;
     }
     doAsked(choice);
+  }
+
+  /**
+   * THE BELT, WORN OR NOT AT HOME (Joshua, 2026-11-28: "Yes, add it…"; homeLife.ts "BELT AND GUNS"): at their own
+   * nightstand the prompt says TAKE OFF BELT while they wear it, PUT ON BELT where it lies (the nightstand it was laid on,
+   * else their own); the mind's `gear` activity does it as at bedtime. Not at the other one's nightstand.
+   */
+  function beltChoices(choices: Interaction[]): Interaction[] {
+    const c = playing, life = c?.life;
+    if (!c?.mind || !life) return choices.filter((x) => x.activity !== 'gear');
+    const lies = life.beltStand;
+    return choices.flatMap((x) => {
+      if (x.activity !== 'gear') return [x];
+      if (x.slot?.owner && x.slot.owner !== c.mind!.id) return [];
+      if (!life.beltOff) return [{ ...x, word: 'TAKE OFF BELT' }];
+      return !lies || lies.id === x.object?.id ? [{ ...x, word: 'PUT ON BELT' }] : [];
+    });
+  }
+
+  /**
+   * GUNS WHILE THE BELT IS OFF (at home only: everywhere else it is always on): DRAW or FIRE sends them to the
+   * nightstand it lies on, it goes on, then the guns are drawn (`drawAfterBelt`, step 1 below). True if it did.
+   */
+  let drawAfterBelt: { who: Character; which: 'left' | 'right' | 'both' } | null = null;
+  function beltFirst(which: 'left' | 'right' | 'both'): boolean {
+    const c = playing, life = c?.life;
+    if (!c?.mind || !life?.beltOff || !homeWorld) return false;
+    if (drawAfterBelt?.who === c) return true;
+    const stand = life.beltStand ?? homeWorld.objects().find((o) => o.type === 'nightstand' && o.slots.some((s) => s.owner === c.mind!.id)) ?? null;
+    const slot = stand?.slots.find((s) => !s.owner || s.owner === c.mind!.id);
+    if (!stand || !slot || !c.mind.doNow({ word: 'PUT ON BELT', activity: 'gear', object: stand, slot })) {
+      hud.showNotice('Their guns are on the nightstand with the belt');
+      return true;
+    }
+    drawAfterBelt = { who: c, which };
+    hud.showNotice(`${c.mind.profile.name.split(' ')[0]} gets the belt from the nightstand first`, 3);
+    return true;
   }
 
   /** The one played does what they asked for (their mind runs it: mind.ts `doNow`); their guns holstered first. */
@@ -2393,7 +2441,7 @@ async function start(): Promise<void> {
   if (debug) {
     // Lets the browser console (and test scripts) reach the parts of the game.
     // (the played one's things are read when asked: a swap points them at the other one's kit)
-    (window as unknown as Record<string, unknown>).gdm = { cast: () => ({ blaze, john, playing }), swap: () => swapCharacter(), renderer, scene, dome, city, heroine, rig, controls, targets, domeWave, walls, table, bars, door, island, home, homeWorld, homeSociety, liePose: LIE_POSE, sidePose: SIDE_POSE, kneePillowSize: KNEE_PILLOW, plan, hud, intake, vitalsPanel, tunnel, underground, hq, story, flashlight, flashProp, groundArrows, miniMap,
+    (window as unknown as Record<string, unknown>).gdm = { cast: () => ({ blaze, john, playing }), swap: () => swapCharacter(), renderer, scene, dome, city, heroine, rig, controls, targets, domeWave, walls, table, bars, door, island, home, homeWorld, homeSociety, life: (name: string) => (name === 'john' ? john : blaze)?.life ?? null, liePose: LIE_POSE, sidePose: SIDE_POSE, kneePillowSize: KNEE_PILLOW, plan, hud, intake, vitalsPanel, tunnel, underground, hq, story, flashlight, flashProp, groundArrows, miniMap,
       get motion() { return motion; }, get turn() { return turn; }, get pace() { return pace; }, get vitals() { return vitals; },
       // (the game's own clock, seconds of play: for test pages that time things in game time, not the browser's)
       get elapsed() { return elapsed; },
@@ -2666,6 +2714,7 @@ async function start(): Promise<void> {
     }
     body.setYaw(body.setFacing ? k.turn.base : k.turn.head);
     body.setWalk(m.speed);
+    c.life?.step(dt);
     body.update(info);
     // HIS OR HER DETAIL (heroine/fast/otherDetail.ts): the player's own level within 20 m on a phone, then stepped down
     // (NOT while John's detail is fixed, JOHN_DETAIL: John keeps his, and Blaze standing by keeps her own Detail)
@@ -2702,7 +2751,7 @@ async function start(): Promise<void> {
   let readoutTimer = 0;
   let readoutFrames = 0;
   // (for the test scripts: the load meter, and the loop's own clock, to see that game time stands still)
-  if (debug) Object.assign((window as unknown as { gdm: object }).gdm, { meter, frame: info, training });
+  if (debug) Object.assign((window as unknown as { gdm: object }).gdm, { meter, frame: info, training, THREE });
 
   const frame = (now: number) => {
     if (restarting) return; // (the game is letting go of everything before it starts again: the loop stops)
@@ -3033,7 +3082,7 @@ async function start(): Promise<void> {
       } else if (!busyNow() && !holstering && stance === 'stand' && bathroomLeft <= 0 && (heroine.sitShare?.() ?? 0) <= 0 && (heroine.lieInfo?.() ?? 0) <= 0) {
         const other = bystander();
         const others = other?.mind ? [{ id: other.mind.id, name: other.mind.profile.name, position: { x: other.kit.motion.x, z: other.kit.motion.z }, asleep: other.mind.asleep }] : [];
-        homeChoices = interactionsNear(homeWorld, playing.mind.id, { x: motion.x, z: motion.z }, rig.mode === 'first' ? rig.yaw : turn.base, others);
+        homeChoices = beltChoices(interactionsNear(homeWorld, playing.mind.id, { x: motion.x, z: motion.z }, rig.mode === 'first' ? rig.yaw : turn.base, others));
         // (a new thing or person starts at its first way)
         const key = homeChoices.map((c) => `${c.object?.id ?? c.with}:${c.word}`).join('|');
         if (key !== homeChoiceKey) { homeChoiceKey = key; homeChoiceAt = 0; }
@@ -3173,6 +3222,14 @@ async function start(): Promise<void> {
     //  that cannot faces one way, all of it: where she looks, or the way she goes)
     heroine.setYaw(heroine.setFacing || rig.mode !== 'first' ? turn.base : turn.head);
     heroine.setWalk(motion.speed);
+    playing?.life?.step(dt);
+    // (the belt on again after DRAW or FIRE sent them for it: the guns drawn now; let go of before it was on, or a swap:
+    //  forgotten)
+    if (drawAfterBelt && (drawAfterBelt.who !== playing || !askedNow())) {
+      const { who, which } = drawAfterBelt;
+      if (who === playing && !who.life?.beltOff && !holsterUse.busy) holsterUse.start(which);
+      drawAfterBelt = null;
+    }
     heroine.update(info);
     // (the one NOT being played is stepped further down, once the danger is known: `stepStandingBy`)
     // (her painted blob of a shadow is only for when real shadows are off: moved far away, it is not seen)
@@ -3429,6 +3486,8 @@ async function start(): Promise<void> {
     // 5. FIRE, IN BURSTS (src/world/burstFire.ts; Joshua, 2026-11-17: "1/2/3 - wait a second - 1/2/3"), each gun
     // with its 20 rounds (src/world/tableUse.ts). First person: FIRE held, or a tap for one burst. Third person, with
     // auto-fire on: whenever she is aimed at a target. Her guns take turns; each shot leaves a streak.
+    // (at home with the belt off, FIRE sends them for it first, then the guns are drawn: beltFirst)
+    if (controls.fireHeld && playing?.life?.beltOff && !askedNow()) beltFirst('both');
     const clicks = controls.takeClicks();
     if (clicks > 0 && (aimedByHand() || turn.aimed)) burst.pull();
     const autoFiring = !aimedByHand() && turn.aimed;

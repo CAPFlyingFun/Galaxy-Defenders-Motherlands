@@ -60,6 +60,9 @@ import { smoothBand } from '../liveBand';
 import { measureHandPads } from './handPads';
 import { SkinPatch } from './skinPatch';
 import { LIE, SIT, SIT_HANDS, SIT_LOOK, seatShape, seatedTurns, sitPhase, type SitPhase } from './sitPose';
+import { exerciseMoment, type ExerciseKind } from './exercisePose';
+import { poseAngles } from '@charb/actor/bodyAngles';
+import type { JointTurn } from '@charb/actor/humanRig';
 import { KNEE_PILLOW, LIE_POSE, SIDE_POSE, STANCE, WINDED, downSteps, foursHips, kneelHips, kneelTip, kneelTurns, lieTurns, sideTurns, stanceTurns, tipOf, type BodySizes, type Stance } from './groundPose';
 import type { MutableJointTurn } from '@charb/actor/humanRig';
 import { DetailLevels, DetailMaker, handPart, headPart, sharpParts, shoulderPart, skinImportance, type Detail } from './detailLevels';
@@ -447,7 +450,28 @@ export interface FastHeroine extends HeroineBody {
    * to the next (`to`, `play`, `sequence`, `stop`). Nothing asks for one in play yet: the pose builder (pose-lab.html) does.
    */
   readonly poses: PosePlayer;
+  /**
+   * HOME LIFE (world/home/homeLife.ts): the front of her lips where her head has them now (world), and her head's own
+   * forward and up; what she eats and drinks is brought there.
+   */
+  mouth(out: THREE.Vector3, forward?: THREE.Vector3, up?: THREE.Vector3): THREE.Vector3;
+  /** For the tests: how far in front of her face (+) or inside it (-) a world point is, metres; NaN off her face. */
+  faceGap(point: THREE.Vector3): number;
+  /** For the tests: how far outside her belly's egg (+) or inside it (-) a world point is, metres; NaN with none. */
+  bellyGap(point: THREE.Vector3): number;
+  /** HOME LIFE, THE DUVET (homeCover.ts): every `every`th point of her drawn skin, world, into `out`; `every` 0: how many. */
+  skinPoints(out: Float32Array, every: number, noHands?: boolean): number;
+  /** Her neck's place now, and her pelvis's, world. */
+  neck(out: THREE.Vector3): THREE.Vector3;
+  hipsAt(out: THREE.Vector3): THREE.Vector3;
+  /** Home life: lying, her body lifted this far (her belly onto what she lies on, measured from her skin); 0 none. */
+  setLieLift(metres: number): void;
+  /** HOME LIFE, EXERCISE (exercisePose.ts): a routine's pose `phase` (0..1) through its loop, by `weight`; null: none. */
+  setExercise(now: { kind: ExerciseKind; phase: number; weight: number; late: boolean } | null): void;
 }
+
+/** Home life: the most she is lifted while lying (metres: `setLieLift`), and how quickly the lift follows (seconds). */
+const LIE_LIFT_MOST = 0.25, LIE_LIFT_EASE = 0.35;
 
 /** An attribute's numbers as plain floats (the file stores some as small whole numbers; `getComponent` decodes them). */
 function floats(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number): Float32Array {
@@ -651,8 +675,47 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
    * LYING DOWN ON A BED (LIE; `lieOn`): where her hip joints lie (world), and the way her feet point; how far lying she
    * is (0 sitting on the edge .. LIE.seconds lying), and the spot kept while she sits up again after `lieOn(null)`.
    */
-  type LieSpot = { x: number; y: number; z: number; yaw: number; side?: number; pillow?: boolean };
+  type LieSpot = { x: number; y: number; z: number; yaw: number; side?: number; pillow?: boolean; incline?: number };
+  // (a lie raised at her head by `incline`, dozing on the sofa with her head on its arm: her legs flexed by as much at
+  //  her hips, so they still lie along it; the pose made once for each incline)
+  const inclinedPose: { female: Map<number, typeof LIE_POSE.female>; male: Map<number, typeof LIE_POSE.male> } = { female: new Map(), male: new Map() };
+  const liePoseFor = (incline: number): typeof LIE_POSE.female => {
+    const own = male ? LIE_POSE.male : LIE_POSE.female;
+    if (!incline) return own;
+    const key = Math.round(incline * 1000), cache = male ? inclinedPose.male : inclinedPose.female;
+    let pose = cache.get(key);
+    if (!pose) { pose = { ...own, hips: own.hips + (incline * 180) / Math.PI }; cache.set(key, pose); }
+    return pose;
+  };
   let lieSpot: LieSpot | null = null, lieLast: LieSpot | null = null, lieW = 0;
+  // (lying: how far her body is lifted so her belly rests on what she lies on, not in it, as home life measures it from
+  //  her skin, `setLieLift`; eased toward it)
+  let lieBellyLift = 0, lieLiftAsked = 0;
+  // EXERCISE (home life, exercisePose.ts): the routine asked for, how far through its loop, how much of it is on; her
+  // legs as the pose has them (kept after her feet are set down), and the turns written for it
+  let exercise: { kind: ExerciseKind; phase: number; weight: number; late: boolean } | null = null;
+  const exLegKeep: THREE.Quaternion[] = [];
+  let exOut: JointTurn[] = [];
+  const exAnkle = new THREE.Vector3();
+  const skinPointScratch = new THREE.Vector3();
+  // (which of her skin's points are her hands': most of their weight on a hand bone or a finger's; worked out once for
+  //  each detail level's skin as it is asked for)
+  const handPoints = new WeakMap<THREE.BufferGeometry, Uint8Array>();
+  const handPointsOf = (mesh: THREE.SkinnedMesh): Uint8Array => {
+    const known = handPoints.get(mesh.geometry);
+    if (known) return known;
+    const ofHand = new Set<number>();
+    for (const hand of ['left', 'right'] as const) arms[hand].hand.traverse((b) => { const k = mesh.skeleton.bones.indexOf(b as THREE.Bone); if (k >= 0) ofHand.add(k); });
+    const index = mesh.geometry.getAttribute('skinIndex'), weight = mesh.geometry.getAttribute('skinWeight');
+    const mask = new Uint8Array(index.count);
+    for (let i = 0; i < index.count; i++) {
+      let best = 0, bone = -1;
+      for (let c = 0; c < 4; c++) { const w = weight.getComponent(i, c); if (w > best) { best = w; bone = index.getComponent(i, c); } }
+      mask[i] = ofHand.has(bone) ? 1 : 0;
+    }
+    handPoints.set(mesh.geometry, mask);
+    return mask;
+  };
   /**
    * LYING ON HER SIDE OR BACK (the spot's `side`: +1 her LEFT side down, -1 her right, 0 her back): where she is now
    * between them (-1..1), and a turn over in hand (from, to, how far through it 0..1, over LIE.turnSeconds).
@@ -1864,6 +1927,98 @@ if (uHideHead > 0.5) {
     console.info('[first person] her face stands', (most * 100).toFixed(1), 'cm ahead of her eyes');
     return most;
   };
+  /**
+   * HER LIPS (home life, world/home/homeLife.ts: what she eats and drinks is brought to them): of her skin's points
+   * carried by her skull, as she is posed now, those within 1.2 cm of the middle of her face (side to side) and 4.5 to
+   * 9.5 cm under her eyes, the furthest forward: the front of her lips. Kept in her skull's own frame (forward and up
+   * from her eyes), measured once; `mouth` then gives it wherever her head is.
+   */
+  let lipsAhead = NaN, lipsDown = NaN;
+  const measureLips = (): void => {
+    skullFrame();
+    const eyeAt = new THREE.Vector3().copy(headForwardLocal).multiplyScalar(EYE_AHEAD).addScaledVector(headUpLocal, EYE_ABOVE).applyQuaternion(eyeQ).add(eyeSkull);
+    const fwd = headForwardLocal.clone().applyQuaternion(eyeQ), up = headUpLocal.clone().applyQuaternion(eyeQ), side = new THREE.Vector3().crossVectors(fwd, up);
+    const index = skin.geometry.getAttribute('skinIndex'), weight = skin.geometry.getAttribute('skinWeight');
+    const skullIndex = skin.skeleton.bones.indexOf(skull);
+    skin.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    // HER FACE'S PROFILE down its middle (within 1 cm of it), 2 mm a step from 2 to 11 cm under her eyes: how far forward
+    // her skin stands at each height. Her nose's tip is its furthest forward high up; under it the profile goes in
+    // (under her nose), out (her upper lip), in (where her lips meet), out (her lower lip), in, and out again (her chin).
+    // The MOUTH is where her lips meet: the dip between her two lips. (The furthest forward point of a band where her
+    // mouth should be was first taken: on this face it was her chin.)
+    const STEP = 0.002, FROM = 0.02, TO = 0.11, n = Math.round((TO - FROM) / STEP);
+    const profile = new Float32Array(n).fill(-Infinity);
+    for (let i = 0; i < index.count; i++) {
+      let top = 0, heaviest = weight.getX(i);
+      for (let j = 1; j < 4; j++) { const w = weight.getComponent(i, j); if (w > heaviest) { heaviest = w; top = j; } }
+      if (index.getComponent(i, top) !== skullIndex) continue;
+      skin.localToWorld(skin.getVertexPosition(i, v)).sub(eyeAt);
+      const down = -v.dot(up), k = Math.round((down - FROM) / STEP);
+      if (Math.abs(v.dot(side)) > 0.01 || k < 0 || k >= n) continue;
+      profile[k] = Math.max(profile[k], v.dot(fwd));
+    }
+    // (holes in the profile, heights with no point of hers: from the step above)
+    for (let k = 1; k < n; k++) if (!Number.isFinite(profile[k])) profile[k] = profile[k - 1];
+    // (smoothed over 6 mm, so a single point does not make a lip)
+    const smoothP = profile.map((_, k) => { let sum = 0, c = 0; for (let d = -1; d <= 1; d++) { const x = profile[k + d]; if (Number.isFinite(x)) { sum += x; c++; } } return c ? sum / c : -Infinity; });
+    // the nose's tip: furthest forward between 2 and 6 cm under her eyes
+    let nose = 0;
+    for (let k = 0; k < n && FROM + k * STEP <= 0.06; k++) if (smoothP[k] > smoothP[nose]) nose = k;
+    // under it: the first rise (her upper lip's front), then the dip after it (where her lips meet)
+    let k = nose + 1;
+    while (k < n - 1 && smoothP[k + 1] <= smoothP[k]) k++;      // (in under her nose)
+    while (k < n - 1 && smoothP[k + 1] >= smoothP[k]) k++;      // (out to her upper lip)
+    let upper = k;
+    while (k < n - 1 && smoothP[k + 1] <= smoothP[k]) k++;      // (in to where her lips meet)
+    let meet = k;
+    // (a face with no such shape, or one too far down to be a mouth: 2.6 cm under her nose's tip, the usual)
+    if (meet - nose < 4 || meet - nose > 22) { meet = Math.min(n - 1, nose + 13); upper = meet; }
+    const atLips = Math.max(smoothP[upper], smoothP[meet]);
+    lipsAhead = Number.isFinite(atLips) ? atLips : 0.02;
+    lipsDown = -(FROM + meet * STEP);
+    const most = lipsAhead, at = lipsDown;
+    console.info('[home life] her lips stand', (most * 100).toFixed(1), 'cm ahead of her eyes and', (-at * 100).toFixed(1), 'cm under them');
+  };
+  /**
+   * FOR THE TESTS (home life: "no food through the face"): HER FACE AS A HEIGHT MAP, how far forward of her eyes her skin
+   * stands in each 5 mm square of her face (side to side, up and down from her eyes, in her skull's own frame), from
+   * every point her skull carries; made once. `faceGap` then says how far in front of it (+) or inside it (-) a point in
+   * the world is, where her face is; NaN off her face.
+   */
+  let faceMap: Map<number, number> | null = null;
+  const FACE_CELL = 0.004;
+  const faceKey = (s: number, u: number): number => Math.round(s / FACE_CELL) * 1000 + Math.round(u / FACE_CELL);
+  const faceGapOf = (point: THREE.Vector3): number => {
+    skullFrame();
+    const eyeAt = new THREE.Vector3().copy(headForwardLocal).multiplyScalar(EYE_AHEAD).addScaledVector(headUpLocal, EYE_ABOVE).applyQuaternion(eyeQ).add(eyeSkull);
+    const fwd = headForwardLocal.clone().applyQuaternion(eyeQ), up = headUpLocal.clone().applyQuaternion(eyeQ), side = new THREE.Vector3().crossVectors(fwd, up);
+    if (!faceMap) {
+      faceMap = new Map();
+      const index = skin.geometry.getAttribute('skinIndex'), weight = skin.geometry.getAttribute('skinWeight');
+      const skullIndex = skin.skeleton.bones.indexOf(skull);
+      skin.updateMatrixWorld(true);
+      const v = new THREE.Vector3();
+      for (let i = 0; i < index.count; i++) {
+        let top = 0, heaviest = weight.getX(i);
+        for (let j = 1; j < 4; j++) { const w = weight.getComponent(i, j); if (w > heaviest) { heaviest = w; top = j; } }
+        if (index.getComponent(i, top) !== skullIndex) continue;
+        skin.localToWorld(skin.getVertexPosition(i, v)).sub(eyeAt);
+        const f = v.dot(fwd);
+        if (f < -0.02) continue;   // (only her face, not the back of her head)
+        const key = faceKey(v.dot(side), v.dot(up));
+        faceMap.set(key, Math.max(faceMap.get(key) ?? -Infinity, f));
+      }
+    }
+    const rel = point.clone().sub(eyeAt);
+    const s = rel.dot(side), u = rel.dot(up), f = rel.dot(fwd);
+    // (the face's front under this point: its own square's; a square with none of her points in it, the furthest forward
+    //  of the eight round it. Always the eight read her lips' front into the squares over and under them, a point in
+    //  front of her chin "inside" her by the lips' depth)
+    let front = faceMap.get(faceKey(s, u)) ?? -Infinity;
+    if (!Number.isFinite(front)) for (let ds = -1; ds <= 1; ds++) for (let du = -1; du <= 1; du++) front = Math.max(front, faceMap.get(faceKey(s + ds * FACE_CELL, u + du * FACE_CELL)) ?? -Infinity);
+    return Number.isFinite(front) ? f - front : NaN;
+  };
   const megabytes = file.megabytes + look.megabytes + (hair?.megabytes ?? 0);
   const seconds = (performance.now() - began) / 1000;
 
@@ -2081,6 +2236,8 @@ if (uHideHead > 0.5) {
         reach.opening[i] = shape !== null && !firm;
       },
       touching: (hand) => touch.amount[handIndex(hand)],
+      wrapThumb: (hand, on) => { touch.thumbCloses[handIndex(hand)] = on; },
+      flatPose: (hand, at, palmTo, fingers, out) => touch.flatPose(handIndex(hand), at, palmTo, fingers, out),
       palmPoint: (hand, out) => touch.palmPoint(handIndex(hand), out),
       fingersAlong: (hand, out) => touch.fingersAlong(handIndex(hand), out),
       lowering: () => ({ weight: lower.weight, mode: lower.mode, drop: lower.drop, bend: lower.hinge * 180 / Math.PI }),
@@ -2109,6 +2266,40 @@ if (uHideHead > 0.5) {
       quaternion.copy(eyeQ).multiply(cameraInHead);
     },
     setEyeOffset(forward: number, higher: number): void { eyeForward = forward; eyeHigher = higher; },
+    // HER LIPS' FRONT, where her head has them now (`measureLips`), and her head's own forward and up (world): home life
+    // brings a glass, a bite or a fork to them (world/home/homeLife.ts)
+    mouth(out: THREE.Vector3, forward?: THREE.Vector3, up?: THREE.Vector3): THREE.Vector3 {
+      if (!Number.isFinite(lipsAhead)) measureLips();
+      skullFrame();
+      if (forward) forward.copy(headForwardLocal).applyQuaternion(eyeQ);
+      if (up) up.copy(headUpLocal).applyQuaternion(eyeQ);
+      return out.copy(headForwardLocal).multiplyScalar(EYE_AHEAD + lipsAhead).addScaledVector(headUpLocal, EYE_ABOVE + lipsDown).applyQuaternion(eyeQ).add(eyeSkull);
+    },
+    // HER SKIN, SAMPLED (home life: the duvet laid over her, homeCover.ts): every `every`th point of her drawn skin, posed
+    // as she is now, world metres, into `out` (as many as fit); `every` 0: only how many points her skin has
+    // `noHands`: her hands' own skin left out (a washing palm measured against the rest of her, homeLife.ts)
+    skinPoints(out: Float32Array, every: number, noHands = false): number {
+      const count = skin.geometry.getAttribute('position').count;
+      if (every <= 0) return count;
+      skin.updateMatrixWorld(true);
+      const v = skinPointScratch;
+      const skip = noHands ? handPointsOf(skin) : null;
+      let n = 0;
+      for (let i = 0; i < count && n * 3 + 2 < out.length; i += every) {
+        if (skip && skip[i]) continue;
+        skin.localToWorld(skin.getVertexPosition(i, v));
+        out[n * 3] = v.x; out[n * 3 + 1] = v.y; out[n * 3 + 2] = v.z;
+        n++;
+      }
+      return n;
+    },
+    neck: (out: THREE.Vector3): THREE.Vector3 => neckBone.getWorldPosition(out),
+    hipsAt: (out: THREE.Vector3): THREE.Vector3 => bone(joints.pelvis).getWorldPosition(out),
+    setLieLift(metres: number): void { lieLiftAsked = Math.max(0, metres); },
+    // (for the tests: how far in front of her face (+) or inside it (-) a world point is, metres; NaN off her face)
+    faceGap: (point: THREE.Vector3): number => faceGapOf(point),
+    // (for the tests: how far outside her belly's egg (+) or inside it (-) a world point is, metres; NaN with none)
+    bellyGap: (point: THREE.Vector3): number => armClear.bellyGap(point),
     headPitchRange(): readonly [number, number] { headRange[0] = -HEAD_DOWN_MOST - torsoLean; headRange[1] = HEAD_UP_MOST - torsoLean; return headRange; },
     freeLook(): void { if (windedW > 0) windedLookFree = true; if (sitT > 0) sitLookFree = true; bellyHand.stopLook(); },
 
@@ -2138,6 +2329,8 @@ if (uHideHead > 0.5) {
     setPregnant(on: boolean): void { live?.setPregnant(on); },
     setWaterDepth(metres: number): void { waterDepth = Math.max(0, metres); },
     squatFor(seconds: number): void { squatLeft = Math.max(squatLeft, seconds); },
+    // EXERCISE (home life): a routine's pose `phase` through its loop, laid over her by `weight`; null: none
+    setExercise(now: { kind: ExerciseKind; phase: number; weight: number; late: boolean } | null): void { exercise = now ? { ...now } : null; },
     // SITTING (sitPose.ts): where the seat must be for her, as she stands and as big as her belly is now: its top over
     // her floor (her ankles' height, plus her hips over her ankles seated, less the flesh under her hips), and how far
     // behind her root the point under her hips is (her ankles swing forward of her hips by this much more than they
@@ -2401,10 +2594,20 @@ if (uHideHead > 0.5) {
       const lieS = smooth(lieW);
       if (sitS > 0) motion.overlay(seatedTurns(motion.measure, motion.bind, male ? 0 : body.belly, sitOut), sitS * (1 - lieS));
       // (lying: her own lying pose, groundPose.ts LIE_POSE, laid over the sit as she lies back)
-      if (lieS > 0) motion.overlay(lieTurns(male ? LIE_POSE.male : LIE_POSE.female, motion.measure, motion.bind, lieOut), lieS);
+      if (lieS > 0) motion.overlay(lieTurns(liePoseFor(lieLast?.incline ?? 0), motion.measure, motion.bind, lieOut), lieS);
       // (on her side: her side pose over that, by how far over she is; mirrored for her right side)
       const sideShare = Math.abs(lieSide.now);
       if (lieS > 0 && sideShare > 0) motion.overlay(sideTurns(male ? SIDE_POSE.male : SIDE_POSE.female, lieSide.now > 0, lieSide.pillow, motion.measure, motion.bind, sideOut), lieS * sideShare);
+      // EXERCISE ON THE MAT (home life: exercisePose.ts): the routine's pose now, in the builder's own angles, laid over
+      // her (standing only); her hips lowered for a squat, her legs kept as it has them (a knee up, a jack), a hop
+      let exLegs = 0, exHop = 0, exDrop = 0;
+      if (exercise && exercise.weight > 0 && lieS <= 0 && sitS <= 0 && downW <= 0) {
+        const m = exerciseMoment(exercise.kind, exercise.phase, exercise.late, male ? 0 : body.belly / 100);
+        exOut = poseAngles(motion.measure, motion.bind, m.angles, exOut as never, { unitsPerMetre }) as JointTurn[];
+        motion.overlay(exOut, exercise.weight);
+        exLegs = m.legsFree * exercise.weight; exHop = m.hop * exercise.weight; exDrop = m.drop * exercise.weight;
+        if (exLegs > 0) for (let i = 0; i < lieLegBones.length; i++) (exLegKeep[i] ??= new THREE.Quaternion()).copy(lieLegBones[i].quaternion);
+      }
       // (from the first moment, for her feet's step out, though her hips have not begun to go down)
       ground.seat = sitT > 0 ? Math.max(sitS, 1e-4) : 0;
       ground.seatSpread[0] = sitNow.apart[0]; ground.seatSpread[1] = sitNow.apart[1];
@@ -2426,7 +2629,7 @@ if (uHideHead > 0.5) {
       }
       // (crouching: her hips lower, her knees bent to keep her feet on the ground; lying down or on all fours her feet
       //  no longer carry her, so they are let go, to be set down afresh when she stands)
-      ground.crouchDrop = STANCE.crouchDrop * motion.legMetres * crouchS;
+      ground.crouchDrop = STANCE.crouchDrop * motion.legMetres * crouchS + exDrop * motion.legMetres;
       // (seated, her hips and legs stay square to the seat: no turning them apart)
       // (lying back on a bed her feet leave the floor: they are held to their spots less and less as she lies, her legs
       //  laid back to her pose's own, so the spots are still there when she sits up again. Held lying, they pulled her
@@ -2435,6 +2638,15 @@ if (uHideHead > 0.5) {
       if (downW < 1) ground.update(frame.dt, motion, Math.min(1, WALK_WEIGHT.bob * (motion.walkBob / 100) * walkEase(motion.speed)), moving, facing && downS < 0.5 && sitS <= 0 ? legTwist : null, crab);
       else ground.letGo();
       if (lieS > 0) for (let i = 0; i < lieLegBones.length; i++) lieLegBones[i].quaternion.slerp(lieLegKeep[i], lieS);
+      // (exercising: her legs back to the routine's own, and her body set so her lower foot is on the floor, or off it by
+      //  the hop: her feet no longer hold her where they stood)
+      if (exLegs > 0) {
+        for (let i = 0; i < lieLegBones.length; i++) lieLegBones[i].quaternion.slerp(exLegKeep[i], exLegs);
+        root.updateMatrixWorld(true);
+        const low = Math.min(bones[joints.ankleL].getWorldPosition(exAnkle).y, bones[joints.ankleR].getWorldPosition(exAnkle).y);
+        fit.position.y += (root.position.y + standing.ankleHeight + exHop - low) * exLegs / Math.max(1e-6, root.scale.y);
+        fit.updateMatrixWorld(true);
+      } else if (exHop > 0) { fit.position.y += exHop / Math.max(1e-6, root.scale.y); fit.updateMatrixWorld(true); }
       // CROUCHED, HER BACK LEANS FORWARD (most of it low in her back), about the line across her hips
       if (crouchS > 0 && downS < 1) {
         const lean = STANCE.crouchLean * (Math.PI / 180) * crouchS * (1 - downS);
@@ -2537,7 +2749,11 @@ if (uHideHead > 0.5) {
         // (on her side, her hips' own half width and flesh under them instead, by how far over she is)
         const sidePose = male ? SIDE_POSE.male : SIDE_POSE.female;
         const backOver = (male ? LIE_POSE.male : LIE_POSE.female).hipsOver, sideOver = sidePose.hipsOver;
-        lieAt.set(lieLast.x, lieLast.y + backOver + (sideOver - backOver) * Math.abs(lieSide.now), lieLast.z);
+        // HER BELLY RESTS ON IT, NOT IN IT (home life, homeLife.ts `stepLieLift`: measured on the sofa at 200 %, on her
+        // side, her belly went 16 cm into its cushions): lifted by what home life asks, measured from her own skin, eased.
+        // (Her belly's egg was tried first: on her side its lowest point is well under her skin, and she floated 20 cm.)
+        lieBellyLift += (Math.min(LIE_LIFT_MOST, lieLiftAsked) - lieBellyLift) * (1 - Math.exp(-frame.dt / LIE_LIFT_EASE));
+        lieAt.set(lieLast.x, lieLast.y + backOver + (sideOver - backOver) * Math.abs(lieSide.now) + lieBellyLift * lieS, lieLast.z);
         root.worldToLocal(lieAt);
         const turn = Math.atan2(Math.sin(lieLast.yaw - root.rotation.y), Math.cos(lieLast.yaw - root.rotation.y));
         // (on a side, her hips moved toward her back, SIDE_POSE.backShift: in her root's frame her left is +X, and rolled
@@ -2546,7 +2762,7 @@ if (uHideHead > 0.5) {
         lieShift.set(-lieSide.now * sidePose.backShift / Math.max(1e-6, root.scale.x), 0, 0).applyQuaternion(lieTurnQ);
         lieAt.add(lieShift);
         lieTurnQ.setFromAxisAngle(Y_UP, turn * lieS);
-        lieTipQ.setFromAxisAngle(X_AXIS, -(LIE.tip - LIE.incline) * lieS);
+        lieTipQ.setFromAxisAngle(X_AXIS, -(LIE.tip - LIE.incline - (lieLast.incline ?? 0)) * lieS);
         lieFlipQ.setFromAxisAngle(Y_UP, fitFlip);
         // (ROLLED onto her side about her own length before she is tipped back: a quarter turn about her upright, so
         //  her left faces down once she is tipped, for +1; her right for -1)
@@ -2560,6 +2776,7 @@ if (uHideHead > 0.5) {
       } else if (lieW <= 0 && lieLast) {
         // (up again: her fit as it always is, facing the body file's own way)
         lieLast = null;
+        lieBellyLift = 0; lieLiftAsked = 0;
         fit.rotation.set(0, fitFlip, 0);
       }
 

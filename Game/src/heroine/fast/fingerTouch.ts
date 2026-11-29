@@ -162,6 +162,9 @@ export class FingerTouch {
    * do not open on the way as they do while the hand goes to take something.
    */
   readonly firm: [boolean, boolean] = [false, false];
+  /** Whether each hand's THUMB closes round what it holds as a finger does (home life: a glass, a sandwich), instead of
+   *  standing out to the side (`restThumb`, a bar's thumbs-up: round a glass it read as a thumbs-up). */
+  readonly thumbCloses: [boolean, boolean] = [false, false];
   /** How far each hand's fingers are closed onto its shape, 0 (its own grip) .. 1 (touching): eased. */
   readonly amount: [number, number] = [0, 0];
   /** Each finger's joints' closures where they last touched, percent, from the knuckle out (kept while a hand lets go). */
@@ -229,7 +232,11 @@ export class FingerTouch {
           //  until it is off it by the same; round a bar it opens out and comes back to rest on the bar)
           const flat = this.gapMore[h] > 0;
           // (laid on her belly, the thumb's place is searched once a touch, as the hand arrives: some 300 tries)
-          if (finger.thumb) {
+          // (a thumb closed round it as a finger is, home life's glass or sandwich (`thumbCloses`): closed from straight,
+          //  below; a thumb WRAPPED round a tube, the prologue's torch (`thumbWraps`): its place searched once a shape)
+          const thumbRound = finger.thumb && this.thumbCloses[h] && !flat;
+          if (thumbRound) touched.fill(0);
+          else if (finger.thumb) {
             if (!flat) {
               // (wrapped round a tube: searched once a shape, then held; resting on a bar: every frame)
               if (!this.thumbWraps[h]) this.restThumb(i, shape, touched);
@@ -240,7 +247,7 @@ export class FingerTouch {
           else touched.fill(0);
           // (laid flat on her: each bone in turn laid the gap off her skin)
           if (flat && !finger.thumb) this.layFlat(i, shape, touched);
-          for (let k = 0; k < (finger.thumb || flat ? 0 : n); k++) {
+          for (let k = 0; k < ((finger.thumb && !thumbRound) || flat ? 0 : n); k++) {
             // joints k and out close together, from where they are, until the finger touches; then joint k stays
             const from = touched[k];
             const found = closeToTouch((closure) => {

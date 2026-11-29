@@ -154,6 +154,16 @@ export class Mind {
     return r.choice.pick?.object ?? null;
   }
   get choice(): Choice | null { return this.running?.choice ?? null; }
+  /**
+   * THE STEP RUNNING NOW and how far into it they are, real seconds (null when nothing runs): the game's home life
+   * (world/home/homeLife.ts) plays what goes with it, the bites of a meal, the moves of an exercise, a shower.
+   */
+  get step(): Step | null { const r = this.running; return r ? r.steps[r.index] ?? null : null; }
+  get stepSeconds(): number { return this.running?.stepReal ?? 0; }
+  /** The item taken out of the fridge or the pantry and not yet finished (mind/food.ts id), or null. */
+  get mealItem(): string | null { return this.meal.item; }
+  /** How much of it is eaten or drunk, 0..1 (its level in the glass, the bar growing shorter). */
+  get mealShare(): number { return this.meal.portionMl > 0 ? Math.min(1, this.meal.eatenMl / this.meal.portionMl) : 0; }
   get needs(): NeedsSnapshot { return this.needsNow; }
   get asleep(): boolean { return this.needsNow.asleep; }
   /** seeing to a need: not to be bothered */

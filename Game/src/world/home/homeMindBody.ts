@@ -17,7 +17,11 @@
 // specific"):
 //   SIT     turned to the seat's way (her back to the seat), then the game's sit (heroine/fast/sitPose.ts) onto the seat
 //           behind her, asked each frame so she stays; let go, she bows and gets up as from the toilet.
-//   DOZE    as SIT for now (the sofa nap): her head nodding off is for later.
+//   DOZE    on a SOFA (home life, step 4): LYING DOWN ALONG IT, her head on its arm: she sits on the seat she came to,
+//           then lies back along the sofa (the lie code, as on a bed), her head to the arm nearer that seat, her hips a
+//           little that way from its middle, her upper body raised by the arm under her head (`SOFA.incline`); on her
+//           back, or on her side facing the room (her back to the sofa's back), turning between the two now and then.
+//           Elsewhere (an armchair) as SIT.
 //   LIE     A BED is not walked onto: the walk to its spot ends at its EDGE beside where her hips will lie, her back to
 //           it; she sits on the edge, swings round and lies back, her hips on the duvet, her feet to its foot end
 //           (fastHeroine.ts `lieOn`, the LIE numbers in sitPose.ts, her lying pose groundPose.ts LIE_POSE). Getting up is the same backwards, at the edge.
@@ -62,7 +66,9 @@ export interface HomeBodyHooks {
   sitFor(seconds: number, open?: boolean): void;
   sitShare(): number;
   /** the body's own lie (fastHeroine.ts `lieOn`) and how far lying it is (0..1) */
-  lieOn(spot: { x: number; y: number; z: number; yaw: number; side?: number; pillow?: boolean } | null): void;
+  lieOn(spot: { x: number; y: number; z: number; yaw: number; side?: number; pillow?: boolean; incline?: number } | null): void;
+  /** home life: whether they wear their belt and guns now (the game takes them off at the nightstand) */
+  wearing?(): boolean | undefined;
   /** Settings -> TEST TOOLS -> Knee pillow: a pillow between their knees on a side, mixed, always or never */
   kneePillow?(): 'mixed' | 'always' | 'never';
   lieShare(): number;
@@ -96,7 +102,7 @@ export interface KeepFace { readonly x: number; readonly z: number; readonly out
  */
 const THING_TOP: Readonly<Record<string, number>> = {
   sink: 0.86, counter: 0.9, cabinet: 0.9, stove: 0.91, fridge: 1.85, wardrobe: 2.1, desk: 0.76, diningTable: 0.76,
-  screen: 2.05, window: 2.7, shower: 2.1,
+  screen: 2.05, window: 2.7, shower: 2.1, nightstand: 0.56,
 };
 /** Their belly this far off the front of a thing they stand at, metres. GAME TUNING. */
 const BELLY_CLEAR = 0.04;
@@ -202,6 +208,13 @@ const SLEEP_SIDES = {
 const BED_EDGE_OUT = 0.24;
 /** Her hip joints lie this far toward the foot from the bed's spot (its slot's `use`, by the pillow). */
 const HIPS_FROM_PILLOW = 0.6;
+/**
+ * DOZING ON THE SOFA (home life, step 4). Her hips this far from its middle toward the arm her head goes to, metres; her
+ * upper body raised this much by the arm under her head (radians; it tips her whole body about her hips, so her feet go
+ * down as much: at 0.24 her lower leg went 16 cm into the cushions); how likely on her back (and from 28 weeks), else her
+ * side facing the room. GAME TUNING.
+ */
+const SOFA = { hipsOff: 0.28, incline: 0.12, back: 0.4, backLate: 0.1, cushionTop: 0.48 } as const;
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -215,6 +228,9 @@ function toSegment(p: Vec2, a: Vec2, b: Vec2): number {
 /** A bed being used: where she sits on its edge, which way her back is to it, and where she lies. */
 interface BedPlan {
   readonly object: SmartObject;
+  /** a sofa dozed on: her upper body raised (radians), and the only side she turns to (+1 her left, -1 her right) */
+  readonly incline?: number;
+  readonly sofaSide?: number;
   readonly edge: Vec2;
   readonly sitYaw: number;
   readonly hips: Vec2;
@@ -242,6 +258,10 @@ export class HomeMindBody implements MindBody {
   keepFace: KeepFace | null = null;
   /** the pose asked for now (the game sits or lays the body each frame while it is) */
   private wanted: Motion = 'stand';
+  /** the thing and slot last walked to (a sofa's seat, where a doze lies down along it) */
+  private lastSlot: { object: SmartObject; slot: ObjectSlot } | null = null;
+  /** lying along a sofa (a doze), not in a bed */
+  private dozing = false;
   private bed: BedPlan | null = null;
   /** the chair being used (pulled out, sat on, put back), or null */
   private seat: SeatPlan | null = null;
@@ -290,6 +310,22 @@ export class HomeMindBody implements MindBody {
     return this.seat && this.chairs ? { object: this.seat.c.object, at: this.chairs.middle(this.seat.c) } : null;
   }
 
+  /**
+   * THE BED THEY ARE USING (lying down on it, lying, getting up from it), and where their hips lie: home life lays the
+   * duvet over them (homeCover.ts). Null when not.
+   */
+  get bedNow(): { readonly object: SmartObject; readonly hips: Vec2 } | null {
+    return this.bed && this.bed.object.type === 'bed' && (this.wanted === 'lie' || this.hooks.lieShare() > 0) ? { object: this.bed.object, hips: this.bed.hips } : null;
+  }
+
+  /** What they lie on now (a bed or the sofa they doze on), and the top of it under their hips: home life's lift. */
+  get lyingOn(): { readonly object: SmartObject; readonly under: number } | null {
+    return this.bed && (this.wanted === 'lie' || this.hooks.lieShare() > 0) ? { object: this.bed.object, under: this.bed.under } : null;
+  }
+
+  /** The hand that takes hold of the chair they are using (or leaving), if any: home life carries a plate in the other. */
+  get chairHand(): Hand | null { return this.seat?.hand ?? null; }
+
   /** The player takes them while they put a chair back, once they are up: the chair stays where it is. */
   stopLeaving(): void {
     const s = this.seat;
@@ -310,7 +346,7 @@ export class HomeMindBody implements MindBody {
       this.turnOverIn -= dt * this.hooks.vitals.gameHoursPerSecond * 60;
       if (this.turnOverIn <= 0) { this.sleepSide = this.pickSide(this.sleepSide); this.turnOverIn = this.nextTurnOver(); }
     }
-    if (this.wanted === 'sit' || this.wanted === 'doze') this.hooks.sitFor(SIT_AHEAD, true);
+    if (this.wanted === 'sit' || (this.wanted === 'doze' && !this.dozing)) this.hooks.sitFor(SIT_AHEAD, true);
     if (this.wanted === 'lie' && this.bed) this.hooks.lieOn(this.lieSpot(this.bed));
     else this.hooks.lieOn(null);
   }
@@ -320,7 +356,7 @@ export class HomeMindBody implements MindBody {
   release(): void {
     const atChair = !!this.seat && !BEFORE_GAP.has(this.seat.phase);
     if (atChair) this.beginLeaving(); else { this.abandonSeat(); this.wanted = 'stand'; }
-    this.bed = null;
+    this.bed = null; this.dozing = false;
     this.walkTo = null; this.lookYaw = null; this.holdYaw = null;
     this.path = []; this.pathTo = null;
     if (!atChair) { this.hooks.walls.ignore = null; this.hooks.walls.ignoreAt = null; this.letInAt = null; }
@@ -334,7 +370,7 @@ export class HomeMindBody implements MindBody {
   motion(): Motion {
     // (standing only once fully up: a body getting up is still in its pose; at a chair, once it is put back)
     if (this.seat?.leaving) return 'sit';
-    if (this.hooks.lieShare() > 0) return 'lie';
+    if (this.hooks.lieShare() > 0) return this.dozing ? 'doze' : 'lie';
     if (this.hooks.sitShare() > 0) return this.wanted === 'doze' ? 'doze' : 'sit';
     return this.wanted === 'stand' ? 'stand' : this.wanted;
   }
@@ -342,6 +378,7 @@ export class HomeMindBody implements MindBody {
   goTo(to: Vec2, facing: number | null, within = 0): MoveStatus {
     // (a bed's spot is not walked to: its edge beside where her hips will lie is; a person is walked up to, not onto)
     const found = within > 0 ? null : this.slotAt(to);
+    this.lastSlot = found;
     const chair = found && found.slot.motion === 'sit' ? this.chairs?.get(found.object.id) : undefined;
     // (a chair being put back is finished first; one stood at, and left for somewhere else, is put back first too;
     //  one only started on is let go where it is)
@@ -357,13 +394,14 @@ export class HomeMindBody implements MindBody {
     if (found && found.slot.motion === 'lie') {
       this.bed = this.bedPlan(found.object, found.slot);
       dest = this.bed.edge; destYaw = this.bed.sitYaw;
-    } else if (found && found.slot.motion === 'stand') dest = this.clearOfBelly(found.object, found.slot);
+    } else if (found && found.slot.motion === 'stand' && found.object.type !== 'shower') dest = this.clearOfBelly(found.object, found.slot);
     const using = found?.object.id ?? null;
     // (where the thing lets her in: a seat's own spot to sit from, a bed's edge)
     const letInAt = found ? (found.slot.motion === 'lie' ? dest : found.slot.use) : null;
     const status = this.walk(dest, destYaw, using, letInAt, within, to, facing);
     // (there: her belly kept off the front of the thing she stands at)
-    if (status === 'arrived' && found && found.slot.motion === 'stand') this.keepFace = this.faceOf(found.object, found.slot);
+    // (not in the shower: she stands inside it)
+    if (status === 'arrived' && found && found.slot.motion === 'stand' && found.object.type !== 'shower') this.keepFace = this.faceOf(found.object, found.slot);
     return status;
   }
 
@@ -512,7 +550,7 @@ export class HomeMindBody implements MindBody {
       if (this.wanted !== 'stand' && this.hooks.sitShare() >= 1 && this.someoneAtUs()) return 'changing';
       this.wanted = 'stand';
       const up = this.hooks.lieShare() <= 0 && this.hooks.sitShare() <= 0;
-      if (up) { this.holdYaw = null; this.bed = null; }
+      if (up) { this.holdYaw = null; this.bed = null; this.dozing = false; }
       return up ? 'ready' : 'changing';
     }
     if (motion === 'lie') {
@@ -522,6 +560,18 @@ export class HomeMindBody implements MindBody {
       if (this.wanted !== 'lie' && Math.abs(wrap(this.hooks.facing() - this.bed.sitYaw)) > TURNED_WITHIN) return 'changing';
       // (lying down: the side she will lie on, and how long before she first turns over)
       if (this.wanted !== 'lie') { this.sleepSide = this.pickSide(null); this.turnOverIn = this.nextTurnOver(); }
+      this.wanted = 'lie';
+      return this.hooks.lieShare() >= 1 ? 'ready' : 'changing';
+    }
+    // DOZE ON A SOFA: down onto the seat as for a sit, then lying back along it (`sofaPlan`; then as a bed's lie)
+    if (motion === 'doze' && (this.dozing || this.lastSlot?.object.type === 'sofa')) {
+      if (!this.dozing) {
+        if (facing !== null) this.holdYaw = facing;
+        if (this.wanted !== 'doze' && facing !== null && Math.abs(wrap(this.hooks.facing() - facing)) > TURNED_WITHIN) return 'changing';
+        this.bed = this.sofaPlan(this.lastSlot!.object, this.lastSlot!.slot);
+        this.sleepSide = this.pickSide(null); this.turnOverIn = this.nextTurnOver();
+        this.dozing = true;
+      }
       this.wanted = 'lie';
       return this.hooks.lieShare() >= 1 ? 'ready' : 'changing';
     }
@@ -538,6 +588,9 @@ export class HomeMindBody implements MindBody {
   sleep(asleep: boolean, quality: number): void { this.asleep = asleep; this.sleepQuality = quality; }
   exert(workload: number): void { this.workload = workload; }
   hold(prop: Prop | null): void { this.prop = prop; }
+  /** Wearing their belt and guns (home life takes them off at the nightstand); a game without home life: always. */
+  /** whether they wear their belt and guns (home life: off for the night); undefined when the game does not say */
+  wearing(): boolean | undefined { return this.hooks.wearing?.(); }
   lookAt(p: Vec2 | null): void {
     const here = this.hooks.position();
     this.lookYaw = p ? Math.atan2(p.x - here.x, p.z - here.z) : null;
@@ -942,11 +995,31 @@ export class HomeMindBody implements MindBody {
     return { object: o, edge, sitYaw: Math.atan2(outX, outZ), hips, feetYaw: o.facing, under };
   }
 
-  private lieSpot(b: BedPlan): { x: number; y: number; z: number; yaw: number; side: number; pillow: boolean } {
+  /**
+   * A SOFA DOZED ON (step 4), as a bed's plan: she has walked to a seat's spot (`slot.use`, her back to it); her hips lie
+   * along the sofa a little from its middle toward the arm nearer that seat (the middle seat: either), her head to that
+   * arm, her feet the other way; on the cushions' top, her upper body raised by the arm.
+   */
+  private sofaPlan(o: SmartObject, slot: ObjectSlot): BedPlan {
+    // (along the sofa: its own x, across its front; which end the seat is nearer)
+    const ax = Math.cos(o.facing), az = -Math.sin(o.facing);
+    const along = (slot.use.x - o.at.x) * ax + (slot.use.z - o.at.z) * az;
+    const end = Math.abs(along) > 0.2 ? Math.sign(along) : Math.random() < 0.5 ? 1 : -1;
+    // (her hips: over the seat's middle depth, on the line of the seats' hips, moved toward that end)
+    const back = Math.sin(o.facing) * 0.2, backZ = Math.cos(o.facing) * 0.2;   // (SOFA_HIPS: the seats' hips' line)
+    const hips = { x: o.at.x + back + ax * end * SOFA.hipsOff, z: o.at.z + backZ + az * end * SOFA.hipsOff };
+    // (her feet toward the other end; facing the room on her side: lying on her back with her head at +x of the sofa's
+    //  frame, her left points out of its front (the room), so she rolls onto her left; the other way, her right)
+    const feetYaw = Math.atan2(-ax * end, -az * end);
+    return { object: o, edge: slot.use, sitYaw: slot.facing, hips, feetYaw, under: SOFA.cushionTop, incline: SOFA.incline, sofaSide: end > 0 ? 1 : -1 };
+  }
+
+  private lieSpot(b: BedPlan): { x: number; y: number; z: number; yaw: number; side: number; pillow: boolean; incline?: number } {
     // (on the top of what her hips lie on: her body lays her own flesh over it, groundPose.ts LIE_POSE)
     // (the knee pillow: the setting's Always or Never at once, else as chosen with her side)
     const setting = this.hooks.kneePillow?.() ?? 'mixed';
     const pillow = setting === 'always' ? true : setting === 'never' ? false : this.kneePillow;
+    if (b.incline !== undefined) return { x: b.hips.x, y: this.hooks.floorY() + b.under, z: b.hips.z, yaw: b.feetYaw, side: this.sleepSide, pillow: false, incline: b.incline };
     return { x: b.hips.x, y: this.hooks.floorY() + b.under, z: b.hips.z, yaw: b.feetYaw, side: this.sleepSide, pillow };
   }
 
@@ -958,6 +1031,10 @@ export class HomeMindBody implements MindBody {
    */
   private pickSide(now: number | null): number {
     const late = this.hooks.vitals.weeksPregnant >= SLEEP_SIDES.lateFrom;
+    // (on a sofa: her back, or her side facing the room, never into the sofa's back)
+    const sofa = this.bed?.sofaSide;
+    // (from 28 weeks mostly her side on the sofa too)
+    if (sofa !== undefined) { this.kneePillow = false; return now === 0 ? sofa : now !== null ? 0 : Math.random() < (late ? SOFA.backLate : SOFA.back) ? 0 : sofa; }
     const w = late ? SLEEP_SIDES.late : SLEEP_SIDES.usual;
     const choices = ([[0, w.back], [1, w.left], [-1, w.right]] as const).filter(([side]) => side !== now);
     let roll = Math.random() * choices.reduce((sum, [, weight]) => sum + weight, 0);

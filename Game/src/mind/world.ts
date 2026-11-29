@@ -76,6 +76,12 @@ export interface MindBody {
   exert(workload: number): void;
   /** something in the hand, or nothing */
   hold(prop: Prop | null): void;
+  /**
+   * HOME LIFE (optional): whether they wear their belt and guns now (the game takes them off before bed and puts them
+   * on after: a work step's `act` says which, and ends once it is done). Undefined: it does not say (the household
+   * simulation's body), and the step is done at once.
+   */
+  wearing?(): boolean | undefined;
   /** look at a spot (someone's face, the screen), or let go (null) */
   lookAt(p: Vec2 | null): void;
   /** millilitres of food in the stomach that would make the food bar read `bar` (for sizing a meal) */

@@ -78,6 +78,11 @@ export type Step =
     /** what is in the hand meanwhile, and where they look */
     readonly prop?: Prop;
     readonly look?: Vec2;
+    /**
+     * what the body does meanwhile, for the game to play (world/home/homeLife.ts): their belt and guns taken off or put
+     * on at the nightstand, a shower. The mind only waits for it (`until`, the body's `wearing`).
+     */
+    readonly act?: 'gearOff' | 'gearOn' | 'shower';
   }
   | { readonly kind: 'do'; readonly what: string; readonly fn: (c: MindContext) => boolean | void }
   | { readonly kind: 'release'; readonly objectId?: string };
@@ -605,8 +610,11 @@ const sleep: ActivityDef = {
   plan(c, ch) {
     const bed = ch.pick!, h = c.profile.habits;
     let slept = 0;
+    // (in their own bed, their BELT AND GUNS off onto their nightstand first, and on again once up: home life)
+    const stand = bed.object.type === 'bed' && bed.slot.owner === c.id ? pickSlot(c, ['nightstand'], { filter: (_o, s) => s.owner === c.id }) : null;
     return [
       { kind: 'reserve', pick: bed },
+      ...(stand ? gearSteps(stand, 'gearOff') : []),
       ...goTo(bed, bed.object.type === 'sofa' ? 'going to the sofa to sleep' : 'going to bed'),
       { kind: 'pose', motion: bed.object.type === 'sofa' ? 'doze' : 'lie', facing: bed.slot.facing, what: 'lying down' },
       {
@@ -623,6 +631,90 @@ const sleep: ActivityDef = {
       },
       standUp,
       { kind: 'release' },
+      ...(stand ? gearSteps(stand, 'gearOn') : []),
+    ];
+  },
+};
+
+/**
+ * THEIR BELT AND GUNS OFF, OR ON, AT THEIR NIGHTSTAND (home life, step 6): to it, then as long as the body takes
+ * (homeLife.ts plays it and says when it is done: `wearing`), at most GEAR_MOST real seconds; already so, at once.
+ */
+const GEAR_MOST = 6;
+function gearSteps(stand: Pick, act: 'gearOff' | 'gearOn'): Step[] {
+  const on = act === 'gearOn';
+  return [
+    ...goTo(stand, on ? 'getting their belt' : 'taking off their belt'),
+    // (a body that does not say what it wears -- the household simulation's -- is done at once)
+    { kind: 'work', what: on ? 'putting on their belt and guns' : 'taking off their belt and guns', act, realSeconds: GEAR_MOST, restful: 0.45, until: (cc) => { const w = cc.body.wearing?.(); return w === undefined || w === on; } },
+  ];
+}
+
+/**
+ * THEIR BELT AND GUNS, WORN OR NOT AT HOME (home life, step 6; Joshua, 2026-11-28: "Yes, add it": worn or not any time at
+ * home). The player's TAKE OFF BELT / PUT ON BELT at their nightstand does it (mind/interact.ts, main.ts). The AI:
+ *   - keeps whatever it has: off for the night at bedtime (the sleep plan) and on again after waking;
+ *   - IN THE EVENING (its last GEAR_EVENING game hours before bed), every other evening (Mary's and John's on
+ *     different days), it takes its belt off at its nightstand and leaves it off until morning;
+ *   - left off by a night cut short (the player took over, the stick let go of it), it goes back for it in its day.
+ */
+const GEAR_EVENING = 3;
+const gear: ActivityDef = {
+  id: 'gear', label: 'Belt and guns', category: 'need',
+  evaluate(c) {
+    const wearing = c.body.wearing?.();
+    if (wearing === undefined || c.needs.asleep) return null;
+    const h = c.profile.habits;
+    const day = (((h.bedtime - h.wake) % 24) + 24) % 24, sinceWake = (((c.hour - h.wake) % 24) + 24) % 24;
+    const evening = sinceWake > day - GEAR_EVENING;
+    const stand = pickSlot(c, ['nightstand']);
+    if (!stand) return null;
+    if (!wearing) {
+      // (off in the evening and the night: it stays off until morning)
+      if (evening) return null;
+      return { activity: 'gear', score: 42 - NEED_PER_METRE * stand.metres, reason: 'their belt and guns are still off', pick: stand };
+    }
+    // (worn: off for the evening, every other one)
+    const tonight = (c.day + (c.id === 'mary' ? 0 : 1)) % 2 === 0;
+    if (!evening || sinceWake > day || !tonight || c.memory.hoursSince('gear', c.now) < GEAR_EVENING + 1) return null;
+    return { activity: 'gear', score: 24 * variety(c, 'gear') - PASTIME_PER_METRE * stand.metres, reason: 'an evening at home: belt off', pick: stand };
+  },
+  plan(c, ch) {
+    const p = ch.pick!;
+    // (off if they wear them, on if not)
+    const on = c.body.wearing?.() === false;
+    return [{ kind: 'reserve', pick: p }, ...gearSteps(p, on ? 'gearOn' : 'gearOff'), { kind: 'release' }];
+  },
+};
+
+/**
+ * A SHOWER (home life, step 5): once a day, in their morning after waking, in their evening before bed, or after
+ * exercise; the neat sooner than others. In, under the water a few game minutes (homeLife.ts: the water, the washing, wet skin
+ * after), out.
+ */
+const shower: ActivityDef = {
+  id: 'shower', label: 'Take a shower', category: 'rest',
+  evaluate(c) {
+    // (once a day: not again within 16 game hours of the last)
+    const h = c.profile.habits, since = c.memory.hoursSince('shower', c.now);
+    if (since < 16) return null;
+    const morning = (((c.hour - h.wake) % 24) + 24) % 24 < 2 && c.memory.hoursSince('sleep', c.now) < 3;
+    const evening = (((h.bedtime - c.hour) % 24) + 24) % 24 < 2;
+    const afterExercise = c.memory.hoursSince('exercise', c.now) < 1;
+    if (!(morning || evening || afterExercise)) return null;
+    const pick = pickSlot(c, ['shower']);
+    if (!pick) return null;
+    return { activity: 'shower', score: (afterExercise ? 34 : 26) * (0.7 + 0.6 * t(c, 'neat')) * like(c, 'shower') - PASTIME_PER_METRE * pick.metres * 0.5, reason: afterExercise ? 'a shower after exercise' : morning ? 'a morning shower' : 'a shower before bed', pick };
+  },
+  plan(c, ch) {
+    const p = ch.pick!;
+    return [
+      { kind: 'reserve', pick: p },
+      ...goTo(p, 'going for a shower'),
+      { kind: 'work', what: 'showering', act: 'shower', gameSeconds: between(c.rng, 6, 10) * 60, restful: 0.55, enjoying: 0.45 },
+      // (out of it again, to where they came in)
+      { kind: 'go', to: p.slot.approach, facing: null, what: 'out of the shower', pick: p },
+      { kind: 'release' },
     ];
   },
 };
@@ -633,14 +725,17 @@ const nap: ActivityDef = {
   evaluate(c) {
     const n = c.needs, h = c.profile.habits;
     if (inNight(c.hour, h.bedtime, h.wake) || n.sleepiness < 0.55 || n.energy > 0.45) return null;
-    const seat = pickSlot(c, ['sofa']);
+    // (lying along it, home life step 4: a sofa nobody else sits on)
+    const seat = pickSlot(c, ['sofa'], { filter: (o) => o.slots.every((s) => { const who = c.world.holder(o.id, s.id); return !who || who === c.id; }) });
     if (!seat) return null;
     return { activity: 'nap', score: (35 + 60 * (n.sleepiness - 0.55)) * variety(c, 'nap') - PASTIME_PER_METRE * seat.metres, reason: `sleepy ${pct(n.sleepiness)}, energy ${pct(n.energy)}`, pick: seat };
   },
   plan(c, ch) {
     const seat = ch.pick!;
+    // (all of its seats held while they lie along it, so nobody sits on their legs)
+    const rest: Step[] = seat.object.slots.filter((s) => s.id !== seat.slot.id).map((s) => ({ kind: 'reserve', pick: { object: seat.object, slot: s, metres: seat.metres } }));
     return [
-      { kind: 'reserve', pick: seat }, ...goTo(seat, 'going for a nap'),
+      { kind: 'reserve', pick: seat }, ...rest, ...goTo(seat, 'going for a nap'),
       { kind: 'pose', motion: 'doze', facing: seat.slot.facing, what: 'settling in' },
       { kind: 'work', what: 'napping', asleep: true, restful: 0.85, gameSeconds: between(c.rng, 20, 40) * 60 },
       standUp, { kind: 'release' },
@@ -869,10 +964,10 @@ const follow: ActivityDef = {
 export const ACTIVITY_SHORT: Readonly<Record<ActivityId, string>> = {
   toilet: 'toilet', waitTurn: 'wait', eatMeal: 'meal', snack: 'snack', drink: 'drink', sleep: 'sleep', nap: 'nap',
   rest: 'rest', washUp: 'wash', watchScreen: 'TV', read: 'read', lookOutside: 'window', wander: 'wander',
-  exercise: 'exercise', tidy: 'tidy', idle: 'idle', talk: 'talk', follow: 'follow', eatItem: 'eat',
+  exercise: 'exercise', tidy: 'tidy', idle: 'idle', talk: 'talk', follow: 'follow', eatItem: 'eat', shower: 'shower', gear: 'belt',
 };
 
-export const ACTIVITIES: readonly ActivityDef[] = [toilet, eatMeal, snack, drink, sleep, nap, rest, washUp, watchScreen, read, lookOutside, wander, exercise, tidy, idle, talk, follow, waitTurn, eatItem];
+export const ACTIVITIES: readonly ActivityDef[] = [toilet, eatMeal, snack, drink, sleep, nap, rest, washUp, watchScreen, read, lookOutside, wander, exercise, tidy, idle, talk, follow, waitTurn, eatItem, shower, gear];
 export const ACTIVITY_BY_ID: Readonly<Record<ActivityId, ActivityDef>> = Object.fromEntries(ACTIVITIES.map((a) => [a.id, a])) as Record<ActivityId, ActivityDef>;
 
 /** "22:30" for an hour of the day. */

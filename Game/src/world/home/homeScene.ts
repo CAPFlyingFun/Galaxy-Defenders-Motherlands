@@ -42,11 +42,16 @@ import type { ActorId, SmartObject, Vec2 } from '../../mind/types';
 import type { GroundPoint } from '../collision';
 import { createProceduralSky, type Environment, type ProceduralSky } from '../island/proceduralSky';
 import { PopUpToilet } from '../toilet';
-import { FISHER_HOME, generateHome, type Doorway, type HomeLayout, type HomeSpec, type RoomKind, type WallPiece } from './homeLayout';
+import { FISHER_HOME, NIGHTSTAND, generateHome, type Doorway, type HomeLayout, type HomeSpec, type RoomKind, type WallPiece } from './homeLayout';
 import { HomeNav } from './homeNav';
 import { HomeChairs } from './homeChairs';
 import { BODY_RADIUS, DUVET_FROM_HEAD, DUVET_TOP, HomeWalls, INNER_THICK, MATTRESS_TOP, OUTER_THICK, PILLOW_TOP, SEAT_TOP, doorBlock, objectBlock, wallBlock, type Block, type Person } from './homeBlocks';
 
+/** A shower's head: this far out from its back wall, metres (home life's water falls from it: homeLife.ts). Out over
+ *  where one stands in it (its middle), a little behind them, so the water falls on their head and shoulders. */
+export const SHOWER_HEAD_OUT = 0.44;
+/** ...and this high, metres. */
+export const SHOWER_HEAD_Y = 2.05;
 /** How high the walls and ceilings are, metres. */
 export const WALL_HEIGHT = 2.7;
 /** The top of a doorway; a window's sill and head. */
@@ -404,9 +409,14 @@ export function createHomeScene(spec: HomeSpec = FISHER_HOME, origin: Vec2 = { x
         break;
       }
       case 'shower':
+        // (its tray, and glass on three sides and the edges of its front: walked into through its front (home life step
+        //  5), where it was a closed box of glass before; its head over the middle of the back)
         batch.box('white', w, 0.06, d, 0, 0.03, 0, frame);
-        batch.box('glass', w, 2.0, d, 0, 1.06, 0, frame);
-        batch.disc('steel', 0.1, 0.03, 0, 2.05, -d / 2 + 0.25, frame);
+        batch.box('glass', w, 2.0, 0.012, 0, 1.06, -d / 2 + 0.006, frame);
+        for (const x of [-w / 2 + 0.006, w / 2 - 0.006]) batch.box('glass', 0.012, 2.0, d, x, 1.06, 0, frame);
+        for (const x of [-w / 2 + 0.08, w / 2 - 0.08]) batch.box('glass', 0.16, 2.0, 0.012, x, 1.06, d / 2 - 0.006, frame);
+        batch.box('steel', 0.03, 0.03, SHOWER_HEAD_OUT, 0, SHOWER_HEAD_Y + 0.03, -d / 2 + SHOWER_HEAD_OUT / 2, frame);
+        batch.disc('steel', 0.1, 0.03, 0, SHOWER_HEAD_Y, -d / 2 + SHOWER_HEAD_OUT, frame);
         break;
       case 'sink': {
         const kitchen = o.room === 'kitchen';
@@ -414,6 +424,8 @@ export function createHomeScene(spec: HomeSpec = FISHER_HOME, origin: Vec2 = { x
         batch.box('stone', w + 0.02, 0.04, d + 0.02, 0, 0.84, 0, frame);
         batch.disc(kitchen ? 'steel' : 'white', Math.min(w, d) * 0.32, 0.06, 0, 0.865, 0.02, frame, kitchen ? 1 : 1.25);
         batch.box('steel', 0.03, 0.2, 0.03, 0, 0.96, -d / 2 + 0.08, frame);
+        // (its spout, out over the basin: a glass is filled under its end, homeLife.ts SPOUT_REACH and SPOUT_Y)
+        batch.box('steel', 0.025, 0.025, 0.17, 0, 1.045, -d / 2 + 0.165, frame);
         if (!kitchen) batch.box('mirror', w * 0.95, 0.75, 0.02, 0, 1.55, -d / 2 + 0.05, frame);
         break;
       }
@@ -446,6 +458,15 @@ export function createHomeScene(spec: HomeSpec = FISHER_HOME, origin: Vec2 = { x
       case 'desk':
         batch.box('wood', w, 0.04, d, 0, 0.74, 0, frame);
         for (const x of [-w / 2 + 0.02, w / 2 - 0.02]) batch.box('graphite', 0.04, 0.72, d - 0.04, x, 0.36, 0, frame);
+        break;
+      case 'nightstand':
+        // (home life: a small cabinet, a drawer line and a lamp; its top at NIGHTSTAND.top, where the belt is laid)
+        batch.box('white', w, NIGHTSTAND.top - 0.03, d, 0, (NIGHTSTAND.top - 0.03) / 2, 0, frame);
+        batch.box('wood', w + 0.02, 0.03, d + 0.02, 0, NIGHTSTAND.top - 0.015, 0, frame);
+        batch.box('graphite', w * 0.8, 0.01, 0.01, 0, NIGHTSTAND.top - 0.16, d / 2 + 0.004, frame);
+        batch.disc('steel', 0.06, 0.02, -w / 4, NIGHTSTAND.top + 0.01, -d / 4, frame);
+        batch.box('pillow', 0.03, 0.22, 0.03, -w / 4, NIGHTSTAND.top + 0.12, -d / 4, frame);
+        batch.disc('accent', 0.07, 0.1, -w / 4, NIGHTSTAND.top + 0.27, -d / 4, frame);
         break;
       case 'wardrobe':
         batch.box('white', w, 2.1, d, 0, 1.05, 0, frame);

@@ -25,8 +25,9 @@ import { DUVET_TOP } from './homeBlocks';
 export const COVER = {
   /** the sheet stands this far over their skin, and over the bed's own duvet where nothing is under it */
   clear: 0.02, over: 0.012,
-  /** a double bed's cover reaches this far past its middle into the other half */
-  overlap: 0.2,
+  /** a double bed's cover reaches this far past its middle into the other half (curled on her side at 200 %, her knee
+   *  came through at 0.2) */
+  overlap: 0.35,
   /** the grid their skin is sampled into, metres a cell; the sheet's own points, across and along (about 5 cm apart: a
    *  sheet point stands over the highest skin within `reach` cells of it, which must span the gap to the next point, or
    *  a shin or a forearm between two points came through) */
@@ -42,7 +43,7 @@ export const COVER = {
   /** drawn up or turned back over this long */
   drawSeconds: 1.6, throwSeconds: 0.7,
   /** their skin sampled again every so often: lying still, and while they turn over or lie down */
-  sampleStill: 2.0, sampleMoving: 0.3,
+  sampleStill: 2.0, sampleMoving: 0.1,
   /** a sheet point falls back toward the bed this fast where they no longer lift it (m/s); it rises at once */
   settle: 0.25,
 } as const;
@@ -53,6 +54,11 @@ export interface CoverBody {
   skinPoints?(out: Float32Array, every: number): number;
   /** their neck's place now, world */
   neck(out: THREE.Vector3): THREE.Vector3;
+  /**
+   * Their shoes (not points of their skin: pieces of their outfit): each a round lump, world [x, y, z, radius] of its
+   * top, so the sheet lies over them too (their toes came through the foot of it).
+   */
+  shoes?(): readonly (readonly [number, number, number, number])[];
 }
 
 const smooth = (t: number): number => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
@@ -82,6 +88,7 @@ export class Cover {
   private sampleIn = 0;
   /** 0 turned back .. 1 drawn up to their shoulders */
   drawn = 0;
+  private drawnUp = false;
   /** where their hips and neck are along the bed (its frame), for the edge */
   private hipsZ = 0;
   private neckZ = 0;
@@ -125,9 +132,11 @@ export class Cover {
    */
   update(dt: number, show: boolean, lying: number, gettingUp: boolean, moving: boolean, body: CoverBody, hips: { x: number; z: number }): void {
     this.group.visible = show;
-    if (!show) { this.drawn = 0; this.sampleIn = 0; return; }
-    // (drawn up once they lie; thrown back as they get up)
-    const want = gettingUp ? 0 : lying >= 1 ? 1 : 0;
+    if (!show) { this.drawn = 0; this.sampleIn = 0; this.drawnUp = false; return; }
+    // (drawn up once they lie, and kept so, turning over too, until they get up; thrown back as they get up)
+    if (lying >= 1) this.drawnUp = true;
+    if (gettingUp) this.drawnUp = false;
+    const want = gettingUp ? 0 : this.drawnUp ? 1 : 0;
     this.drawn = want > this.drawn ? Math.min(1, this.drawn + dt / COVER.drawSeconds) : Math.max(0, this.drawn - dt / COVER.throwSeconds);
     // (their skin again, now and then)
     this.sampleIn -= dt;
@@ -167,6 +176,18 @@ export class Cover {
       if (ix < 0 || ix >= this.nx || iz < 0 || iz >= this.nz) continue;
       const k = iz * this.nx + ix;
       if (y > this.field[k]) this.field[k] = y;
+    }
+    // (their shoes: each a lump, every cell within its radius at least its top)
+    for (const [x, y, z, r] of body.shoes?.() ?? []) {
+      const l = this.local(x, z);
+      const reach = Math.ceil(r / COVER.cell);
+      const cx = Math.round((l.x - this.x0) / COVER.cell), cz = Math.round((l.z - this.zHead) / COVER.cell);
+      for (let j = cz - reach; j <= cz + reach; j++) for (let i = cx - reach; i <= cx + reach; i++) {
+        if (i < 0 || i >= this.nx || j < 0 || j >= this.nz) continue;
+        if ((i - cx) ** 2 + (j - cz) ** 2 > reach * reach) continue;
+        const k = j * this.nx + i;
+        if (y > this.field[k]) this.field[k] = y;
+      }
     }
   }
 

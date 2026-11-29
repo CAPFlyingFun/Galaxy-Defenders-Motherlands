@@ -412,9 +412,14 @@ export interface FastHeroine extends HeroineBody {
   /** Her neck's place now, and her pelvis's, world. */
   neck(out: THREE.Vector3): THREE.Vector3;
   hipsAt(out: THREE.Vector3): THREE.Vector3;
+  /** Home life: lying, her body lifted this far (her belly onto what she lies on, measured from her skin); 0 none. */
+  setLieLift(metres: number): void;
   /** HOME LIFE, EXERCISE (exercisePose.ts): a routine's pose `phase` (0..1) through its loop, by `weight`; null: none. */
   setExercise(now: { kind: ExerciseKind; phase: number; weight: number; late: boolean } | null): void;
 }
+
+/** Home life: the most she is lifted while lying (metres: `setLieLift`), and how quickly the lift follows (seconds). */
+const LIE_LIFT_MOST = 0.25, LIE_LIFT_EASE = 0.35;
 
 /** An attribute's numbers as plain floats (the file stores some as small whole numbers; `getComponent` decodes them). */
 function floats(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number): Float32Array {
@@ -631,6 +636,9 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
     return pose;
   };
   let lieSpot: LieSpot | null = null, lieLast: LieSpot | null = null, lieW = 0;
+  // (lying: how far her body is lifted so her belly rests on what she lies on, not in it, as home life measures it from
+  //  her skin, `setLieLift`; eased toward it)
+  let lieBellyLift = 0, lieLiftAsked = 0;
   // EXERCISE (home life, exercisePose.ts): the routine asked for, how far through its loop, how much of it is on; her
   // legs as the pose has them (kept after her feet are set down), and the turns written for it
   let exercise: { kind: ExerciseKind; phase: number; weight: number; late: boolean } | null = null;
@@ -2050,6 +2058,7 @@ if (uHideHead > 0.5) {
     },
     neck: (out: THREE.Vector3): THREE.Vector3 => neckBone.getWorldPosition(out),
     hipsAt: (out: THREE.Vector3): THREE.Vector3 => bone(joints.pelvis).getWorldPosition(out),
+    setLieLift(metres: number): void { lieLiftAsked = Math.max(0, metres); },
     // (for the tests: how far in front of her face (+) or inside it (-) a world point is, metres; NaN off her face)
     faceGap: (point: THREE.Vector3): number => faceGapOf(point),
     // (for the tests: how far outside her belly's egg (+) or inside it (-) a world point is, metres; NaN with none)
@@ -2502,7 +2511,11 @@ if (uHideHead > 0.5) {
         // (on her side, her hips' own half width and flesh under them instead, by how far over she is)
         const sidePose = male ? SIDE_POSE.male : SIDE_POSE.female;
         const backOver = (male ? LIE_POSE.male : LIE_POSE.female).hipsOver, sideOver = sidePose.hipsOver;
-        lieAt.set(lieLast.x, lieLast.y + backOver + (sideOver - backOver) * Math.abs(lieSide.now), lieLast.z);
+        // HER BELLY RESTS ON IT, NOT IN IT (home life, homeLife.ts `stepLieLift`: measured on the sofa at 200 %, on her
+        // side, her belly went 16 cm into its cushions): lifted by what home life asks, measured from her own skin, eased.
+        // (Her belly's egg was tried first: on her side its lowest point is well under her skin, and she floated 20 cm.)
+        lieBellyLift += (Math.min(LIE_LIFT_MOST, lieLiftAsked) - lieBellyLift) * (1 - Math.exp(-frame.dt / LIE_LIFT_EASE));
+        lieAt.set(lieLast.x, lieLast.y + backOver + (sideOver - backOver) * Math.abs(lieSide.now) + lieBellyLift * lieS, lieLast.z);
         root.worldToLocal(lieAt);
         const turn = Math.atan2(Math.sin(lieLast.yaw - root.rotation.y), Math.cos(lieLast.yaw - root.rotation.y));
         // (on a side, her hips moved toward her back, SIDE_POSE.backShift: in her root's frame her left is +X, and rolled
@@ -2525,6 +2538,7 @@ if (uHideHead > 0.5) {
       } else if (lieW <= 0 && lieLast) {
         // (up again: her fit as it always is, facing the body file's own way)
         lieLast = null;
+        lieBellyLift = 0; lieLiftAsked = 0;
         fit.rotation.set(0, fitFlip, 0);
       }
 

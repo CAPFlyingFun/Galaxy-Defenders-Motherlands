@@ -213,7 +213,7 @@ const HIPS_FROM_PILLOW = 0.6;
  * upper body raised this much by the arm under her head (radians: the arm's top is 14 cm over the cushions); how likely
  * on her back, else her side facing the room. GAME TUNING.
  */
-const SOFA = { hipsOff: 0.28, incline: 0.24, back: 0.4, cushionTop: 0.48 } as const;
+const SOFA = { hipsOff: 0.28, incline: 0.24, back: 0.4, backLate: 0.1, cushionTop: 0.48 } as const;
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -315,6 +315,11 @@ export class HomeMindBody implements MindBody {
    */
   get bedNow(): { readonly object: SmartObject; readonly hips: Vec2 } | null {
     return this.bed && this.bed.object.type === 'bed' && (this.wanted === 'lie' || this.hooks.lieShare() > 0) ? { object: this.bed.object, hips: this.bed.hips } : null;
+  }
+
+  /** What they lie on now (a bed or the sofa they doze on), and the top of it under their hips: home life's lift. */
+  get lyingOn(): { readonly object: SmartObject; readonly under: number } | null {
+    return this.bed && (this.wanted === 'lie' || this.hooks.lieShare() > 0) ? { object: this.bed.object, under: this.bed.under } : null;
   }
 
   /** The hand that takes hold of the chair they are using (or leaving), if any: home life carries a plate in the other. */
@@ -1027,7 +1032,8 @@ export class HomeMindBody implements MindBody {
     const late = this.hooks.vitals.weeksPregnant >= SLEEP_SIDES.lateFrom;
     // (on a sofa: her back, or her side facing the room, never into the sofa's back)
     const sofa = this.bed?.sofaSide;
-    if (sofa !== undefined) { this.kneePillow = false; return now === 0 ? sofa : now !== null ? 0 : Math.random() < SOFA.back ? 0 : sofa; }
+    // (from 28 weeks mostly her side on the sofa too)
+    if (sofa !== undefined) { this.kneePillow = false; return now === 0 ? sofa : now !== null ? 0 : Math.random() < (late ? SOFA.backLate : SOFA.back) ? 0 : sofa; }
     const w = late ? SLEEP_SIDES.late : SLEEP_SIDES.usual;
     const choices = ([[0, w.back], [1, w.left], [-1, w.right]] as const).filter(([side]) => side !== now);
     let roll = Math.random() * choices.reduce((sum, [, weight]) => sum + weight, 0);

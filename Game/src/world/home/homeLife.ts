@@ -34,7 +34,7 @@ import type { HomeMindBody } from './homeMindBody';
 import type { HomeChairs } from './homeChairs';
 import { isMeal, makeForkProp, makeProp, makeTapStream, type Prop } from './homeProps';
 import { EXERCISE, ROUTINES, type ExerciseKind } from '../../heroine/fast/exercisePose';
-import { Cover } from './homeCover';
+import { Cover, type CoverBody } from './homeCover';
 import { NIGHTSTAND } from './homeLayout';
 import { SHOWER_HEAD_OUT, SHOWER_HEAD_Y } from './homeScene';
 
@@ -54,6 +54,10 @@ export interface LifeBody {
   neck?(out: THREE.Vector3): THREE.Vector3;
   /** her pelvis's place now (world) */
   hipsAt?(out: THREE.Vector3): THREE.Vector3;
+  /** lying, her body lifted this far (fastHeroine.ts), so her belly rests on what she lies on */
+  setLieLift?(metres: number): void;
+  /** her joints now, world (fastHeroine.ts): her ankles and toes, for her shoes under the duvet */
+  jointsNow?(): Record<string, [number, number, number]>;
   /** soaked all over at once (the shower: skinShine.ts, wet two minutes after and drying over 30 s) */
   soakSkin?(): void;
   /** her belt gear (beltGear.ts): what is drawn of it, and a painted shirt's hem band drawn in the belt's own mesh */
@@ -247,6 +251,7 @@ export class HomeLife {
     this.stepCover(dt);
     this.stepGear(dt, hands);
     this.stepShower(dt, hands);
+    this.stepLieLift(dt, hands);
     // (the plate left on the table goes once they are up, or doing something else)
     const lo = this.leftovers;
     if (lo && (this.hooks.mind.activity !== lo.activity || (this.body.sitShare?.() ?? 0) <= 0.05)) {
@@ -771,7 +776,7 @@ export class HomeLife {
     // (getting up: their mind has let go of the bed, or asks them to stand; not a dip in how far they lie as they turn
     //  over, which threw the cover back halfway through every turn)
     const step = this.hooks.mind.step;
-    const gettingUp = !b || step?.kind === 'pose' && step.motion === 'stand' || lie < this.lastLie - 1e-6 && !turning && lie < 0.98;
+    const gettingUp = !b || step?.kind === 'pose' && step.motion === 'stand';
     this.lastLie = lie; this.lastSide = side;
     if (!bed || !this.body.neck) { if (this.cover) this.cover.group.visible = false; return; }
     if (!this.cover || this.cover.group.name !== `cover ${bed.id}`) {
@@ -783,7 +788,55 @@ export class HomeLife {
       this.hooks.scene.add(this.cover.group);
     }
     const show = lie > 0 || (!!b && sit > 0);
-    this.cover.update(dt, show, lie, gettingUp, turning, { skinPoints: this.body.skinPoints?.bind(this.body), neck: (o) => this.body.neck!(o) }, this.coverHips);
+    this.cover.update(dt, show, lie, gettingUp, turning, this.coverBody(), this.coverHips);
+  }
+
+  // ---- A BIG BELLY LYING ON ITS SIDE (steps 3 and 4) --------------------------------------------------------------------
+
+  private liftIn = 0;
+  private liftNow = 0;
+  private liftBuf: Float32Array | null = null;
+  /** (for the tests: the lowest of their skin over what they lie on, under its top (+) or over it (-), mm, as last measured) */
+  liftInfo: { lowestMm: number; liftMm: number } | null = null;
+
+  /**
+   * LYING WITH A BIG BELLY (on the bed or dozing on the sofa): on her side her belly hangs below her hips' side, and went
+   * up to 16 cm into the sofa's cushions at 200 %. Every LIE_LIFT.every seconds while she lies, the lowest of her skin's
+   * points over what she lies on is found (her own skin, posed as now), and she is lifted (fastHeroine.ts `setLieLift`)
+   * until it is no more than LIE_LIFT.sink into it (the give of a mattress or a cushion). Only for a belly that stands out
+   * (LIE_LIFT.from .. full ahead): a flat front lies as its pose was measured (v0.2.179).
+   */
+  private stepLieLift(dt: number, hands: HeroineHands): void {
+    const lie = this.body.lieInfo?.() ?? 0;
+    const on = this.hooks.mb.lyingOn;
+    const big = Math.max(0, Math.min(1, (hands.bellyAhead() - LIE_LIFT.from) / (LIE_LIFT.full - LIE_LIFT.from)));
+    if (lie < 0.5 || !on || big <= 0 || !this.body.skinPoints || !this.body.setLieLift) {
+      if (this.liftNow !== 0) { this.liftNow = 0; this.body.setLieLift?.(0); }
+      this.liftIn = 0;
+      return;
+    }
+    this.liftIn -= dt;
+    if (this.liftIn > 0) return;
+    this.liftIn = LIE_LIFT.every;
+    const o = on.object, c = Math.cos(o.facing), s = Math.sin(o.facing);
+    const count = this.body.skinPoints(this.liftBuf ?? new Float32Array(3), 0);
+    const need = Math.ceil(count / LIE_LIFT.sampleEvery) * 3 + 3;
+    if (!this.liftBuf || this.liftBuf.length < need) this.liftBuf = new Float32Array(need);
+    const n = this.body.skinPoints(this.liftBuf, LIE_LIFT.sampleEvery);
+    const p = this.liftBuf;
+    let lowest = Infinity;
+    for (let i = 0; i < n; i++) {
+      const dx = p[i * 3] - o.at.x, dz = p[i * 3 + 2] - o.at.z;
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      // (over its top only: not its sides or ends, where a hand or a foot may hang past it)
+      if (Math.abs(lx) > o.size.w / 2 - 0.05 || Math.abs(lz) > o.size.d / 2 - 0.05) continue;
+      lowest = Math.min(lowest, p[i * 3 + 1]);
+    }
+    if (!Number.isFinite(lowest)) return;
+    const want = Math.max(0, this.liftNow + (on.under - LIE_LIFT.sink) - lowest) * big;
+    this.liftNow = want;
+    this.body.setLieLift(want);
+    this.liftInfo = { lowestMm: +((on.under - lowest) * 1000).toFixed(1), liftMm: +(want * 1000).toFixed(1) };
   }
 
   // ---- EXERCISE (step 2) ------------------------------------------------------------------------------------------------
@@ -1292,11 +1345,15 @@ export class HomeLife {
         for (const s of [1, -1]) add(s > 0 ? 'left' : 'right', this.wv1.copy(head).addScaledVector(this.L, s * 0.035).addScaledVector(UP, -0.05), this.wv2.copy(this.F), 0.05, 0.01, UP, UP);
         spot.size = 0.03;
         break;
-      case 'belly':
-        // (both palms circling on their belly, either side of its middle, fingers in and down)
-        for (const s of [1, -1]) add(s > 0 ? 'left' : 'right', this.wv1.copy(hips).addScaledVector(UP, 0.1).addScaledVector(this.L, s * 0.07), this.wv2.copy(this.F), 0.045, 0.006, this.vy.copy(this.L).multiplyScalar(-s).addScaledVector(UP, -0.4), this.L);
+      case 'belly': {
+        // (both palms circling on their belly, either side of its middle, fingers in and down. A big belly's front at her
+        //  navel is out of her arms' reach (at 200 % her hands stopped on its top, fingers curled): higher up it and on
+        //  its upper face as it grows)
+        const big = Math.max(0, Math.min(1, (hands.bellyAhead() - 0.2) / 0.12));
+        for (const s of [1, -1]) add(s > 0 ? 'left' : 'right', this.wv1.copy(hips).addScaledVector(UP, 0.1 + 0.14 * big).addScaledVector(this.L, s * 0.07), this.wv2.copy(this.F).addScaledVector(UP, 0.45 * big), 0.045, 0.006, this.vy.copy(this.L).multiplyScalar(-s).addScaledVector(UP, -0.4), this.L);
         spot.size = 0.03; spot.circle = true;
         break;
+      }
       case 'neck': {
         // (both hands round the back of their neck, either side, fingers in toward its middle, rubbing up and down)
         const neck = this.body.neck ? this.body.neck(new THREE.Vector3()) : new THREE.Vector3().copy(head).addScaledVector(UP, -0.12);
@@ -1326,7 +1383,8 @@ export class HomeLife {
       for (let i = 0; i < n; i++) {
         const x = p[i * 3] - from.x, y = p[i * 3 + 1] - from.y, z = p[i * 3 + 2] - from.z;
         const along = x * out.x + y * out.y + z * out.z;
-        if (along <= 0 || along > 0.35) continue;
+        // (out to 70 cm: a 200 % belly's front stands 40 cm and more in front of her pelvis)
+        if (along <= 0 || along > 0.7) continue;
         if (x * x + y * y + z * z - along * along < r2 && along > most) most = along;
       }
     }
@@ -1365,10 +1423,31 @@ export class HomeLife {
 
   // ---- FOR THE TESTS ---------------------------------------------------------------------------------------------------
 
+  /**
+   * What the duvet needs of them: their skin, their neck, and their SHOES (pieces of their outfit, not skin: their toes
+   * came through the foot of it): a lump round each ankle and over each toe, as high as a sneaker stands over them.
+   */
+  private coverBody(): CoverBody {
+    return {
+      skinPoints: this.body.skinPoints?.bind(this.body),
+      neck: (o) => this.body.neck!(o),
+      shoes: () => {
+        const j = this.body.jointsNow?.();
+        if (!j) return [];
+        const out: [number, number, number, number][] = [];
+        for (const [name, up, r] of [['ankleL', 0.07, 0.07], ['ankleR', 0.07, 0.07], ['toeL', 0.06, 0.08], ['toeR', 0.06, 0.08]] as const) {
+          const p = j[name];
+          if (p) out.push([p[0], p[1] + up, p[2], r]);
+        }
+        return out;
+      },
+    };
+  }
+
   /** MEASURED, for the tests: their skin under the duvet against it (homeCover.ts `measureAll`). */
   private coverGaps(): { gapMm: number | null; through: number; under: number } {
     if (!this.cover || !this.body.skinPoints || !this.body.neck) return { gapMm: null, through: 0, under: 0 };
-    const m = this.cover.measureAll({ skinPoints: this.body.skinPoints.bind(this.body), neck: (o) => this.body.neck!(o) });
+    const m = this.cover.measureAll(this.coverBody());
     return { gapMm: Number.isFinite(m.least) ? +(m.least * 1000).toFixed(1) : null, through: m.through, under: m.under };
   }
 
@@ -1459,6 +1538,12 @@ export class HomeLife {
     };
   }
 }
+
+/**
+ * GAME TUNING: a big belly lying on its side. Measured every `every` seconds from every `sampleEvery`th point of her skin;
+ * it may sink `sink` into what she lies on (metres); her belly's reach ahead (metres) from `from`, fully from `full`.
+ */
+export const LIE_LIFT = { every: 0.4, sampleEvery: 5, sink: 0.025, from: 0.2, full: 0.28 } as const;
 
 /** GAME TUNING: their belt and guns off and on, seconds (real). */
 export const GEAR = {

@@ -56,6 +56,13 @@ export const ISLAND_GRID_CHOICES: readonly (readonly [string, IslandGrid])[] = [
  */
 export type LidarChoice = 'fine' | 'medium' | 'off';
 export const LIDAR_CHOICES: readonly (readonly [string, LidarChoice])[] = [['Fine (1 m)', 'fine'], ['Medium (2 m)', 'medium'], ['Off (old ground)', 'off']];
+/**
+ * Settings -> WORLD -> Beach sand (2026-11-28, the first region: src/world/island/wailuaRegion.ts): where the sand is on
+ * the 1 m ground round Wailua. By height, as the whole island always has been (the default: Joshua, "The biomes stay
+ * by height, as now"), or by the shore: a band along the open sea, the low ground behind it grass.
+ */
+export type BeachSandChoice = 'height' | 'shore';
+export const BEACH_SAND_CHOICES: readonly (readonly [string, BeachSandChoice])[] = [['By height (as now)', 'height'], ['By the shore', 'shore']];
 /** Settings -> WORLD -> Sky (src/world/island/proceduralSky.ts): drawn by code with a time of day, or the old picture. */
 export type SkyChoice = 'procedural' | 'picture';
 export const SKY_CHOICES: readonly (readonly [string, SkyChoice])[] = [['Procedural (time of day)', 'procedural'], ['Picture (daytime)', 'picture']];
@@ -177,6 +184,8 @@ export interface HeroineSettings {
    * (every 2 m; the default on a phone) or Off (the island's old ground there). Live.
    */
   lidar: LidarChoice;
+  /** WHERE THE SAND IS round Wailua (2026-11-28): by height (the default) or by the shore. Live. */
+  beachSand: BeachSandChoice;
   /**
    * THE SKY (v0.2.167; Joshua, 2026-11-24: "let's create a procedural sky as it gives up more options and saves
    * textures/memory. It can be as a separate option in settings"): `sky` Procedural (the default) or Picture; `skyHour`
@@ -364,6 +373,7 @@ export const SETTING_KEYS = Object.freeze({
   islandGrid: 'gdm.islandGrid',
   rivers: 'gdm.rivers',
   lidar: 'gdm.lidar',
+  beachSand: 'gdm.beachSand',
   sky: 'gdm.sky',
   skyHour: 'gdm.skyHour',
   gameSpeed: 'gdm.gameSpeed',
@@ -473,6 +483,8 @@ export function loadHeroineSettings(address: URLSearchParams = new URLSearchPara
     // (Medium on a phone, Fine on a computer, unless chosen: `?lidar=fine|medium|off`)
     lidar: ((v) => (v === 'fine' || v === 'medium' || v === 'off' ? v : null))(address.get('lidar') ?? read(SETTING_KEYS.lidar))
       ?? (('ontouchstart' in globalThis || (navigator.maxTouchPoints || 0) > 0) ? 'medium' : 'fine'),
+    // (by height unless the shore was chosen: `?sand=shore`)
+    beachSand: (address.get('sand') ?? read(SETTING_KEYS.beachSand)) === 'shore' ? 'shore' : 'height',
     sky: (address.get('sky') ?? read(SETTING_KEYS.sky)) === 'picture' ? 'picture' : 'procedural',
     skyHour: asNumber(address.get('hour') ?? read(SETTING_KEYS.skyHour), 0, 24) ?? SKY_TODAY_HOUR,
     gameSpeed: ((v) => ((CLOCK_SPEEDS as readonly number[]).includes(v) ? v : NORMAL_SPEED))(Number(address.get('speed') ?? read(SETTING_KEYS.gameSpeed) ?? NORMAL_SPEED)),

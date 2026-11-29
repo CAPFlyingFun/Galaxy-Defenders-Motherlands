@@ -105,6 +105,11 @@ export class LidarDetail implements GroundDetail {
   buildMs = 0;
   /** (the slowest so far in this round of building) */
   private slowest = 0;
+  /**
+   * TOLD EACH TIME A CHUNK IS BUILT AGAIN (2026-11-28), with its square in the island's metres: the ground there is now
+   * drawn differently (finer or coarser), so what stands on it is seated again (islandWorld.ts: the trees and flora).
+   */
+  onRebuilt: ((box: { x0: number; z0: number; x1: number; z1: number }) => void) | null = null;
   private readonly across: number;
   private readonly heights: (Uint16Array | null)[];
   /** Which of the manifest's tiles is tile (ti, tj) of the square, row by row (found once by its corner: its list's order is its own). */
@@ -377,6 +382,8 @@ export class LidarDetail implements GroundDetail {
     c.h = h;
     c.dirty = false;
     this.slowest = Math.max(this.slowest, performance.now() - began);
+    // (the heights drawn here have changed: what stands on them is seated again)
+    this.onRebuilt?.({ x0: c.x0, z0: c.z0, x1: c.x0 + c.size, z1: c.z0 + c.size });
   }
 
   /** Let go of everything (when the game restarts). */

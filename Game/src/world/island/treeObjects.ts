@@ -262,6 +262,12 @@ export class TreeObjects {
     this.far = new ModelLayer(this.group, this.models, 'far', farMaterials.wood, farMaterials.leaves);
   }
 
+  /**
+   * Fill the layers again at the next update, wherever the camera is (2026-11-28: the trees under it were seated again
+   * on the ground as drawn now, or planted again: trees.ts `reseat`, `replant`).
+   */
+  invalidate(): void { this.lastCells = -1; }
+
   /** The 3D trees drawn now (for the readout). */
   counts(): { trees: number; draws: number } {
     const a = this.near.counts(), b = this.far.counts();

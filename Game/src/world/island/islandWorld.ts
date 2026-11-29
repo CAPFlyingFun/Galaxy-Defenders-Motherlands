@@ -43,11 +43,24 @@
 // table and the trees stand on it, and the sea's shoreline there comes from it.
 // Loaded with her tile before play (all 16 of its tiles, one at a time). Settings
 // -> WORLD -> Wailua ground: Fine (1 m near), Medium (2 m near) or Off. Live.
+//
+// THE FIRST REGION, ROUND WAILUA (2026-11-28, wailuaRegion.ts), on that square:
+//  - BEACH SAND (Settings -> WORLD -> Beach sand): by height as always, or by
+//    the shore (the open sea's distance), so the lawns and low ground behind
+//    the beach are grass. Live. Its shore field is worked out only when wanted
+//    (this, or the sci-fi flora), never with the defaults.
+//  - THE FLORA there grows by the region's own kinds of ground (beach, banks,
+//    lawns, hills), with its own colours at night.
+//  - WHAT STANDS ON THE 1 M GROUND IS SEATED AGAIN whenever it is drawn
+//    differently: each chunk built again (finer or coarser as the camera moves)
+//    seats the trees and plants on it again, and turning the 1 m ground on or
+//    off plants them again there in the background (trees.ts, floraPlanting.ts).
 // ============================================================================
 import * as THREE from 'three';
 import type { GroundPoint } from '../collision';
 import type { Walls } from '../../input/playerMotion';
-import { createGroundPaint, type GroundKind, type GroundMode } from './groundPaint';
+import { createGroundPaint, type GroundKind, type GroundMode, type SandMode } from './groundPaint';
+import { WailuaShore } from './wailuaRegion';
 import { TileStreamer, type IslandManifest } from './tileStreamer';
 import { LidarDetail, type LidarLevel, type LidarManifest } from './lidarDetail';
 import { createFarIsland } from './farIsland';
@@ -119,6 +132,14 @@ export interface IslandWorld {
   setLidar(level: LidarLevel): void;
   /** For the readout: the 1 m ground's level, its triangles drawn and its chunks waiting to be built again. */
   lidarCounts(): { level: LidarLevel; triangles: number; waiting: number; buildMs: number } | null;
+  /** Settings -> WORLD -> Beach sand, live: by height (as always) or by the shore round Wailua (wailuaRegion.ts). */
+  setBeachSand(mode: SandMode): void;
+  /**
+   * FOR THE TEST PAGES (2026-11-28): every tree and plant within `radius` metres of the game's (x, z) against the ground
+   * as drawn now (how many float or are buried, the worst each way, the plants' kinds of ground), how many were seated
+   * or planted again so far, and the shore field's state.
+   */
+  plantCheck(x: number, z: number, radius: number): unknown;
   /** She is playing: the rest of the tiles round her, the water and the forest may come in now (v0.2.150). */
   startStreaming(): void;
   /** The forest, for the readout: trees drawn and in how many draws. */
@@ -205,6 +226,8 @@ export interface IslandOptions {
   sky?: SkyMode;
   /** The 1 m ground round Wailua (v0.2.183): Fine, Medium or Off. */
   lidar?: LidarLevel;
+  /** Where the sand is round Wailua (2026-11-28): by height (the default) or by the shore. */
+  beachSand?: SandMode;
 }
 
 /**
@@ -253,7 +276,16 @@ export async function createIslandWorld(base: string, scene: THREE.Scene, option
     const live = on && !!lidar?.ready;
     tiles.setDetail(live ? lidar!.box : null, live ? lidar : null);
     ocean.setDetailCoast(live);
+    // (2026-11-28: the ground's whole kind there changed: what stands on it is seated and planted again, and the
+    //  region's own sand and flora follow it)
+    if (live !== lidarLive) {
+      lidarLive = live;
+      if (lidar) { trees.replant(lidar.box); flora.replant(lidar.box); }
+      applyRegion();
+    }
   };
+  /** The 1 m ground is the ground there now (built and in). */
+  let lidarLive = false;
   /** Where to build the 1 m ground for, before the camera is known: her head, at the arrival. */
   const lastCamera = new THREE.Vector3(0, 2, 0);
   // THE WATERWAYS (hydro.ts): made in the island's own metres, so their group is shifted by the arrival point
@@ -274,6 +306,47 @@ export async function createIslandWorld(base: string, scene: THREE.Scene, option
   const trees = new IslandTrees(waterGroup, base, landscaping === 'flora' ? 'off' : landscaping);
   const flora = new IslandFlora(waterGroup, landscaping === 'flora', [{ x: ARRIVAL.x, z: ARRIVAL.z }]);
   let floraOn = landscaping === 'flora';
+  /** Landscaping as chosen now (for the test pages' check). */
+  let landscapingNow: Landscaping = landscaping;
+  // (2026-11-28: each chunk of the 1 m ground built again, finer or coarser: the trees and plants on it seated again)
+  if (lidar) lidar.onRebuilt = (box) => { trees.reseat(box); flora.reseat(box); };
+
+  // THE WAILUA REGION (2026-11-28, wailuaRegion.ts): the shore's distances, worked out the first time they are wanted
+  // (the sand by the shore, or the sci-fi flora) once the 1 m ground is in; then the ground's sand and the flora's kinds
+  // of ground there follow Settings -> WORLD -> Beach sand.
+  let sandMode: SandMode = options.beachSand ?? 'height';
+  let shore: WailuaShore | null = null;
+  let shoreAsked = false;
+  /** The shore's distances on their way (from the first time they are wanted), for `ready` to wait for. */
+  let shoreComing: Promise<void> | null = null;
+  /** The region's rules in force now (to know when they change). */
+  let regionNow = '';
+  const applyRegion = (): void => {
+    const coast = lidarList?.coast;
+    const wanted = !!coast && lidarLive && (sandMode === 'shore' || floraOn);
+    if (wanted && !shore && !shoreAsked && coast) {
+      shoreAsked = true;
+      shoreComing = WailuaShore.load(base, coast, origin).then((made) => {
+        if (gone) { made?.dispose(); return; }
+        shore = made;
+        if (made) console.info(`[wailua] the shore's distances worked out in ${made.madeMs.toFixed(0)} ms (${made.n} x ${made.n} cells of ${made.cell} m)`);
+        applyRegion();
+      });
+    }
+    const live = lidarLive && !!shore;
+    // the ground: sand by the shore inside the square only with the setting, and the 1 m ground in
+    paint.setShore(live && sandMode === 'shore' ? shore!.field() : null);
+    // the flora: the region's kinds of ground while the 1 m ground is in (planted again only when they change)
+    const rules = live ? `on-${sandMode}` : 'off';
+    if (rules === regionNow) return;
+    regionNow = rules;
+    const s = shore;
+    flora.setRegion(live && s ? {
+      box: { x0: s.x0, z0: s.z0, x1: s.x0 + s.size, z1: s.z0 + s.size },
+      contains: (ix, iz) => s.contains(ix, iz),
+      kindAt: (ix, iz, h, slope) => s.kindAt(ix, iz, h, slope, sandMode),
+    } : null);
+  };
   /** She is playing (`startStreaming`), and whether the forest has been let start (once the tiles round her are in). */
   let playing = false, forestBegun = false;
 
@@ -336,7 +409,17 @@ export async function createIslandWorld(base: string, scene: THREE.Scene, option
     // (her body is about 0.25 m round: a trunk stops her that far from its bark)
     walls: new IslandWalls(groundAt, standAt, (x, z) => trees.trunkBlocks(x + origin.x, z + origin.y, BODY_RADIUS) || flora.trunkBlocks(x + origin.x, z + origin.y, BODY_RADIUS)),
     // (FLORA: 'flora' turns the trees off and the flora on; any other choice the other way round)
-    setLandscaping: (mode) => { floraOn = mode === 'flora'; trees.setMode(floraOn ? 'off' : mode); flora.setActive(floraOn); },
+    setLandscaping: (mode) => { landscapingNow = mode; floraOn = mode === 'flora'; trees.setMode(floraOn ? 'off' : mode); flora.setActive(floraOn); applyRegion(); },
+    setBeachSand(mode) { sandMode = mode; applyRegion(); },
+    plantCheck(x, z, radius) {
+      const ix = x + origin.x, iz = z + origin.y;
+      return {
+        flora: floraOn ? { ...flora.seatCheck(hydroGround, ix, iz, radius), reseated: flora.reseated } : null,
+        trees: !floraOn && landscapingNow !== 'off' ? { ...trees.seatCheck(hydroGround, ix, iz, radius), reseated: trees.reseated } : null,
+        shore: shore ? { cells: shore.n, ms: Math.round(shore.madeMs), sand: sandMode, seaHere: +shore.seaDistance(ix, iz).toFixed(1), inlandHere: +shore.inlandDistance(ix, iz).toFixed(1) } : (shoreAsked ? 'loading' : 'not wanted'),
+        lidarLive,
+      };
+    },
     setNight: (n) => flora.setNight(n),
     setGround: (mode) => { void paint.setMode(mode); },
     setSkyMode(mode) {
@@ -378,6 +461,9 @@ export async function createIslandWorld(base: string, scene: THREE.Scene, option
       if (await lidar.load(sayDetail)) {
         lidar.buildAll(x, 2, z);
         useLidar(true);
+        // (the sand by the shore, or the flora's region, wanted from the start: its distances in with the island's
+        //  own step, a few tenths of a second in a worker, so the first picture already has the right sand)
+        if (shoreComing) await shoreComing;
       }
     },
     setLidar(level) {
@@ -416,6 +502,7 @@ export async function createIslandWorld(base: string, scene: THREE.Scene, option
       ocean.update(seconds, camera);
     },
     dispose() {
+      shore?.dispose();
       lidar?.dispose();
       tiles.dispose();
       hydro?.dispose();

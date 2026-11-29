@@ -130,6 +130,11 @@ section shattering (its glass gone, 70 shards falling, the ring's piece charcoal
 through it circling and zapping the core; THE RADAR holding the game still (3.5 s open: 0.0 s of game time); REPAIR S5
 at that section's foot (tapped: REPAIRING S5, its HP rising; broken while she stood there: SEALING, then "SECTION 5
 SEALED"); both end cards. John in AUTO, standing by, fought on his own (11 of 48 in a run).
+PICTURED (932 x 430, touch; kept outside the repo, /tmp/dome/pictures/): the HUD with the ring and START WAVE, the wave
+starting, the flak firing (its twin barrels, a burst in the sky), the lance's beam burning a wisp, enemies hitting the
+glass, a section at 6 HP cracked red, a section shattering, enemies circling the core (the one she aims at gold), the
+ring with a section broken, the Command Radar (paused), her repair at the foot, both end cards (the won one by killing
+the rest by hand, so its count is not a real game's).
 ONE WAVE PLAYED OUT IN REAL FRAMES, Blaze and John in AUTO in the plaza, a breach FORCED at 0:52 (a gap section brought
 to 4 HP as a group came) and nobody repairing it: 16 got in through it, the core fell at 2:03, shot down 48 (turrets
 54%, Blaze 11, John 11). So an unrepaired breach early is a real crisis; her repair is what turns it round.
@@ -144,4 +149,6 @@ to 4 HP as a group came) and nobody repairing it: 16 got in through it, the core
 - Her BOOST (the 10% of the direction), and her repair as a real animation (hands up to the glass, a tool).
 - The two gaps are fixed by where the two turrets stand; with building, the player chooses.
 - On Joshua's iPhone: the frame rate during a wave (all the pools full), and the sounds' loudness against her breathing.
+- John's thought bubble (Show, the default while the brain is tested) can sit under the ring when his head is up there
+  in view; the ring is drawn over it. Compact, or moving the ring in Edit controls, clears it.
 - The 11-stop colours are mine from his words: he sends the codes.

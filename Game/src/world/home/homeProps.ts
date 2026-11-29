@@ -280,7 +280,10 @@ function makeMeal(id: 'pasta' | 'readyMeal' | 'salad'): Prop {
   }
   g.add(food);
   // (held from underneath, flat on her palm, when carried: its grip is its underside)
-  return prop(id, 'fork', g, { at: v(0, 0, 0), axis: v(1, 0, 0), radius: 0, shape: null }, v(0, rimTop + 0.01, 0), [0, 0],
+  // (its shape a thin slab: her fingers lie straight along its underside, and her arm keeps hold of it rather than being
+  //  moved off her belly with an empty hand: armClear.ts)
+  const under = id === 'readyMeal' ? 0.03 : id === 'salad' ? 0.02 : 0.018;
+  return prop(id, 'fork', g, { at: v(0, 0, 0), axis: v(1, 0, 0), radius: 0, shape: { kind: 'box', centre: [0, under / 2, 0], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half: [radius, under / 2, radius] } }, v(0, rimTop + 0.01, 0), [0, 0],
     (share) => { food.scale.set(1, Math.max(0.15, 1 - share), 1); food.visible = share < 0.97; }, radius);
 }
 

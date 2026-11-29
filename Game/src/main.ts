@@ -1851,7 +1851,7 @@ async function start(): Promise<void> {
       c.mindBody = mb;
       c.mind = new Mind(profile, mb, world, society, { mode: c === playing ? 'manual' : 'autonomous' });
       // (their hands and body at it: the bites of a meal, a glass at the sink... world/home/homeLife.ts)
-      c.life = new Life(c.body, { mind: c.mind, mb, layout: h.layout, chairs: h.chairs, scene: h.group, facing: () => k.turn.base });
+      c.life = new Life(c.body, { mind: c.mind, mb, layout: h.layout, chairs: h.chairs, scene: h.group, facing: () => k.turn.base, weeks: () => c.vitals.weeksPregnant });
       // THE OTHER PERSON IS SOLID (v0.2.181; Joshua: "set collisions with each other"): each step of theirs is kept off
       // the other one standing (sitting or lying, they are in a seat or a bed, which is solid already). The one standing
       // by keeps the one played PEOPLE_APART off (and so is shouldered aside: main.ts pushes them each frame); the one

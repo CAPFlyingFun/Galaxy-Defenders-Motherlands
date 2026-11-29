@@ -131,6 +131,9 @@ export interface HeroineHands {
    * `firm`: it already has hold and keeps it while it moves (a clip she carries).
    */
   hold(hand: Hand, shape: GripShape | null, firm?: boolean): void;
+  /** Her thumb closes round what this hand holds as her fingers do (a glass, a sandwich: home life), instead of standing
+   *  out to the side as on a bar. Optional. */
+  wrapThumb?(hand: Hand, on: boolean): void;
   /** The middle of a hand's palm where a bar lies across it (the hand bone's own space). */
   palmPoint(hand: Hand, out: THREE.Vector3): THREE.Vector3;
   /** Which way a hand's fingers run (the hand bone's own space). */

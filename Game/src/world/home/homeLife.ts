@@ -33,6 +33,7 @@ import type { HomeLayout } from './homeLayout';
 import type { HomeMindBody } from './homeMindBody';
 import type { HomeChairs } from './homeChairs';
 import { isMeal, makeForkProp, makeProp, makeTapStream, type Prop } from './homeProps';
+import { EXERCISE, ROUTINES, type ExerciseKind } from '../../heroine/fast/exercisePose';
 
 /** What home life needs of a body (the fast heroine has all of it; a body without hands plays nothing). */
 export interface LifeBody {
@@ -43,6 +44,7 @@ export interface LifeBody {
   faceGap?(point: THREE.Vector3): number;
   bellyGap?(point: THREE.Vector3): number;
   sitShare?(): number;
+  setExercise?(now: { kind: ExerciseKind; phase: number; weight: number; late: boolean } | null): void;
 }
 
 /** What the game hands one character's home life. */
@@ -55,6 +57,8 @@ export interface LifeHooks {
   readonly scene: THREE.Object3D;
   /** the way their body faces now (compass yaw) */
   facing(): number;
+  /** how many weeks pregnant they are (0: not): gentler exercise from 28 */
+  weeks(): number;
 }
 
 /** GAME TUNING: the pace of a meal, seconds (real), and where things are held, metres. */
@@ -79,7 +83,7 @@ export const EAT = {
    *  and out to the side of the hand holding it */
   restDown: 0.38, restAhead: 0.16, restSide: 0.08, bellyFrom: 0.14,
   /** a plate carried: down from her eyes, out in front, to the side */
-  carryDown: 0.62, carryAhead: 0.3, carrySide: 0.12,
+  carryDown: 0.6, carryAhead: 0.26, carrySide: 0.12,
   /** a plate held on her lap on the sofa: down from her eyes, out in front */
   lapDown: 0.55, lapAhead: 0.34,
   /** a bite or sip stops this far in front of her lips */
@@ -87,12 +91,15 @@ export const EAT = {
   /** the path up to her lips bows up and out by this much at its middle (over her belly), and comes the last of the way
    *  straight in to them from `approach` in front of them (from below, it went into her nose on the way) */
   liftUp: 0.05, liftOut: 0.05, approach: 0.07, approachFrom: 0.7,
-  /** the fork's handle up from level at the plate, and down from level at her lips, degrees */
-  forkAtPlate: 50, forkAtMouth: 20,
+  /** the fork's handle up from level at the plate (its tines down in the food), and down from level at her lips (its tines
+   *  to them), degrees. Between, the fork is turned the long way over (its tines up out of the food first, as a forkful is
+   *  lifted), not the short way (its tines swept down through the plate) */
+  forkAtPlate: 35, forkAtMouth: 20,
   /** the fork hovers this far over the food between bites */
   hover: 0.04,
-  /** the plate laid on the table this far past the edge in front of her chair (and its own rim) */
-  plateIn: 0.06,
+  /** the plate laid on the table this far past the edge in front of her chair, its own rim counted (its near rim just
+   *  inside the edge: further in, out of her reach seated, her hand fell 10 cm short of the fork's place) */
+  plateIn: -0.02,
   /** the eased hand: how quickly its target follows the pose asked (seconds), and on the way from one step to the next */
   follow: 0.06, settle: 0.3,
 } as const;
@@ -197,6 +204,11 @@ export class HomeLife {
   private readonly dInv = new THREE.Matrix4();
   private readonly dHand = new THREE.Matrix4();
   private readonly foodAt = new THREE.Vector3();
+  private readonly gF = new THREE.Vector3();
+  private readonly gU = new THREE.Vector3();
+  private readonly gZ = new THREE.Vector3();
+  private readonly gY = new THREE.Vector3();
+  private readonly gM = new THREE.Matrix4();
   private readonly tip = new THREE.Vector3();
 
   constructor(private readonly body: LifeBody, private readonly hooks: LifeHooks) {}
@@ -218,6 +230,7 @@ export class HomeLife {
     if (!hands) return;
     this.frame();
     this.stepEat(dt, hands);
+    this.stepExercise(dt);
     // (the plate left on the table goes once they are up, or doing something else)
     const lo = this.leftovers;
     if (lo && (this.hooks.mind.activity !== lo.activity || (this.body.sitShare?.() ?? 0) <= 0.05)) {
@@ -272,8 +285,9 @@ export class HomeLife {
 
   /** HELD AT REST in front of her chest, upright, on the side of the hand that holds it (its grip there). */
   private restPose(out: THREE.Matrix4, h: Held, hands: HeroineHands): THREE.Matrix4 {
-    const side = h.hand === 'left' ? 1 : -1;
-    this.p0.copy(this.eyeAt).addScaledVector(UP, -EAT.restDown).addScaledVector(this.F, EAT.restAhead + this.bellyMore(hands)).addScaledVector(this.L, side * EAT.restSide);
+    const side = h.hand === 'left' ? 1 : -1, more = this.bellyMore(hands);
+    // (a bigger belly: held higher over it, and a little further out, not straight out at arm's length)
+    this.p0.copy(this.eyeAt).addScaledVector(UP, -EAT.restDown + more * 0.5).addScaledVector(this.F, EAT.restAhead + more * 0.5).addScaledVector(this.L, side * EAT.restSide);
     this.poseOf(out, this.p0, UP, this.F);
     return this.placePoint(out, h.prop.grip.at, this.p0);
   }
@@ -325,8 +339,8 @@ export class HomeLife {
     //  under her lips and inside her chin. The fork, an apple, a cookie: palm up under it, fingers round it, as a spoon is
     //  held (an apple held from its far side put her hand over her mouth))
     const across = h.hand === 'right' ? 1 : -1;
-    if (!g.shape) { palmTo.set(0, 1, 0); wrap.set(0, 0, 1); }                       // (under it, fingers ahead)
-    else if (h.prop.use === 'fork' || h.prop.grip.shape.kind === 'sphere' || h.prop.id === 'cookies') { palmTo.set(0, 1, 0); wrap.set(across, 0, 0); }
+    if (!g.shape || h.prop.use === 'fork' && h.prop.id !== 'fork') { palmTo.set(0, 1, 0); wrap.set(0, 0, 1); }   // (a plate: under it, fingers ahead)
+    else if (h.prop.use === 'fork' || g.shape.kind === 'sphere' || h.prop.id === 'cookies') { palmTo.set(0, 1, 0); wrap.set(across, 0, 0); }
     else { palmTo.set(0, 0, -1); wrap.set(across, 0, 0); }
     palmTo.applyQuaternion(this.gQ); wrap.applyQuaternion(this.gQ);
     hands.gripPose(h.hand, at, axis, palmTo, wrap, g.radius, this.gripHand);
@@ -364,7 +378,7 @@ export class HomeLife {
    * sent where it must be to hold it there (its job: given once, moved after), its fingers closed round it once it is in
    * the hand.
    */
-  private drive(h: Held, hands: HeroineHands, pose: THREE.Matrix4, dt: number, ease: number = EAT.follow): void {
+  private drive(h: Held, hands: HeroineHands, pose: THREE.Matrix4, dt: number, ease: number = EAT.follow, lean = false): void {
     pose.decompose(this.dAt, this.dQ, this.dS);
     if (!h.started) { h.at.copy(this.dAt); h.q.copy(this.dQ); }
     else {
@@ -374,16 +388,19 @@ export class HomeLife {
     }
     this.dTarget.compose(h.at, h.q, this.one);
     const handPose = this.dHand.copy(this.dTarget).multiply(this.dInv.copy(h.inHand).invert());
-    if (!h.started) { hands.reach(h.hand, handPose, undefined, true); h.started = true; }
+    // (her body stays up; `lean`: she may lean in to it, as over the sink)
+    if (!h.started) { hands.reach(h.hand, handPose, undefined, !lean); h.started = true; }
     else hands.moveReach(h.hand, handPose);
     // (her fingers round it: its shape where it is now; a plate on her open palm, her fingers resting)
     if (h.attached && h.prop.grip.shape) hands.hold(h.hand, shapeIn(h.prop.grip.shape, h.prop.object.matrixWorld), true);
     else hands.hold(h.hand, null);
+    // (her thumb round it too, not standing up off it; a plate's under her open palm)
+    hands.wrapThumb?.(h.hand, h.attached && h.prop.use !== 'fork' || h.prop.id === 'fork');
   }
 
   /** Let go of a hand's job (back to her own pose). */
   private letGo(h: Held, hands: HeroineHands): void {
-    if (h.started) { hands.reach(h.hand, null); hands.hold(h.hand, null); }
+    if (h.started) { hands.reach(h.hand, null); hands.hold(h.hand, null); hands.wrapThumb?.(h.hand, false); }
     h.started = false;
   }
 
@@ -490,13 +507,14 @@ export class HomeLife {
     this.p0.set(chair.home.x + chair.fwd.x * along, TABLE_TOP, chair.home.z + chair.fwd.z * along);
     this.vz.set(chair.fwd.x, 0, chair.fwd.z);
     this.poseOf(a.tablePose, this.p0, UP, this.vz);
-    // (lowered onto it from just above, so it never goes through the table on the way)
+    // (lowered onto it from above, to just over it: her hand is UNDER the plate, so it lets go there and the plate is
+    //  set down the last few millimetres, her fingers never in the table)
     this.m0.copy(a.tablePose);
-    if (a.t < EAT.placeMost * 0.6) this.m0.elements[13] += 0.06 * (1 - smooth(a.t / (EAT.placeMost * 0.6)));
+    this.m0.elements[13] += PLACE_OVER + 0.06 * (1 - smooth(a.t / (EAT.placeMost * 0.6)));
     this.drive(h, hands, this.m0, dt, EAT.settle * 0.8);
     this.look(h.prop.object);
     h.prop.object.getWorldPosition(this.p1);
-    if (a.t >= EAT.placeMost || (a.t > 0.6 && this.p1.distanceTo(this.p0) < 0.015)) {
+    if (a.t >= EAT.placeMost || (a.t > 0.6 && this.p1.distanceTo(this.p0) < PLACE_OVER + 0.015)) {
       // (on the table: out of her hand, exactly where it was to go; the hand back to her lap)
       this.detach(h, this.hooks.scene, a.tablePose);
       this.letGo(h, hands);
@@ -519,7 +537,7 @@ export class HomeLife {
     this.poseOf(this.m0, this.p0, UP, this.F);
     this.placePoint(this.m0, new THREE.Vector3(0, 0, 0), this.p0);
     if (!h.started) { this.gripIn(h, hands, this.m0); this.attach(h, hands); a.prop.eaten(1); }
-    this.drive(h, hands, this.m0, dt, EAT.settle);
+    this.drive(h, hands, this.m0, dt, EAT.settle, true);
     this.look(h.prop.object);
     // (the water from the spout down into the glass, while it runs; the level rising)
     const pouring = a.t >= EAT.pourFrom && a.t <= EAT.pourTo;
@@ -596,14 +614,19 @@ export class HomeLife {
       this.m0.decompose(this.p1, this.q1, this.vy);
       const k = EAT.approachFrom;
       this.vz.copy(this.p1).addScaledVector(this.headF, EAT.approach);   // (in front of her lips)
+      const w = Math.min(1, u / k);
       if (u < k) {
-        const w = u / k, bow = Math.sin(Math.PI * w);
+        const bow = Math.sin(Math.PI * w);
         this.p0.lerp(this.vz, w).addScaledVector(UP, EAT.liftUp * bow).addScaledVector(this.F, EAT.liftOut * bow);
         this.q0.slerp(this.q1, smooth(w));
       } else {
         this.p0.copy(this.vz).lerp(this.p1, (u - k) / (1 - k));
         this.q0.copy(this.q1);
       }
+      // (THE FORK turned about her left-right line the long way over, from its tines down in the food to its tines at
+      //  her lips: worked out as an angle, not a slerp, which takes the short way and swept its tines down through the
+      //  plate. Its bite point (its tines' tip) is its own middle, so it turns about them)
+      if (a.meal) this.forkTurn(this.q0, smooth(w));
       this.m0.compose(this.p0, this.q0, this.one);
     } else if (u <= 0) this.m0.copy(this.m1);
     if (!mover.started) this.gripIn(mover, hands, this.m1);
@@ -617,6 +640,23 @@ export class HomeLife {
       if (prop.use === 'sip' || prop.use === 'straw') a.sips++;
       a.rest = between(prop.use === 'bite' || a.meal ? EAT.chew : EAT.pause);
     }
+  }
+
+  /**
+   * THE FORK'S TURN `w` of the way from the plate (its handle `forkAtPlate` up toward her) to her lips (its handle
+   * `forkAtMouth` down away from her), about her left-right line, the long way: its handle's angle in the plane of her
+   * forward and up (her body's at the plate, her head's at her lips, mixed by `w`), from back-and-up round past down to
+   * forward-and-down. Its own left stays hers throughout, so it never twists in her hand.
+   */
+  private forkTurn(out: THREE.Quaternion, w: number): void {
+    const from = Math.PI - (EAT.forkAtPlate * Math.PI) / 180, to = 2 * Math.PI - (EAT.forkAtMouth * Math.PI) / 180;
+    const phi = from + (to - from) * w;
+    const f = this.gF.copy(this.F).lerp(this.headF, w).normalize(), up = this.gU.copy(UP).lerp(this.headU, w);
+    up.addScaledVector(f, -up.dot(f)).normalize();
+    const away = this.gZ.copy(f).multiplyScalar(Math.cos(phi)).addScaledVector(up, Math.sin(phi));
+    const own = this.gY.copy(f).multiplyScalar(-Math.sin(phi)).addScaledVector(up, Math.cos(phi));
+    this.poseOf(this.gM, this.dS.set(0, 0, 0), own, away);
+    out.setFromRotationMatrix(this.gM);
   }
 
   /** Where the fork takes food from: the plate's or the bowl's middle, its food's top, a little off it each bite. */
@@ -683,6 +723,60 @@ export class HomeLife {
     this.looking = true;
   }
 
+  // ---- EXERCISE (step 2) ------------------------------------------------------------------------------------------------
+
+  /** Seconds into this session, how far into the routine's loop, how much of it is on (eased in and out). */
+  private exT = 0;
+  private exPhase = 0;
+  private exWeight = 0;
+  private exKind: ExerciseKind | null = null;
+  /** FOR TEST PAGES: one routine only (its kind), or null: each in turn */
+  testRoutine: ExerciseKind | null = null;
+
+  /**
+   * ON THE MAT, WHILE THEIR MIND HAS THEM EXERCISE: the routines in turn (exercisePose.ts ROUTINES), each for
+   * EXERCISE.routineSeconds, eased out and the next eased in over EXERCISE.changeSeconds; each one's own pace and work
+   * (their vitals feel it as the walk or jog whose work it is: main.ts reads `workload`). Gentler from 28 weeks pregnant.
+   */
+  private stepExercise(dt: number): void {
+    const { mind, mb } = this.hooks;
+    const step = mind.step;
+    const on = mind.activity === 'exercise' && step?.kind === 'work' && mb.workload > 0 && (this.body.sitShare?.() ?? 0) <= 0;
+    if (!on) {
+      if (this.exWeight > 0) {
+        this.exWeight = Math.max(0, this.exWeight - dt / EXERCISE.changeSeconds);
+        this.exPhase += dt / this.loopOf(this.exKind ?? 'march');
+        this.body.setExercise?.(this.exWeight > 0 ? { kind: this.exKind ?? 'march', phase: this.exPhase % 1, weight: smooth(this.exWeight), late: this.late() } : null);
+      } else if (this.exKind) { this.body.setExercise?.(null); this.exKind = null; this.exT = 0; }
+      return;
+    }
+    this.exT += dt;
+    const which = this.testRoutine ?? ROUTINES[Math.floor(this.exT / EXERCISE.routineSeconds) % ROUTINES.length].kind;
+    // (a new routine: the last one eased out first, then this one eased in from the start of its loop)
+    if (which !== this.exKind && this.exWeight > 0 && this.exKind) this.exWeight = Math.max(0, this.exWeight - dt / (EXERCISE.changeSeconds / 2));
+    else {
+      if (which !== this.exKind) { this.exKind = which; this.exPhase = 0; }
+      this.exWeight = Math.min(1, this.exWeight + dt / (EXERCISE.changeSeconds / 2));
+    }
+    const kind = this.exKind ?? which;
+    this.exPhase += dt / this.loopOf(kind);
+    if (this.testHold !== null) this.exPhase = this.testHold;
+    const r = ROUTINES.find((x) => x.kind === kind) ?? ROUTINES[0];
+    mb.workload = this.late() ? r.workLate : r.work;
+    // (looking ahead, level, not down at the mat)
+    this.look(null, this.vz.copy(this.eyeAt).addScaledVector(this.F, 3));
+    this.body.setExercise?.({ kind, phase: this.exPhase % 1, weight: smooth(this.exWeight), late: this.late() });
+  }
+
+  /** From 28 weeks pregnant: gentler. */
+  private late(): boolean { return this.hooks.weeks() >= 28; }
+
+  /** A routine's loop, seconds. */
+  private loopOf(kind: ExerciseKind): number {
+    const r = ROUTINES.find((x) => x.kind === kind) ?? ROUTINES[0];
+    return this.late() ? r.loopLate : r.loop;
+  }
+
   // ---- FOR THE TESTS ---------------------------------------------------------------------------------------------------
 
   /**
@@ -711,7 +805,7 @@ export class HomeLife {
       }
     }
     if (hands && this.body.bellyGap) {
-      for (const hand of ['left', 'right'] as const) {
+      for (const hand of (a ? a.held.filter((h) => h.started).map((h) => h.hand) : [])) {
         hands.handBone(hand).getWorldPosition(v);
         const g = this.body.bellyGap(v);
         if (Number.isFinite(g)) belly = Math.min(belly, g);
@@ -736,10 +830,13 @@ export class HomeLife {
       lipsMm, shortMm, tested, onFace, phase: a?.phase ?? null, item: a?.item ?? null, bites: a?.bites ?? 0, cycle: a ? +a.cyc.toFixed(2) : 0, u: +this.lastU.toFixed(2),
       faceMm: Number.isFinite(face) ? +(face * 1000).toFixed(1) : null, bellyMm: Number.isFinite(belly) ? +(belly * 1000).toFixed(1) : null,
       leftovers: this.leftovers?.props.map((p) => p.id) ?? [],
+      exercise: this.exKind ? { kind: this.exKind, phase: +(this.exPhase % 1).toFixed(2), weight: +this.exWeight.toFixed(2), work: this.hooks.mb.workload } : null,
     };
   }
 }
 
+/** A plate is let go this far over the table (her hand under it would be in the table any lower), metres. */
+const PLACE_OVER = 0.03;
 /** Past this far up to her lips (0..1), she looks ahead over what comes to them, not at it. */
 const LOOK_UP_FROM = 0.3;
 /** The dining table's top over the floor, metres (homeScene.ts draws it so: 0.74 + 0.02). */

@@ -60,6 +60,9 @@ import { smoothBand } from '../liveBand';
 import { measureHandPads } from './handPads';
 import { SkinPatch } from './skinPatch';
 import { LIE, SIT, SIT_HANDS, SIT_LOOK, seatShape, seatedTurns, sitPhase, type SitPhase } from './sitPose';
+import { exerciseMoment, type ExerciseKind } from './exercisePose';
+import { poseAngles } from '@charb/actor/bodyAngles';
+import type { JointTurn } from '@charb/actor/humanRig';
 import { KNEE_PILLOW, LIE_POSE, SIDE_POSE, STANCE, WINDED, downSteps, foursHips, kneelHips, kneelTip, kneelTurns, lieTurns, sideTurns, stanceTurns, tipOf, type BodySizes, type Stance } from './groundPose';
 import type { MutableJointTurn } from '@charb/actor/humanRig';
 import { DetailLevels, DetailMaker, handPart, headPart, sharpParts, shoulderPart, skinImportance, type Detail } from './detailLevels';
@@ -404,6 +407,8 @@ export interface FastHeroine extends HeroineBody {
   faceGap(point: THREE.Vector3): number;
   /** For the tests: how far outside her belly's egg (+) or inside it (-) a world point is, metres; NaN with none. */
   bellyGap(point: THREE.Vector3): number;
+  /** HOME LIFE, EXERCISE (exercisePose.ts): a routine's pose `phase` (0..1) through its loop, by `weight`; null: none. */
+  setExercise(now: { kind: ExerciseKind; phase: number; weight: number; late: boolean } | null): void;
 }
 
 /** An attribute's numbers as plain floats (the file stores some as small whole numbers; `getComponent` decodes them). */
@@ -610,6 +615,12 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
    */
   type LieSpot = { x: number; y: number; z: number; yaw: number; side?: number; pillow?: boolean };
   let lieSpot: LieSpot | null = null, lieLast: LieSpot | null = null, lieW = 0;
+  // EXERCISE (home life, exercisePose.ts): the routine asked for, how far through its loop, how much of it is on; her
+  // legs as the pose has them (kept after her feet are set down), and the turns written for it
+  let exercise: { kind: ExerciseKind; phase: number; weight: number; late: boolean } | null = null;
+  const exLegKeep: THREE.Quaternion[] = [];
+  let exOut: JointTurn[] = [];
+  const exAnkle = new THREE.Vector3();
   /**
    * LYING ON HER SIDE OR BACK (the spot's `side`: +1 her LEFT side down, -1 her right, 0 her back): where she is now
    * between them (-1..1), and a turn over in hand (from, to, how far through it 0..1, over LIE.turnSeconds).
@@ -1945,6 +1956,7 @@ if (uHideHead > 0.5) {
         reach.opening[i] = shape !== null && !firm;
       },
       touching: (hand) => touch.amount[handIndex(hand)],
+      wrapThumb: (hand, on) => { touch.wrapThumb[handIndex(hand)] = on; },
       palmPoint: (hand, out) => touch.palmPoint(handIndex(hand), out),
       fingersAlong: (hand, out) => touch.fingersAlong(handIndex(hand), out),
       lowering: () => ({ weight: lower.weight, mode: lower.mode, drop: lower.drop, bend: lower.hinge * 180 / Math.PI }),
@@ -2015,6 +2027,8 @@ if (uHideHead > 0.5) {
     setPregnant(on: boolean): void { live?.setPregnant(on); },
     setWaterDepth(metres: number): void { waterDepth = Math.max(0, metres); },
     squatFor(seconds: number): void { squatLeft = Math.max(squatLeft, seconds); },
+    // EXERCISE (home life): a routine's pose `phase` through its loop, laid over her by `weight`; null: none
+    setExercise(now: { kind: ExerciseKind; phase: number; weight: number; late: boolean } | null): void { exercise = now ? { ...now } : null; },
     // SITTING (sitPose.ts): where the seat must be for her, as she stands and as big as her belly is now: its top over
     // her floor (her ankles' height, plus her hips over her ankles seated, less the flesh under her hips), and how far
     // behind her root the point under her hips is (her ankles swing forward of her hips by this much more than they
@@ -2281,6 +2295,16 @@ if (uHideHead > 0.5) {
       // (on her side: her side pose over that, by how far over she is; mirrored for her right side)
       const sideShare = Math.abs(lieSide.now);
       if (lieS > 0 && sideShare > 0) motion.overlay(sideTurns(male ? SIDE_POSE.male : SIDE_POSE.female, lieSide.now > 0, lieSide.pillow, motion.measure, motion.bind, sideOut), lieS * sideShare);
+      // EXERCISE ON THE MAT (home life: exercisePose.ts): the routine's pose now, in the builder's own angles, laid over
+      // her (standing only); her hips lowered for a squat, her legs kept as it has them (a knee up, a jack), a hop
+      let exLegs = 0, exHop = 0, exDrop = 0;
+      if (exercise && exercise.weight > 0 && lieS <= 0 && sitS <= 0 && downW <= 0) {
+        const m = exerciseMoment(exercise.kind, exercise.phase, exercise.late, male ? 0 : body.belly / 100);
+        exOut = poseAngles(motion.measure, motion.bind, m.angles, exOut as never, { unitsPerMetre }) as JointTurn[];
+        motion.overlay(exOut, exercise.weight);
+        exLegs = m.legsFree * exercise.weight; exHop = m.hop * exercise.weight; exDrop = m.drop * exercise.weight;
+        if (exLegs > 0) for (let i = 0; i < lieLegBones.length; i++) (exLegKeep[i] ??= new THREE.Quaternion()).copy(lieLegBones[i].quaternion);
+      }
       // (from the first moment, for her feet's step out, though her hips have not begun to go down)
       ground.seat = sitT > 0 ? Math.max(sitS, 1e-4) : 0;
       ground.seatSpread[0] = sitNow.apart[0]; ground.seatSpread[1] = sitNow.apart[1];
@@ -2302,7 +2326,7 @@ if (uHideHead > 0.5) {
       }
       // (crouching: her hips lower, her knees bent to keep her feet on the ground; lying down or on all fours her feet
       //  no longer carry her, so they are let go, to be set down afresh when she stands)
-      ground.crouchDrop = STANCE.crouchDrop * motion.legMetres * crouchS;
+      ground.crouchDrop = STANCE.crouchDrop * motion.legMetres * crouchS + exDrop * motion.legMetres;
       // (seated, her hips and legs stay square to the seat: no turning them apart)
       // (lying back on a bed her feet leave the floor: they are held to their spots less and less as she lies, her legs
       //  laid back to her pose's own, so the spots are still there when she sits up again. Held lying, they pulled her
@@ -2311,6 +2335,15 @@ if (uHideHead > 0.5) {
       if (downW < 1) ground.update(frame.dt, motion, Math.min(1, WALK_WEIGHT.bob * (motion.walkBob / 100) * walkEase(motion.speed)), moving, facing && downS < 0.5 && sitS <= 0 ? legTwist : null, crab);
       else ground.letGo();
       if (lieS > 0) for (let i = 0; i < lieLegBones.length; i++) lieLegBones[i].quaternion.slerp(lieLegKeep[i], lieS);
+      // (exercising: her legs back to the routine's own, and her body set so her lower foot is on the floor, or off it by
+      //  the hop: her feet no longer hold her where they stood)
+      if (exLegs > 0) {
+        for (let i = 0; i < lieLegBones.length; i++) lieLegBones[i].quaternion.slerp(exLegKeep[i], exLegs);
+        root.updateMatrixWorld(true);
+        const low = Math.min(bones[joints.ankleL].getWorldPosition(exAnkle).y, bones[joints.ankleR].getWorldPosition(exAnkle).y);
+        fit.position.y += (root.position.y + standing.ankleHeight + exHop - low) * exLegs / Math.max(1e-6, root.scale.y);
+        fit.updateMatrixWorld(true);
+      } else if (exHop > 0) { fit.position.y += exHop / Math.max(1e-6, root.scale.y); fit.updateMatrixWorld(true); }
       // CROUCHED, HER BACK LEANS FORWARD (most of it low in her back), about the line across her hips
       if (crouchS > 0 && downS < 1) {
         const lean = STANCE.crouchLean * (Math.PI / 180) * crouchS * (1 - downS);

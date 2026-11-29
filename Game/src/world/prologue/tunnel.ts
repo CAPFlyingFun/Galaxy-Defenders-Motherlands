@@ -16,8 +16,10 @@
 //                 pushed OUTWARD by a little noise, never in, so the arch's smooth shape is the nearest the rock ever
 //                 comes, and what stops him (`TunnelWalls`) can trust it. Faceted (flat shading), in strata of brown
 //                 and grey stone.
-//   THE ENDS      a rock face behind where he starts (the rock he has been "staring at for twenty minutes"), and at
-//                 the far end a face with a narrow, glowing blue gap in it: the way into the chamber.
+//   THE ENDS      a rock face behind where he starts (the rock he has been "staring at for twenty minutes"). The far
+//                 end is OPEN (2026-11-28, Scenes 2 and 3): the passage narrows into a CRACK about 10 m long, glowing
+//                 the chamber's moving blue, and the crack comes out through a carved doorway into the chamber itself
+//                 (chamber.ts). Before, a rock face with a glowing slit closed it and the scene ended there.
 //   ROOTS         hanging from cracks in the roof, in clumps.
 //   MARKINGS      panels of carved symbols set into the walls (story/glyphs.ts). Three can be SCANNED (the story's
 //                 own); the rest are only seen. A scannable one glows faintly in A.R.C.H. teal when he is near
@@ -42,7 +44,9 @@ interface PathPoint { readonly x: number; readonly z: number; readonly hw: numbe
 
 /**
  * THE PASSAGE, start to end. It starts at a dead end (behind where John stands), narrows and widens, squeezes under
- * roots in the middle, and opens out toward the chamber's gap at the end. GAME TUNING (the layout is a blockout).
+ * roots in the middle, and opens out toward the chamber's gap at the end; then the last three points (2026-11-28) are the
+ * CRACK into the chamber: it narrows to under 2 m across (he still fits: his body is kept 0.45 m round, playerMotion)
+ * and ends at the chamber's doorway. GAME TUNING (the layout is a blockout).
  */
 const PATH: readonly PathPoint[] = [
   { x: 0, z: -3, hw: 1.9, h: 3.0 },
@@ -54,7 +58,13 @@ const PATH: readonly PathPoint[] = [
   { x: 4, z: 69, hw: 2.3, h: 3.5 },
   { x: 9, z: 82, hw: 2.7, h: 3.9 },
   { x: 13, z: 91, hw: 3.0, h: 4.3 },
+  // (the crack: Scene 1 ends at its mouth, the chamber's light through it)
+  { x: 14.6, z: 94.6, hw: 1.9, h: 3.7 },
+  { x: 15.8, z: 97.3, hw: 1.0, h: 2.9 },
+  { x: 17.0, z: 100.0, hw: 0.95, h: 2.9 },
 ];
+/** Which of PATH's points is the passage's old end, where the crack begins (Scene 1's "passage's end"). */
+const CRACK_POINT = 8;
 
 /** How far apart the rings are along the passage (metres). */
 const RING_STEP = 0.5;
@@ -113,7 +123,7 @@ const MARKINGS: readonly { id: string; s: number; side: 1 | -1; y: number; w: nu
 // ---- A little noise (rock roughness) ---------------------------------------------------------------------------------
 
 /** A repeatable 0..1 number for a whole-numbered spot in space. */
-function hash3(x: number, y: number, z: number): number {
+export function hash3(x: number, y: number, z: number): number {
   let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(z | 0, 2147483647);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
@@ -130,7 +140,7 @@ function noise3(x: number, y: number, z: number): number {
     lerp(lerp(c(0, 0, 1), c(1, 0, 1), u), lerp(c(0, 1, 1), c(1, 1, 1), u), v), w);
 }
 /** Three layers of it, big lumps to small (0..1). */
-function rock(x: number, y: number, z: number): number {
+export function rock(x: number, y: number, z: number): number {
   return 0.55 * noise3(x * 0.7, y * 0.7, z * 0.7) + 0.3 * noise3(x * 1.9, y * 1.9, z * 1.9) + 0.15 * noise3(x * 4.3, y * 4.3, z * 4.3);
 }
 
@@ -150,8 +160,16 @@ export class Tunnel {
   /** How long the passage is (metres). */
   readonly length: number;
   readonly markings: readonly Marking[];
-  /** The way into the chamber: where its gap is (the story's end of Scene 1). */
+  /** The way into the chamber: the crack's far end, where it comes out into the chamber (the doorway). */
   readonly gapAt = new THREE.Vector3();
+  /** How far along the passage the crack begins (metres): the old end of the passage, Scene 1's end. */
+  readonly crackFrom: number;
+  /** The passage's last ring (the crack's end, at the chamber's doorway) and the way it runs there (into the chamber). */
+  readonly endAt: { readonly x: number; readonly z: number };
+  readonly endDir: { readonly x: number; readonly z: number };
+  /** The crack's half width and height at its end (the chamber's doorway is cut to fit round it). */
+  readonly endHalfWidth: number;
+  readonly endHeight: number;
 
   // The rings (one per RING_STEP along the passage): middle, direction along, half width, height, distance along.
   private readonly px: number[] = [];
@@ -164,7 +182,8 @@ export class Tunnel {
   /** The ring nearest him last frame: every search starts near it. */
   private hint = 0;
   private readonly glowLight: THREE.PointLight;
-  private readonly glowMaterial: THREE.MeshBasicMaterial;
+  /** How strong the crack's blue light is, 0..1 (the story turns it down when the lights go out). */
+  private glowLevel = 1;
   private time = 0;
   private readonly disposables: { dispose(): void }[] = [];
 
@@ -174,6 +193,8 @@ export class Tunnel {
     const total = curve.getLength();
     const rings = Math.max(2, Math.round(total / RING_STEP));
     const point = new THREE.Vector3(), along = new THREE.Vector3();
+    const crackT = CRACK_POINT / (PATH.length - 1);
+    let crackFrom = total;
     for (let i = 0; i <= rings; i++) {
       const u = i / rings;
       const t = curve.getUtoTmapping(u, 0);
@@ -188,8 +209,10 @@ export class Tunnel {
       this.hw.push(PATH[k].hw + (PATH[k + 1].hw - PATH[k].hw) * smooth);
       this.ht.push(PATH[k].h + (PATH[k + 1].h - PATH[k].h) * smooth);
       this.sAt.push(u * total);
+      if (t >= crackT && crackFrom === total) crackFrom = u * total;
     }
     this.length = total;
+    this.crackFrom = crackFrom;
     const startRing = Math.round(2.5 / RING_STEP);
     this.start = { x: this.px[startRing], z: this.pz[startRing], yaw: Math.atan2(this.tx[startRing], this.tz[startRing]) };
 
@@ -220,26 +243,17 @@ export class Tunnel {
     // 4. THE MARKINGS
     this.markings = MARKINGS.map((m) => this.buildMarking(m));
 
-    // 5. THE WAY ON: the far end's narrow gap, glowing a faint, moving blue (the chamber's light behind it)
+    // 5. THE WAY ON: the crack's far end opens into the chamber (chamber.ts builds the doorway round it). A blue light
+    //    just inside the crack's end: the chamber's light, washing its walls (it moves a little: the place is alive).
     const end = this.ringCount - 1;
     const ex = this.px[end], ez = this.pz[end], etx = this.tx[end], etz = this.tz[end];
-    const shape = new THREE.Shape();
-    // (a jagged slit, narrower at the top, as if the rock had split)
-    const slit = [[-0.42, 0], [-0.5, 0.6], [-0.36, 1.2], [-0.44, 1.8], [-0.26, 2.4], [-0.12, 2.9], [0.05, 3.1], [0.16, 2.6], [0.34, 2.0], [0.3, 1.4], [0.46, 0.8], [0.38, 0]];
-    shape.moveTo(slit[0][0], slit[0][1]);
-    for (const [x, y] of slit.slice(1)) shape.lineTo(x, y);
-    const gapGeometry = new THREE.ShapeGeometry(shape);
-    this.glowMaterial = new THREE.MeshBasicMaterial({ color: 0x3f9dff, fog: false });
-    const gap = new THREE.Mesh(gapGeometry, this.glowMaterial);
-    // (in front of the end face's bulge, facing back down the passage)
-    gap.position.set(ex - etx * 0.72, 0, ez - etz * 0.72);
-    gap.rotation.y = Math.atan2(-etx, -etz);
-    gap.name = 'chamber gap';
-    this.group.add(gap);
-    this.disposables.push(gapGeometry, this.glowMaterial);
-    this.gapAt.set(ex - etx * 0.75, 1.4, ez - etz * 0.75);
+    this.endAt = { x: ex, z: ez };
+    this.endDir = { x: etx, z: etz };
+    this.endHalfWidth = this.hw[end];
+    this.endHeight = this.ht[end];
+    this.gapAt.set(ex, 1.4, ez);
     this.glowLight = new THREE.PointLight(0x4fa6ff, 6, 14, 2);
-    this.glowLight.position.set(ex - etx * 1.8, 1.6, ez - etz * 1.8);
+    this.glowLight.position.set(ex - etx * 1.2, 1.6, ez - etz * 1.2);
     this.group.add(this.glowLight);
 
     this.walls = { move: (x, z, sx, sz, out) => this.move(x, z, sx, sz, out) };
@@ -349,7 +363,7 @@ export class Tunnel {
     return g;
   }
 
-  /** The two rock faces closing the ends: a lumpy fan across the arch, bulging a little into the passage. */
+  /** The rock face closing the START (a lumpy fan across the arch, bulging a little into the passage). */
   private buildEnds(): THREE.BufferGeometry {
     const positions: number[] = [], colours: number[] = [], index: number[] = [];
     const colour = new THREE.Color();
@@ -390,7 +404,7 @@ export class Tunnel {
       }
     };
     face(0, 1);
-    face(this.ringCount - 1, -1);
+    // (the far end is open since 2026-11-28: the crack comes out into the chamber)
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
@@ -508,6 +522,9 @@ export class Tunnel {
         best.along = best.t < 0 ? best.t * Math.sqrt(len2) : best.t > 1 ? (best.t - 1) * Math.sqrt(len2) : 0;
       }
     }
+    // (the nearest found at the very edge of the search round `from`: the true nearest may be further on, as when he
+    //  starts somewhere else than the passage's start, ?scene=2: look along the whole passage once, 2026-11-28)
+    if (from !== null && ((best.i === lo && lo > 0) || (best.i === hi && hi < last))) return this.nearest(x, z, null);
     return best;
   }
 
@@ -561,19 +578,29 @@ export class Tunnel {
     const qx = nx - lx * n.lat, qz = nz - lz * n.lat;
     let lat = Math.max(-room, Math.min(room, n.lat));
     let bx = qx, bz = qz;
-    // (at either end of the passage: no further than the end face, less his own size)
+    // (at the start: no further than the end face, less his own size; the far end is OPEN, into the chamber's
+    //  doorway, and past it the chamber's own walls take over: underground.ts)
     const startGap = this.sAt[i] + RING_STEP * n.t;
     if (startGap < endRoom) {
       const back = endRoom - startGap;
       bx += this.tx[i] * back; bz += this.tz[i] * back;
-    } else if (startGap > this.length - endRoom) {
-      const back = startGap - (this.length - endRoom);
-      bx -= this.tx[i] * back; bz -= this.tz[i] * back;
     }
     nx = bx + lx * lat; nz = bz + lz * lat;
     out.x = nx; out.z = nz;
     return out;
   }
+
+  /**
+   * Is (x, y, z) inside the passage, at least `room` metres from the rock? For the space the camera and the flashlight
+   * may use (underground.ts joins it to the chamber's). The search starts where the last one ended.
+   */
+  insideAt(x: number, y: number, z: number, room: number): boolean {
+    const r = this.inside(x, y, z, room, this.searchFrom);
+    this.searchFrom = r.i;
+    return r.ok;
+  }
+  /** (where `insideAt` last found a point) */
+  private searchFrom = 0;
 
   /** Is the point (x, y, z) inside the passage, at least `room` metres from the rock? (and the ring it was found by) */
   private inside(x: number, y: number, z: number, room: number, from: number): { ok: boolean; i: number } {
@@ -627,12 +654,14 @@ export class Tunnel {
     return most;
   }
 
-  /** Once a frame: the chamber's light behind the gap moves a little (it is alive). */
+  /** The crack's blue light, 0 (out) .. 1 (as it is): the story turns it down when the chamber's lights go out. */
+  setGlow(level: number): void { this.glowLevel = Math.max(0, level); }
+
+  /** Once a frame: the chamber's light in the crack moves a little (it is alive). */
   update(dt: number): void {
     this.time += dt;
     const flicker = 0.75 + 0.15 * Math.sin(this.time * 1.7) + 0.1 * Math.sin(this.time * 4.3 + 1);
-    this.glowLight.intensity = 6 * flicker;
-    this.glowMaterial.color.setRGB(0.25 * flicker, 0.62 * flicker, 1.0 * flicker);
+    this.glowLight.intensity = 6 * flicker * this.glowLevel;
   }
 
   dispose(): void {

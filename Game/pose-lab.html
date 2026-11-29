@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:,">
+<title>Pose Builder · Galaxy Defenders: Motherlands</title>
+<style>
+  /* THE POSE BUILDER (src/poseLab.ts). Laid out for the game's phone held on its side (932 x 430): her body on the left,
+     the Character Builder's own pose builder panel in a drawer on the right, a short bar along the top. The panel's
+     colours are the builder's own variables (--sl-*), set here to the game's. */
+  html, body { margin: 0; height: 100%; background: #10141c; color: #eaf2ff; overflow: hidden;
+    font-family: -apple-system, 'Segoe UI', Arial, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #app { position: fixed; inset: 0; }
+  #app canvas { display: block; width: 100%; height: 100%; }
+  :root { --drawer: min(340px, 40vw); }
+  /* the top bar: back to the game, who, her belly, try a pose of the library on her as the game plays it */
+  #bar { position: fixed; top: 6px; left: calc(6px + env(safe-area-inset-left)); right: calc(var(--drawer) + 50px + env(safe-area-inset-right));
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; }
+  #bar > * { pointer-events: auto; }
+  body.drawer-closed #bar { right: calc(50px + env(safe-area-inset-right)); }
+  .pl-btn { min-height: 32px; padding: 6px 10px; border-radius: 9px; border: 1px solid #ffffff38; background: #1a2230d8;
+    color: #eaf2ff; font: 700 11px system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; }
+  .pl-btn.on { background: #806020; border-color: #d4a853; }
+  .pl-btn:disabled { opacity: .45; }
+  .pl-select { min-height: 32px; max-width: 170px; border-radius: 9px; border: 1px solid #ffffff38; background: #1a2230;
+    color: #eaf2ff; font: 700 11px system-ui, sans-serif; text-transform: uppercase; padding: 4px 6px; }
+  .pl-belly { display: flex; align-items: center; gap: 6px; font: 700 11px system-ui, sans-serif; letter-spacing: .05em;
+    background: #1a2230d8; border: 1px solid #ffffff38; border-radius: 9px; padding: 2px 8px; min-height: 28px; }
+  .pl-belly input { width: 90px; accent-color: #d4a853; }
+  /* the drawer: the builder's panel, scrolled up and down by a finger */
+  #drawer { position: fixed; top: 0; bottom: 0; right: 0; width: var(--drawer); box-sizing: border-box;
+    padding: 4px calc(10px + env(safe-area-inset-right)) 24px 10px; background: #0b0f16ee; border-left: 1px solid #ffffff22;
+    overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+    --sl-ink: #eaf2ff; --sl-muted: #8fa0b5; --sl-accent: #d4a853; --sl-btn: #161d29; --sl-btn-line: #ffffff30; --sl-on: #806020; }
+  body.drawer-closed #drawer { display: none; }
+  #drawer-tab { position: fixed; top: 6px; right: calc(var(--drawer) + 6px + env(safe-area-inset-right)); width: 36px; }
+  body.drawer-closed #drawer-tab { right: calc(6px + env(safe-area-inset-right)); }
+  /* what is shown and what it costs, along the bottom (the bottom corners stay free, as in the game) */
+  #status { position: fixed; left: calc(8px + env(safe-area-inset-left)); bottom: 6px; right: calc(var(--drawer) + 12px);
+    font: 600 11px ui-monospace, monospace; opacity: .85; white-space: pre-wrap; pointer-events: none; text-shadow: 0 1px 2px #000; }
+  body.drawer-closed #status { right: 8px; }
+  #note { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 600 14px system-ui, sans-serif;
+    color: #5ee8c8; letter-spacing: .06em; pointer-events: none; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="bar"></div>
+<button id="drawer-tab" class="pl-btn" aria-label="Show or hide the pose builder">⟩</button>
+<div id="drawer"></div>
+<div id="status"></div>
+<div id="note">Loading the pose builder…</div>
+<script type="module" src="/src/poseLab.ts"></script>
+</body>
+</html>

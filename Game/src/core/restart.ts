@@ -24,3 +24,17 @@ export function restartGame(): void {
   if (letGoAndReload) letGoAndReload();
   else location.reload();
 }
+
+/**
+ * LEAVE THE GAME FOR ANOTHER PAGE OF IT (the pose builder, pose-lab.html: Settings -> TEST TOOLS), letting go of
+ * everything first, as a restart does. The address is changed in place first (`history.replaceState`, which loads
+ * nothing), so the restart's own reload opens that page instead of the game; main.ts is not told anything new. The
+ * game's address is kept for the page's way back (sessionStorage 'gdm.poseLab.back').
+ */
+export function leaveGameFor(page: string): void {
+  const url = new URL(page, location.href);
+  if (url.origin !== location.origin) return;   // (only a page of this game's own)
+  try { sessionStorage.setItem('gdm.poseLab.back', location.href); } catch { /* the way back is then the game's front page */ }
+  history.replaceState(history.state, '', url.href);
+  restartGame();
+}

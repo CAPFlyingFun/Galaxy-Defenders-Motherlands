@@ -78,6 +78,7 @@ import { shapeWeightsAt } from './shapedBody';
 import { MALE_BREATH_MARKS, SkinBreath } from './skinBreath';
 import { WALK_WEIGHT } from '@charb/actor/walkWeight';
 import type { LiveBody } from './liveBody';
+import { PosePlayer } from './posePlayer';
 import { weekForBump } from '@charb/sarahlab/baby';
 
 /**
@@ -395,6 +396,12 @@ export interface FastHeroine extends HeroineBody {
   readonly gear: BeltGear;
   /** How long each lighter detail level took to work out, milliseconds (only levels made so far). */
   levelTimes(): Record<number, number>;
+  /**
+   * HER POSES (posePlayer.ts; Joshua, 2026-11-26: "then you can just do animations between different poses"): a pose or a
+   * clip of the Character Builder's library laid over everything else that poses her, eased in and out, and from one pose
+   * to the next (`to`, `play`, `sequence`, `stop`). Nothing asks for one in play yet: the pose builder (pose-lab.html) does.
+   */
+  readonly poses: PosePlayer;
 }
 
 /** An attribute's numbers as plain floats (the file stores some as small whole numbers; `getComponent` decodes them). */
@@ -828,6 +835,8 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
     { hip: bones[joints.hipL], knee: bones[joints.kneeL], ankle: bones[joints.ankleL] },
     { hip: bones[joints.hipR], knee: bones[joints.kneeR], ankle: bones[joints.ankleR] }, motion.legMetres);
   const bone = (index: number): THREE.Bone => bones[index];
+  // HER POSES (posePlayer.ts): made while she stands as loaded (it reads her feet's own heights then)
+  const poses = new PosePlayer(root, skin, motion);
   const arm = (side: number, shoulder: number, elbow: number, wrist: number): ArmBones => ({
     side, upper: bone(shoulder), fore: bone(elbow), hand: bone(wrist), knuckles: findKnuckles(bone(wrist)),
   });
@@ -2072,6 +2081,7 @@ if (uHideHead > 0.5) {
       if (windedW <= 0) { windedLookFree = false; bowLook.bowFor = 0; bowLook.t = -1; bowLook.wait = 0; }
       windedWas = windedW;
       lower.restore(); // (her hips as her pose leaves them, before anything reads her pose: lowerBody.ts)
+      poses.begin();   // (her root bone back in its own place: a pose sets her down by moving it: posePlayer.ts)
       reach.advance(frame.dt);
       motion.grip[0] = reach.grip[0]; motion.grip[1] = reach.grip[1];
       // (squaring her feet up between moves: her walk fades out as they go, gone as they land: footGround.ts 11)
@@ -2566,6 +2576,9 @@ if (uHideHead > 0.5) {
       reach.holdWrists();
       // Her fingers closed onto a bar she holds, each until it touches (fingerTouch.ts): last, over her finished pose.
       touch.apply(frame.dt, reach.grip, [reach.progress(0), reach.progress(1)]);
+      // A POSE OF THE LIBRARY (posePlayer.ts), over all of that: her whole body as the pose has it, mixed by its weight
+      poses.bump = male ? 0 : body.belly / 100;
+      poses.apply(frame.dt);
       // Her shirt's live hem (liveDrape.ts), over her finished pose: her belly's motion carried over, and fitted again
       // once she has stood a moment in a stance other than the one it was fitted to.
       drape?.update(frame.dt, moving);
@@ -2632,6 +2645,7 @@ if (uHideHead > 0.5) {
     },
     setTargetFps(value: TargetFps): void { auto.target = value; auto.reset(); },
     levelTimes(): Record<number, number> { return Object.fromEntries(levels.tookMs); },
+    poses,
 
     dispose(): void {
       if (disposed) return;

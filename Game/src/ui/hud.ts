@@ -34,6 +34,7 @@ import { TARGET_FPS } from '../heroine/fast/autoDetail';
 import { PACE_TUNING } from '../input/pace';
 import { DETAILS } from '../heroine/fast/detailLevels';
 import { clearAndStartFresh } from '../core/freshStart';
+import { leaveGameFor } from '../core/restart';
 
 /** What the dome test buttons can ask for. */
 export type DomeDebugAction = 'hit' | 'shatter' | 'repair-all' | 'wet';
@@ -824,6 +825,11 @@ export class Hud {
       });
     }
     element('small', 'gd-note', settings, 'Clear saved files: everything the game keeps on this phone (its code, outfits, the builder\'s files, the island) is let go and the game starts again, downloading it all. Your settings are kept.');
+    // THE POSE BUILDER (Joshua, 2026-11-26: "copy and import Beyond Extinction's animation/pose builder in the game so I
+    // can save my own poses and animations and upload to you"): a page of its own (pose-lab.html, src/poseLab.ts), the
+    // Character Builder's own panel over her body; the game lets go of everything first (core/restart.ts `leaveGameFor`)
+    tapButton(element('button', 'gd-button', tools, 'Pose builder'), () => leaveGameFor('pose-lab.html'));
+    element('small', 'gd-note', settings, 'Pose builder: the Character Builder\'s pose builder on Mary or John. Move each part, save poses and clips, and EXPORT ALL to send the file (ccbs-poses.json). The game closes while it is open; ◀ GAME comes back.');
     // TRAINING, TO TEST (Joshua approved the four upgrades, 2026-11-25): both characters, until they are earned
     sliderRow('Fitness', 'trainFitness', 0, 100, 1, (v) => `${v}`);
     sliderRow('Endurance', 'trainEndurance', 0, 100, 5, (v) => `${v}% · ${100 + v / 2} pts`);

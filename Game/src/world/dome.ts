@@ -64,6 +64,15 @@ export class DomeSection {
   repair(): void {
     this.health = SECTION_MAX_HP;
   }
+
+  /**
+   * Give back `amount` HP (never above full): the heroine's repair at the dome's foot, a little each frame (the dome
+   * wave, src/mission/). A shattered section given HP is sealed again: its glass grows back.
+   */
+  heal(amount: number): void {
+    if (amount <= 0) return;
+    this.health = Math.min(SECTION_MAX_HP, this.health + amount);
+  }
 }
 
 /** What the OBJ file holds once read: corner points and faces (lists of corner numbers). */

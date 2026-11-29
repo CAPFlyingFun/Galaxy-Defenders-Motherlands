@@ -62,6 +62,10 @@ const CONTROLS = [
   { id: 'prompt', selector: '.gd-prompt', label: 'Prompt (grab, put down...)' },
   { id: 'ammo', selector: '.gd-ammo', label: 'Rounds' },
   { id: 'vitals', selector: '.gd-top-slot', label: 'Vitals card' },
+  // (the dome wave on the town, 2026-11-28, src/mission/waveHud.ts: its ring of sections, which opens the Command Radar,
+  //  and START WAVE, shown only while no wave runs)
+  { id: 'domeRing', selector: '.gd-dome-ring', label: 'Dome ring (radar)' },
+  { id: 'waveStart', selector: '.gd-wave-start', label: 'START WAVE' },
   // (The table's, grab and holster buttons of before 2026-11-18 were listed here as 'use', 'grab', 'holster': they
   //  are gone. A place saved for them is simply never read again.)
   // (The "Run left / right" arrow buttons of the old ring track were listed here; they are gone from the game.
@@ -69,7 +73,7 @@ const CONTROLS = [
 ] as const;
 type ControlId = (typeof CONTROLS)[number]['id'];
 /** The controls that show in play only when they have something to do (always shown while editing). */
-const WHEN_NEEDED: ReadonlySet<ControlId> = new Set<ControlId>(['railHolster', 'railReload', 'railCam', 'railAim', 'hands', 'prompt']);
+const WHEN_NEEDED: ReadonlySet<ControlId> = new Set<ControlId>(['railHolster', 'railReload', 'railCam', 'railAim', 'hands', 'prompt', 'waveStart']);
 
 /** One control's saved place: its centre as a fraction of the stage, and its size. */
 interface Placement { x: number; y: number; size: number }

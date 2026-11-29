@@ -12,6 +12,22 @@ import { PALETTE } from './config';
 const TARGET_COUNT = 6;
 const TARGET_RADIUS = 2.2;
 
+/**
+ * WHAT HER AUTO-AIM CAN AIM AT (2026-11-28, the dome wave, step 1a): these placeholder targets, or on the town map
+ * while a wave runs, the wave's enemies (src/mission/domeWave.ts). main.ts only ever talks to this.
+ */
+export interface AimTargets {
+  /** The target most in front of someone at (x, z) facing `yaw`: its number, or -1 when there is nothing to aim at. */
+  pick(x: number, z: number, yaw: number): number;
+  /** Where target `index` is now (read it, do not change it). Any number, -1 too, gives a point: never a crash. */
+  position(index: number): THREE.Vector3;
+  /** Is target `index` still there to be aimed at (an enemy shot down is not)? */
+  live(index: number): boolean;
+  /** Light up the target being aimed at (-1 for none). */
+  setAimed(index: number): void;
+  update(frame: FrameInfo): void;
+}
+
 /** How one target circles the plaza. */
 interface Orbit {
   distance: number; // metres from the plaza centre, measured along the ground
@@ -21,7 +37,7 @@ interface Orbit {
   bob: number; // how far it drifts up and down
 }
 
-export class SkyTargets {
+export class SkyTargets implements AimTargets {
   /** Add this to the scene. */
   readonly mesh: THREE.InstancedMesh;
   readonly count = TARGET_COUNT;
@@ -55,7 +71,12 @@ export class SkyTargets {
 
   /** Where target `index` is right now. The returned vector is the target's own: read it, do not change it. */
   position(index: number): THREE.Vector3 {
-    return this.positions[index];
+    return this.positions[index] ?? this.positions[0];
+  }
+
+  /** The placeholders never go away: every real number is one. */
+  live(index: number): boolean {
+    return index >= 0 && index < TARGET_COUNT;
   }
 
   /**

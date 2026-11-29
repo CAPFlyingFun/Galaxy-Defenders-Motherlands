@@ -164,12 +164,18 @@ export class TrainingKeeper {
   }
 
   /**
-   * ONCE A FRAME: the cues of everyone's level-ups (one at a time, a few seconds apart), Settings told the played
-   * character's values (`played`, their game name), and the trainings written now and then.
+   * ONCE A FRAME: the cues of the PLAYED character's level-ups (one at a time, a few seconds apart), Settings told the
+   * played character's values (`played`, their game name), and the trainings written now and then.
+   * ONLY THE ONE PLAYED IS CUED (Joshua, 2026-11-28, asked whether to show both as now or only the one played, as Beyond
+   * Extinction does: "yes"): the one standing by still trains and levels up, quietly; their level-ups are taken and
+   * dropped every frame, so swapping to them never brings up a pile of old cues.
    */
   frame(dt: number, played: string | null): void {
     this.clock += dt;
-    for (const k of this.kept.values()) for (const d of k.training.takeLevelUps()) this.cues.push(k.name, d);
+    const playedAs = played ? trainedName(played) : null;
+    for (const k of this.kept.values()) {
+      for (const d of k.training.takeLevelUps()) if (k.name === playedAs) this.cues.push(k.name, d);
+    }
     const cue = this.cues.next(this.clock);
     if (cue) this.onCue?.(cue);
     this.sinceShow += dt;

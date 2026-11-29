@@ -41,7 +41,8 @@ each level step (every 0.08 of bonus), saved with the character.
   `VITALS_TUNING.training` (`cap`, `halfway`, `levelStep`, `cueGap`, `feed`), the old four kept.
 - KEPT ON THE PHONE, BOTH OF THEM (`Game/src/vitals/trainingKeeper.ts`, the page side): `TrainingKeeper.attach(name,
   vitals)` gives each character their own Training ('gdm.training.mary' for Blaze, 'gdm.training.john'), loaded at
-  start; `frame(dt, played)` once a frame turns level-ups into the cue (`onCue` -> hud.showNotice), tells Settings the
+  start; `frame(dt, played)` once a frame turns the PLAYED one's level-ups into the cue (`onCue` -> hud.showNotice; the one
+  standing by levels up quietly: Joshua, 2026-11-28, "yes" to only the one played, as Beyond Extinction), tells Settings the
   played one's values 4 times a second (`onShow` -> hud.showTraining), and writes a grown training every 15 s and as
   the page is hidden or left (never every frame). Both are trained by their own vitals' steps: the one standing by from
   what their brain or mind makes them do (stepStandingBy already steps their vitals). OLD KEYS KEPT WORKING: the TEST
@@ -120,8 +121,6 @@ and that `gdm.training.mary` / `.john` are written (15 s in, and on leaving).
 - A SOUND with the cue (Beyond Extinction plays one; here only the notice).
 - Strength from exercise and lifting at home (the mind's exercise counts as its workload, so it trains a little
   fitness now, 0.14 a second); a pack's weight once there are packs (`loadKg` is already read).
-- Cues show for both characters, by name; Beyond Extinction shows only the active player's. Joshua may want only the
-  played one's.
 - Fitness below 20 can no longer be set in the game (20 is the floor of training); the simulations still set any value
   directly.
 - If Joshua ever moved the old TEST TOOLS sliders, those values start both characters' training once (then they are

@@ -2058,9 +2058,15 @@ use the game's single copy of three.js.
   as the builder's belly shape slides her skin's points over her bump's flank each by its own amount. Now a strap pinned
   to her skin as the belt is: its spots chosen once on her shape as baked and riding it; each time it is laid its middle
   line is SMOOTHED along its length (40 passes, ends kept), any move into her taken back (so it is TAUT: straight across
-  a hollow, resting on a rise), its 3 cm width laid out square to it in metres. From 34 cm over her hip joints (the
-  crop's hem at her sides) to 4.5 cm, 50 degrees round her at the top to 75 at the bottom; navy, its edges pale blue.
-  Pictured at 10, 100, 150 and 200 %: on her sides behind her bump, never under it.
+  a hollow, resting on a rise), its width laid out square to it in metres. From 33.5 cm over her hip joints (the
+  crop's hem at her sides) to 2.2 cm (on her bikini's band, the belt), 64 degrees round her at the top to 78 at the
+  bottom; navy, its edges pale blue. THEN, HIS FIRST LOOK (Joshua, 2026-12-08: "it's missing the belt buckle look...
+  since our bottom is a little thinner then the reference, maybe modify the bottom thinner going thicker higher up";
+  "You also have the side straps latching to the front edge of the breast cups which look weird"): it WIDENS evenly from
+  1.2 cm at the bottom to 3.2 cm at the top (`halfTop`, `halfBottom`); its top moved round from 50 to 64 degrees, off her
+  cups onto the navy band under them; a SILVER BUCKLE at each end (`SIDE_STRAP.topBuckle`, `bottomBuckle`: a rectangular
+  frame over the strap's end, square to it, laid on its frame each time, the bottom one with a prong bar across, set on
+  the top edge of her belt). Pictured at 10, 100 and 200 %: on her sides behind her bump, never under it.
   (5) HER COLOURS, read off his reference (`BREEZY_COLOURS`): a slate navy #363b4f in the builder's smooth Flat cloth (a
   leather's sheen, `clothShine.trim` 0.32), SILVER #c3c1c9 cups (a round patch about each breast's tip, measured from
   her skin: `paintSilver`, `CUPS`, a navy V between and a navy band under them) and knee panels, a pale blue #8fc4ff

@@ -276,9 +276,10 @@ export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
    * edges; the holster navy; her guns dark with gold. Her leotard a smooth satin sheen. (Her 3D pieces come next.)
    */
   /**
-   * BREEZY (breezy.ts; Joshua's outfit design 3): a strap down each side of her from her crop top's hem (30 cm over
-   * her hip joints at her sides, about where its paint ends) to her bikini at her hips, 3 cm wide, 50 degrees round
-   * her from her front at the top to 75 at the bottom (the builder's agent's line, 2026-12-08), navy edged pale blue.
+   * BREEZY (breezy.ts; Joshua's outfit design 3): a strap down each side of her from her crop top's hem (33.5 cm over
+   * her hip joints at her sides, where its paint ends) to her bikini at her hips, 3.2 cm wide at the top narrowing to
+   * 1.2 at the bottom, 64 degrees round her from her front at the top (off her cups) to 78 at the bottom, navy edged
+   * pale blue, a silver buckle at each end.
    * Her BELT is her bikini's waistband, slung low on her hips, navy with a silver buckle (his reference's silver plate);
    * one holster, on her right thigh, no pouches (as Look 2). Her suit a satin leather (its Flat cloth glossier); MAROON
    * shoulder plates edged silver, navy bracers banded maroon, and low navy boots with small heels (Look 2's set,
@@ -290,7 +291,9 @@ export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
     clothShine: { trim: 0.32 },
     gun: { metal: 0x23273a, glow: 0x8fc4ff },
     holsters: ['right'], pouches: false,
-    sideStraps: { topAboveHips: 0.34, bottomAboveHips: 0.045, turnTop: 50, turnBottom: 75, half: 0.015 },
+    // (Joshua, 2026-12-08: "modify the bottom thinner going thicker higher up"; "latching to the front edge of the breast
+    //  cups... look weird": its top moved round off her cups, onto the navy band under them, at her top's hem)
+    sideStraps: { topAboveHips: 0.335, bottomAboveHips: 0.022, turnTop: 64, turnBottom: 78, halfTop: 0.016, halfBottom: 0.006 },
     pieces: {
       plate: '#363b4f', trim: '#7a2632', accent: '#c3c1c9', sole: '#1d2030', glow: '',
       // (low boots, so her painted boot legs -- his slanted tops, the silver knee panels, the blue line -- show above)

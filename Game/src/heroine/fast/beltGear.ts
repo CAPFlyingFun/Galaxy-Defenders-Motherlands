@@ -146,6 +146,15 @@ export const SIDE_STRAP = Object.freeze({
   smoothing: 40,
   /** Points of her trunk this much (or more) carried by her trunk's bones count as her trunk for it. */
   trunkShare: 0.6,
+  /**
+   * A SILVER BUCKLE AT EACH END (Joshua, 2026-12-08: "it's missing the belt buckle look"; his reference's latches): a
+   * rectangular frame laid over the strap's end, square to it. `spare` how much wider than the strap it is each side,
+   * `long` half its length along the strap, `bar` its frame's width, `high` how far out from her its face stands,
+   * `centre` how far past the strap's end its middle is (plus: off the end, onto her top or her bikini's band); `prong`
+   * a bar across its middle, as a belt buckle has. Metres.
+   */
+  topBuckle: { spare: 0.004, long: 0.009, bar: 0.0035, high: 0.008, centre: 0.002, prong: false },
+  bottomBuckle: { spare: 0.006, long: 0.012, bar: 0.0032, high: 0.013, centre: 0, prong: true },
 });
 
 /** The colours (one material with each point's own colour: one draw). An outfit can change any of them (`colours`). */
@@ -222,10 +231,15 @@ export interface BeltGearSource {
   readonly bakedPoints?: Float32Array;
   /**
    * SIDE STRAPS (`SIDE_STRAP`): one down each side of her, laid on her skin as baked (`bakedPoints`) and riding it.
-   * Heights in metres over her hip joints, turns in degrees round her from her front's middle; `half` half its width.
-   * Its face is `colours.strap`, its edges `colours.edge`.
+   * Heights in metres over her hip joints, turns in degrees round her from her front's middle. Its face is
+   * `colours.strap`, its edges `colours.edge`, its buckles `colours.buckle`.
    */
-  readonly sideStraps?: { readonly topAboveHips: number; readonly bottomAboveHips: number; readonly turnTop: number; readonly turnBottom: number; readonly half: number };
+  readonly sideStraps?: {
+    readonly topAboveHips: number; readonly bottomAboveHips: number;
+    readonly turnTop: number; readonly turnBottom: number;
+    /** Half its width at its top and at its bottom (metres): it widens evenly from the one to the other. */
+    readonly halfTop: number; readonly halfBottom: number;
+  };
 }
 
 export interface BeltGear {
@@ -1112,8 +1126,16 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
   // kept): over a rise the smoothed line would cut into her, so any move inward is taken back (it rests on her); over a
   // hollow it lies straight across (taut). Its width is then laid out square to its line, the same in metres at any
   // belly: the spots beside it only say which way is across.
-  interface StrapRow { mid: Spot; left: Spot; right: Spot; points: { point: number; across: number; off: number }[] }
+  // Every point of a strap (and of its buckles) is held by its row's middle spot, and put `across` (metres, toward the
+  // row's `left` spot), `along` (metres, down the strap) and `out` (metres, off her) from where the strap's line lies.
+  interface StrapPoint { point: number; across: number; along: number; out: number }
+  interface StrapRow { mid: Spot; left: Spot; right: Spot; points: StrapPoint[] }
   const straps: StrapRow[][] = [];
+  /** Half a strap's width at row `i` (0 its top): widening evenly from its bottom to its top (Joshua, 2026-12-08). */
+  const strapHalf = (i: number): number => {
+    const o = src.sideStraps!, t = i / (SIDE_STRAP.rows - 1);
+    return o.halfTop + (o.halfBottom - o.halfTop) * t;
+  };
   /** Her trunk's points the straps may be laid on (found on the shape they are first laid on). */
   const strapList: number[] = [];
   const findStrapList = (): void => {
@@ -1153,20 +1175,23 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
         }
         if (r <= 0) r = 0.15;
         const mid = spotAt(new THREE.Vector3(cx + out.x * r, y, cz + out.z * r), strapList, at, out);
+        // (the spots beside it only tell which way is across: the same 1.5 cm each side whatever its width there)
         const across = new THREE.Vector3(out.z, 0, -out.x);
-        const left = spotAt(at.clone().addScaledVector(across, o.half), strapList, undefined, out);
-        const right = spotAt(at.clone().addScaledVector(across, -o.half), strapList, undefined, out);
+        const left = spotAt(at.clone().addScaledVector(across, 0.015), strapList, undefined, out);
+        const right = spotAt(at.clone().addScaledVector(across, -0.015), strapList, undefined, out);
         const row = rows[i];
         if (!row) { rows.push({ mid, left, right, points: [] }); continue; }
         row.mid.v = mid.v; row.mid.w = mid.w; row.left.v = left.v; row.left.w = left.w; row.right.v = right.v; row.right.w = right.w;
       }
     });
   };
+  /** Where a strap lies at one row now. */
+  interface StrapFrame { skin: THREE.Vector3; line: THREE.Vector3; n: THREE.Vector3; side: THREE.Vector3; down: THREE.Vector3 }
   /**
    * Where a strap lies now, row by row: its spot on her skin, its middle line (smoothed along its length, taut, never
-   * in her), its outward way and its way across (toward its `left` spot).
+   * in her), its outward way, its way across (toward its `left` spot) and its way down it.
    */
-  const strapFrames = (rows: StrapRow[]): { skin: THREE.Vector3; line: THREE.Vector3; n: THREE.Vector3; side: THREE.Vector3 }[] => {
+  const strapFrames = (rows: StrapRow[]): StrapFrame[] => {
     const R = rows.length, a = new THREE.Vector3(), b = new THREE.Vector3(), tan = new THREE.Vector3(), shift = new THREE.Vector3();
     const skinAt = rows.map((r) => spotPlace(r.mid, new THREE.Vector3()));
     const across = rows.map((r) => new THREE.Vector3().subVectors(spotPlace(r.left, a), spotPlace(r.right, b)));
@@ -1188,21 +1213,25 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
       }
     }
     return rows.map((_, i) => {
-      tan.subVectors(line[Math.min(R - 1, i + 1)], line[Math.max(0, i - 1)]).normalize();
-      const side = new THREE.Vector3().crossVectors(tan, normals[i]).normalize();
+      // (down the strap, square to its outward way)
+      const down = new THREE.Vector3().subVectors(line[Math.min(R - 1, i + 1)], line[Math.max(0, i - 1)]);
+      down.addScaledVector(normals[i], -down.dot(normals[i])).normalize();
+      const side = new THREE.Vector3().crossVectors(down, normals[i]).normalize();
       if (side.dot(across[i]) < 0) side.negate();
-      return { skin: skinAt[i], line: line[i], n: normals[i], side };
+      return { skin: skinAt[i], line: line[i], n: normals[i], side, down };
     });
   };
+  /** A strap's point's push from its spot on her skin: to the strap's line, then across, along and out. */
+  const strapPush = (f: StrapFrame, p: { across: number; along: number; out: number }, into: THREE.Vector3): THREE.Vector3 =>
+    into.subVectors(f.line, f.skin).addScaledVector(f.side, p.across).addScaledVector(f.down, p.along).addScaledVector(f.n, p.out);
   /** Each strap's points pushed to where they lie now (from their spot on her skin). */
   const pushStraps = (): void => {
-    const o = src.sideStraps;
-    if (!o) return;
+    if (!src.sideStraps) return;
     const shift = new THREE.Vector3();
     for (const rows of straps) {
       strapFrames(rows).forEach((f, i) => {
         for (const p of rows[i].points) {
-          shift.subVectors(f.line, f.skin).addScaledVector(f.n, p.off).addScaledVector(f.side, p.across * o.half);
+          strapPush(f, p, shift);
           pinned.push[p.point * 3] = shift.x; pinned.push[p.point * 3 + 1] = shift.y; pinned.push[p.point * 3 + 2] = shift.z;
         }
       });
@@ -1210,24 +1239,53 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
   };
   if (src.sideStraps) {
     onBaked(placeStrapBase);
-    const o = src.sideStraps, face = linear(COLOUR.strap), edge = linear(COLOUR.edge);
+    const face = linear(COLOUR.strap), edge = linear(COLOUR.edge), metal = linear(COLOUR.buckle);
+    const outer = SIDE_STRAP.standOff + SIDE_STRAP.thick;
     for (const rows of straps) {
       const frames = strapFrames(rows);
-      // a line of points down the strap: across -1 .. +1 (its `left` side), so far off her skin; facing out from her
-      // (its face) or to its side (its edges)
-      const column = (across: number, off: number, colour: [number, number, number], edgeOn: boolean): number[] => rows.map((r, i) => {
-        const f = frames[i];
-        const push = new THREE.Vector3().subVectors(f.line, f.skin).addScaledVector(f.n, off).addScaledVector(f.side, across * o.half);
-        const point = pinned.point(r.mid, push, edgeOn ? f.side.clone().multiplyScalar(across) : f.n, colour, f.skin.clone().add(push));
-        r.points.push({ point, across, off });
+      /** One point of the strap or a buckle at row `i`, facing `hint` (world). */
+      const add = (i: number, across: number, along: number, out: number, colour: [number, number, number], hint: THREE.Vector3): number => {
+        const p = { across, along, out }, push = strapPush(frames[i], p, new THREE.Vector3());
+        const point = pinned.point(rows[i].mid, push, hint, colour, frames[i].skin.clone().add(push));
+        rows[i].points.push({ point, ...p });
         return point;
-      });
-      const outer = SIDE_STRAP.standOff + SIDE_STRAP.thick;
+      };
+      // a line of points down the strap: across -1 .. +1 (its `left` side) of its width there, so far off her skin;
+      // facing out from her (its face) or to its side (its edges)
+      const column = (across: number, out: number, colour: [number, number, number], edgeOn: boolean): number[] =>
+        rows.map((_, i) => add(i, across * strapHalf(i), 0, out, colour, edgeOn ? frames[i].side.clone().multiplyScalar(across) : frames[i].n));
       // its outer face (three lines across, so it bends with her), then its two edges
       const l = column(-1, outer, face, false), m = column(0, outer, face, false), r = column(1, outer, face, false);
       pinned.strip(l, m, false); pinned.strip(m, r, false);
       pinned.strip(column(-1, SIDE_STRAP.standOff, edge, true), column(-1, outer, edge, true), false);
       pinned.strip(column(1, outer, edge, true), column(1, SIDE_STRAP.standOff, edge, true), false);
+
+      // ITS BUCKLES: a rectangular silver frame over each end, square to the strap (`SIDE_STRAP.topBuckle`, `bottomBuckle`)
+      /** A box at row `i`: from `a0` to `a1` across, `b0` to `b1` along, `c0` to `c1` out; its face and four sides. */
+      const box = (i: number, a0: number, a1: number, b0: number, b1: number, c0: number, c1: number): void => {
+        const f = frames[i];
+        const hint = (ha: number, hb: number, hc: number) => new THREE.Vector3().addScaledVector(f.side, ha).addScaledVector(f.down, hb).addScaledVector(f.n, hc);
+        const quad = (corners: [number, number, number][], h: THREE.Vector3): void => {
+          const k = corners.map(([a, b, c]) => add(i, a, b, c, metal, h));
+          pinned.strip([k[0], k[1]], [k[3], k[2]], false);
+        };
+        quad([[a0, b0, c1], [a1, b0, c1], [a1, b1, c1], [a0, b1, c1]], hint(0, 0, 1));
+        quad([[a0, b0, c0], [a0, b1, c0], [a0, b1, c1], [a0, b0, c1]], hint(-1, 0, 0));
+        quad([[a1, b0, c0], [a1, b0, c1], [a1, b1, c1], [a1, b1, c0]], hint(1, 0, 0));
+        quad([[a0, b0, c0], [a0, b0, c1], [a1, b0, c1], [a1, b0, c0]], hint(0, -1, 0));
+        quad([[a0, b1, c0], [a1, b1, c0], [a1, b1, c1], [a0, b1, c1]], hint(0, 1, 0));
+      };
+      const buckle = (i: number, end: -1 | 1, b: typeof SIDE_STRAP.topBuckle | typeof SIDE_STRAP.bottomBuckle): void => {
+        const A = strapHalf(i) + b.spare, B = b.long, t = b.bar, mid = b.centre * end, c0 = SIDE_STRAP.standOff, c1 = b.high;
+        box(i, -A, -A + t, mid - B, mid + B, c0, c1);
+        box(i, A - t, A, mid - B, mid + B, c0, c1);
+        box(i, -A + t, A - t, mid - B, mid - B + t, c0, c1);
+        box(i, -A + t, A - t, mid + B - t, mid + B, c0, c1);
+        if (b.prong) box(i, -A + t, A - t, mid - t / 2, mid + t / 2, c0, c1 - 0.001);
+      };
+      // (the top one at her top's hem, the bottom one where the strap meets her bikini's band)
+      buckle(0, -1, SIDE_STRAP.topBuckle);
+      buckle(rows.length - 1, 1, SIDE_STRAP.bottomBuckle);
     }
     pushStraps();
   }

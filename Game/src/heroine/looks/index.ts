@@ -17,6 +17,7 @@ import { JOHN_SUIT_LOOK } from './johnSuit';
 import { GREEN_GOLD_SUIT_LOOK } from './greenGoldSuit';
 import { MARY_EXPLORER_SUIT_LOOK, MARY_RESEARCH_SUIT_LOOK, MARY_STEALTH_SUIT_LOOK } from './marySuits';
 import { MARY_CASUAL_CROP_LOOK, MARY_CASUAL_FIELD_LOOK, MARY_CASUAL_HENLEY_LOOK, MARY_CASUAL_POLO_LOOK, MARY_CASUAL_TANK_LOOK, MARY_CASUAL_TEE_LOOK } from './casualSets';
+import { BREEZY_LOOK } from './breezy';
 import { asMary } from './maryHead';
 
 /**
@@ -59,6 +60,8 @@ const SAVED_LOOKS: Readonly<Record<string, HeroineLook>> = {
   maryCasualPolo: MARY_CASUAL_POLO_LOOK,
   maryCasualCrop: MARY_CASUAL_CROP_LOOK,
   maryCasualField: MARY_CASUAL_FIELD_LOOK,
+  /** BREEZY: the latched bikini harness and thigh boots, his outfit design 3 (breezy.ts). */
+  breezy: BREEZY_LOOK,
   /** John, Blaze's husband, as Joshua saved him (john.ts): the builder's male body. */
   john: JOHN_LOOK,
   /** John's one-piece suit, dark hunter green with neon green trim (johnSuit.ts); and the same in camouflage (bakedAs.ts). */

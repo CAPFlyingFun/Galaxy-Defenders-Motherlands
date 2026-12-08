@@ -11,7 +11,7 @@ PORT = os.environ.get('GDM_PORT', '5199')
 FAMILIES = ['bronzeSuit', 'catsuitGold', 'catsuitBlack', 'catsuitSilver', 'catsuitBlackGold', 'catsuitGoldBlack', 'catsuitBlackSilver']
 # (every outfit in Settings: hers, Mary's suits and casual sets, the green and gold, and each catsuit in its three styles)
 MARY = ['maryResearchSuit', 'maryExplorerSuit', 'maryStealthSuit', 'maryCasualTee', 'maryCasualTank', 'maryCasualHenley', 'maryCasualPolo', 'maryCasualCrop', 'maryCasualField']
-LOOKS = sys.argv[1:] or (['blazeSuit', 'shadowSuit', 'spaceHeroine', 'blazeCatsuit', 'graySuit', 'blazePink', 'greenGoldSuit'] + MARY + [f + s for f in FAMILIES for s in ('', 'Low', 'High')])
+LOOKS = sys.argv[1:] or (['blazeSuit', 'shadowSuit', 'spaceHeroine', 'blazeCatsuit', 'graySuit', 'blazePink', 'greenGoldSuit', 'breezy'] + MARY + [f + s for f in FAMILIES for s in ('', 'Low', 'High')])
 SHOT = r"""(belly) => { const L = window.heroineLab; L.hold(true); L.orbit.enabled = false; L.speed = 0; L.state.aim = false; L.heroine.aimAt(null); L.heroine.setFacing(null);
   L.heroine.setPregnant && L.heroine.setPregnant(true); L.heroine.setBelly(belly); L.step(150, 1/30);
   const R = L.heroine.root, a = R.rotation.y + 0.45, r = 2.75;

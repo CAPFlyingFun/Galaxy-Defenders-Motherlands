@@ -8,7 +8,7 @@
 // A look not named here wears the belt in its own colours and no pieces.
 // ============================================================================
 import type { SuitGearStyle } from '../fast/suitGear';
-import type { BELT_COLOURS } from '../fast/beltGear';
+import type { BELT_COLOURS, BeltGearSource } from '../fast/beltGear';
 import type { GunColours } from '../guns';
 import { BRONZE_PEBBLE, GOLD_GLITTER, NAVY_SPARKLE, WHITE_TECH, PERFORATED_MESH, type ClothShine } from '../fast/outfitMaterial';
 import type { EmblemStyle } from '../fast/emblem';
@@ -32,6 +32,8 @@ export interface LookGear {
   /** Which thighs carry a holster (left out: both), and whether she has clip pouches (left out: yes). beltGear.ts. */
   readonly holsters?: readonly ('left' | 'right')[];
   readonly pouches?: boolean;
+  /** Straps down each side of her, from her top to her bikini (beltGear.ts `SIDE_STRAP`; Breezy). */
+  readonly sideStraps?: BeltGearSource['sideStraps'];
 }
 
 /** The same gear for a catsuit's three styles: its keyhole (the name as it is), `Low` and `High` (catsuitStyles.ts). */
@@ -273,6 +275,28 @@ export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
    * THE ANIME SPACE HEROINE (spaceHeroine.ts; look 2 of Joshua's board): a brown leather belt with gold buckle and
    * edges; the holster navy; her guns dark with gold. Her leotard a smooth satin sheen. (Her 3D pieces come next.)
    */
+  /**
+   * BREEZY (breezy.ts; Joshua's outfit design 3): a strap down each side of her from her crop top's hem (30 cm over
+   * her hip joints at her sides, about where its paint ends) to her bikini at her hips, 3 cm wide, 50 degrees round
+   * her from her front at the top to 75 at the bottom (the builder's agent's line, 2026-12-08), navy edged pale blue.
+   * Her BELT is her bikini's waistband, slung low on her hips, navy with a silver buckle (his reference's silver plate);
+   * one holster, on her right thigh, no pouches (as Look 2). Her suit a satin leather (its Flat cloth glossier); MAROON
+   * shoulder plates edged silver, navy bracers banded maroon, and low navy boots with small heels (Look 2's set,
+   * `design: 'anime'`, in her colours). Read off his picture: all to be judged by him.
+   */
+  breezy: {
+    belt: { belt: 0x2c3146, edge: 0x8fc4ff, buckle: 0xc3c1c9, accent: 0x8fc4ff, strap: 0x2c3146, holster: 0x23273a, plate: 0x23273a },
+    beltLine: [-0.065, 0.04, 0.07],
+    clothShine: { trim: 0.32 },
+    gun: { metal: 0x23273a, glow: 0x8fc4ff },
+    holsters: ['right'], pouches: false,
+    sideStraps: { topAboveHips: 0.34, bottomAboveHips: 0.045, turnTop: 50, turnBottom: 75, half: 0.015 },
+    pieces: {
+      plate: '#363b4f', trim: '#7a2632', accent: '#c3c1c9', sole: '#1d2030', glow: '',
+      // (low boots, so her painted boot legs -- his slanted tops, the silver knee panels, the blue line -- show above)
+      boots: true, cuffs: true, shoulders: true, design: 'anime', bootTop: 0.72,
+    },
+  },
   spaceHeroine: {
     belt: { belt: 0x6a4a34, edge: 0xc9a35e, buckle: 0xd8b46a, accent: 0xc9a35e, strap: 0x3a2a20, holster: 0x1c2445, plate: 0x1c2445 },
     beltLine: [-0.06, 0.035, 0.1],

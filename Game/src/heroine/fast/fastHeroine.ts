@@ -1326,6 +1326,8 @@ if (uHideHead > 0.5) {
     pouches: lookGear?.pouches,
     // (a painted shirt's hem band, made as the belt is: beltGear.ts `HEM`; its height and colour from the bake)
     ...(look.manifest.hem ? { hem: { aboveHips: look.manifest.hem.aboveHips, colour: parseInt(look.manifest.hem.colour.slice(1), 16) }, bakedPoints: look.shape.position } : {}),
+    // (side straps, laid on her skin as baked and riding it: beltGear.ts `SIDE_STRAP`)
+    ...(lookGear?.sideStraps ? { sideStraps: lookGear.sideStraps, bakedPoints: look.shape.position } : {}),
   });
   // (the hem band dressed in the shirt's own knit, once its swatch is in: shirtHem.ts `dressInKnit`; until then, and if
   // it cannot be had, its plain colour)

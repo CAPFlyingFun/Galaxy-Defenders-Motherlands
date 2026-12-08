@@ -128,6 +128,26 @@ export const HEM = Object.freeze({
   roughness: 0.75,
 });
 
+/**
+ * SIDE STRAPS (`BeltGearSource.sideStraps`; Breezy, Joshua's outfit design 3, 2026-12-08: "have a strap between the
+ * top and the bottom"): a strap down each side of her, from her top's hem to her bikini at her hips. Pinned to her
+ * skin as the belt is, but laid as a STRAP, not paint: the same width at any belly, and drawn TAUT along its length
+ * (straight across any hollow, resting on any rise). Painted on her instead, the builder's belly shape slides her
+ * skin's points each by its own amount over her bump's flank, and a painted strap there came out torn at 100 % and
+ * up, its width wandering (pictured 2026-12-08).
+ */
+export const SIDE_STRAP = Object.freeze({
+  /** Rows of it from top to bottom. */
+  rows: 28,
+  /** Its inner face off her skin, and its thickness (metres). */
+  standOff: 0.0015,
+  thick: 0.002,
+  /** How many times its line is smoothed along its length each time it is laid (straight across hollows, see above). */
+  smoothing: 40,
+  /** Points of her trunk this much (or more) carried by her trunk's bones count as her trunk for it. */
+  trunkShare: 0.6,
+});
+
 /** The colours (one material with each point's own colour: one draw). An outfit can change any of them (`colours`). */
 export const BELT_COLOURS = Object.freeze({
   // (gunmetal grey with lighter edges: her leggings are black, and a black belt on them could not be seen)
@@ -200,6 +220,12 @@ export interface BeltGearSource {
    * does (`HEM`); without them it is laid level again on her shape as it is now.
    */
   readonly bakedPoints?: Float32Array;
+  /**
+   * SIDE STRAPS (`SIDE_STRAP`): one down each side of her, laid on her skin as baked (`bakedPoints`) and riding it.
+   * Heights in metres over her hip joints, turns in degrees round her from her front's middle; `half` half its width.
+   * Its face is `colours.strap`, its edges `colours.edge`.
+   */
+  readonly sideStraps?: { readonly topAboveHips: number; readonly bottomAboveHips: number; readonly turnTop: number; readonly turnBottom: number; readonly half: number };
 }
 
 export interface BeltGear {
@@ -960,7 +986,7 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
    * out, has it lying on her bump. And its points stand off her skin along her skin's own facing there, as the band
    * lies now (`pushHem`), not straight out level: under a bump her skin faces down.
    */
-  const bakedRest = src.hem && src.bakedPoints && src.bakedPoints.length === src.points.length ? new Float32Array(count * 3) : null;
+  const bakedRest = (src.hem || src.sideStraps) && src.bakedPoints && src.bakedPoints.length === src.points.length ? new Float32Array(count * 3) : null;
   if (bakedRest) {
     const p = new THREE.Vector3();
     for (let v = 0; v < count; v++) { p.fromArray(src.bakedPoints!, v * 3).applyMatrix4(meshToRest); bakedRest[v * 3] = p.x; bakedRest[v * 3 + 1] = p.y; bakedRest[v * 3 + 2] = p.z; }
@@ -1077,6 +1103,133 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
     for (let i = 0; i < last; i++) pinned.strip(face[i], face[i + 1], true);
     pinned.strip(row(last, outer, () => down), row(last, HEM.standOff, () => down), true);
     pushHem();
+  }
+
+  // ---- 3c. SIDE STRAPS (`SIDE_STRAP`): down each side of her, from her top's hem to her bikini --------------------
+  // Each strap is a line of spots down her (its MIDDLE), chosen once on her shape as baked and riding that skin after,
+  // as paint would; beside each, a spot on either side of it (half its width away as baked), only to tell which way
+  // her skin faces across the strap now. Each time it is laid, its middle line is SMOOTHED ALONG ITS LENGTH (its ends
+  // kept): over a rise the smoothed line would cut into her, so any move inward is taken back (it rests on her); over a
+  // hollow it lies straight across (taut). Its width is then laid out square to its line, the same in metres at any
+  // belly: the spots beside it only say which way is across.
+  interface StrapRow { mid: Spot; left: Spot; right: Spot; points: { point: number; across: number; off: number }[] }
+  const straps: StrapRow[][] = [];
+  /** Her trunk's points the straps may be laid on (found on the shape they are first laid on). */
+  const strapList: number[] = [];
+  const findStrapList = (): void => {
+    const o = src.sideStraps;
+    if (!o || strapList.length) return;
+    for (let v = 0; v < count; v++) {
+      const y = rest[v * 3 + 1];
+      if (y < hipY + o.bottomAboveHips - 0.08 || y > hipY + o.topAboveHips + 0.08) continue;
+      if (share(v, (k) => trunk.has(k)) < SIDE_STRAP.trunkShare) continue;
+      strapList.push(v);
+    }
+  };
+  /**
+   * Choose the straps' spots on her shape as it is (the baked one, when they ride it). The first time the rows are made;
+   * after that their spots are changed in place (the pinned points hold the very same spots).
+   */
+  const placeStrapBase = (): void => {
+    const o = src.sideStraps;
+    findStrapList();
+    if (!o || !strapList.length) return;
+    const at = new THREE.Vector3();
+    [1, -1].forEach((sign, s) => {
+      const rows: StrapRow[] = straps[s] ?? (straps[s] = []);
+      for (let i = 0; i < SIDE_STRAP.rows; i++) {
+        const t = i / (SIDE_STRAP.rows - 1);
+        // (top to bottom; the turn eased between its two ends)
+        const y = hipY + o.topAboveHips + (o.bottomAboveHips - o.topAboveHips) * t;
+        const e = t * t * (3 - 2 * t), turn = deg(o.turnTop + (o.turnBottom - o.turnTop) * e) * sign;
+        const out = outwardAt(turn);
+        // how far out her skin is there: the furthest of her points at that height, that way round (a slice of her)
+        let r = 0;
+        for (const v of strapList) {
+          const dx = rest[v * 3] - cx, dz = rest[v * 3 + 2] - cz;
+          if (Math.abs(rest[v * 3 + 1] - y) > 0.012 || dx * out.x + dz * out.z <= 0) continue;
+          if (Math.abs(dx * out.z - dz * out.x) > 0.02) continue;   // (within 2 cm of the line out that way)
+          r = Math.max(r, dx * out.x + dz * out.z);
+        }
+        if (r <= 0) r = 0.15;
+        const mid = spotAt(new THREE.Vector3(cx + out.x * r, y, cz + out.z * r), strapList, at, out);
+        const across = new THREE.Vector3(out.z, 0, -out.x);
+        const left = spotAt(at.clone().addScaledVector(across, o.half), strapList, undefined, out);
+        const right = spotAt(at.clone().addScaledVector(across, -o.half), strapList, undefined, out);
+        const row = rows[i];
+        if (!row) { rows.push({ mid, left, right, points: [] }); continue; }
+        row.mid.v = mid.v; row.mid.w = mid.w; row.left.v = left.v; row.left.w = left.w; row.right.v = right.v; row.right.w = right.w;
+      }
+    });
+  };
+  /**
+   * Where a strap lies now, row by row: its spot on her skin, its middle line (smoothed along its length, taut, never
+   * in her), its outward way and its way across (toward its `left` spot).
+   */
+  const strapFrames = (rows: StrapRow[]): { skin: THREE.Vector3; line: THREE.Vector3; n: THREE.Vector3; side: THREE.Vector3 }[] => {
+    const R = rows.length, a = new THREE.Vector3(), b = new THREE.Vector3(), tan = new THREE.Vector3(), shift = new THREE.Vector3();
+    const skinAt = rows.map((r) => spotPlace(r.mid, new THREE.Vector3()));
+    const across = rows.map((r) => new THREE.Vector3().subVectors(spotPlace(r.left, a), spotPlace(r.right, b)));
+    // each row's outward way: square to the strap's line and to the way across her skin there, facing out from her middle
+    const normals = rows.map((_, i) => {
+      tan.subVectors(skinAt[Math.min(R - 1, i + 1)], skinAt[Math.max(0, i - 1)]).normalize();
+      const n = new THREE.Vector3().crossVectors(across[i], tan);
+      if (n.x * (skinAt[i].x - cx) + n.z * (skinAt[i].z - cz) < 0) n.negate();
+      return n.lengthSq() < 1e-14 ? new THREE.Vector3(skinAt[i].x - cx, 0, skinAt[i].z - cz).normalize() : n.normalize();
+    });
+    // its middle line smoothed along its length, its ends kept; any move into her taken back
+    const line = skinAt.map((p) => p.clone());
+    for (let pass = 0; pass < SIDE_STRAP.smoothing; pass++) {
+      const was = line.map((p) => p.clone());
+      for (let i = 1; i < R - 1; i++) {
+        line[i].copy(was[i - 1]).add(was[i + 1]).addScaledVector(was[i], 2).multiplyScalar(0.25);
+        const inward = shift.subVectors(line[i], skinAt[i]).dot(normals[i]);
+        if (inward < 0) line[i].addScaledVector(normals[i], -inward);
+      }
+    }
+    return rows.map((_, i) => {
+      tan.subVectors(line[Math.min(R - 1, i + 1)], line[Math.max(0, i - 1)]).normalize();
+      const side = new THREE.Vector3().crossVectors(tan, normals[i]).normalize();
+      if (side.dot(across[i]) < 0) side.negate();
+      return { skin: skinAt[i], line: line[i], n: normals[i], side };
+    });
+  };
+  /** Each strap's points pushed to where they lie now (from their spot on her skin). */
+  const pushStraps = (): void => {
+    const o = src.sideStraps;
+    if (!o) return;
+    const shift = new THREE.Vector3();
+    for (const rows of straps) {
+      strapFrames(rows).forEach((f, i) => {
+        for (const p of rows[i].points) {
+          shift.subVectors(f.line, f.skin).addScaledVector(f.n, p.off).addScaledVector(f.side, p.across * o.half);
+          pinned.push[p.point * 3] = shift.x; pinned.push[p.point * 3 + 1] = shift.y; pinned.push[p.point * 3 + 2] = shift.z;
+        }
+      });
+    }
+  };
+  if (src.sideStraps) {
+    onBaked(placeStrapBase);
+    const o = src.sideStraps, face = linear(COLOUR.strap), edge = linear(COLOUR.edge);
+    for (const rows of straps) {
+      const frames = strapFrames(rows);
+      // a line of points down the strap: across -1 .. +1 (its `left` side), so far off her skin; facing out from her
+      // (its face) or to its side (its edges)
+      const column = (across: number, off: number, colour: [number, number, number], edgeOn: boolean): number[] => rows.map((r, i) => {
+        const f = frames[i];
+        const push = new THREE.Vector3().subVectors(f.line, f.skin).addScaledVector(f.n, off).addScaledVector(f.side, across * o.half);
+        const point = pinned.point(r.mid, push, edgeOn ? f.side.clone().multiplyScalar(across) : f.n, colour, f.skin.clone().add(push));
+        r.points.push({ point, across, off });
+        return point;
+      });
+      const outer = SIDE_STRAP.standOff + SIDE_STRAP.thick;
+      // its outer face (three lines across, so it bends with her), then its two edges
+      const l = column(-1, outer, face, false), m = column(0, outer, face, false), r = column(1, outer, face, false);
+      pinned.strip(l, m, false); pinned.strip(m, r, false);
+      pinned.strip(column(-1, SIDE_STRAP.standOff, edge, true), column(-1, outer, edge, true), false);
+      pinned.strip(column(1, outer, edge, true), column(1, SIDE_STRAP.standOff, edge, true), false);
+    }
+    pushStraps();
   }
 
   // ---- 4. THE PINNED PIECE: belt, buckle, straps; one skinned mesh on her own skeleton ------------------------------
@@ -1300,7 +1453,9 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
       placeBelt(belly);
       // (the hem band rides the skin its paint is on, pulled across her hollows as she is now; laid afresh only if it
       //  has no baked shape to ride)
-      if (bakedRest) { bridgeHem(); pushHem(); } else placeHem();
+      if (src.hem) { if (bakedRest) { bridgeHem(); pushHem(); } else placeHem(); }
+      // (the side straps ride the skin they were laid on as baked; laid afresh only with no baked shape to ride)
+      if (src.sideStraps) { if (!bakedRest) placeStrapBase(); pushStraps(); }
       weigh();
       lay(points);
     },

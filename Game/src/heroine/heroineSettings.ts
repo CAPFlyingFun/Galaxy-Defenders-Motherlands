@@ -322,6 +322,8 @@ export const OUTFIT_CHOICES: readonly (readonly [string, string])[] = Object.fre
   ['Black & silver catsuit', 'catsuitBlackSilver'],
   // (one style only: its gold bodice is drawn on her front over a high neck: greenGoldSuit.ts)
   ['Green & gold armoured catsuit', 'greenGoldSuit'],
+  // (Joshua's outfit design 3, from his own start in the builder: breezy.ts)
+  ['Breezy harness & boots', 'breezy'],
   ['Plain black catsuit (Joshua\'s export)', 'blazeCatsuit'],
   ['Gray & red suit', 'graySuit'],
   ['All pink (Joshua\'s export)', 'blazePink'],

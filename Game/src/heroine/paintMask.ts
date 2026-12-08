@@ -35,6 +35,7 @@ import { readBindJoints } from '@charb/view/HumanRig';
 import { measureHuman } from '@charb/actor/humanSkeleton';
 import { PAINT_ATTRIBUTE } from '@charb/sarahlab/bodyPaint';
 import { bytesToBase64 } from '@charb/sarahlab/fabricLibrary';
+import { samePlace } from './liveBand';
 
 /** Where one point of her skin is on its own leg. Lengths are in LEG LENGTHS (hip joint to ankle = 1, about 78 cm). */
 export interface LegPlace {
@@ -52,6 +53,13 @@ export interface PaintSurface {
   readonly count: number;
   /** Where her knee is along her leg (about 0.47). */
   readonly knee: number;
+  /** How long her leg is, hip joint to ankle (her skin's own units): the painters' unit of length. */
+  readonly legLength: number;
+  /**
+   * Point `v` where it is on her (her skin's own units, before her bones move it), measured from her middle: `x` out to
+   * her side (+ her left or right, always the same side for the same sign), `y` up from her hip joints, `z` forward.
+   */
+  position(v: number, out: { x: number; y: number; z: number }): void;
   /**
    * Fill `out` with point `v`'s place on its leg. False when the point is not paintable leg or hip skin (her arms and
    * hands, and everything above her waist): `trunkPlace` and `armPlace` cover those.
@@ -64,7 +72,15 @@ export interface PaintSurface {
    * sides, mirrored, as on her legs); `radius` how far the point is from that line (leg lengths: her belly's front is
    * far out). False for her arms, her head and neck, and her legs below her hip joints.
    */
-  trunkPlace(v: number, out: LegPlace): boolean;
+  trunkPlace(v: number, out: LegPlace, evenArm?: boolean): boolean;
+  /**
+   * HOW MUCH OF POINT `v` HER ARM CARRIES: the share of its skin weights on an arm's bones (its shoulder joint and all
+   * that hangs from it), 0 her trunk's skin .. 1 her arm's. It changes smoothly over her skin, through the crease
+   * between her arm and her side as over her shoulder, where which bone pulls hardest (`armPlace`, `trunkPlace`)
+   * flips from one point to the next: an edge drawn where it crosses a half follows her arm's root without teeth
+   * (Breezy's armhole, 2026-12-08).
+   */
+  armShare(v: number): number;
   /**
    * Fill `out` with point `v`'s place on its ARM: `along` 0 at her shoulder joint, 1 at her wrist (her elbow about
    * half way), on past 1 over her hand to her fingertips (about 1.4); `turn` degrees round her arm (0 its front, +90
@@ -98,6 +114,9 @@ const MAX_LEG_RADIUS = 0.24;
 
 /** How far past her wrist an arm's place still counts (shares of shoulder-to-wrist): her whole hand, to her fingertips. */
 const HAND_MOST = 1.6;
+
+/** How many times her arm's share of her skin is smoothed over her triangles near her arms' roots (`armShare`). */
+const ARM_SHARE_SMOOTHING = 30;
 
 /** Low on her trunk, a point nearer than this to the line up her middle (leg lengths) is between her legs: not painted. */
 const TRUNK_NEAR_AXIS = 0.09;
@@ -177,6 +196,31 @@ export function findPaintedSkin(model: THREE.Object3D): THREE.SkinnedMesh | null
 }
 
 /**
+ * Her skin's points WHERE THE ROOM DRAWS THEM before her bones move them: `position` plus each of her body shapes
+ * (morph targets) at the weight she wears it. A fresh copy; `position` itself is left alone.
+ */
+function drawnPoints(skin: THREE.SkinnedMesh): THREE.BufferAttribute {
+  const geometry = skin.geometry;
+  const position = geometry.getAttribute('position') as THREE.BufferAttribute;
+  const out = new Float32Array(position.count * 3);
+  for (let v = 0; v < position.count; v++) { out[v * 3] = position.getX(v); out[v * 3 + 1] = position.getY(v); out[v * 3 + 2] = position.getZ(v); }
+  const shapes = geometry.morphAttributes.position ?? [], weights = skin.morphTargetInfluences ?? [];
+  // (a shape is kept as how far it moves each point when `morphTargetsRelative`, else as where it puts each point)
+  const relative = geometry.morphTargetsRelative;
+  for (let s = 0; s < shapes.length; s++) {
+    const w = weights[s] ?? 0, shape = shapes[s];
+    if (!w || !shape) continue;
+    for (let v = 0; v < position.count; v++) {
+      const k = v * 3;
+      out[k] += w * (relative ? shape.getX(v) : shape.getX(v) - position.getX(v));
+      out[k + 1] += w * (relative ? shape.getY(v) : shape.getY(v) - position.getY(v));
+      out[k + 2] += w * (relative ? shape.getZ(v) : shape.getZ(v) - position.getZ(v));
+    }
+  }
+  return new THREE.BufferAttribute(out, 3);
+}
+
+/**
  * Measure her skin for a mask painter: her leg joints from her skeleton (the builder's own measuring code names them),
  * her skin's points, and which points are her arms' (never painted).
  *
@@ -188,10 +232,15 @@ export function findPaintedSkin(model: THREE.Object3D): THREE.SkinnedMesh | null
  * smooth. The price: the mask is exact for the belly she is LOADED with. From her knee up to about a third of the
  * way to her hip (below `along` 0.30) her skin does not slide at any belly size, so edges there stay clean always;
  * higher up, an edge can pick up small teeth as her belly moves far from the size she was loaded with.
+ *
+ * AND HER BODY SHAPES LAID ON. The room still draws a few of her body shapes (morph targets) on top of `position`,
+ * each point moved by its own amount: MEASURED 2026-12-08 (Breezy, 10 %), up to 7 mm down her front under her bust.
+ * A crop top's hem worked out on `position` alone was level there but came out torn on her as drawn; with the shapes
+ * added (`drawnPoints`) the points are where the room draws them, to 0.4 mm.
  */
 export function measureSkin(skin: THREE.SkinnedMesh): PaintSurface {
   const geometry = skin.geometry;
-  const points = geometry.getAttribute('position') as THREE.BufferAttribute;   // (her shaped skin: see above)
+  const points = drawnPoints(skin);   // (her shaped skin, her body shapes laid on: see above)
   const count = points.count;
 
   // ---- her joints, in the space her rest points are in -------------------------------------------------------
@@ -290,9 +339,58 @@ export function measureSkin(skin: THREE.SkinnedMesh): PaintSurface {
     return bandMiddle[b] + (bandMiddle[Math.min(BANDS - 1, b + 1)] - bandMiddle[b]) * t;
   };
 
+  // ---- HOW MUCH OF EACH POINT HER ARM CARRIES (`armShare`), smoothed over her skin -----------------------------------
+  // (the share of its skin weights on an arm's bones; painted weights wobble from point to point over her shoulder
+  //  blade, and an edge drawn where the share crosses a half came out toothed down the back of her shoulder: Breezy's
+  //  first armhole, 2026-12-08. Smoothed over her triangles, points in the same place as one, it runs as a clean line.)
+  let armShares: Float32Array | null = null;
+  const smoothArmShares = (): Float32Array => {
+    const share = new Float32Array(count);
+    if (!skinIndex || !skinWeight) return share;
+    for (let v = 0; v < count; v++) {
+      let arm = 0, all = 0;
+      for (let k = 0; k < 4; k++) { const w = skinWeight.getComponent(v, k); all += w; if (armBone[skinIndex.getComponent(v, k)] === 1) arm += w; }
+      share[v] = all > 0 ? arm / all : 0;
+    }
+    const index = geometry.getIndex();
+    if (!index) return share;
+    const tris = index.array as ArrayLike<number>;
+    // (only near her arms' roots: the points over her trunk and arm between her armpits and her shoulders' tops)
+    const near = new Uint8Array(count);
+    for (let v = 0; v < count; v++) {
+      const y = points.getY(v), x = Math.abs(points.getX(v) - middleX), sx = Math.abs(arms[0].shoulder[0] - middleX);
+      near[v] = y > arms[0].shoulder[1] - 0.25 * legLength && y < neckHeight + 0.05 * legLength && x > sx * 0.35 ? 1 : 0;
+    }
+    const used: number[] = [];
+    for (let t = 0; t < tris.length; t += 3) if (near[tris[t]] && near[tris[t + 1]] && near[tris[t + 2]]) used.push(t);
+    const touched = new Set<number>();
+    for (const t of used) { touched.add(tris[t]); touched.add(tris[t + 1]); touched.add(tris[t + 2]); }
+    const one = samePlace(points.array as Float32Array, touched);
+    const sum = new Float32Array(count), weight = new Uint16Array(count);
+    for (let pass = 0; pass < ARM_SHARE_SMOOTHING; pass++) {
+      sum.fill(0); weight.fill(0);
+      for (const t of used) {
+        const a = tris[t], b = tris[t + 1], c = tris[t + 2], mean = (share[a] + share[b] + share[c]) / 3;
+        for (const v of [a, b, c]) { sum[one[v]] += mean; weight[one[v]]++; }
+      }
+      for (const v of touched) share[v] = sum[one[v]] / weight[one[v]];
+    }
+    // AWAY FROM HER ARMS' ROOTS a point is plainly trunk (0) or plainly arm (1): under her bust some of her skin is
+    // pulled a little by her shoulder's bones, and that raw share, a few tenths from point to point, bent a crop top's
+    // hem by a few mm at each point (Breezy, 2026-12-08: a torn-looking front hem, the back clean)
+    for (let v = 0; v < count; v++) if (!touched.has(v)) share[v] = isArm(v) ? 1 : 0;
+    return share;
+  };
+
   return {
     count,
     knee: (legs[0].kneeAt + legs[1].kneeAt) / 2,
+    legLength,
+    position(v: number, out: { x: number; y: number; z: number }): void {
+      out.x = points.getX(v) - middleX;
+      out.y = points.getY(v) - hipHeight;
+      out.z = (points.getZ(v) - trunkAxisZ) * facing;
+    },
     legPlace(v: number, out: LegPlace): boolean {
       const p: V3 = [points.getX(v), points.getY(v), points.getZ(v)];
       // nothing above a hand over her hip joints is leg or hip skin
@@ -320,12 +418,14 @@ export function measureSkin(skin: THREE.SkinnedMesh): PaintSurface {
       if (out.radius > MAX_LEG_RADIUS) return false;
       return true;
     },
-    trunkPlace(v: number, out: LegPlace): boolean {
+    trunkPlace(v: number, out: LegPlace, evenArm = false): boolean {
       const p: V3 = [points.getX(v), points.getY(v), points.getZ(v)];
       // her trunk is between a little under her hip joints and the base of her neck
       if (p[1] < hipHeight - 0.12 * legLength || p[1] > neckHeight) return false;
+      // (`evenArm`: her arm's skin up by her trunk measured as her trunk too, for an edge that crosses from the one to
+      //  the other: an armhole)
       if (arm[v] < 0) arm[v] = isArm(v) ? 1 : 0;
-      if (arm[v] === 1) return false;
+      if (arm[v] === 1 && !evenArm) return false;
       out.along = (p[1] - hipHeight) / Math.max(1e-6, neckHeight - hipHeight);
       // (round her trunk's own middle at this height: see "the middle of her trunk" above)
       // each side measured outward from her front, from her trunk's middle at this height (measured above)
@@ -352,6 +452,9 @@ export function measureSkin(skin: THREE.SkinnedMesh): PaintSurface {
       out.turn = Math.atan2(dx, dz) / RADIANS;
       out.radius = Math.hypot(dx, dz) / legLength;
       return true;
+    },
+    armShare(v: number): number {
+      return (armShares ??= smoothArmShares())[v];
     },
     armPlace(v: number, out: LegPlace): boolean {
       if (arm[v] < 0) arm[v] = isArm(v) ? 1 : 0;

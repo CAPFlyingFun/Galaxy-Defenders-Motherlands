@@ -2030,6 +2030,47 @@ use the game's single copy of three.js.
   no errors; at home Mary took a pasta from the fridge, sat at the table and ate (food 57% -> 70%), then lay along the
   sofa; John exercised in the living room. Not seen in the check: the follow camera can go through the other person's
   head (it keeps clear of walls only).
+- v0.2.189: BREEZY, JOSHUA'S OUTFIT DESIGN 3 (2026-12-08; `looks/breezy.ts`, Settings -> Outfit "Breezy harness & boots",
+  `?look=breezy`; reference `docs/reference/outfits/03-harness-thigh-boots.png`). Handed over from the builder's agent
+  (Joshua: "build them here (B)... this is more game specific"); started from HIS OWN EXPORT (builder v0.9.93,
+  `docs/reference/characters/character-breezy-2026-12-04.json`: bikini, crop tee at its shortest sleeve, thigh-high
+  stockings), worn as Mary, baked at 10 % on builder v0.9.79 (his templates are all in it). His asks: "the side
+  belt/strap connector, adjust the leggings slanted shape, and colors/textures"; "fix the edges around the arms and make
+  sure straight down and straight out (90°) looks good"; the hem "curves around the belly upwards towards the middle of
+  the breasts". WHAT IS DONE:
+  (1) THE CROP TOP PAINTED BY CODE (`paintCrop`): the builder's crop at its least sleeve was ragged over her shoulders
+  and drew a hole at her cleavage. Its HEM 0.6 up her trunk in front, 0.59 behind, rising to a round BELL under the middle
+  of her bust (`CROP.archTop` 0.66, `archHalf` 30 degrees, a cosine); its ARMHOLE where her arm carries half of her skin
+  (paintMask.ts `armShare`: her skin weights' share on her arm's bones, smoothed over her triangles near her arms' roots,
+  `ARM_SHARE_SMOOTHING` 30; away from them plainly 0 or 1, as a raw share under her bust bent the hem); a collar up her
+  neck. Clean with her arms down and straight out (a gentle wave of about 1 cm at the front of the armhole).
+  (2) A FIX FOR EVERY PAINTED EDGE: measureSkin now reads her points AS THE ROOM DRAWS THEM (paintMask.ts `drawnPoints`:
+  `position` plus her body shapes at their weights). The room still draws a few of her body shapes over `position`,
+  MEASURED up to 7 mm under her bust, each point its own amount: a level hem worked out on `position` alone came out
+  torn on her (a few mm of teeth); now the drawn points match the room's own capture to 0.4 mm and the hem is clean.
+  Every code-painted look (and the live bands and waist) is measured this way at its next re-bake.
+  (3) THE STOCKINGS' SLANTED TOPS (`paintStockingTops`): the builder's agent's numbers (its LEG_SLANT, 2026-12-08): from
+  his LEG TOP 0.21, 0.1 of her leg higher outside, 0.04 lower in front, 0.12 lower inside, 0.06 higher behind
+  (`stockingTop`, a fit through the four); painted down past her knee over his stockings, now started at 0.5 under it,
+  their top band off.
+  (4) THE SIDE STRAPS IN 3D (beltGear.ts `SIDE_STRAP`, `BeltGearSource.sideStraps`, looks/gear.ts `breezy.sideStraps`):
+  first drawn as a live band (paint the game draws): clean at 10 %, but at 100 % and up torn with its width wandering,
+  as the builder's belly shape slides her skin's points over her bump's flank each by its own amount. Now a strap pinned
+  to her skin as the belt is: its spots chosen once on her shape as baked and riding it; each time it is laid its middle
+  line is SMOOTHED along its length (40 passes, ends kept), any move into her taken back (so it is TAUT: straight across
+  a hollow, resting on a rise), its 3 cm width laid out square to it in metres. From 34 cm over her hip joints (the
+  crop's hem at her sides) to 4.5 cm, 50 degrees round her at the top to 75 at the bottom; navy, its edges pale blue.
+  Pictured at 10, 100, 150 and 200 %: on her sides behind her bump, never under it.
+  (5) HER COLOURS, read off his reference (`BREEZY_COLOURS`): a slate navy #363b4f in the builder's smooth Flat cloth (a
+  leather's sheen, `clothShine.trim` 0.32), SILVER #c3c1c9 cups (a round patch about each breast's tip, measured from
+  her skin: `paintSilver`, `CUPS`, a navy V between and a navy band under them) and knee panels, a pale blue #8fc4ff
+  line down each boot (`BOOT_LINE`). Gear (looks/gear.ts `breezy`): her belt is her bikini's waistband, slung low,
+  navy with a silver buckle; one holster (right), no pouches; Look 2's fitted set (`design: 'anime'`) in her colours:
+  MAROON #7a2632 shoulder plates edged silver, navy bracers banded maroon, LOW navy boots with small heels (`bootTop`
+  0.72, so her painted boot legs show; their toes take the maroon too). Her sneakers off (`shoes: 'none'`).
+  ALSO: PaintSurface `legLength` and `position(v)`; `trunkPlace(v, out, evenArm)`. Thumbnails, skin height and packed
+  pictures made (lowest 48.6 dB). KNOWN: at 100 % and up the crop's painted hem under her bust is wavy (the same slide;
+  as Mary's crop tees); the reference's stiletto heels, glowing lines and buckles not done; all colours his to judge.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

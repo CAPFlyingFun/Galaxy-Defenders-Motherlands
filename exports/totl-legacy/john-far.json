@@ -1,6 +1,6 @@
 {
  "id": "john",
- "madeAt": "2026-12-09T21:07:54.167Z",
+ "madeAt": "2026-12-09T22:04:51.162Z",
  "from": {
   "game": "Galaxy Defenders: Motherlands",
   "version": "0.9.79",
@@ -42,6 +42,8 @@
   "emblemMark": "emblem-mark"
  },
  "belly": null,
+ "repeatMm": null,
+ "pregnancy": null,
  "bones": [
   {
    "name": "root",
@@ -393,7 +395,7 @@
  "emblem": null,
  "seconds": 0.7,
  "files": {
-  "john-far.glb": 59868
+  "john-far.glb": 91712
  },
  "unpackedGlbBytes": 443788
 }

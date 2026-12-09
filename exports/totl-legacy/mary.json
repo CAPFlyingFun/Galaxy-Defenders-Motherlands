@@ -1,6 +1,6 @@
 {
  "id": "mary",
- "madeAt": "2026-12-09T21:24:38.869Z",
+ "madeAt": "2026-12-09T22:03:31.607Z",
  "from": {
   "game": "Galaxy Defenders: Motherlands",
   "version": "0.9.79",
@@ -661,9 +661,9 @@
   "letters": "#e4e8ee",
   "triangles": 257
  },
- "seconds": 99.8,
+ "seconds": 99.7,
  "files": {
-  "mary.glb": 2004720,
+  "mary.glb": 2006920,
   "mary-palette-mask.png": 114976
  },
  "unpackedGlbBytes": 17569708

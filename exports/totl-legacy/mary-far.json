@@ -1,6 +1,6 @@
 {
  "id": "mary",
- "madeAt": "2026-12-09T21:25:39.491Z",
+ "madeAt": "2026-12-09T22:04:27.944Z",
  "from": {
   "game": "Galaxy Defenders: Motherlands",
   "version": "0.9.79",
@@ -412,9 +412,9 @@
  ],
  "clips": [],
  "emblem": null,
- "seconds": 39,
+ "seconds": 39.4,
  "files": {
-  "mary-far.glb": 157312
+  "mary-far.glb": 205800
  },
  "unpackedGlbBytes": 1456712
 }

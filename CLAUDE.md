@@ -2270,7 +2270,11 @@ use the game's single copy of three.js.
   waist. The export now waits for it (`settle`) and checks its base read twice (0.45 mm). In the GAME her live shape is
   still read 0.2 s after a change: on a phone the worker may land after it (her fold unsmoothed until the next change):
   NOT CHANGED, his call. (2) The runtime read its belly keys from the last mesh (the emblem's 8): from every mesh now.
-  Far versions `mary-far.glb` (0.15 MB) and `john-far.glb` (0.06 MB) for TOTL's zoomed-out camera (totlExport.ts `far`).
+  Far versions `mary-far.glb` (0.20 MB) and `john-far.glb` (0.09 MB) for TOTL's zoomed-out camera (totlExport.ts `far`);
+  every GLB packed with `-vtf` (its texture layout as plain numbers: quantized, gltfpack moved it with a texture
+  transform on each material, which the far version, wearing the full one's materials, cannot share; and `-kv` on the
+  far ones, which have no pictures of their own, so their layout is not dropped). In TOTL: v0.3.30 on its branch
+  `claude/characters` (docs/CHARACTERS.md there), a PR into its `claude/typescript`.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

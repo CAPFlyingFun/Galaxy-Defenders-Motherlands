@@ -1,6 +1,6 @@
 {
  "id": "john",
- "madeAt": "2026-12-09T20:31:32.418Z",
+ "madeAt": "2026-12-09T22:04:46.098Z",
  "from": {
   "game": "Galaxy Defenders: Motherlands",
   "version": "0.9.79",
@@ -31,6 +31,7 @@
   "roughnessMetal": "inside the GLB (green roughness, blue metal)",
   "paletteMask": "john-palette-mask.png"
  },
+ "far": false,
  "palette": {
   "accent": "#39ff14",
   "mask": "john-palette-mask.png",
@@ -47,6 +48,8 @@
   "emblemMark": "emblem-mark"
  },
  "belly": null,
+ "repeatMm": null,
+ "pregnancy": null,
  "bones": [
   {
    "name": "root",
@@ -458,10 +461,10 @@
   "letters": "#e4e8ee",
   "triangles": 79
  },
- "seconds": 13.6,
+ "seconds": 13.8,
  "files": {
-  "john.glb": 1104052,
+  "john.glb": 1105256,
   "john-palette-mask.png": 119959
  },
- "unpackedGlbBytes": 3773272
+ "unpackedGlbBytes": 3773276
 }

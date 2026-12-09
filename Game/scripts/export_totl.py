@@ -51,7 +51,9 @@ os.makedirs(unpacked, exist_ok=True)
 # gltfpack, pinned (fetched by npx the first time). -cc meshopt compression; -kn -km -ke keep the bones', meshes' and
 # materials' names and their extras (TOTL finds the materials `body`, `accent`, `accent-sole`, `emblem-mark` by name, and the
 # body's own accent is in its extras); textures are left as they are (the palette mask was measured on the JPEG as written).
-GLTFPACK = ["npx", "--yes", "gltfpack@1.3.0", "-cc", "-kn", "-km", "-ke"]
+# -vtf keeps the texture layout as plain numbers: quantized, gltfpack moves it with a texture transform on each
+# material, which the far version (its geometry, the full version's materials) cannot share.
+GLTFPACK = ["npx", "--yes", "gltfpack@1.3.0", "-cc", "-kn", "-km", "-ke", "-vtf"]
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=args.chrome or None, args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
@@ -84,7 +86,9 @@ with sync_playwright() as p:
             if name.endswith(".glb"):
                 packed = os.path.join(out, name)
                 report = os.path.join(unpacked, name + ".report.json")
-                subprocess.run(GLTFPACK + ["-i", path, "-o", packed, "-r", report], check=True, capture_output=True)
+                # (a far version has no pictures of its own, so gltfpack would drop its texture layout as unused: -kv
+                # keeps it, as it wears the full version's pictures)
+                subprocess.run(GLTFPACK + (["-kv"] if far else []) + ["-i", path, "-o", packed, "-r", report], check=True, capture_output=True)
                 print(f"packed {packed} ({os.path.getsize(packed) / 1048576:.2f} MB)")
         meta = result["meta"]
         name = who + ("-far" if far else "")

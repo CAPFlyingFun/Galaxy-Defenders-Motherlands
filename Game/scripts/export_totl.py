@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+# ============================================================================
+# export_totl.py -- make Mary and John as light glTF characters for TOTL: Legacy.
+#
+# (Joshua, 2026-12-09: "lightweight character exports for TOTL: Legacy". src/export/totlExport.ts does the work in the
+# heroine lab; exports/totl-legacy/README.md says what comes out and how TOTL uses it.)
+#
+#   1. in one terminal:   cd Game && npm run dev
+#   2. in another:        python3 scripts/export_totl.py            (both)   or   python3 scripts/export_totl.py mary
+#
+# Writes exports/totl-legacy/<id>.glb, <id>-palette-mask.png and <id>.json (what is in it: sizes, bones, clips, belly).
+# Each GLB is packed by gltfpack (meshopt compression, positions and normals quantized: three.js reads it with its own
+# MeshoptDecoder, as totlCharacters.ts sets up); the plain GLB three.js writes is kept beside it, git-ignored, in
+# exports/totl-legacy/unpacked/ (for a tool that cannot read meshopt, Blender's importer among them).
+#   --quick   fewer belly keys and two clips (to try a change)
+#   --url, --chrome   as bake_heroine.py
+# ============================================================================
+import argparse, base64, json, os, subprocess, sys
+from playwright.sync_api import sync_playwright
+
+# THE TWO CHARACTERS (GAME TUNING for TOTL's phones: TOTL looks down on them from above, several on screen at once)
+PACES = [{"name": "idle", "speed": 0}, {"name": "walk", "speed": 1.1}, {"name": "jog", "speed": 2.64}, {"name": "run", "speed": 4.18}, {"name": "sprint", "speed": 6.05}]
+CHARACTERS = {
+    # Mary in M1, the A.R.C.H. Research suit (its teal the palette's accent; the key the far-off colour it is swapped for)
+    "mary": {"look": "maryResearchSuit", "key": "#ff0000",
+             "spec": {"id": "mary", "lod": {"body": 12, "sharp": 35, "head": 40, "hands": 30},
+                      "bellies": [0, 25, 50, 75, 100, 125, 150, 175, 200], "clipBellies": [0, 100, 200], "textureSize": 1024, "renderSize": 2048, "paces": PACES, "hair": "light"}},
+    # John in his black J1, the A.R.C.H. Engineer suit (his neon the accent)
+    "john": {"look": "johnSuitBlack", "key": "#ff00ff",
+             "spec": {"id": "john", "lod": {"body": 12, "sharp": 35, "head": 40, "hands": 30},
+                      "bellies": [], "textureSize": 1024, "renderSize": 2048, "paces": PACES, "hair": "light"}},
+}
+
+parser = argparse.ArgumentParser()
+parser.add_argument("who", nargs="*", default=["mary", "john"])
+parser.add_argument("--quick", action="store_true")
+parser.add_argument("--url", default="http://localhost:5173")
+parser.add_argument("--chrome", default="/usr/bin/google-chrome")
+args = parser.parse_args()
+
+out = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "exports", "totl-legacy")
+os.makedirs(out, exist_ok=True)
+unpacked = os.path.join(out, "unpacked")
+os.makedirs(unpacked, exist_ok=True)
+
+# gltfpack, pinned (fetched by npx the first time). -cc meshopt compression; -kn -km -ke keep the bones', meshes' and
+# materials' names and their extras (TOTL finds the materials `body`, `accent`, `accent-sole`, `emblem-mark` by name, and the
+# body's own accent is in its extras); textures are left as they are (the palette mask was measured on the JPEG as written).
+GLTFPACK = ["npx", "--yes", "gltfpack@1.3.0", "-cc", "-kn", "-km", "-ke"]
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=args.chrome or None, args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+    for who in args.who:
+        c = CHARACTERS[who]
+        spec = dict(c["spec"])
+        if args.quick:
+            spec["bellies"] = spec["bellies"][::4] if spec["bellies"] else []
+            spec["paces"] = PACES[:2]
+            spec["clipBellies"] = spec.get("clipBellies", [])[:1]
+        page = browser.new_page(viewport={"width": 400, "height": 400})
+        page.set_default_timeout(1800000)
+        page.on("console", lambda m: print("  page:", m.text) if m.text.startswith("[totl]") or m.type == "error" else None)
+        key = c["key"].replace("#", "%23")
+        page.goto(f"{args.url}/heroine-lab.html?heroine=fast&look={c['look']}&detail=100&palette={key}&skin_texture=off&strands=off&hold")
+        page.wait_for_function("window.heroineLab || window.heroineLabError")
+        error = page.evaluate("window.heroineLabError || ''")
+        if error:
+            sys.exit("The lab failed: " + error)
+        result = page.evaluate("(spec) => window.heroineLab.exportTotl(spec)", spec)
+        for name, data in result["files"].items():
+            path = os.path.join(unpacked if name.endswith(".glb") else out, name)
+            with open(path, "wb") as f:
+                f.write(base64.b64decode(data))
+            print(f"wrote {path} ({os.path.getsize(path) / 1048576:.2f} MB)")
+            if name.endswith(".glb"):
+                packed = os.path.join(out, name)
+                report = os.path.join(unpacked, name + ".report.json")
+                subprocess.run(GLTFPACK + ["-i", path, "-o", packed, "-r", report], check=True, capture_output=True)
+                print(f"packed {packed} ({os.path.getsize(packed) / 1048576:.2f} MB)")
+        meta = result["meta"]
+        meta["files"] = {name: os.path.getsize(os.path.join(out, name)) for name in result["files"]}
+        meta["unpackedGlbBytes"] = os.path.getsize(os.path.join(unpacked, f"{who}.glb"))
+        with open(os.path.join(out, f"{who}.json"), "w") as f:
+            json.dump(meta, f, indent=1)
+        print(json.dumps({k: meta[k] for k in ("triangles", "points", "heightMetres", "seconds")}))
+        page.close()
+    browser.close()

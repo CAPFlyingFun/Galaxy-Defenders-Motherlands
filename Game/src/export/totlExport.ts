@@ -1,0 +1,1008 @@
+// ============================================================================
+// totlExport.ts -- MARY AND JOHN AS LIGHT, PLAIN glTF CHARACTERS FOR TOTL: LEGACY.
+//
+// Joshua, 2026-12-09: "lightweight character exports for TOTL: Legacy: male and female character models, existing
+// skeletons and finger bones, one compatible athletic suit for each, shared color masks and palette definitions,
+// existing movement animations, female belly morph support from 0-200%, materials, textures and required metadata...
+// Prefer reusable GLB/glTF assets rather than requiring TOTL to import the entire CCBS builder or GDM engine. Please
+// preserve the A.R.C.H. emblem... Keep everything mobile-friendly."
+//
+// WHAT COMES OUT (one GLB a character, and a few plain files beside it; exports/totl-legacy/README.md says how to use
+// them): her body, lighter than in GDM, on her own skeleton (every bone, her fingers too, named by what they are); her
+// hair; her suit's boots; the A.R.C.H. emblem as a small sticker on her chest; her movement as looping clips; Mary's belly
+// as morph targets 0-200 %. Her suit's colour, normal and roughness/metal pictures at phone size, and its PALETTE MASK
+// (where its accent is) as a picture beside the GLB, so TOTL can wear any palette exactly as GDM does (two lines of
+// shader: exports/totl-legacy/totlCharacters.ts).
+//
+// HOW. It runs in the heroine lab (heroineLab.ts `exportTotl`), on a fast heroine made with her palette's KEY colour
+// (looks/palettes.ts: her mask loaded), skin depth and hair strands off. Nothing of GDM is needed to USE the files:
+//   - HER BODY: her baked points lightened by GDM's own lightening (detailLevels.ts), her head, hands, bust and belly kept
+//     finer; only the points it keeps, renumbered.
+//   - HER BELLY: her shape read at each belly as GDM shapes her (the builder's own weights through her hidden live
+//     body), and each one's change from 0 % kept as a morph target, so 0-200 % is a blend of the two keys either side.
+//   - HER PICTURES: GDM's own material drawn into her texture layout (the vertex shader puts each point at its place in
+//     the picture), so her live side band is in them as GDM draws it; drawn twice, her accent as baked and as a far-off
+//     key colour, and where the two differ is her palette mask.
+//   - HER CLIPS: her procedural walk at each pace sampled 30 times a second over one whole stride, in place.
+// ============================================================================
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { DetailMaker } from '../heroine/fast/detailLevels';
+import type { FastHeroine, HeroineExportSource } from '../heroine/fast/fastHeroine';
+import { bakedLookFolder } from '../heroine/fast/bakedLook';
+import { bodyFileFor, loadBodyFile } from '../heroine/fast/bodyFile';
+import { EMBLEM_PICTURE } from '../heroine/fast/emblem';
+import { hairColourAt, hairRamp, hairTone } from '@charb/sarahlab/hairColours';
+
+// ------------------------------------------------------------------ what is asked for
+
+/** One character's export (GAME TUNING for TOTL's phones: see exports/totl-legacy/README.md for the sizes it gives). */
+export interface TotlSpec {
+  readonly id: 'mary' | 'john';
+  /** Her body's detail, percent of her full triangles: the rest of her, her bust and belly, her head, her hands. */
+  readonly lod: { readonly body: number; readonly sharp: number; readonly head: number; readonly hands: number };
+  /** Belly keys, percent: the first is her base shape, each other one a morph target (none: no belly). */
+  readonly bellies: readonly number[];
+  /** Her pictures' size in the files, and the size they are drawn at first (then shrunk, for clean edges). */
+  readonly textureSize: number;
+  readonly renderSize: number;
+  /** The clips: a name and her ground speed, metres a second (0: standing). */
+  readonly paces: readonly { readonly name: string; readonly speed: number }[];
+  /** The bellies her clips are taken at (Mary: 0, 100, 200; none: her base belly). */
+  readonly clipBellies?: readonly number[];
+  /** Her hair: GDM's light hair (far off) or its full hair. */
+  readonly hair: 'light' | 'full';
+}
+
+/** What the lab gives the export: her, and its clock. */
+export interface ExportLab {
+  readonly heroine: FastHeroine;
+  readonly renderer: THREE.WebGLRenderer;
+  /** Run frames of the lab (her update), drawing none. */
+  step(frames: number, dt: number): void;
+  /** Her ground speed, metres a second (the lab moves her along the way she faces). */
+  setSpeed(speed: number): void;
+  /** The palette's key colour she was made with (her accent as the far-off colour), and her accent as baked. */
+  readonly key: string;
+}
+
+/** What comes out: the GLB, the files beside it (by name), and what is written in its metadata file. */
+export interface TotlResult {
+  readonly glb: ArrayBuffer;
+  readonly files: Record<string, Blob>;
+  readonly meta: Record<string, unknown>;
+}
+
+// ------------------------------------------------------------------ the whole export
+
+export async function exportCharacter(lab: ExportLab, spec: TotlSpec, say: (text: string) => void): Promise<TotlResult> {
+  const src = lab.heroine.exportSource();
+  const accent = src.look.manifest.palette?.accent ?? null;
+  const t0 = performance.now();
+
+  // 1. HER SKELETON in its bind pose, every bone named by what it is
+  say('her skeleton');
+  const rig = await buildSkeleton(src, lab.heroine.root);
+
+  // 2. HER BODY, lighter, its points renumbered
+  say('her body, lighter');
+  const level = await lightBody(src, spec);
+
+  // 3. HER SHAPE at each belly key (the first is her base), as GDM shapes her
+  const shapes: { belly: number; position: Float32Array; normal: Float32Array }[] = [];
+  for (const belly of spec.bellies.length ? spec.bellies : [null]) {
+    say(belly === null ? 'her shape' : `her shape at ${belly} %`);
+    shapes.push({ belly: belly ?? -1, ...(await shapeAt(lab, src, belly, level.order)) });
+  }
+
+  // 4. HER PICTURES: colour, roughness and metal, normal, and the palette mask
+  say('her pictures');
+  const pictures = await renderPictures(lab, src, spec, accent);
+
+  // 5. THE MESHES on her skeleton: body, hair, emblem, boots
+  say('her meshes');
+  const root = new THREE.Group();
+  root.name = spec.id;
+  root.add(rig.bones[rig.rootIndex]);
+  const body = bodyMesh(src, rig, level, shapes, pictures, spec.id, accent);
+  root.add(body);
+  const hair = hairMesh(src, rig, spec);
+  if (hair) root.add(hair);
+  const emblem = await emblemMeshes(src, rig, level, shapes, spec.id, accent);
+  for (const m of emblem.meshes) root.add(m);
+  const boots = gearMeshes(src, rig, lab.key, accent);
+
+  // 6. HER CLIPS, at each of `clipBellies` (GDM walks a big belly with a shorter stride, her knees round it: a set of clips
+  //    for each; the first set has the plain names, the others `walk@100`...). Her belly is set first: the first exports
+  //    took the clips as her last belly key had left her, at 200 % (found in the tests: her 200 % walk's stride is
+  //    0.77 m, her 0 % one's 1.17).
+  const clips: THREE.AnimationClip[] = [];
+  const clipFacts: Record<string, unknown>[] = [];
+  const clipBellies = spec.clipBellies?.length ? spec.clipBellies : [spec.bellies[0] ?? null];
+  for (const belly of clipBellies) {
+    if (belly !== null) {
+      lab.setSpeed(0);
+      lab.heroine.setPregnant?.(false);
+      lab.heroine.setBelly(belly);
+      lab.step(150, 1 / 30);
+    }
+    const suffix = belly === clipBellies[0] ? '' : `@${belly}`;
+    for (const pace of spec.paces) {
+      say(`her ${pace.name}${suffix}`);
+      const { clip, facts } = await recordClip(lab, src, rig, { name: pace.name + suffix, speed: pace.speed });
+      clips.push(clip);
+      clipFacts.push({ ...facts, belly });
+    }
+  }
+  lab.setSpeed(0);
+
+  // 7. THE GLB
+  say('writing the GLB');
+  root.updateMatrixWorld(true);
+  const glb = await new GLTFExporter().parseAsync(root, { binary: true, animations: clips, onlyVisible: false }) as ArrayBuffer;
+
+  // 8. WHAT IS SAID ABOUT IT
+  const triangles = (m: THREE.Mesh | null): number => (m ? (m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute('position').count) / 3 : 0);
+  const meta: Record<string, unknown> = {
+    id: spec.id,
+    madeAt: new Date().toISOString(),
+    from: { game: 'Galaxy Defenders: Motherlands', version: __APP_VERSION__, look: src.look.manifest.look, builder: src.look.manifest.builderVersion },
+    units: 'metres, Y up, facing +Z',
+    heightMetres: +rig.height.toFixed(3),
+    triangles: { body: triangles(body), hair: triangles(hair), emblem: emblem.meshes.reduce((n, m) => n + triangles(m), 0), boots: boots.triangles },
+    points: { body: level.order.length },
+    lod: spec.lod,
+    textures: { size: spec.textureSize, colour: `${spec.id}-colour.jpg (inside the GLB)`, normal: 'inside the GLB', roughnessMetal: 'inside the GLB (green roughness, blue metal)', paletteMask: `${spec.id}-palette-mask.png` },
+    palette: accent ? { accent, mask: `${spec.id}-palette-mask.png`, key: lab.key, accentMaterials: ['accent'], soleMaterials: { names: ['accent-sole'], shadeOfAccent: ACCENT_SOLE }, emblemMark: 'emblem-mark' } : null,
+    belly: spec.bellies.length ? { base: spec.bellies[0], keys: spec.bellies, targets: spec.bellies.slice(1).map((b) => `belly_${b}`), rule: 'piecewise linear between the two keys either side (totlCharacters.ts setBelly)' } : null,
+    bones: rig.bones.map((b) => ({ name: b.name, parent: b.parent && (b.parent as THREE.Bone).isBone ? b.parent.name : null, role: rig.roles.get(b) ?? null })),
+    clips: clipFacts,
+    emblem: emblem.facts,
+    seconds: +((performance.now() - t0) / 1000).toFixed(1),
+  };
+  const files: Record<string, Blob> = { [`${spec.id}-palette-mask.png`]: pictures.maskPng };
+  return { glb, files, meta };
+}
+
+// ------------------------------------------------------------------ 1. her skeleton
+
+interface Rig {
+  /** Her bones, as her skeleton numbers them, posed as bound (export space: GDM's world as she was made). */
+  readonly bones: THREE.Bone[];
+  readonly rootIndex: number;
+  /** Each bone's bind place, export space, and its inverse (the skin's inverse bind matrices). */
+  readonly bind: THREE.Matrix4[];
+  readonly inverse: THREE.Matrix4[];
+  /** What each named bone is (the builder's role, or her finger). */
+  readonly roles: Map<THREE.Bone, string>;
+  readonly height: number;
+}
+
+/** BONE NAMES (Unity-style humanoid names, `_L`/`_R`; three.js's animation names cannot hold a dot). */
+const ROLE_NAMES: Record<string, string> = {
+  pelvis: 'hips', spine: 'spine', chest: 'chest', neck: 'neck', head: 'head',
+  shoulderL: 'upperArm_L', elbowL: 'lowerArm_L', wristL: 'hand_L', shoulderR: 'upperArm_R', elbowR: 'lowerArm_R', wristR: 'hand_R',
+  hipL: 'upperLeg_L', kneeL: 'lowerLeg_L', ankleL: 'foot_L', hipR: 'upperLeg_R', kneeR: 'lowerLeg_R', ankleR: 'foot_R',
+};
+const FINGER_NAMES = ['index', 'middle', 'ring', 'little'];
+
+async function buildSkeleton(src: HeroineExportSource, heroineRoot: THREE.Object3D): Promise<Rig> {
+  const old = src.skin.skeleton.bones;
+  // her skin's inverse bind matrices, as GDM's (her points are written in the space they bind in: `shapeAt`)
+  const bind = src.skin.skeleton.boneInverses.map((m) => m.clone().invert());
+  const inverse = src.skin.skeleton.boneInverses.map((m) => m.clone());
+  // HER REST POSE: each bone's own place on its parent as the body FILE has it (not her bind: the file's rest is a
+  // different size and place from the space her points are bound in, and only the rest is a pose she stands in), her
+  // root bone carried into her own space (her feet on the floor) as GDM carries it
+  const file = await loadBodyFile(undefined, bodyFileFor(src.male ? 'male-base' : 'v2-body'));
+  const rest = file.skin.skeleton.bones;
+  if (rest.length !== old.length) throw new Error(`the body file has ${rest.length} bones, her skeleton ${old.length}`);
+  const bones = old.map((b) => { const n = new THREE.Bone(); n.name = b.name; return n; });
+  const indexOf = new Map(old.map((b, i) => [b, i]));
+  heroineRoot.updateMatrixWorld(true);
+  const toHer = heroineRoot.matrixWorld.clone().invert();
+  let rootIndex = 0;
+  old.forEach((b, i) => {
+    const p = b.parent && (b.parent as THREE.Bone).isBone ? indexOf.get(b.parent as THREE.Bone) : undefined;
+    bones[i].position.copy(rest[i].position);
+    bones[i].quaternion.copy(rest[i].quaternion);
+    bones[i].scale.copy(rest[i].scale);
+    if (p === undefined) {
+      rootIndex = i;
+      // (what she hangs from in GDM, in her own space: her fit, the file's scene and armature, as she stands now)
+      const chain = toHer.clone().multiply(b.parent!.matrixWorld);
+      chain.multiply(new THREE.Matrix4().compose(rest[i].position, rest[i].quaternion, rest[i].scale)).decompose(bones[i].position, bones[i].quaternion, bones[i].scale);
+    } else bones[p].add(bones[i]);
+  });
+  file.skin.geometry.dispose();
+  // names: the builder's roles, her fingers, and the rest by the named bone they hang from
+  const roles = new Map<THREE.Bone, string>();
+  for (const [role, index] of Object.entries(src.joints)) { const name = ROLE_NAMES[role]; if (name && bones[index]) { bones[index].name = name; roles.set(bones[index], role); } }
+  for (const hand of [0, 1]) {
+    const fingers = src.fingers.filter((f) => f.hand === hand);
+    const thumb = fingers.find((f) => f.thumb);
+    const side = hand === 0 ? (src.joints.wristL !== undefined ? '' : '') : '';
+    void side;
+    // which side this hand is: the wrist it hangs from
+    const first = fingers[0]?.bones[0];
+    let up: THREE.Object3D | null = first ?? null;
+    while (up && indexOf.get(up as THREE.Bone) !== src.joints.wristL && indexOf.get(up as THREE.Bone) !== src.joints.wristR) up = up.parent;
+    const suffix = up && indexOf.get(up as THREE.Bone) === src.joints.wristL ? '_L' : '_R';
+    const at = (b: THREE.Bone): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(bind[indexOf.get(b)!]);
+    const others = fingers.filter((f) => !f.thumb);
+    if (thumb) {
+      const t = at(thumb.bones[0]);
+      others.sort((a, b) => at(a.bones[0]).distanceTo(t) - at(b.bones[0]).distanceTo(t));
+      thumb.bones.forEach((b, k) => { const n = bones[indexOf.get(b)!]; n.name = `thumb${k + 1}${suffix}`; roles.set(n, 'thumb'); });
+    }
+    others.forEach((f, i) => f.bones.forEach((b, k) => { const n = bones[indexOf.get(b)!]; n.name = `${FINGER_NAMES[i] ?? `finger${i}`}${k + 1}${suffix}`; roles.set(n, FINGER_NAMES[i] ?? 'finger'); }));
+  }
+  // (the bones the builder gives no role, named by where they are: what a game reaches for -- her palm for a grip, her
+  //  clavicle for a shoulder -- by a plain name; any other after the nearest named bone above it, and its number)
+  const used = new Set<string>(bones.filter((b) => roles.has(b)).map((b) => b.name));
+  const unnamed = bones.filter((b) => !roles.has(b));
+  const kids = (b: THREE.Bone): THREE.Bone[] => b.children.filter((c): c is THREE.Bone => (c as THREE.Bone).isBone);
+  const side = (name: string): string => (name.endsWith('_L') ? '_L' : name.endsWith('_R') ? '_R' : '');
+  const give = (b: THREE.Bone, name: string, role: string): void => {
+    let n = name;
+    while (used.has(n)) n += 'x';
+    b.name = n; used.add(n); roles.set(b, role);
+  };
+  // in order down from her root, so a toe's end can be named after its toe
+  const down: THREE.Bone[] = [];
+  const walk = (b: THREE.Bone): void => { down.push(b); kids(b).forEach(walk); };
+  walk(bones[rootIndex]);
+  for (const b of down) {
+    if (!unnamed.includes(b)) continue;
+    const i = bones.indexOf(b);
+    if (i === rootIndex) { give(b, 'root', 'root'); continue; }
+    const parent = b.parent as THREE.Bone, below = kids(b).map((c) => c.name), up = parent.name;
+    const upperArm = below.find((n) => n.startsWith('upperArm_'));
+    if (upperArm) give(b, `shoulder${side(upperArm)}`, 'clavicle');
+    else if (below.some((n) => n.startsWith('thumb1_'))) give(b, `palm${side(up)}`, 'palm');
+    else if (up.startsWith('foot_')) give(b, `toes${side(up)}`, 'toes');
+    else if (up.startsWith('toes_')) give(b, `toesEnd${side(up)}`, 'toes end');
+    else if (/^(thumb|index|middle|ring|little)3_/.test(up)) give(b, `${up.slice(0, up.indexOf('3_'))}Tip${side(up)}`, 'finger tip');
+    else if (below.length === 1 && ['hips', 'spine', 'neck'].includes(up)) give(b, `${up}2`, `${roles.get(parent)} 2`);
+    else give(b, `${up}_extra${String(i).padStart(2, '0')}`, 'extra');
+  }
+  // her height, barefoot, as the bake measured her
+  return { bones, rootIndex, bind, inverse, roles, height: src.look.manifest.barefootHeightMetres };
+}
+
+// ------------------------------------------------------------------ 2. her body, lighter
+
+interface BodyLevel {
+  /** `order[k]`: the number in her full body of the light body's point k; and its triangles in the new numbers. */
+  readonly order: Uint32Array;
+  readonly triangles: Uint32Array;
+}
+
+async function lightBody(src: HeroineExportSource, spec: TotlSpec): Promise<BodyLevel> {
+  const n = src.count;
+  // her parts at their own detail (detailWorker.ts): her bust and belly (her sharp parts but her head and hands), her
+  // head, her hands; the rest of her at the body's
+  const bellyAndBust = new Uint8Array(n), head = src.head, hands = src.hands;
+  for (let v = 0; v < n; v++) bellyAndBust[v] = src.sharp[v] && !head[v] && !hands[v] ? 1 : 0;
+  const parts = [
+    ...(src.male ? [] : [{ points: bellyAndBust, detail: spec.lod.sharp }]),
+    { points: head, detail: spec.lod.head },
+    { points: hands, detail: spec.lod.hands },
+  ];
+  const maker = new DetailMaker();
+  maker.setMesh(0, src.baked, src.triangles, src.box, src.uv, src.importance, null, parts);
+  const index = await maker.make(0, spec.lod.body);
+  maker.dispose();
+  const remap = new Int32Array(n).fill(-1);
+  const order: number[] = [];
+  const triangles = new Uint32Array(index.length);
+  for (let i = 0; i < index.length; i++) {
+    const v = index[i];
+    if (remap[v] < 0) { remap[v] = order.length; order.push(v); }
+    triangles[i] = remap[v];
+  }
+  return { order: Uint32Array.from(order), triangles };
+}
+
+// ------------------------------------------------------------------ 3. her shape at a belly
+
+/** Her points and directions (the light body's, export space) at a belly, read once GDM has shaped her to it. */
+async function shapeAt(lab: ExportLab, src: HeroineExportSource, belly: number | null, order: Uint32Array): Promise<{ position: Float32Array; normal: Float32Array }> {
+  if (belly !== null) {
+    // (not pregnant: no kicks to move her skin while she is read; her belly follows the slider either way)
+    lab.heroine.setPregnant?.(false);
+    lab.heroine.setBelly(belly);
+    // (her hidden live body follows once her belly has held still a moment; its shape reaches her a moment after)
+    lab.step(150, 1 / 30);
+  }
+  const now = src.shapeNow();
+  const m = src.skin.bindMatrix, nm = new THREE.Matrix3().getNormalMatrix(m);
+  const position = new Float32Array(order.length * 3), normal = new Float32Array(order.length * 3);
+  const p = new THREE.Vector3(), q = new THREE.Vector3();
+  order.forEach((v, k) => {
+    p.fromArray(now.position, v * 3).applyMatrix4(m).toArray(position, k * 3);
+    q.fromArray(now.normal, v * 3).applyMatrix3(nm).normalize().toArray(normal, k * 3);
+  });
+  return { position, normal };
+}
+
+// ------------------------------------------------------------------ 4. her pictures
+
+interface Pictures {
+  readonly colour: THREE.Texture;
+  readonly roughnessMetal: THREE.Texture;
+  readonly normal: THREE.Texture;
+  readonly maskPng: Blob;
+}
+
+/**
+ * GDM'S OWN MATERIAL DRAWN INTO HER TEXTURE LAYOUT: every point put at its place in the picture (its map's coordinates)
+ * instead of on the screen, both sides drawn, and what is written is her colour (`albedo`: after every change GDM makes
+ * to it, her side band, her palette) or her roughness and metal (`orm`), not her lit colour. Returns RGBA, rows as the
+ * bake writes them (the first row is the picture's v = 0, as her baked pictures are).
+ */
+function renderUv(renderer: THREE.WebGLRenderer, skin: THREE.SkinnedMesh, base: THREE.MeshStandardMaterial, out: 'albedo' | 'orm', size: number): Uint8Array {
+  const geometry = skin.geometry;
+  const material = base.clone();
+  const original = base.onBeforeCompile.bind(base);
+  material.onBeforeCompile = (shader, r) => {
+    original(shader, r);
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position = vec4(vMapUv * 2.0 - 1.0, 0.0, 1.0);');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
+      out === 'albedo' ? 'gl_FragColor = vec4(diffuseColor.rgb, 1.0);' : 'gl_FragColor = vec4(1.0, roughnessFactor, metalnessFactor, 1.0);');
+  };
+  const key = base.customProgramCacheKey();
+  material.customProgramCacheKey = () => `${key}|uv-${out}`;
+  material.side = THREE.DoubleSide;
+  material.toneMapped = false;
+  material.depthTest = false;
+  material.depthWrite = false;
+  // (a skinned mesh on her own skeleton, as GDM draws her: her shader's patches read her bones' weights)
+  const mesh = new THREE.SkinnedMesh(geometry, material);
+  mesh.bind(skin.skeleton, skin.bindMatrix);
+  mesh.frustumCulled = false;
+  const scene = new THREE.Scene();
+  scene.add(mesh);
+  const target = new THREE.WebGLRenderTarget(size, size, { colorSpace: out === 'albedo' ? THREE.SRGBColorSpace : THREE.NoColorSpace, depthBuffer: false });
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const clear = renderer.getClearColor(new THREE.Color()), clearAlpha = renderer.getClearAlpha(), was = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear();
+  renderer.render(scene, camera);
+  const rgba = new Uint8Array(size * size * 4);
+  renderer.readRenderTargetPixels(target, 0, 0, size, size, rgba);
+  renderer.setRenderTarget(was);
+  renderer.setClearColor(clear, clearAlpha);
+  target.dispose();
+  material.dispose();
+  return rgba;
+}
+
+/** Shrink an RGBA picture by a whole factor, each texel the average of the covered ones under it (alpha: how many were). */
+function shrink(rgba: Uint8Array, size: number, factor: number): Uint8Array {
+  const s = size / factor, out = new Uint8Array(s * s * 4);
+  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let j = 0; j < factor; j++) for (let i = 0; i < factor; i++) {
+      const o = ((y * factor + j) * size + (x * factor + i)) * 4;
+      if (rgba[o + 3] < 128) continue;
+      r += rgba[o]; g += rgba[o + 1]; b += rgba[o + 2]; n++;
+    }
+    const o = (y * s + x) * 4;
+    if (n) { out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n; out[o + 3] = 255; }
+  }
+  return out;
+}
+
+/** Grow every island's edge outward into the empty texels round it (`passes` texels), so its smaller copies never bleed the gaps in. */
+function dilate(rgba: Uint8Array, size: number, passes: number): void {
+  for (let pass = 0; pass < passes; pass++) {
+    const was = rgba.slice();
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const o = (y * size + x) * 4;
+      if (was[o + 3]) continue;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+        const k = (yy * size + xx) * 4;
+        if (!was[k + 3]) continue;
+        r += was[k]; g += was[k + 1]; b += was[k + 2]; n++;
+      }
+      if (n) { rgba[o] = r / n; rgba[o + 1] = g / n; rgba[o + 2] = b / n; rgba[o + 3] = 255; }
+    }
+  }
+}
+
+/** An RGBA picture (rows as the bake writes them) on a canvas, as a texture the exporter can write. */
+function canvasTexture(rgba: Uint8Array, size: number, colour: boolean, mime: 'image/jpeg' | 'image/png'): THREE.Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d')!;
+  const opaque = new Uint8ClampedArray(rgba);
+  for (let i = 3; i < opaque.length; i += 4) opaque[i] = 255;
+  context.putImageData(new ImageData(opaque, size, size), 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.flipY = false;
+  texture.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  texture.userData.mimeType = mime;
+  return texture;
+}
+
+async function renderPictures(lab: ExportLab, src: HeroineExportSource, spec: TotlSpec, accent: string | null): Promise<Pictures> {
+  const materials = src.materials;
+  if (!materials) throw new Error('the export needs her baked look (not the DEV Room\'s painted one)');
+  const geometry = src.skin.geometry;
+  if (geometry.getAttribute('position').count !== src.count) throw new Error('the export needs her at 100 % detail (?detail=100)');
+  const r = spec.renderSize, factor = r / spec.textureSize, size = spec.textureSize;
+  // (the emblem is its own sticker in the export: left off her pictures, then put back)
+  const emblem = src.emblem;
+  materials.setEmblem(null);
+  materials.setPaletteNow(null);
+  const plainHigh = renderUv(lab.renderer, src.skin, materials.fine, 'albedo', r);
+  let keyedHigh: Uint8Array | null = null;
+  if (accent) {
+    materials.setPaletteNow(lab.key);
+    keyedHigh = renderUv(lab.renderer, src.skin, materials.fine, 'albedo', r);
+    materials.setPaletteNow(null);
+  }
+  const ormHigh = renderUv(lab.renderer, src.skin, materials.fine, 'orm', r);
+  if (emblem) materials.setEmblem(emblem.frame);
+  const plain = shrink(plainHigh, r, factor), orm = shrink(ormHigh, r, factor);
+  dilate(plain, size, 6);
+  dilate(orm, size, 6);
+  const maskPng = accent && keyedHigh ? await paletteMask(plainHigh, keyedHigh, r, factor, accent, lab.key, plain) : await blankPng(size);
+  // her normal map: her baked one, shrunk (it has its own padding)
+  const normal = await pictureAt(`${bakedLookFolder(src.look.manifest.look)}${src.look.manifest.files.normal}?bake=${encodeURIComponent(src.look.manifest.bakedAt)}`, size);
+  return {
+    colour: canvasTexture(plain, size, true, 'image/jpeg'),
+    roughnessMetal: canvasTexture(orm, size, false, 'image/png'),
+    // (JPEG: a quarter of a PNG's size, and a normal map's gentle slopes keep well in it)
+    normal: canvasTexture(normal, size, false, 'image/jpeg'),
+    maskPng,
+  };
+}
+
+/** A picture file shrunk to `size` (RGBA, rows as in the file). */
+async function pictureAt(url: string, size: number): Promise<Uint8Array> {
+  const bitmap = await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: size, resizeHeight: size, resizeQuality: 'high' });
+  const canvas = new OffscreenCanvas(size, size);
+  const context = canvas.getContext('2d')!;
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return new Uint8Array(context.getImageData(0, 0, size, size).data.buffer);
+}
+
+/**
+ * THE PALETTE MASK (as bakeLook.ts `bakePaletteMask`): where the plain and keyed pictures differ, in linear light, the
+ * share of each texel that is the accent; shrunk by `factor` and padded as the colour picture is. One gray, PNG.
+ *
+ * THEN MEASURED AGAIN ON HER COLOUR PICTURE AS STORED. The colour picture is a JPEG, which keeps colour at half the
+ * picture's size: a stripe's colour runs a texel or two past its edge and is thinner just inside it. A mask measured on
+ * the render then said "all accent" over texels the JPEG had left nearly black, and adding the whole shift there
+ * (new - accent) drew a red line along every stripe in Bright Orange (MEASURED in the test page: teal to orange takes green
+ * and blue away). So the picture is put through the same JPEG the exporter writes (its quality, `JPEG_QUALITY`), and near
+ * the accent (`NEAR_ACCENT` texels) each texel's share is read off it: what is left of it once the rest of the texel (its
+ * render less its accent share) is taken away, along the accent. The two agree, and a palette is clean to the edge.
+ */
+async function paletteMask(plain: Uint8Array, keyed: Uint8Array, size: number, factor: number, accent: string, key: string, colourPicture: Uint8Array): Promise<Blob> {
+  const linear = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  const a = new THREE.Color(accent), k = new THREE.Color(key);
+  const dr = k.r - a.r, dg = k.g - a.g, db = k.b - a.b, dd = dr * dr + dg * dg + db * db;
+  const share = new Uint8Array(size * size * 4);
+  for (let o = 0; o < share.length; o += 4) {
+    if (plain[o + 3] < 128) continue;
+    const c = ((linear[keyed[o]] - linear[plain[o]]) * dr + (linear[keyed[o + 1]] - linear[plain[o + 1]]) * dg + (linear[keyed[o + 2]] - linear[plain[o + 2]]) * db) / dd;
+    const v = c < 0.03 ? 0 : c > 0.97 ? 255 : Math.round(c * 255);
+    share[o] = share[o + 1] = share[o + 2] = v;
+    share[o + 3] = 255;
+  }
+  const s = size / factor, small = shrink(share, size, factor);
+  dilate(small, s, 6);
+  // (the colour picture as the GLB will hold it)
+  const stored = await asJpeg(colourPicture, s);
+  // (near the accent: within NEAR_ACCENT texels of any share of it)
+  const near = new Uint8Array(s * s);
+  for (let i = 0; i < s * s; i++) near[i] = small[i * 4] > 0 ? 1 : 0;
+  for (let pass = 0; pass < NEAR_ACCENT; pass++) {
+    const was = near.slice();
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const i = y * s + x;
+      if (was[i]) continue;
+      if ((x > 0 && was[i - 1]) || (x < s - 1 && was[i + 1]) || (y > 0 && was[i - s]) || (y < s - 1 && was[i + s])) near[i] = 1;
+    }
+  }
+  const aa = a.r * a.r + a.g * a.g + a.b * a.b;
+  const image = new ImageData(s, s);
+  let moved = 0;
+  for (let i = 0; i < s * s; i++) {
+    let v = 0;
+    if (near[i]) {
+      const o = i * 4, m = small[o] / 255;
+      // the rest of the texel (its render less its accent), and what of the stored texel is accent beyond that
+      const rest = [linear[colourPicture[o]] - m * a.r, linear[colourPicture[o + 1]] - m * a.g, linear[colourPicture[o + 2]] - m * a.b].map((x) => Math.max(0, x));
+      const c = ((linear[stored[o]] - rest[0]) * a.r + (linear[stored[o + 1]] - rest[1]) * a.g + (linear[stored[o + 2]] - rest[2]) * a.b) / aa;
+      v = c < 0.03 ? 0 : c > 0.97 ? 255 : Math.round(c * 255);
+      if (Math.abs(v - small[o]) > 25) moved++;
+    }
+    image.data[i * 4] = image.data[i * 4 + 1] = image.data[i * 4 + 2] = v;
+    image.data[i * 4 + 3] = 255;
+  }
+  console.log(`[totl] palette mask measured on the stored colour picture: ${moved} texels moved by over 10 %`);
+  const canvas = new OffscreenCanvas(s, s);
+  canvas.getContext('2d')!.putImageData(image, 0, 0);
+  return canvas.convertToBlob({ type: 'image/png' });
+}
+
+/** GLTFExporter's own JPEG quality (it asks the browser for 0.92), and how far from the accent its share is read again. */
+const JPEG_QUALITY = 0.92;
+const NEAR_ACCENT = 8;
+
+/** An RGBA picture through the JPEG the exporter will write, and back (opaque, rows as given). */
+async function asJpeg(rgba: Uint8Array, size: number): Promise<Uint8Array> {
+  const canvas = new OffscreenCanvas(size, size);
+  const opaque = new Uint8ClampedArray(rgba);
+  for (let i = 3; i < opaque.length; i += 4) opaque[i] = 255;
+  canvas.getContext('2d')!.putImageData(new ImageData(opaque, size, size), 0, 0);
+  const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: JPEG_QUALITY });
+  const bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const back = new OffscreenCanvas(size, size);
+  const context = back.getContext('2d')!;
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return new Uint8Array(context.getImageData(0, 0, size, size).data.buffer);
+}
+
+async function blankPng(size: number): Promise<Blob> {
+  const canvas = new OffscreenCanvas(size, size);
+  const context = canvas.getContext('2d')!;
+  context.fillStyle = '#000';
+  context.fillRect(0, 0, size, size);
+  return canvas.convertToBlob({ type: 'image/png' });
+}
+
+// ------------------------------------------------------------------ 5. the meshes
+
+function bodyMesh(src: HeroineExportSource, rig: Rig, level: BodyLevel, shapes: { belly: number; position: Float32Array; normal: Float32Array }[], pictures: Pictures, id: string, accent: string | null): THREE.SkinnedMesh {
+  const geometry = new THREE.BufferGeometry();
+  const n = level.order.length;
+  const uv = new Float32Array(n * 2), skinIndex = new Uint16Array(n * 4), skinWeight = new Float32Array(n * 4);
+  level.order.forEach((v, k) => {
+    uv[k * 2] = src.uv[v * 2]; uv[k * 2 + 1] = src.uv[v * 2 + 1];
+    for (let j = 0; j < 4; j++) { skinIndex[k * 4 + j] = src.skinIndex[v * 4 + j]; skinWeight[k * 4 + j] = src.skinWeight[v * 4 + j]; }
+  });
+  const base = shapes[0];
+  geometry.setAttribute('position', new THREE.BufferAttribute(base.position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(base.normal, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndex, 4));
+  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
+  geometry.setIndex(new THREE.BufferAttribute(level.triangles, 1));
+  // HER BELLY: each other key's change from her base, as a morph target (relative: only the change is kept)
+  if (shapes.length > 1) {
+    geometry.morphTargetsRelative = true;
+    geometry.morphAttributes.position = shapes.slice(1).map((s) => new THREE.BufferAttribute(s.position.map((x, i) => x - base.position[i]), 3));
+    geometry.morphAttributes.normal = shapes.slice(1).map((s) => new THREE.BufferAttribute(s.normal.map((x, i) => x - base.normal[i]), 3));
+  }
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  const material = new THREE.MeshStandardMaterial({
+    name: 'body',
+    map: pictures.colour,
+    normalMap: pictures.normal,
+    roughnessMap: pictures.roughnessMetal,
+    metalnessMap: pictures.roughnessMetal,
+    roughness: 1, metalness: 1,
+  });
+  // (as GDM reads her normal map: the exporter writes it the glTF way)
+  material.normalScale.set(src.look.manifest.normalScale[0], src.look.manifest.normalScale[1]);
+  // (glTF extras: how to wear her in a palette)
+  material.userData = accent ? { paletteMask: `${id}-palette-mask.png`, accent } : {};
+  const mesh = new THREE.SkinnedMesh(geometry, material);
+  mesh.name = `${id}-body`;
+  if (shapes.length > 1) {
+    mesh.morphTargetDictionary = Object.fromEntries(shapes.slice(1).map((s, i) => [`belly_${s.belly}`, i]));
+    mesh.morphTargetInfluences = shapes.slice(1).map(() => 0);
+  }
+  bindTo(mesh, rig, null);
+  return mesh;
+}
+
+/** A texture's picture copied onto a canvas, written as PNG (same layout and colour space). */
+function asPng(texture: THREE.Texture, size?: number): THREE.Texture {
+  const image = texture.image as CanvasImageSource & { width: number; height: number };
+  const canvas = document.createElement('canvas');
+  canvas.width = size ?? image.width;
+  canvas.height = size ?? image.height;
+  const context = canvas.getContext('2d')!;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const copy = new THREE.CanvasTexture(canvas);
+  copy.flipY = texture.flipY;
+  copy.colorSpace = texture.colorSpace;
+  copy.wrapS = texture.wrapS;
+  copy.wrapT = texture.wrapT;
+  copy.userData.mimeType = 'image/png';
+  return copy;
+}
+
+/**
+ * HER HAIR'S PICTURE IN HER COLOUR, baked in. The builder's hair picture is its strands in one copper ramp, and GDM
+ * draws each texel's place on that ramp in the chosen colour's own ramp (the builder's `setHairColour`, hairColours.ts);
+ * here the same sums are done once into the picture, so a plain material draws it as GDM does. `null`: her own copper.
+ */
+function hairPicture(texture: THREE.Texture, colour: string | null): THREE.Texture {
+  // (half GDM's size: her light hair is what GDM draws far off, and the PNG it keeps its strands' edges in is the GLB's biggest picture)
+  const copy = asPng(texture, HAIR_PICTURE);
+  if (!colour) return copy;
+  const canvas = copy.image as HTMLCanvasElement;
+  const context = canvas.getContext('2d')!;
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  const ramp = hairRamp(colour);
+  const toSrgb = (c: number): number => Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055));
+  for (let i = 0; i < image.data.length; i += 4) {
+    const tone = hairTone([image.data[i] / 255, image.data[i + 1] / 255, image.data[i + 2] / 255]);
+    const c = hairColourAt(tone, ramp);
+    image.data[i] = toSrgb(c[0]); image.data[i + 1] = toSrgb(c[1]); image.data[i + 2] = toSrgb(c[2]);
+  }
+  context.putImageData(image, 0, 0);
+  copy.needsUpdate = true;
+  return copy;
+}
+
+/** Her hair's picture in the GLB, texels a side (GDM's is 1024; MEASURED: 1024 was 0.99 MB of PNG). */
+const HAIR_PICTURE = 512;
+
+/** Bind a mesh in export space to her skeleton (its own inverse bind matrices: hers, unless `inverses` are given). */
+function bindTo(mesh: THREE.SkinnedMesh, rig: Rig, inverses: THREE.Matrix4[] | null): void {
+  mesh.bind(new THREE.Skeleton(rig.bones, (inverses ?? rig.inverse).map((m) => m.clone())), new THREE.Matrix4());
+}
+
+/**
+ * HER HAIR on her skeleton: GDM's light (or full) hair, its length as she wears it laid into its points, put where it
+ * sits on her bound skeleton (its own bind turned into hers), in a plain material: its picture in her hair's colour.
+ */
+function hairMesh(src: HeroineExportSource, rig: Rig, spec: TotlSpec): THREE.SkinnedMesh | null {
+  const from = spec.hair === 'light' ? (src.hair?.light ?? src.hair?.full) : src.hair?.full;
+  if (!from) return null;
+  const g = from.geometry;
+  const count = g.getAttribute('position').count;
+  const position = new Float32Array(count * 3), normal = new Float32Array(count * 3);
+  // (its length shape at its weight, laid in)
+  const pos = g.getAttribute('position'), nor = g.getAttribute('normal');
+  const morphs = g.morphAttributes.position ?? [], influences = from.morphTargetInfluences ?? [];
+  const idx = g.getAttribute('skinIndex'), wt = g.getAttribute('skinWeight');
+  const hairBones = from.skeleton.bones, hairInverse = from.skeleton.boneInverses;
+  const toRig = new Map(src.skin.skeleton.bones.map((b, i) => [b, i]));
+  const m = new THREE.Matrix4(), sum = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Vector3();
+  const newIndex = new Uint16Array(count * 4), newWeight = new Float32Array(count * 4);
+  for (let v = 0; v < count; v++) {
+    p.fromBufferAttribute(pos, v);
+    morphs.forEach((t, k) => { const w = influences[k] ?? 0; if (w) p.add(new THREE.Vector3().fromBufferAttribute(t, v).multiplyScalar(w)); });
+    q.fromBufferAttribute(nor, v);
+    // where it sits on her bound skeleton: sum of weight x (her bind x its inverse x its bind) (see the file's notes)
+    sum.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    for (let j = 0; j < 4; j++) {
+      const w = wt.getComponent(v, j);
+      const hb = idx.getComponent(v, j);
+      const r = toRig.get(hairBones[hb]) ?? rig.rootIndex;
+      newIndex[v * 4 + j] = r; newWeight[v * 4 + j] = w;
+      if (!w) continue;
+      m.copy(rig.bind[r]).multiply(hairInverse[hb]).multiply(from.bindMatrix);
+      for (let e = 0; e < 16; e++) sum.elements[e] += m.elements[e] * w;
+    }
+    p.applyMatrix4(sum).toArray(position, v * 3);
+    q.applyMatrix3(new THREE.Matrix3().getNormalMatrix(sum)).normalize().toArray(normal, v * 3);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  if (g.getAttribute('uv')) geometry.setAttribute('uv', g.getAttribute('uv').clone());
+  // (its points' own colour: the elastic round her ponytail is dark through it)
+  const was = (Array.isArray(from.material) ? from.material[0] : from.material) as THREE.MeshStandardMaterial;
+  if (g.getAttribute('color') && was.vertexColors) geometry.setAttribute('color', g.getAttribute('color').clone());
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(newIndex, 4));
+  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(newWeight, 4));
+  // EACH CARD TWICE, the second wound the other way with the SAME normals, drawn one-sided. Her hair is cards of strands;
+  // in GDM they are drawn from both sides with the normal NOT turned for the back (the builder's `patchHairMaterial`:
+  // each lock lit as one round thing). A plain double-sided glTF material turns it, and a card seen from behind went
+  // dark (MEASURED in the test page: dark locks over her cheek from her side). Two copies need no shader of TOTL's own.
+  const one = g.index ? Array.from(g.index.array as ArrayLike<number>) : Array.from({ length: count }, (_, i) => i);
+  const both = one.slice();
+  for (let t = 0; t < one.length; t += 3) both.push(one[t], one[t + 2], one[t + 1]);
+  geometry.setIndex(both);
+  // (its picture as a PNG -- the hair file's own is WebP, which plain glTF does not read -- in her colour)
+  const colour = src.look.manifest.hair?.colour ?? null;
+  const hairMap = was.map ? hairPicture(was.map, colour) : null;
+  const material = new THREE.MeshStandardMaterial({
+    name: 'hair', map: hairMap, color: 0xffffff, roughness: 0.7, metalness: 0, vertexColors: !!geometry.getAttribute('color'),
+    side: THREE.FrontSide, alphaTest: was.alphaTest || (was.map ? 0.4 : 0), transparent: false,
+  });
+  const mesh = new THREE.SkinnedMesh(geometry, material);
+  mesh.name = `${spec.id}-hair`;
+  bindTo(mesh, rig, null);
+  return mesh;
+}
+
+/**
+ * THE A.R.C.H. EMBLEM AS A STICKER (Joshua, 2026-12-09: "preserve the A.R.C.H. emblem... Agricultural Research and
+ * Competitive Harvesting... both teams can wear the same badge with their respective colors"). On her phone-size
+ * colour picture it would be a 20-pixel smudge, so as in GDM it is its own picture: the triangles of her light body
+ * under it, copied, lifted 0.8 mm off her and laid out by the emblem's place on her (emblem.ts), in two plain materials
+ * that read its picture: `emblem-mark` (her accent: set its colour to the palette's) and `emblem-letters` (light gray).
+ * They are skinned and carry her belly's morph targets as her body does.
+ */
+async function emblemMeshes(src: HeroineExportSource, rig: Rig, level: BodyLevel, shapes: { belly: number; position: Float32Array; normal: Float32Array }[], id: string, accent: string | null): Promise<{ meshes: THREE.SkinnedMesh[]; facts: Record<string, unknown> | null }> {
+  const e = src.emblem;
+  if (!e) return { meshes: [], facts: null };
+  const f = e.frame;
+  const n = level.order.length;
+  // each light point's place in the emblem (from where it was as baked, as GDM's shader reads it)
+  const at = new Float32Array(n * 2), ok = new Uint8Array(n);
+  const d = new THREE.Vector3(), normal = new THREE.Vector3(), rest = new THREE.Vector3();
+  level.order.forEach((v, k) => {
+    rest.fromArray(src.baked, v * 3);
+    d.subVectors(rest, f.centre);
+    at[k * 2] = d.dot(f.across) + 0.5;
+    at[k * 2 + 1] = d.dot(f.up) + 0.5;
+    normal.fromArray(src.look.shape.normal, v * 3);
+    ok[k] = Math.abs(d.dot(f.facing)) <= f.depth && normal.dot(f.facing) > 0.35 ? 1 : 0;
+  });
+  // the triangles any part of which is on it
+  const tris: number[] = [];
+  const inside = (k: number): boolean => ok[k] === 1 && at[k * 2] > -0.05 && at[k * 2] < 1.05 && at[k * 2 + 1] > -0.05 && at[k * 2 + 1] < 1.05;
+  for (let t = 0; t < level.triangles.length; t += 3) {
+    const a = level.triangles[t], b = level.triangles[t + 1], c = level.triangles[t + 2];
+    if ((inside(a) || inside(b) || inside(c)) && ok[a] && ok[b] && ok[c]) tris.push(a, b, c);
+  }
+  // its points: copies of those, renumbered, lifted 0.8 mm along her skin's facing (export space)
+  const remap = new Map<number, number>(), keep: number[] = [];
+  const index = tris.map((k) => { let r = remap.get(k); if (r === undefined) { r = keep.length; remap.set(k, r); keep.push(k); } return r; });
+  const LIFT = 0.0008;
+  const lifted = (s: { position: Float32Array; normal: Float32Array }): Float32Array => {
+    const out = new Float32Array(keep.length * 3);
+    keep.forEach((k, i) => { for (let c = 0; c < 3; c++) out[i * 3 + c] = s.position[k * 3 + c] + s.normal[k * 3 + c] * LIFT; });
+    return out;
+  };
+  const make = async (channel: 0 | 1, colour: string, name: string): Promise<THREE.SkinnedMesh> => {
+    const geometry = new THREE.BufferGeometry();
+    const base = lifted(shapes[0]);
+    geometry.setAttribute('position', new THREE.BufferAttribute(base, 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(keep.flatMap((k) => [shapes[0].normal[k * 3], shapes[0].normal[k * 3 + 1], shapes[0].normal[k * 3 + 2]])), 3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(keep.flatMap((k) => [at[k * 2], at[k * 2 + 1]])), 2));
+    const skinIndex = new Uint16Array(keep.length * 4), skinWeight = new Float32Array(keep.length * 4);
+    keep.forEach((k, i) => { const v = level.order[k]; for (let j = 0; j < 4; j++) { skinIndex[i * 4 + j] = src.skinIndex[v * 4 + j]; skinWeight[i * 4 + j] = src.skinWeight[v * 4 + j]; } });
+    geometry.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndex, 4));
+    geometry.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
+    geometry.setIndex(index);
+    if (shapes.length > 1) {
+      geometry.morphTargetsRelative = true;
+      geometry.morphAttributes.position = shapes.slice(1).map((s) => { const l = lifted(s); return new THREE.BufferAttribute(l.map((x, i) => x - base[i]), 3); });
+      geometry.morphAttributes.normal = shapes.slice(1).map((s) => new THREE.BufferAttribute(Float32Array.from(keep.flatMap((k) => [0, 1, 2].map((c) => s.normal[k * 3 + c] - shapes[0].normal[k * 3 + c]))), 3));
+    }
+    const material = new THREE.MeshStandardMaterial({ name, color: new THREE.Color(colour), map: await emblemPicture(channel), transparent: true, depthWrite: false, roughness: 0.35, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 });
+    const mesh = new THREE.SkinnedMesh(geometry, material);
+    mesh.name = `${id}-${name}`;
+    mesh.renderOrder = 1;
+    if (shapes.length > 1) {
+      mesh.morphTargetDictionary = Object.fromEntries(shapes.slice(1).map((s, i) => [`belly_${s.belly}`, i]));
+      mesh.morphTargetInfluences = shapes.slice(1).map(() => 0);
+    }
+    bindTo(mesh, rig, null);
+    return mesh;
+  };
+  // (the mark in her own accent: she was made in the key colour, which its style took)
+  const mark = accent ?? e.style.mark;
+  const meshes = [await make(0, mark, 'emblem-mark'), await make(1, e.style.text, 'emblem-letters')];
+  return { meshes, facts: { meaning: 'Agricultural Research and Competitive Harvesting', widthMetres: e.style.width, mark, letters: e.style.text, triangles: index.length / 3 } };
+}
+
+/** The emblem's picture, one of its two parts (0 the mark, 1 the letters) as white with that part's alpha, 256 a side. */
+async function emblemPicture(channel: 0 | 1): Promise<THREE.Texture> {
+  const SIZE = 256;
+  const bitmap = await createImageBitmap(await (await fetch(import.meta.env.BASE_URL + EMBLEM_PICTURE)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: SIZE, resizeHeight: SIZE, resizeQuality: 'high' });
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE;
+  const context = canvas.getContext('2d')!;
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const image = context.getImageData(0, 0, SIZE, SIZE);
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    const a = image.data[i * 4 + channel];
+    // (its outer ring of texels clear, so a read past its edge is clear too)
+    const x = i % SIZE, y = Math.floor(i / SIZE);
+    const edge = x === 0 || y === 0 || x === SIZE - 1 || y === SIZE - 1;
+    image.data[i * 4] = image.data[i * 4 + 1] = image.data[i * 4 + 2] = 255;
+    image.data[i * 4 + 3] = edge ? 0 : a;
+  }
+  context.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  // (the emblem's picture reads with its first row at the top: as GDM's shader reads it, v up the picture)
+  texture.flipY = true;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.userData.mimeType = 'image/png';
+  return texture;
+}
+
+/**
+ * HER SUIT'S 3D PIECES (suitGear.ts: the boots) on the bone each hangs from, at its place on it. Their colours are the
+ * points' own; the triangles in her accent are a mesh of their own in a material named `accent`, its colour her accent,
+ * so a palette is worn by setting that material's colour (she was made with the key colour: that is what is looked for).
+ */
+/** A sole's shade of her accent (gear.ts `shadeOf(accent, 0.3)`: John's boots), each channel of the colour's sRGB times it. */
+export const ACCENT_SOLE = 0.3;
+const shadeHex = (hex: string, share: number): string => '#' + [16, 8, 0].map((b) => Math.round(((parseInt(hex.slice(1), 16) >> b) & 255) * share).toString(16).padStart(2, '0')).join('');
+
+function gearMeshes(src: HeroineExportSource, rig: Rig, key: string, accent: string | null): { triangles: number } {
+  let triangles = 0;
+  if (!src.suit) return { triangles };
+  const toRig = new Map(src.skin.skeleton.bones.map((b, i) => [b, i]));
+  const keyColour = new THREE.Color(key);
+  const plateMaterial = new THREE.MeshStandardMaterial({ name: 'gear', vertexColors: true, roughness: 0.42, metalness: 0.25 });
+  const accentMaterial = new THREE.MeshStandardMaterial({ name: 'accent', color: new THREE.Color(accent ?? key), roughness: 0.42, metalness: 0.25 });
+  // (a sole in a dark shade of her accent, as gear.ts gives John's boots: `accent-sole`, its colour that shade of the palette's)
+  const keySole = new THREE.Color(shadeHex(key, ACCENT_SOLE));
+  const soleMaterial = new THREE.MeshStandardMaterial({ name: 'accent-sole', color: new THREE.Color(shadeHex(accent ?? key, ACCENT_SOLE)), roughness: 0.42, metalness: 0.25 });
+  src.skin.parent?.updateMatrixWorld(true);
+  for (const piece of src.suit.meshes) {
+    piece.updateWorldMatrix(true, true);
+    piece.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.visible) return;
+      // its bone: the nearest bone it hangs from
+      let up: THREE.Object3D | null = mesh.parent;
+      while (up && !((up as THREE.Bone).isBone && toRig.has(up as THREE.Bone))) up = up.parent;
+      if (!up) return;
+      const bone = up as THREE.Bone, r = toRig.get(bone)!;
+      const local = bone.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+      const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      const colour = g.getAttribute('color');
+      const material = mesh.material as THREE.MeshStandardMaterial;
+      // SPLIT BY HER ACCENT, CUT WHERE GDM'S COLOUR IS HALF-WAY. Her accent is painted on the boots' points (the key colour
+      // here), and across a triangle with some corners in it GDM blends from her accent to the boot's colour. Each such
+      // triangle is cut through its edges' middles -- where that blend is half-way -- into the part in her accent (its
+      // own mesh, material `accent`) and the part in the boot's colours. (Sorted whole by their corners first, a band's
+      // edge zigzagged along the triangles and corners left in the key showed red or magenta: MEASURED in the test page.)
+      // Then the same again for a SOLE in a dark shade of her accent (John's: `ACCENT_SOLE` of it; material `accent-sole`).
+      interface Corner { readonly p: number[]; readonly n: number[]; readonly u: number[] | null; readonly cv: number }
+      const P = g.getAttribute('position'), N = g.getAttribute('normal'), U = g.getAttribute('uv');
+      const at = (v: number): Corner => ({ p: [P.getX(v), P.getY(v), P.getZ(v)], n: [N.getX(v), N.getY(v), N.getZ(v)], u: U ? [U.getX(v), U.getY(v)] : null, cv: v });
+      const half = (x: number[], y: number[]): number[] => x.map((xi, i) => (xi + y[i]) / 2);
+      const mid = (a: Corner, b: Corner, cv: number): Corner => ({ p: half(a.p, b.p), n: half(a.n, b.n), u: a.u && b.u ? half(a.u, b.u) : null, cv });
+      const c = new THREE.Color();
+      // (compared in sRGB, as the colours were written: in linear light a dark boot and a dark sole are a hair apart)
+      const mine = { r: 0, g: 0, b: 0 }, theirs = { r: 0, g: 0, b: 0 };
+      const near = (v: number, target: THREE.Color): boolean => {
+        c.fromBufferAttribute(colour as THREE.BufferAttribute, v).getRGB(mine, THREE.SRGBColorSpace);
+        target.getRGB(theirs, THREE.SRGBColorSpace);
+        return Math.abs(mine.r - theirs.r) + Math.abs(mine.g - theirs.g) + Math.abs(mine.b - theirs.b) <= 0.06;
+      };
+      /** Triangles cut into those whose colour is `isIn`'s and the rest, through the middles of the edges between. */
+      const cut = (tris: Corner[], isIn: (cv: number) => boolean): { inside: Corner[]; outside: Corner[] } => {
+        const inside: Corner[] = [], outside: Corner[] = [];
+        for (let t = 0; t < tris.length; t += 3) {
+          const k = [tris[t], tris[t + 1], tris[t + 2]];
+          const flags = k.map((x) => !!colour && isIn(x.cv));
+          const n = flags.filter(Boolean).length;
+          if (n === 0) { outside.push(...k); continue; }
+          if (n === 3) { inside.push(...k); continue; }
+          // the corner unlike the other two first, the winding kept
+          const odd = n === 1 ? flags.indexOf(true) : flags.indexOf(false);
+          const o = k[odd], p1 = k[(odd + 1) % 3], p2 = k[(odd + 2) % 3];
+          // (a middle takes the colour of the side it is drawn on: the outside's colour is its own corner's)
+          const outCv1 = n === 1 ? p1.cv : o.cv, outCv2 = n === 1 ? p2.cv : o.cv;
+          const m1In = mid(o, p1, o.cv), m2In = mid(o, p2, o.cv), m1Out = mid(o, p1, outCv1), m2Out = mid(o, p2, outCv2);
+          if (n === 1) { inside.push(o, m1In, m2In); outside.push(m1Out, p1, p2, m1Out, p2, m2Out); }
+          else { outside.push(o, m1Out, m2Out); inside.push(mid(o, p1, p1.cv), p1, p2, mid(o, p1, p1.cv), p2, mid(o, p2, p2.cv)); }
+        }
+        return { inside, outside };
+      };
+      const all: Corner[] = [];
+      for (let v = 0; v < g.getAttribute('position').count; v++) all.push(at(v));
+      const byAccent = cut(all, (v) => near(v, keyColour));
+      const bySole = cut(byAccent.outside, (v) => near(v, keySole));
+      const parts = { keep: bySole.outside, acc: byAccent.inside, sole: bySole.inside };
+      const sub = (list: Corner[], withColour: boolean): THREE.BufferGeometry => {
+        const out = new THREE.BufferGeometry();
+        const position = new Float32Array(list.length * 3), normal = new Float32Array(list.length * 3);
+        list.forEach((k, i) => { position.set(k.p, i * 3); const l = Math.hypot(k.n[0], k.n[1], k.n[2]) || 1; normal.set([k.n[0] / l, k.n[1] / l, k.n[2] / l], i * 3); });
+        out.setAttribute('position', new THREE.BufferAttribute(position, 3));
+        out.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+        if (U && list.every((k) => k.u)) out.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(list.flatMap((k) => k.u!)), 2));
+        if (withColour && colour) out.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(list.flatMap((k) => Array.from({ length: colour.itemSize }, (_, s) => colour.getComponent(k.cv, s)))), colour.itemSize));
+        return out;
+      };
+      const add = (list: Corner[], mat: THREE.Material, name: string, withColour: boolean): void => {
+        if (!list.length) return;
+        const m = new THREE.Mesh(sub(list, withColour), mat);
+        m.name = name;
+        local.decompose(m.position, m.quaternion, m.scale);
+        rig.bones[r].add(m);
+        triangles += list.length / 3;
+      };
+      add(parts.keep, material.vertexColors ? plateMaterial : material.clone(), `${mesh.name || 'gear'}`, true);
+      add(parts.acc, accentMaterial, `${mesh.name || 'gear'}-accent`, false);
+      add(parts.sole, soleMaterial, `${mesh.name || 'gear'}-accent-sole`, false);
+    });
+  }
+  return { triangles };
+}
+
+// ------------------------------------------------------------------ 6. her clips
+
+/**
+ * ONE CLIP: her procedural movement at a pace, sampled at 30 a second over one whole stride (standing: 4 s), each bone's
+ * turn (and her root bone's place, with her bob and sway), IN PLACE (where she walks to is TOTL's). Its end is eased
+ * onto its start so it loops without a jump (her arms never swing quite the same twice in GDM).
+ */
+async function recordClip(lab: ExportLab, src: HeroineExportSource, rig: Rig, pace: { name: string; speed: number }): Promise<{ clip: THREE.AnimationClip; facts: Record<string, unknown> }> {
+  const h = lab.heroine;
+  h.setFacing?.(null);
+  h.aimAt(null);
+  lab.setSpeed(pace.speed);
+  const DT = 1 / 60;
+  // (settle into the pace)
+  lab.step(240, DT);
+  const bones = src.skin.skeleton.bones, root = h.root;
+  const frames: { q: THREE.Quaternion[]; p: THREE.Vector3[]; s: THREE.Vector3; phase: number }[] = [];
+  const inv = new THREE.Matrix4(), m = new THREE.Matrix4();
+  const sample = (): void => {
+    root.updateMatrixWorld(true);
+    inv.copy(root.matrixWorld).invert();
+    const q: THREE.Quaternion[] = [], p: THREE.Vector3[] = [];
+    const rootScale = new THREE.Vector3(1, 1, 1);
+    bones.forEach((b, i) => {
+      if (i === rig.rootIndex) {
+        // her root bone in her own space (her root's place and turn taken out): her bob and sway, in place
+        m.multiplyMatrices(inv, b.matrixWorld);
+        const pp = new THREE.Vector3(), qq = new THREE.Quaternion();
+        m.decompose(pp, qq, rootScale);
+        q.push(qq); p.push(pp);
+      } else { q.push(b.quaternion.clone()); p.push(b.position.clone()); }
+    });
+    frames.push({ q, p, s: rootScale, phase: h.feetInfo().phase });
+  };
+  const SECONDS = pace.speed > 0 ? 4 : 4;
+  for (let k = 0; k < SECONDS / DT; k++) { lab.step(1, DT); sample(); }
+  // one whole stride: between two passes of her stride's phase through 0 (standing: all 4 s)
+  let from = 0, to = frames.length - 1;
+  if (pace.speed > 0) {
+    const wraps: number[] = [];
+    for (let k = 1; k < frames.length; k++) if (frames[k].phase < frames[k - 1].phase - 0.5) wraps.push(k);
+    if (wraps.length >= 2) { from = wraps[0]; to = wraps[1]; }
+  }
+  // keep every other frame (30 a second), the last one the stride's end
+  const picked: number[] = [];
+  for (let k = from; k < to; k += 2) picked.push(k);
+  picked.push(to);
+  const times = picked.map((k) => (k - from) * DT);
+  const duration = times[times.length - 1];
+  const tracks: THREE.KeyframeTrack[] = [];
+  bones.forEach((b, i) => {
+    const qs = picked.map((k) => frames[k].q[i].clone());
+    // (each the same hemisphere as the one before, then the loop's mismatch eased out over the clip)
+    for (let k = 1; k < qs.length; k++) if (qs[k].dot(qs[k - 1]) < 0) qs[k].set(-qs[k].x, -qs[k].y, -qs[k].z, -qs[k].w);
+    const last = qs[qs.length - 1], first = qs[0];
+    const miss = first.clone().multiply(last.clone().invert());
+    qs.forEach((q, k) => { const w = times[k] / duration; q.premultiply(new THREE.Quaternion().slerp(miss, w)).normalize(); });
+    const flat = qs.flatMap((q) => [q.x, q.y, q.z, q.w]);
+    const rest = rig.bones[i].quaternion;
+    const moves = qs.some((q) => 1 - Math.abs(q.dot(rest)) > 1e-6);
+    if (moves) tracks.push(new THREE.QuaternionKeyframeTrack(`${rig.bones[i].name}.quaternion`, times, flat));
+    // places: her root bone's always (her bob); others only if they move off their rest
+    const ps = picked.map((k) => frames[k].p[i].clone());
+    const pMiss = ps[0].clone().sub(ps[ps.length - 1]);
+    ps.forEach((p, k) => p.addScaledVector(pMiss, times[k] / duration));
+    const restP = rig.bones[i].position;
+    if (i === rig.rootIndex || ps.some((p) => p.distanceTo(restP) > 1e-5)) tracks.push(new THREE.VectorKeyframeTrack(`${rig.bones[i].name}.position`, times, ps.flatMap((p) => [p.x, p.y, p.z])));
+    // (her root bone's size, if GDM has it other than at rest)
+    if (i === rig.rootIndex) {
+      const sc = picked.map((k) => frames[k].s);
+      if (sc.some((v) => v.distanceTo(rig.bones[i].scale) > 1e-4)) tracks.push(new THREE.VectorKeyframeTrack(`${rig.bones[i].name}.scale`, times, sc.flatMap((v) => [v.x, v.y, v.z])));
+    }
+  });
+  const clip = new THREE.AnimationClip(pace.name, duration, tracks);
+  return { clip, facts: { name: pace.name, speedMetresPerSecond: pace.speed, seconds: +duration.toFixed(3), strideMetres: +(pace.speed * duration).toFixed(3), keys: picked.length, tracks: tracks.length, loops: true, inPlace: true } };
+}

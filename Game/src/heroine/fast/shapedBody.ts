@@ -394,6 +394,8 @@ export class ShapedBody {
 
   /** Her points as shaped now (x, y, z each, every point of the full body). Read only: do not write into it. */
   get points(): Float32Array { return this.position; }
+  /** Her surface's directions as shaped now, every point (x, y, z each). */
+  get normals(): Float32Array { return this.normal; }
   /** How far one of her four motion shapes (MOTION_SHAPES' order) moves each point (x, y, z each). Read only. */
   motionMoves(k: number): Float32Array { return this.motion[k]; }
 

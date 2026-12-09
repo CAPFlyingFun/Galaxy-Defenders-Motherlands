@@ -1,0 +1,195 @@
+// ============================================================================
+// totlCharacters.ts -- Mary and John for TOTL: Legacy, in plain three.js.
+//
+// Everything TOTL needs to wear the exported characters (see README.md): load one, make as many copies as are on the
+// field, dress each in a team's palette, set Mary's belly, and play her clips. Nothing from Galaxy Defenders or the
+// Character Builder: three.js and its own GLTFLoader, MeshoptDecoder and SkeletonUtils only.
+//
+//   const mary = await loadTotlCharacter('characters/mary.glb', 'characters/mary-palette-mask.png');
+//   const runner = mary.instance('brightOrange');      // Team Orange
+//   scene.add(runner.root);
+//   runner.setBelly(60);                               // 0..200 %
+//   runner.play('jog');                                // idle, walk, jog, run, sprint
+//   // each frame:  runner.update(dt);
+//
+// THE PALETTE SWAP (the same as GDM's: outfitMaterial.ts `palette`). The suit was baked once in its own accent colour.
+// Its palette mask says, texel by texel, how much of the colour picture is that accent (0..1, its soft edges too). In
+// linear light a texel is   mask x accent + (1 - mask) x what is next to it,   so adding   mask x (new - accent)   gives
+// exactly   mask x new + (1 - mask) x what is next to it:   one texture read and one line of shader. The boots' accent and
+// the emblem's mark are plain materials whose colour is set to the new one (`accent`, `emblem-mark`), and John's soles
+// one in a dark shade of it (`accent-sole`: each sRGB channel x 0.3, as GDM shades them).
+// ============================================================================
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+/** THE PALETTES (palettes.json has the same, for code that is not TypeScript). The accent colour each wears. */
+export const TOTL_PALETTES = {
+  electricBlue: { name: 'Electric Blue', accent: '#1a6dff' },
+  brightOrange: { name: 'Bright Orange', accent: '#ff7a00' },
+  red: { name: 'Red', accent: '#e0141c' },
+  neonGreen: { name: 'Neon Green', accent: '#39ff14' },
+  hunterGreen: { name: 'Hunter Green', accent: '#3a6b42' },
+  purple: { name: 'Purple', accent: '#8b3dff' },
+  gold: { name: 'Gold', accent: '#e0a92a' },
+  whiteSilver: { name: 'White / Silver', accent: '#dde2ea' },
+  blackStealth: { name: 'Black / Stealth', accent: '#3b3e46' },
+} as const;
+export type TotlPalette = keyof typeof TOTL_PALETTES;
+
+/** One character on the field: its own copy of the skeleton, materials and clips' player. */
+export interface TotlInstance {
+  readonly root: THREE.Object3D;
+  /** Wear a palette (its name, or any '#rrggbb'); null: the suit's own colours. */
+  setPalette(palette: TotlPalette | string | null): void;
+  /** Her belly, 0-200 % (Mary only; John has none: nothing happens). */
+  setBelly(percent: number): void;
+  /**
+   * Play a clip (idle, walk, jog, run, sprint), faded in over `fade` seconds from what was playing. Mary's clips were taken
+   * at bellies 0, 100 and 200 % (a big belly walks with a shorter stride, her knees round it): the set nearest her belly
+   * is played, and changed over (faded) when `setBelly` moves her nearer another.
+   */
+  play(name: string, fade?: number): void;
+  /** Each frame. */
+  update(dt: number): void;
+  /** The bone named `name` (hand_R, hand_L, head...: README.md lists them), to hang things from. */
+  bone(name: string): THREE.Bone | null;
+}
+
+export interface TotlCharacter {
+  /** The clips by name, with the ground speed each was made at (metres a second: move the character at it). */
+  readonly clips: Record<string, THREE.AnimationClip>;
+  readonly speeds: Record<string, number>;
+  /** The belly keys (percent; empty for John). */
+  readonly bellies: readonly number[];
+  /** The bellies the clips were taken at (percent; [0] for John): `walk` at the first, `walk@100` and so on. */
+  readonly clipBellies: readonly number[];
+  instance(palette?: TotlPalette | string | null): TotlInstance;
+}
+
+/** Load a character: its GLB and its palette mask (both from exports/totl-legacy/). */
+export async function loadTotlCharacter(glbUrl: string, maskUrl: string): Promise<TotlCharacter> {
+  const loader = new GLTFLoader();
+  // (only needed if the GLB was packed with gltfpack: harmless otherwise)
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await loader.loadAsync(glbUrl);
+  const mask = await new THREE.TextureLoader().loadAsync(maskUrl);
+  // (laid on as the colour picture is: glTF pictures are not turned; the mask is plain numbers, not a colour)
+  mask.flipY = false;
+  mask.colorSpace = THREE.NoColorSpace;
+  mask.needsUpdate = true;
+  const clips: Record<string, THREE.AnimationClip> = {};
+  for (const clip of gltf.animations) clips[clip.name] = clip;
+  const speeds: Record<string, number> = { idle: 0, walk: 1.1, jog: 2.64, run: 4.18, sprint: 6.05 };
+  const clipBellies = [0, ...new Set(Object.keys(clips).filter((n) => n.includes('@')).map((n) => Number(n.split('@')[1])))].sort((a, b) => a - b);
+  let bellies: number[] = [];
+  gltf.scene.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (mesh.isMesh && mesh.morphTargetDictionary) bellies = [0, ...Object.keys(mesh.morphTargetDictionary).filter((n) => n.startsWith('belly_')).map((n) => Number(n.slice(6))).sort((a, b) => a - b)];
+    mesh.frustumCulled = false;   // (a skinned character's box is where it was bound, not where it is posed)
+  });
+  return {
+    clips, speeds, bellies, clipBellies,
+    instance(palette = null): TotlInstance {
+      const root = SkeletonUtils.clone(gltf.scene);
+      // its own materials (a team's palette is per character)
+      const bodies: THREE.MeshStandardMaterial[] = [], accents: THREE.MeshStandardMaterial[] = [], soles: THREE.MeshStandardMaterial[] = [], morphMeshes: THREE.Mesh[] = [];
+      root.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const material = (mesh.material as THREE.MeshStandardMaterial).clone();
+        mesh.material = material;
+        if (material.name === 'body') bodies.push(withPaletteSwap(material, mask));
+        if (material.name === 'accent' || material.name === 'emblem-mark') accents.push(material);
+        if (material.name === 'accent-sole') soles.push(material);
+        if (mesh.morphTargetDictionary) morphMeshes.push(mesh);
+      });
+      const mixer = new THREE.AnimationMixer(root);
+      let playing: THREE.AnimationAction | null = null;
+      // (what was asked to play, and her belly now: together they say which clip)
+      let wanted = 'idle', belly = 0;
+      const clipFor = (name: string): THREE.AnimationClip | undefined => {
+        const near = clipBellies.reduce((best, k) => (Math.abs(k - belly) < Math.abs(best - belly) ? k : best), clipBellies[0]);
+        return (near === clipBellies[0] ? undefined : clips[`${name}@${near}`]) ?? clips[name];
+      };
+      const bonesByName = new Map<string, THREE.Bone>();
+      root.traverse((o) => { if ((o as THREE.Bone).isBone) bonesByName.set(o.name, o as THREE.Bone); });
+      const self: TotlInstance = {
+        root,
+        setPalette(p) {
+          // (the suit's own accent: written in the body material's extras by the export)
+          const own = (bodies[0]?.userData.accent as string | undefined) ?? '#ffffff';
+          const want = p === null ? own : (p in TOTL_PALETTES ? TOTL_PALETTES[p as TotlPalette].accent : p);
+          // (three.js colours are linear: the shift is added in linear light, as GDM's shader adds it)
+          const a = new THREE.Color(own), b = new THREE.Color(want);
+          for (const material of bodies) (material.userData.paletteShift as THREE.Vector3).set(b.r - a.r, b.g - a.g, b.b - a.b);
+          for (const accent of accents) accent.color.set(want);
+          for (const sole of soles) sole.color.set(shadeOf(want, SOLE_SHADE));
+        },
+        setBelly(percent) {
+          if (bellies.length < 2) return;
+          const b = Math.max(bellies[0], Math.min(bellies[bellies.length - 1], percent));
+          belly = b;
+          // (her clips for this belly, faded in if they are not the ones playing)
+          const clip = clipFor(wanted);
+          if (clip && playing && playing.getClip() !== clip) self.play(wanted, 0.4);
+          for (const mesh of morphMeshes) {
+            const influences = mesh.morphTargetInfluences!, dictionary = mesh.morphTargetDictionary!;
+            influences.fill(0);
+            // the two keys either side: each target is the whole change at its key, so a blend of the two is the shape between
+            for (let i = 0; i < bellies.length - 1; i++) {
+              const lo = bellies[i], hi = bellies[i + 1];
+              if (b < lo || b > hi) continue;
+              const t = (b - lo) / (hi - lo);
+              if (i > 0) influences[dictionary[`belly_${lo}`]] = 1 - t;
+              influences[dictionary[`belly_${hi}`]] = t;
+              break;
+            }
+          }
+        },
+        play(name, fade = 0.25) {
+          const clip = clipFor(name);
+          if (!clip) return;
+          wanted = name;
+          const next = mixer.clipAction(clip);
+          if (next === playing) return;
+          next.reset().play();
+          if (playing) next.crossFadeFrom(playing, fade, true);
+          playing = next;
+        },
+        update(dt) { mixer.update(dt); },
+        bone(name) { return bonesByName.get(name) ?? null; },
+      };
+      self.setPalette(palette);
+      self.play('idle', 0);
+      return self;
+    },
+  };
+}
+
+/** John's soles: a dark shade of the accent, each of its sRGB channels times this (GDM's gear.ts `shadeOf`). */
+const SOLE_SHADE = 0.3;
+function shadeOf(hex: string, share: number): string {
+  const v = parseInt(hex.slice(1), 16);
+  return '#' + [16, 8, 0].map((b) => Math.round(((v >> b) & 255) * share).toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * THE PALETTE SWAP on a body material: right after its colour picture is read, the mask's share of each texel moved from
+ * the suit's accent to the new colour (`userData.paletteShift`, linear). The shader is the same for every character and
+ * palette (one compiled program); only the numbers differ.
+ */
+export function withPaletteSwap(material: THREE.MeshStandardMaterial, mask: THREE.Texture): THREE.MeshStandardMaterial {
+  const shift = new THREE.Vector3();
+  material.userData.paletteShift = shift;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.paletteMask = { value: mask };
+    shader.uniforms.paletteShift = { value: shift };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D paletteMask;\nuniform vec3 paletteShift;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = max(diffuseColor.rgb + texture2D(paletteMask, vMapUv).r * paletteShift, vec3(0.0));');
+  };
+  material.customProgramCacheKey = () => 'totl-palette-swap';
+  return material;
+}

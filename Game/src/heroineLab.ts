@@ -114,6 +114,9 @@ async function start(): Promise<void> {
       shouldersDetail: asked.has('shoulders') ? Number(asked.get('shoulders')) : undefined,
       // (?palette=electricBlue: her look's accent in a palette's colour, looks/palettes.ts; ?palette=%23ff00aa any colour)
       palette: paletteAccent(asked.get('palette')) ?? (asked.get('palette')?.startsWith('#') ? asked.get('palette') : null),
+      // (?skin_texture=off, ?strands=off: her skin depth and hair strands off, as the TOTL export wants her)
+      skinTexture: asked.get('skin_texture') !== 'off',
+      hairStrands: asked.get('strands') !== 'off',
       onProgress: (stage) => { status.textContent = `Loading the fast heroine: ${stage}…`; },
     });
     scene.add(heroine.root);
@@ -300,6 +303,24 @@ async function start(): Promise<void> {
     // the picture as it is drawn now, as a JPEG data address (drawn and copied in one go)
     picture: () => { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.92); },
     holdTarget: (x: number, y: number, z: number) => { heldTarget = new THREE.Vector3(x, y, z); },
+    /**
+     * THE TOTL EXPORT (export/totlExport.ts; scripts/export_totl.py): her as a light, plain GLB and its files, as base64
+     * for a script. Open the lab with ?heroine=fast&look=<look>&detail=100&palette=<key hex>&skin_texture=off&strands=off.
+     */
+    exportTotl: async (spec: import('./export/totlExport').TotlSpec) => {
+      if (!fast) throw new Error('the TOTL export needs the fast heroine (?heroine=fast)');
+      const { exportCharacter } = await import('./export/totlExport');
+      const key = asked.get('palette') ?? '';
+      const result = await exportCharacter({
+        heroine: heroine as FastHeroine, renderer, key,
+        step: (frames: number, dt: number) => { for (let k = 0; k < frames; k++) frame(dt, false); },
+        setSpeed: (v: number) => { testSpeed.value = v; },
+      }, spec, (text) => { status.textContent = `TOTL export: ${text}…`; console.info('[totl]', text); });
+      const b64 = async (blob: Blob): Promise<string> => { const bytes = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+      const files: Record<string, string> = { [`${spec.id}.glb`]: await b64(new Blob([result.glb])) };
+      for (const [name, blob] of Object.entries(result.files)) files[name] = await b64(blob);
+      return { files, meta: result.meta };
+    },
     freeTarget: () => { heldTarget = null; },
     fire,
   };

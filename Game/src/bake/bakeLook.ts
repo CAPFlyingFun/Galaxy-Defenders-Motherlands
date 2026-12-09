@@ -36,7 +36,7 @@ import { herWeek } from '@charb/sarahlab/baby';
 import { readPregnancy } from '@charb/sarahlab/pregnancy';
 import { HAIR_STYLE_NONE } from '@charb/sarahlab/hairStyles';
 import { ROOM_UNITS, openBuilderRoom } from '../heroine/builderRoom';
-import { findPaintedSkin, measureSkin } from '../heroine/paintMask';
+import { findPaintedSkin, finishMask, measureSkin } from '../heroine/paintMask';
 import { LOOKS, lookKey } from '../heroine/looks';
 import { bodyFileFor, findBodySkin } from '../heroine/fast/bodyFile';
 import type { BakedLookManifest } from '../heroine/fast/bakedLook';
@@ -299,12 +299,59 @@ async function bakePaletteMask(key: string, look: (typeof LOOKS)[string]): Promi
   (window as unknown as Record<string, unknown>).gdmBake = { done: true, look: key, palette: { accent, key: keyHex, size: half, covered }, files };
 }
 
+// ============================================================================
+// WHAT A RE-BAKE WOULD CHANGE (?paint_diff=1; scripts/paint_diff.py; Joshua, 2026-12-09: "document which older outfit
+// recipes could be affected when they are re-baked"). Since v0.2.189 a code-painted look is measured on her skin where
+// the room draws her, her body shapes laid on (paintMask.ts `drawnPoints`); a look baked before it was measured on her
+// shaped skin alone. Here every painted layer of the look, its live band and its waistband's trunk are worked out BOTH
+// ways on the same room, nothing baked, and the points whose paint differs are counted.
+// ============================================================================
+
+async function paintDiff(key: string, look: (typeof LOOKS)[string]): Promise<void> {
+  const renderer = new THREE.WebGLRenderer({ antialias: false });
+  renderer.setSize(16, 16, false);
+  document.getElementById('app')!.appendChild(renderer.domElement);
+  say(`Paint measures for "${key}": opening the Character Builder's room…`);
+  const room = await openBuilderRoom({ renderer, look, lightSkin: false, leaveOutLiveBand: true, onProgress: (stage) => say(`Paint measures for "${key}": ${stage}…`) });
+  for (let k = 0; k < 30; k++) room.step(1 / 30);
+  const skin = findPaintedSkin(room.model);
+  if (!skin) throw new Error('the room has no painted skin');
+  const now = measureSkin(skin, true), before = measureSkin(skin, false);
+  const layers: { layer: number; painted: number; changed: number; flipped: number }[] = [];
+  (look.maskPainters ?? []).forEach((painter, i) => {
+    if (!painter) return;
+    const a = finishMask(painter(now)), b = finishMask(painter(before));
+    let painted = 0, changed = 0, flipped = 0;
+    for (let v = 0; v < a.length; v++) {
+      if (a[v] > 127 || b[v] > 127) painted++;
+      if (Math.abs(a[v] - b[v]) > 32) changed++;
+      if ((a[v] > 127) !== (b[v] > 127)) flipped++;
+    }
+    layers.push({ layer: i + 1, painted, changed, flipped });
+  });
+  // (the live band: a point inside it one way and outside the other)
+  let band: { points: number; flipped: number } | null = null;
+  if (look.liveBand) {
+    const inside = (p: BandPoints): Map<number, boolean> => { const m = new Map<number, boolean>(); p.index.forEach((v, i) => m.set(v, Math.abs(p.across[i]) < p.half[i])); return m; };
+    const a = inside(measureBand(look.liveBand, now)), b = inside(measureBand(look.liveBand, before));
+    let flipped = 0, points = 0;
+    for (const v of new Set([...a.keys(), ...b.keys()])) { const x = a.get(v) ?? false, y = b.get(v) ?? false; if (x || y) points++; if (x !== y) flipped++; }
+    band = { points, flipped };
+  }
+  room.dispose();
+  const result = { look: key, keptAsApproved: !!look.paintWithoutShapes, points: now.count, layers, band };
+  say(JSON.stringify(result, null, 1));
+  (window as unknown as Record<string, unknown>).gdmBake = { done: true, look: key, paintDiff: result, files: {} };
+}
+
 async function start(): Promise<void> {
   const asked = new URLSearchParams(location.search);
   const key = lookKey(asked.get('look'));
   const look = LOOKS[key];
   // (only its palette mask: see above)
   if (asked.get('palette_mask') === '1') { await bakePaletteMask(key, look); return; }
+  // (only what a re-bake would change in its paint: see above)
+  if (asked.get('paint_diff') === '1') { await paintDiff(key, look); return; }
   say(`Baking "${key}": opening the Character Builder's room…`);
 
   // A renderer of our own. Nothing is shown on its canvas; the builder compiles and draws her materials with it.

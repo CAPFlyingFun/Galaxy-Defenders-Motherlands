@@ -1,0 +1,165 @@
+# Mary and John for TOTL: Legacy
+
+Light glTF characters made from Galaxy Defenders: Motherlands (GDM) v0.2.192, for **Team Orange vs Team Lettuce:
+Legacy of the Harvest**. Plain GLB files and one small TypeScript file for three.js: nothing from GDM or the Character
+Builder (CCBS) is needed to use them.
+
+Both wear the **A.R.C.H.** emblem on their chest: in TOTL, *Agricultural Research and Competitive Harvesting*, the
+organization behind the Harvest League. Both teams wear the same badge, each in its team's colour.
+
+## What is here
+
+| File | Size | What |
+|---|---|---|
+| `mary.glb` | 1.74 MB | Mary in her M1 A.R.C.H. Research suit: body, hair, boots, emblem, skeleton, belly 0-200 %, 15 clips |
+| `mary-palette-mask.png` | 0.10 MB | where her suit's accent is (for the palette swap) |
+| `john.glb` | 1.05 MB | John in his black J1 suit: body, boots, emblem, skeleton, 5 clips |
+| `john-palette-mask.png` | 0.11 MB | where his suit's accent is |
+| `palettes.json` | 1 KB | the nine shared palettes (the same as GDM's) and each suit's own accent |
+| `totlCharacters.ts` | 12 KB | load, copy, dress in a palette, set Mary's belly, play clips (three.js only) |
+| `mary.json`, `john.json` | 10 KB | what the export measured: bones, clips, sizes, belly keys |
+
+The GLBs are packed with **meshopt** (gltfpack 1.3: positions, normals and keys quantized, then compressed). three.js reads
+them with its own `MeshoptDecoder` (set up in `totlCharacters.ts`). The plain, unpacked GLBs three.js wrote are 10.9 MB
+and 3.6 MB; `Game/scripts/export_totl.py` leaves them in `unpacked/` (git-ignored) for a tool that cannot read meshopt.
+
+## Quick start
+
+```ts
+import { loadTotlCharacter } from './totlCharacters';
+
+const mary = await loadTotlCharacter('characters/mary.glb', 'characters/mary-palette-mask.png');
+const john = await loadTotlCharacter('characters/john.glb', 'characters/john-palette-mask.png');
+
+const orange = mary.instance('brightOrange');   // Team Orange
+const lettuce = john.instance('neonGreen');     // Team Lettuce
+scene.add(orange.root, lettuce.root);
+
+orange.setBelly(60);        // 0-200 % (Mary only)
+orange.play('jog');         // idle, walk, jog, run, sprint (faded over 0.25 s)
+// each frame:
+orange.update(dt); lettuce.update(dt);
+// move each along the ground at the clip's speed: mary.speeds.jog = 2.64 m/s
+```
+
+`instance()` can be called as often as there are characters on the field: each has its own skeleton copy, materials
+(its own palette) and clip player; the geometry and pictures are shared. Units are metres, Y up, facing +Z.
+
+## The two characters
+
+| | Mary | John |
+|---|---|---|
+| Height | 1.70 m | 1.76 m |
+| Triangles | 63,938 (body 46,744, hair 10,184, boots 6,496, emblem 514) | 47,980 (body 41,042, boots 6,780, emblem 158) |
+| Draw calls | 12 | 13 |
+| Bones | 68 | 69 (his spine has one more) |
+| Pictures in the GLB | colour 1024 (JPEG), normal 1024 (JPEG), roughness/metal 1024 (PNG), hair 512 (PNG), emblem 2 x 256 (PNG) | the same, no hair |
+| Graphics memory (about) | 33 MB (pictures 24.5, her 8 belly shapes 8) | 25 MB |
+| Belly | 9 keys, 0-200 % | none |
+| Clips | 5 paces x 3 bellies | 5 paces |
+
+Her body is GDM's own, lightened (12 % of its triangles, her bust and belly 35 %, head 40 %, hands 30 %); her hair is
+GDM's light hair (the one GDM draws far off), each card drawn from both sides as GDM lights it. Both were made for
+TOTL's top-down and angled views, several on screen at once.
+
+## Skeleton
+
+Every bone of GDM's skeleton, named by what it is (`mary.json` / `john.json` list each with its parent):
+
+```
+root  hips  (hips2: John)  spine  spine2  chest  neck  neck2  head
+shoulder_L  upperArm_L  lowerArm_L  hand_L  palm_L
+  thumb1_L thumb2_L thumb3_L thumbTip_L     index1_L index2_L index3_L indexTip_L
+  middle1_L middle2_L middle3_L middleTip_L ring1_L ring2_L ring3_L ringTip_L
+  little1_L little2_L little3_L littleTip_L
+upperLeg_L  lowerLeg_L  foot_L  toes_L  toesEnd_L
+(and the same with _R)
+```
+
+`hand_L` is the wrist; `palm_L` is the hand itself, which every finger hangs from (hang a held thing from it).
+`instance.bone('palm_R')` finds one. The finger bones are all there and posed as GDM poses them (a loose hand in the
+clips); the reusable weapon grip comes next.
+
+## Clips
+
+In place (where she goes is TOTL's), looping, 30 keys a second, one whole stride each:
+
+| Clip | Ground speed | Mary stride (0 %) | Loop |
+|---|---|---|---|
+| `idle` | 0 | - | 4.0 s |
+| `walk` | 1.10 m/s | 1.17 m | 1.07 s |
+| `jog` | 2.64 m/s | 1.94 m | 0.73 s |
+| `run` | 4.18 m/s | 2.58 m | 0.62 s |
+| `sprint` | 6.05 m/s | 3.03 m | 0.50 s |
+
+Move a character at the clip's speed and her feet keep their place on the ground. Mary's clips were taken at bellies 0,
+100 and 200 % as well (`walk@100`, `walk@200`...): GDM walks a big belly with a shorter stride (0.97 m at 100 %, 0.77 m
+at 200 %), her knees round it. `play('walk')` plays the set nearest her belly and fades to another when `setBelly`
+moves her nearer it.
+
+## Mary's belly, 0-200 %
+
+Her base shape is her 0 %; the GLB has 8 morph targets, `belly_25` ... `belly_200`, each her whole change at that key.
+Between two keys the shape is a blend of those two (`setBelly` sets them):
+
+```
+belly b between keys lo and hi:  t = (b - lo) / (hi - lo);  belly_lo = 1 - t;  belly_hi = t;  every other = 0
+```
+
+The shapes are GDM's own (the Character Builder's weights, as GDM shapes her), her emblem riding them.
+
+## Palettes
+
+Each suit was baked once in its own accent colour (Mary teal `#18c6c8`, John neon `#39ff14`). Its **palette mask** says,
+texel by texel, how much of the colour picture is that accent (0-1, soft edges too). In linear light a texel is
+`mask x accent + (1 - mask) x what is next to it`, so adding `mask x (new - accent)` gives exactly
+`mask x new + (1 - mask) x what is next to it`. One texture read and one line of shader, the same as GDM's.
+
+`totlCharacters.ts` does all of it (`withPaletteSwap`). For another engine, the materials are found by name:
+
+| Material | Wears a palette by |
+|---|---|
+| `body` | the mask: `colour.rgb = max(colour.rgb + mask * (new - own), 0)` in linear light, after the colour picture is read (its own accent is in the material's extras: `accent`) |
+| `accent` | its colour set to the palette's (the boots' bands) |
+| `accent-sole` | its colour set to a dark shade of the palette's: each sRGB channel x 0.3 (John's soles) |
+| `emblem-mark` | its colour set to the palette's (the A.R.C.H. mark) |
+| `emblem-letters`, `gear`, `hair` | never change |
+
+```glsl
+// after three.js's <map_fragment> (diffuseColor is linear):
+diffuseColor.rgb = max(diffuseColor.rgb + texture2D(paletteMask, vMapUv).r * paletteShift, vec3(0.0));
+// paletteShift = linear(new) - linear(own); the mask is read as plain numbers (no sRGB), laid on as the colour picture (flipY false)
+```
+
+The mask was measured on the colour picture **as stored** (its JPEG), not on the render: a JPEG keeps colour at half
+the size, and a mask from the render left a thin red line along every stripe in Bright Orange (the shift took the green
+and blue out of texels the JPEG had already darkened). Re-encode the colour picture and the mask must be made again.
+
+## Tested
+
+In a plain three.js page with `totlCharacters.ts` alone (`Game/totl-test.html`, the dev server only):
+
+- both load, packed, in 0.2-0.3 s; no errors;
+- every palette on both, and each suit's own colours: clean to the stripes' edges;
+- Mary at bellies 0, 30, 60, 100, 150 and 200 % from her side and three-quarter, the emblem on her;
+- every clip over its loop, from her side; walk and sprint at 200 %;
+- TOTL's views (straight down, angled, close) on a phone's upright screen, one in Bright Orange and one in Neon Green.
+
+## Not done yet
+
+- **Weapon grip and arm positioning**: the next step. Until then the hands are loose, as GDM's are walking.
+- Her hair is GDM's far hair: seen close, its cards show.
+- No face animation (blinks, mouth), no aiming, crouching or sitting clips.
+- The boots' bands are cut along their triangles where GDM blends them across one (a straight edge through each).
+
+## Making them again
+
+```
+cd Game && npm run dev                      # one terminal
+python3 scripts/export_totl.py              # another: both (or: mary / john; --quick for a fast try)
+```
+
+`Game/src/export/totlExport.ts` does the work in GDM's heroine lab (`heroineLab.ts` `exportTotl`), on the fast heroine
+made in a far-off key colour: her body lightened, her shape read at each belly, GDM's own material drawn into her
+texture layout (plain and in the key, the mask from where they differ), her clips sampled, the boots split by their
+accent, the GLB written and packed. Re-run it after a new CCBS copy or a re-bake of M1 or John's J1.

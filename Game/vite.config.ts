@@ -373,6 +373,9 @@ let appCommit = 'local';
 try { appCommit = execSync('git rev-parse --short HEAD', { cwd: here('.'), stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { /* not a git checkout: "local" */ }
 const appBuilt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date());
 
+/** Pages the dev server serves and the build leaves out (see `input` below). */
+const DEV_ONLY = ['totl-test.html'];
+
 export default defineConfig({
   define: {
     __GDM_VERSION__: JSON.stringify(appVersion),
@@ -401,8 +404,10 @@ export default defineConfig({
     chunkSizeWarningLimit: 2500,
     rollupOptions: {
       // Every .html page in Game/ is built: the game (index.html) and the dev test pages beside it
-      // (heroine-lab.html: the body alone, with buttons). A new page needs no change here.
-      input: Object.fromEntries(readdirSync(here('.')).filter((f) => f.endsWith('.html')).map((f) => [f === 'index.html' ? 'main' : f.replace(/\.html$/, ''), here('./' + f)])),
+      // (heroine-lab.html: the body alone, with buttons). A new page needs no change here. DEV_ONLY pages are served by
+      // the dev server alone: totl-test.html shows the TOTL exports (exports/totl-legacy/, outside Game/), whose 3 MB
+      // of GLBs the built game must not carry.
+      input: Object.fromEntries(readdirSync(here('.')).filter((f) => f.endsWith('.html') && !DEV_ONLY.includes(f)).map((f) => [f === 'index.html' ? 'main' : f.replace(/\.html$/, ''), here('./' + f)])),
     },
   },
 });

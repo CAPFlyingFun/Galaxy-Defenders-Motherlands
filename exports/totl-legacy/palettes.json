@@ -1,0 +1,19 @@
+{
+  "about": "The shared outfit palettes of Galaxy Defenders: Motherlands (Game/src/heroine/looks/palettes.ts), for TOTL: Legacy. Each is the accent colour a suit's stripes, bands, boot bands and A.R.C.H. emblem take. 'own' is each suit's colour as baked. Colours are sRGB '#rrggbb'. See README.md for how a palette is worn.",
+  "palettes": {
+    "electricBlue": { "name": "Electric Blue", "accent": "#1a6dff" },
+    "brightOrange": { "name": "Bright Orange", "accent": "#ff7a00", "team": "Team Orange" },
+    "red": { "name": "Red", "accent": "#e0141c" },
+    "neonGreen": { "name": "Neon Green", "accent": "#39ff14", "team": "Team Lettuce" },
+    "hunterGreen": { "name": "Hunter Green", "accent": "#3a6b42" },
+    "purple": { "name": "Purple", "accent": "#8b3dff" },
+    "gold": { "name": "Gold", "accent": "#e0a92a" },
+    "whiteSilver": { "name": "White / Silver", "accent": "#dde2ea" },
+    "blackStealth": { "name": "Black / Stealth", "accent": "#3b3e46" }
+  },
+  "own": {
+    "mary": { "suit": "M1 A.R.C.H. Research suit", "accent": "#18c6c8" },
+    "john": { "suit": "J1 black suit", "accent": "#39ff14" }
+  },
+  "soleShade": 0.3
+}

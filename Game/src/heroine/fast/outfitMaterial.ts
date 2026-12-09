@@ -50,6 +50,12 @@ export interface SkinMaterials {
   setEmblem(frame: EmblemFrame | null): void;
   /** THE FRONT PANELS (ClothShine `frontPanels`, frontPanels.ts): where they lie on her, found once (`frontPanelFrame`). */
   setFrontPanels(frame: FrontPanelFrame | null): void;
+  /**
+   * HER ACCENT MOVED TO ANOTHER COLOUR NOW ('#rrggbb'; null: as baked), on her skin only: the palette's shift, her live band
+   * when it is the accent, and the emblem's mark. Only for a look made with a palette (its mask loaded); her 3D gear keeps
+   * the colour it was made in. For the TOTL export's renders (export/totlExport.ts).
+   */
+  setPaletteNow(to: string | null): void;
   dispose(): void;
 }
 
@@ -663,6 +669,13 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
     setKnitStitch(stitch: number): void {
       if (!knitUniforms) return;
       knitUniforms.knitTile.value = KNIT.tileMetres * stitch * unitsPerMetre;
+    },
+    setPaletteNow(to: string | null): void {
+      if (!palette || !paletteUniforms) return;
+      const want = new THREE.Color(to ?? palette.from);
+      paletteUniforms.paletteShift.value.subVectors(new THREE.Vector3().setFromColor(want), new THREE.Vector3().setFromColor(new THREE.Color(palette.from)));
+      if (bandAccent && bandUniforms) bandUniforms.bandColour.value.copy(want);
+      if (emblemUniforms) emblemUniforms.emblemMark.value.copy(want);
     },
     dispose(): void {
       fine.dispose(); plain.dispose();

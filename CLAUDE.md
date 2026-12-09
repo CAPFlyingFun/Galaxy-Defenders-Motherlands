@@ -2221,6 +2221,42 @@ use the game's single copy of three.js.
   (town, Mary in M1, John in his black suit matching her): the swatches in Settings, Electric Blue picked, both changed in
   about 8 s, no errors. NEXT (his order, not started): the lightweight character export for TOTL: Legacy, then reusable
   weapon grips and holding poses.
+- v0.2.192: MARY AND JOHN EXPORTED FOR TOTL: LEGACY, AND THE OLDER PAINT RECIPES WRITTEN DOWN (Joshua, 2026-12-09: "let's
+  focus on preparing lightweight character exports for TOTL: Legacy... male and female character models, existing
+  skeletons and finger bones, one compatible athletic suit for each, shared color masks and palette definitions, existing
+  movement animations, female belly morph support from 0-200%, materials, textures and required metadata... Prefer
+  reusable GLB/glTF assets rather than requiring TOTL to import the entire CCBS builder or GDM engine. Please preserve the
+  A.R.C.H. emblem... Agricultural Research and Competitive Harvesting"; "document which older outfit recipes could be
+  affected when they are re-baked"). (1) THE EXPORT: `exports/totl-legacy/` (its README.md has everything TOTL needs):
+  `mary.glb` 1.74 MB (M1, 63,938 triangles, 12 draws, 68 bones, belly 0-200 % as 8 morph targets `belly_25`..`belly_200`,
+  15 clips: idle/walk/jog/run/sprint at bellies 0, 100, 200 as `walk`, `walk@100`, `walk@200`), `john.glb` 1.05 MB (his
+  black J1, 47,980 triangles, 69 bones, 5 clips), a palette mask beside each, `palettes.json`, `totlCharacters.ts` (three.js
+  only: `loadTotlCharacter`, `instance(palette)`, `setPalette`, `setBelly`, `play`, `bone`). MADE BY `scripts/export_totl.py`
+  (with `npm run dev`), which drives `src/export/totlExport.ts` in the heroine lab (`heroineLab.ts` `exportTotl`) on the
+  fast heroine made in a far-off KEY colour, then packs each GLB with gltfpack 1.3 (meshopt; `npx`), the plain GLB kept in
+  `exports/totl-legacy/unpacked/` (git-ignored). WHAT IT DOES: her skeleton in its bind pose, every bone named
+  (`hips`, `spine2`, `shoulder_R`, `hand_R` the wrist, `palm_R` the hand the fingers hang from, `index1_R`..`indexTip_R`,
+  `toes_R`...; fastHeroine.ts `exportSource`); her body lightened by GDM's own DetailMaker (12 %, bust/belly 35, head 40,
+  hands 30); her shape read at each belly key as GDM shapes her (the live body's weights); her pictures drawn by GDM's OWN
+  MATERIAL into her texture layout (`renderUv`: the vertex shader puts each point at its map place), at 2048 then shrunk to
+  1024: colour (JPEG), roughness/metal (PNG), normal (her baked one); her hair (GDM's light hair, its colour baked into its
+  picture by the builder's ramp, 512, each card twice, wound both ways with the same normals: one-sided it lights as GDM's
+  hair patch does); the A.R.C.H. emblem as a sticker (`emblem-mark` in her accent, `emblem-letters`); the boots
+  (suitGear) on their bones, CUT at their edges' middles into the boot's colours and `accent` (and `accent-sole`, a 0.3
+  shade, John's soles); her clips sampled at 1/60 s over one stride, kept at 30 a second, in place. FOUND AND FIXED ON THE
+  WAY, each pictured in the plain test page (`Game/totl-test.html`, DEV ONLY: vite.config.ts `DEV_ONLY`, so its 3 MB of
+  GLBs never ship): (a) a THIN RED LINE ALONG EVERY STRIPE in Bright Orange: JPEG keeps colour at half size, and the mask
+  measured on the render said "all accent" where the JPEG had darkened the texel, so the shift took its green and blue
+  away. The mask is now measured again on the colour picture AS STORED (the exporter's own JPEG, quality 0.92) within 8
+  texels of the accent (`paletteMask`, `asJpeg`); (b) red and magenta fringes on the boots (corners left in the key
+  colour); (c) dark hair cards over her cheek from her side (a double-sided glTF material turns a card's normal round);
+  (d) the clips were taken after her last belly key, at 200 % (her stride 0.77 m, not 1.17); (e) a dark boot read as a
+  dark sole in linear light (compared in sRGB now). TESTED (plain three.js, packed files): both in 0.2-0.3 s, no errors;
+  every palette clean to the stripes' edges; bellies 0-200; every clip; TOTL's top-down and angled views at 430 x 932.
+  (2) THE OLDER PAINT RECIPES: `docs/PAINT_RECIPES.md`, measured with the bake page's `?paint_diff=1`: graySuit,
+  shadowSuit, spaceHeroine and the six casual tops (their live bands too) CHANGE at their next re-bake unless flagged
+  `paintWithoutShapes`; and the versioning plan (`paintRecipe: 1 | 2`, later). NEXT (his order): the reusable weapon
+  grip and arm positioning system.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

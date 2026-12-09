@@ -76,7 +76,7 @@ import { LOOK_GEAR, paletteGear } from '../looks/gear';
 import { loadFastHair, type FastHair } from './fastHair';
 import { FINE_FROM_DETAIL, makeSkinMaterials, SUIT_KNITS, type ClothShine, type SkinMaterials } from './outfitMaterial';
 import { addSkinTexture, loadSkinPictures, type SkinPictures } from './skinTexture';
-import { emblemFrame, jointAtBind } from './emblem';
+import { emblemFrame, jointAtBind, type EmblemFrame, type EmblemStyle } from './emblem';
 import { frontPanelFrame } from './frontPanels';
 import { addSkinShine, shineUniforms, SkinWetness } from './skinShine';
 import { shapeWeightsAt } from './shapedBody';
@@ -474,6 +474,46 @@ export interface FastHeroine extends HeroineBody {
   setLieLift(metres: number): void;
   /** HOME LIFE, EXERCISE (exercisePose.ts): a routine's pose `phase` (0..1) through its loop, by `weight`; null: none. */
   setExercise(now: { kind: ExerciseKind; phase: number; weight: number; late: boolean } | null): void;
+  /** FOR THE TOTL EXPORT ONLY (export/totlExport.ts): what her body is made of, as handed to a lighter, plain copy. */
+  exportSource(): HeroineExportSource;
+}
+
+/**
+ * HER BODY AS THE TOTL EXPORT READS IT (export/totlExport.ts; Joshua, 2026-12-09: lightweight characters for TOTL: Legacy).
+ * The arrays are hers (not copies): read them, never write them.
+ */
+export interface HeroineExportSource {
+  readonly male: boolean;
+  /** Her body (its geometry is the detail level worn now; her skeleton, its bind). */
+  readonly skin: THREE.SkinnedMesh;
+  /** The group her body file hangs in (her feet put on the floor, her bob): its motion goes into her root bone's. */
+  readonly fit: THREE.Object3D;
+  /** Every point of her (as the body file numbers them): her texture layout, bones and weights, and her triangles. */
+  readonly count: number;
+  readonly uv: Float32Array;
+  readonly skinIndex: ArrayLike<number>;
+  readonly skinWeight: ArrayLike<number>;
+  readonly triangles: Uint32Array;
+  /** Her points as baked, their box, and how much each matters to the lightening (detailLevels.ts). */
+  readonly baked: Float32Array;
+  readonly box: THREE.Box3;
+  readonly importance: Float32Array;
+  /** Her face, bust, belly and hands (detailLevels.ts `sharpParts`), her head and her hands, each a mark a point. */
+  readonly sharp: Uint8Array;
+  readonly head: Uint8Array;
+  readonly hands: Uint8Array;
+  /** Her points and directions as shaped NOW (her belly as it is now), every point. */
+  shapeNow(): { readonly position: Float32Array; readonly normal: Float32Array };
+  readonly hair: FastHair | null;
+  readonly suit: SuitGear | null;
+  readonly materials: SkinMaterials | null;
+  /** Her named joints (the builder's roles: humanSkeleton.ts) and her fingers (bodyMotion.ts), as numbers in her skeleton. */
+  readonly joints: Readonly<Record<string, number>>;
+  readonly fingers: readonly { readonly hand: number; readonly thumb: boolean; readonly bones: readonly THREE.Bone[] }[];
+  /** The look as baked: its manifest (the palette's accent, the hair) and its pictures (the normal map). */
+  readonly look: BakedLook;
+  /** Where the A.R.C.H. emblem lies on her skin as baked (emblem.ts), and its colours and size; null without one. */
+  readonly emblem: { readonly frame: EmblemFrame; readonly style: EmblemStyle } | null;
 }
 
 /** Home life: the most she is lifted while lying (metres: `setLieLift`), and how quickly the lift follows (seconds). */
@@ -1016,8 +1056,11 @@ const hipsInFit = fit.worldToLocal(bones[joints.hipL].getWorldPosition(new THREE
   // THE A.R.C.H. EMBLEM (emblem.ts; a look's `clothShine.emblem`): where it lies on the front of her chest, found once
   // from her baked shape and where the base of her neck and her shoulders were bound
   const emblemStyle = lookGear?.clothShine?.emblem;
+  /** (where the emblem lies and its style, for the TOTL export: `exportSource`) */
+  let emblemNow: { frame: EmblemFrame; style: EmblemStyle } | null = null;
   if (emblemStyle && 'setEmblem' in materials) {
     const frame = emblemFrame(look.shape.position, look.shape.normal, jointAtBind(skin, joints.neck), jointAtBind(skin, joints.shoulderL), jointAtBind(skin, joints.shoulderR), emblemStyle, unitsPerMetre);
+    emblemNow = frame ? { frame, style: emblemStyle } : null;
     if (!frame) console.warn(`[emblem] no skin found in front of her chest for "${options.look}": no emblem`);
     (materials as SkinMaterials).setEmblem(frame);
   }
@@ -2057,6 +2100,17 @@ if (uHideHead > 0.5) {
   const seconds = (performance.now() - began) / 1000;
 
   const heroine: FastHeroine = {
+    exportSource(): HeroineExportSource {
+      return {
+        male, skin, fit, count, uv: layout, skinIndex: holdIndex, skinWeight: holdWeight, triangles: fullIndex,
+        baked: look.shape.position, box, importance,
+        sharp: sharpParts(look.shape.position, box, shapeMoves, undefined, true),
+        head: headPart(look.shape.position, box), hands: handPart(look.shape.position, box),
+        shapeNow: () => ({ position: body.points, normal: body.normals }),
+        hair, suit, materials: painted ? null : (materials as SkinMaterials),
+        joints: { ...motion.measure.joints }, fingers: motion.fingers, look, emblem: emblemNow,
+      };
+    },
     root,
     height,
     get ready() { return !disposed; },

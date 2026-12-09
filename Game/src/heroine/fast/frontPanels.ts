@@ -23,9 +23,11 @@
 //   red    the main panels (gold); a band just OUTSIDE their edge is the outline (copper)
 //   green  more panels in the outline's colour (the copper straps)
 //   blue   thin lines drawn over the main panels (the green seam and ribs)
-// It is laid on by WHERE HER SKIN WAS AS BAKED (shapedBody.ts `knitRest`), so it
-// rides her skin as she moves and stretches with her belly, as her painted suit
-// does; and only on her suit's cloth that faces forward (never her skin, her
+// It is laid on by WHERE HER SKIN WAS AS BAKED, so it rides her skin as she moves
+// and stretches with her belly, as her painted suit does: as baked, MOVED BY HER
+// SKIN'S MOTION SMOOTHED (shapedBody.ts `panelRest`: over a big belly the builder
+// moves neighbouring points of her skin unevenly, and riding each point exactly
+// put teeth in every edge under her bust, 2026-12-08); and only on her suit's cloth that faces forward (never her skin, her
 // back, or an arm: the points her arms' bones carry are left out, as two tones
 // find them, outfitMaterial.ts `setToneArms`).
 // ============================================================================
@@ -64,8 +66,34 @@ export interface FrontPanelStyle {
    * its neighbours, and the skin just under the hem pushed out over it), so anything laid on her skin there, paint or
    * panel, came out in teeth. With this the panels are a picture on her shape as it is NOW (her points before her
    * bones move them): their edges are level cuts across her, clean at any belly. At her baked belly the two are the same.
+   * (Used by no look now: the crop jacket's band is on her shape now in front only, `nowWithin`, and riding panels have
+   * her skin's motion smoothed, shapedBody.ts `panelAt`.)
    */
   readonly onShapeNow?: boolean;
+  /**
+   * FROM A HEIGHT UP, ON HER SHAPE AS IT IS NOW (2026-12-08, the Star Knight's cups at a 200 % belly): two trunk
+   * heights. Under the first the panels ride her skin (smoothed, shapedBody.ts `panelAt`), over the second they are a
+   * picture on her shape now, blended between. Her bust hardly moves as her belly grows, but the skin under it is pulled
+   * down onto her belly: riding it, the cups' lower edges were stretched down into drips. Still a place for each point,
+   * so they ride her breathing.
+   */
+  readonly nowAbove?: readonly [number, number];
+  /**
+   * WITHIN SO FAR OF HER MIDDLE, ON HER SHAPE AS IT IS NOW (2026-12-08, the crop jacket's hem band at a 200 % belly): two
+   * distances across her (metres). Within the first the panels are a picture on her shape now, past the second they
+   * ride her skin, blended between (with `nowAbove`, both must hold). Round her side the jacket's painted edge is no
+   * longer raised under the band (cropJacket.ts `FRONT_LIFT`), and her skin with the paint on it drops a few millimetres
+   * as her belly grows: laid on her shape now there, the band was left above it and the paint's lit edge showed under
+   * it. Riding her skin there too, the two stay together.
+   */
+  readonly nowWithin?: readonly [number, number];
+  /**
+   * Where they are on her shape as it is now (`nowAbove`, `nowWithin`), ON IT AS SHE MOVES TOO: her motion shapes (a big
+   * belly's tilt and sway, her bust's bounce, added by the graphics chip each frame) are not ridden there either, as
+   * `onShapeNow` lays them (the crop jacket's level hem band). Left out, the panels ride those motions as paint does (the
+   * Star Knight's cups ride her bust's bounce).
+   */
+  readonly nowMoving?: boolean;
 }
 
 /** Where the panels lie on her skin as baked (her model's units): see `frontPanelFrame`. */
@@ -97,10 +125,15 @@ export function frontPanelFrame(hipL: THREE.Vector3, hipR: THREE.Vector3, neck: 
  * how much of each is here, for her shine. `panelsCloth` is whether her cloth is here (her roughness picture).
  */
 export const FRONT_PANELS_GLSL = `
-#ifdef GDM_PANELS_NOW
+#if defined(GDM_PANELS_NOW)
 #define PANELS_AT vKnitPos
+#define PANELS_FACE vKnitPos
+#elif defined(GDM_PANELS_SMOOTH)
+#define PANELS_AT vPanelRest
+#define PANELS_FACE vKnitRest
 #else
 #define PANELS_AT vKnitRest
+#define PANELS_FACE vKnitRest
 #endif
 vec3 panelsD = PANELS_AT - panelsOrigin;
 vec2 panelsUv = vec2(dot(panelsD, panelsLeft) / panelsUnits / (2.0 * panelsHalfWidth) + 0.5,
@@ -108,7 +141,8 @@ vec2 panelsUv = vec2(dot(panelsD, panelsLeft) / panelsUnits / (2.0 * panelsHalfW
 // (which way her skin faced AS BAKED, from how her baked place changes from this pixel to the next: on her front, not
 //  her back. Not the way it faces now: over a big bump the sides of the shield face sideways now, and a test on that
 //  faded the gold out across her bump, where paint would have stayed; laid on her shape now, \`onShapeNow\`, as it is now)
-vec3 panelsRestN = cross(dFdx(PANELS_AT), dFdy(PANELS_AT));
+//  (riding her skin, the way it faced as baked: \`vPanelRest\` carries her skin's own unevenness, see shapedBody.ts \`panelRest\`)
+vec3 panelsRestN = cross(dFdx(PANELS_FACE), dFdy(PANELS_FACE));
 panelsRestN *= sign(dot(panelsRestN, vKnitNormal)) / max(length(panelsRestN), 1e-20);
 float panelsHere = step(0.0, panelsUv.x) * step(panelsUv.x, 1.0) * step(0.0, panelsUv.y) * step(panelsUv.y, 1.0)
   * smoothstep(0.0, 0.12, dot(panelsRestN, panelsForward))

@@ -1,11 +1,11 @@
 {
   "version": 1,
   "look": "catsuitGoldHigh",
-  "bakedAt": "2026-11-29T01:18:08.400Z",
+  "bakedAt": "2026-12-09T04:28:53.481Z",
   "builderVersion": "0.9.79",
   "belly": 10,
   "vertexCount": 115710,
-  "barefootHeightMetres": 1.700481276715698,
+  "barefootHeightMetres": 1.7002272408669494,
   "navel": 20,
   "motion": {
     "walkBob": 200,
@@ -42,11 +42,11 @@
     "extraPieces": [],
     "lowestPointOverTheFloorMetres": 7.24401853665196e-05,
     "solesOverTheFloorMetres": 7.24401853665196e-05,
-    "crownOverTheFloorMetres": 1.7005537169010645,
-    "pointsTheBuilderMoved": 51660,
-    "movedMostGeometryUnits": 0.15168071656769613,
+    "crownOverTheFloorMetres": 1.700299681052316,
+    "pointsTheBuilderMoved": 51757,
+    "movedMostGeometryUnits": 0.15041494982917936,
     "pointsWithChangedBones": 13408,
-    "restSkinSpread": 0.1627059303301269,
+    "restSkinSpread": 0.16351130655826226,
     "captureMissing": {
       "position": 0,
       "normal": 0
@@ -71,6 +71,6 @@
     "normal": "normal.ktx2",
     "surface": "surface.ktx2",
     "albedoSmall": "albedo-small.webp",
-    "packedAt": "2026-11-29T02:24:10+00:00"
+    "packedAt": "2026-12-09T04:39:39+00:00"
   }
 }

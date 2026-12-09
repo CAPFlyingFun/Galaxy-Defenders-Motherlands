@@ -579,6 +579,8 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
     waist: look.waist,
     // (her shirt's cover, when her hem runs live: liveDrape.ts)
     hemCover: look.manifest.drape ? look.drapeCover : null,
+    // (front panels that ride her skin get their own place on her, her skin's motion smoothed: shapedBody.ts `panelAt`)
+    panelRest: !painted && !!(LOOK_GEAR[options.look] ?? LOOK_GEAR[look.manifest.look])?.clothShine?.frontPanels && !(LOOK_GEAR[options.look] ?? LOOK_GEAR[look.manifest.look])?.clothShine?.frontPanels?.onShapeNow,
   });
 
   // ---- 3. her detail levels ----------------------------------------------------------------------------------------
@@ -1010,7 +1012,25 @@ const hipsInFit = fit.worldToLocal(bones[joints.hipL].getWorldPosition(new THREE
   // THE FRONT PANELS (frontPanels.ts; a look's `clothShine.frontPanels`): laid on from her hip joints, the base of her
   // neck and her shoulders as she was bound
   if (lookGear?.clothShine?.frontPanels && 'setFrontPanels' in materials) {
-    (materials as SkinMaterials).setFrontPanels(frontPanelFrame(jointAtBind(skin, joints.hipL), jointAtBind(skin, joints.hipR), jointAtBind(skin, joints.neck), jointAtBind(skin, joints.shoulderL), jointAtBind(skin, joints.shoulderR), unitsPerMetre));
+    const panels = lookGear.clothShine.frontPanels;
+    const frame = frontPanelFrame(jointAtBind(skin, joints.hipL), jointAtBind(skin, joints.hipR), jointAtBind(skin, joints.neck), jointAtBind(skin, joints.shoulderL), jointAtBind(skin, joints.shoulderR), unitsPerMetre);
+    (materials as SkinMaterials).setFrontPanels(frame);
+    // (riding her skin: where their place on her is smoothed, her trunk round their picture with 8 cm and a tenth of her
+    //  trunk to spare, front and back: shapedBody.ts `setPanelRegion`)
+    if (!panels.onShapeNow) {
+      const { origin: o, left: l, up: u } = frame, units = frame.unitsPerMetre, trunk = frame.trunk;
+      const height = (x: number, y: number, z: number) => ((x - o.x) * u.x + (y - o.y) * u.y + (z - o.z) * u.z) / trunk;
+      const across = (x: number, y: number, z: number) => Math.abs(((x - o.x) * l.x + (y - o.y) * l.y + (z - o.z) * l.z) / units);
+      // (on her shape now from a height up, and within so far of her middle: each eased in, both together)
+      const ease = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
+      const { nowAbove: above, nowWithin: within } = panels;
+      body.setPanelRegion((x, y, z) => {
+        const h = height(x, y, z);
+        return across(x, y, z) < panels.halfWidth + 0.08 && h > panels.bottom - 0.1 && h < panels.top + 0.1;
+      }, units, above || within ? (x, y, z) =>
+        (above ? ease((height(x, y, z) - above[0]) / (above[1] - above[0])) : 1) *
+        (within ? 1 - ease((across(x, y, z) - within[0]) / (within[1] - within[0])) : 1) : null, !!panels.nowMoving);
+    }
   }
   const aim = new ArmAim({ spine: bone(joints.spine), chest: bone(joints.chest), ...arms });
   // Her head: the builder's `head` joint is the very top of her head (a tip that carries nothing); the bone that

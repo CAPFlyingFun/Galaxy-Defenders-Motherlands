@@ -145,6 +145,13 @@ export const SUIT_GEAR = Object.freeze({
    * little forward, the cloth pulled with her). Eased toward it, so they sway after her rather than snap.
    */
   sideSwing: 0.35, sideSpread: 0.9, backSwing: 0.95, backForward: 0.15, swingEase: 9, swingMost: 0.9,
+  /**
+   * PUSHED OUT BY HER LOWER LEGS (2026-12-08, the Star Knight's long cape: running, her heels came up behind her through
+   * it). Her thigh alone swings a panel; a long one is also swung out far enough to clear her knee, the middle of her
+   * shin and her ankle (with `legRoom` metres round each: her calf, her boot and its heel) wherever they come up behind
+   * under it, up to `legMost` radians, and swings up to that quickly (`pushEase`), falling back at `swingEase`.
+   */
+  legRoom: [0.07, 0.07, 0.09] as readonly number[], legMost: 1.45, pushEase: 80,
 });
 
 /** What the pieces are fitted from. */
@@ -349,7 +356,14 @@ export function buildSuitGear(src: SuitGearSource, style: SuitGearStyle): SuitGe
   }
 
   // ---- LOOK 2's HIP PANELS ------------------------------------------------------------------------------------------
-  const swingers: { pivot: THREE.Object3D; axis: THREE.Vector3; side: Hand; back: boolean; now: number }[] = [];
+  /**
+   * Each hip panel on its hinge: the pivot, the axis it swings about and the way out from her at its middle (her root's
+   * frame), which leg's thigh swings it, and its swing now; and for her lower legs pushing it (`legRoom`): how far out
+   * from straight down it hangs at each distance from its hinge down its middle (`profile`: distance, angle, by row) and
+   * how far it reaches each way along its hinge (`along`).
+   */
+  const swingers: { pivot: THREE.Object3D; axis: THREE.Vector3; radial: THREE.Vector3; side: Hand; back: boolean; now: number;
+    profile: { d: number; a: number }[]; along: readonly [number, number] }[] = [];
   const legRest: Record<Hand, { pitch: number; spread: number }> = { left: { pitch: 0, spread: 0 }, right: { pitch: 0, spread: 0 } };
   const carrier = src.leg.left.thigh.parent as THREE.Bone | null;
   const legLine = (hand: Hand): { pitch: number; spread: number } => {
@@ -482,12 +496,54 @@ export function buildSuitGear(src: SuitGearSource, style: SuitGearStyle): SuitGe
         pivot.add(mesh);
         carrier.add(pivot);
         meshes.push(pivot);
-        swingers.push({ pivot, axis: axisRoot, side: hand, back: true, now: 0 });
+        // (how it hangs down its middle, and how far it reaches along its hinge: for her lower legs pushing it)
+        const profile: { d: number; a: number }[] = [];
+        for (let r = 0; r <= ROWS; r++) {
+          const p = at(COLS / 2, r, 0).sub(hinge);
+          profile.push({ d: p.length(), a: Math.atan2(p.dot(radial), -p.y) });
+        }
+        let lo = Infinity, hi = -Infinity;
+        for (let c = 0; c <= COLS; c++) for (let r = 0; r <= ROWS; r += ROWS) { const a = at(c, r, 0).sub(hinge).dot(axisRoot); lo = Math.min(lo, a); hi = Math.max(hi, a); }
+        swingers.push({ pivot, axis: axisRoot, radial, side: hand, back: true, now: 0, profile, along: [lo, hi] });
       });
     }
   }
   const rest = swingers.map((s) => s.pivot.quaternion.clone());
   const turn = new THREE.Quaternion();
+  // (for her lower legs pushing the panels: a panel's frame at rest, and a point of her leg in it)
+  const restFrame = new THREE.Matrix4(), q = new THREE.Vector3(), legPoints: THREE.Vector3[] = [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3());
+  /**
+   * How far a hip panel must swing out to clear her lower legs (radians; 0: they are clear of it as it hangs): her knee,
+   * the middle of her shin and her ankle on both sides, each with its `legRoom` round it, measured in the panel's own frame
+   * at rest, against how far out it hangs at that distance down it. Only where they are under it along its hinge.
+   */
+  const legPush = (s: (typeof swingers)[number], i: number): number => {
+    const T = SUIT_GEAR;
+    s.pivot.parent?.updateWorldMatrix(true, false);
+    restFrame.compose(s.pivot.position, rest[i], s.pivot.scale).premultiply(s.pivot.parent!.matrixWorld).invert();
+    let most = 0;
+    (['left', 'right'] as const).forEach((hand, h) => {
+      const knee = src.leg[hand].shin.getWorldPosition(legPoints[h * 3]), ankle = src.leg[hand].foot.getWorldPosition(legPoints[h * 3 + 2]);
+      legPoints[h * 3 + 1].copy(knee).add(ankle).multiplyScalar(0.5);
+    });
+    const length = s.profile[s.profile.length - 1].d;
+    legPoints.forEach((point, k) => {
+      q.copy(point).applyMatrix4(restFrame);
+      const down = -q.y, out = q.dot(s.radial), along = q.dot(s.axis), room = T.legRoom[k % 3];
+      if (down < 0.02 || along < s.along[0] - room || along > s.along[1] + room) return;
+      const d = Math.hypot(down, out);
+      if (d > length + room) return;
+      // how far out the panel hangs at that distance down it
+      let hangs = s.profile[s.profile.length - 1].a;
+      for (let r = 1; r < s.profile.length; r++) if (s.profile[r].d >= d) {
+        const a = s.profile[r - 1], b = s.profile[r], t = (d - a.d) / Math.max(1e-6, b.d - a.d);
+        hangs = a.a + (b.a - a.a) * Math.max(0, Math.min(1, t));
+        break;
+      }
+      most = Math.max(most, Math.atan2(out + room, down) - hangs);
+    });
+    return Math.min(T.legMost, most);
+  };
 
   return {
     meshes,
@@ -498,10 +554,12 @@ export function buildSuitGear(src: SuitGearSource, style: SuitGearStyle): SuitGe
       const line = { left: legLine('left'), right: legLine('right') };
       swingers.forEach((s, i) => {
         const swing = line[s.side].pitch - legRest[s.side].pitch, spread = Math.max(0, line[s.side].spread - legRest[s.side].spread);
-        const want = Math.min(T.swingMost, s.back
+        const swung = Math.min(T.swingMost, s.back
           ? T.backSwing * Math.max(0, -swing) + T.backForward * Math.max(0, swing) + 0.5 * T.sideSpread * spread
           : T.sideSwing * Math.abs(swing) + T.sideSpread * spread);
-        s.now += (want - s.now) * (1 - Math.exp(-T.swingEase * Math.max(0, dt)));
+        // (and as far as her lower legs push it out: up to that quickly, back down at the panel's own ease)
+        const pushed = legPush(s, i), want = Math.max(swung, pushed);
+        s.now += (want - s.now) * (1 - Math.exp(-(pushed > s.now ? T.pushEase : T.swingEase) * Math.max(0, dt)));
         // (turned about the line of its top edge, in its own frame: its rest turn is the carrier's; the axis is in her
         //  root's frame, which the pivot's own frame is)
         s.pivot.quaternion.copy(rest[i]).multiply(turn.setFromAxisAngle(s.axis, s.now));

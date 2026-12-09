@@ -10,8 +10,8 @@
 # paint, and a painted edge is only as fine as her skin's points. Over a big
 # belly her skin there is stretched, its points far apart, and the hem's bottom
 # edge broke into teeth of charcoal and skin. Drawn live from this picture, the
-# band's edges are clean at any belly: it is laid on her shape as it is NOW
-# (frontPanels.ts `onShapeNow`), a level cut across her, not on her skin, which
+# band's edges are clean at any belly: in front it is laid on her shape as it is
+# NOW (frontPanels.ts `nowWithin`), a level cut across her, not on her skin, which
 # the builder's belly shape moves unevenly there (measured: each point up to a
 # centimetre off its neighbours at 200 %, and the skin just under the hem pushed
 # out over it). The bake (cropJacket.ts `FRONT_LIFT`) raises the jacket's own

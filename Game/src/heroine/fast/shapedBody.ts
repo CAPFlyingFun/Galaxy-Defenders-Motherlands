@@ -63,6 +63,14 @@ type Numbers = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 
 /** How many times her live band's stretch is smoothed over each point's neighbours (`measureBandStretch`). */
 const BAND_STRETCH_SMOOTHING = 24;
+/**
+ * THE FRONT PANELS' SMOOTHING (`measurePanelShift`): her skin's motion is spread onto a grid of cubes this many metres
+ * a side round her trunk, the grid blurred PANEL_SHIFT_BLUR times each way, and read back: smoothed over about 2 cm.
+ * (Smoothed over her own triangles instead, the same 2 cm took 48 passes over 54,000 points: 140 ms and more each time
+ * her shape changed. On the grid, a few milliseconds.)
+ */
+const PANEL_SHIFT_CELL = 0.015;
+const PANEL_SHIFT_BLUR = 2;
 
 /** What a shaped body is made from. */
 export interface ShapedBodySource {
@@ -96,6 +104,39 @@ export interface ShapedBodySource {
    * is taken off under the drape as the builder's room takes it off.
    */
   readonly hemCover?: Uint8Array | null;
+  /**
+   * Her look has FRONT PANELS that ride her skin (frontPanels.ts, not laid on her shape now): every level gets
+   * `panelRest`, their place on her (`measurePanelShift`).
+   */
+  readonly panelRest?: boolean;
+}
+
+/**
+ * WHERE THE FRONT PANELS ARE LAID ON HER SHAPE AS IT IS NOW (frontPanels.ts `nowAbove`, `nowWithin`): for a place on her
+ * (as baked, moved by her skin's smoothed motion), how much (0 riding her skin .. 1 on her shape now).
+ */
+export type PanelsNow = (x: number, y: number, z: number) => number;
+
+/**
+ * The grid the front panels' share of her skin's motion is smoothed on (shapedBody.ts `measurePanelShift`): its points,
+ * and for each the grid's eight corners round where it was as baked (`corner`, the first of them: the rest are +1 across,
+ * +nx up, +nx*ny deep) and how much of it each takes (`weight`, eight a point); the grid's size; its sums of motion
+ * (three a cube) and of weight, and a second copy the blur uses in turn; and where the look lays them on her shape now.
+ */
+interface PanelGrid {
+  readonly points: Uint32Array;
+  readonly corner: Uint32Array;
+  readonly weight: Float32Array;
+  readonly nx: number;
+  readonly ny: number;
+  readonly nz: number;
+  readonly sum: Float32Array;
+  readonly mass: Float32Array;
+  readonly sum2: Float32Array;
+  readonly mass2: Float32Array;
+  readonly now: PanelsNow | null;
+  /** Whether the panels are on her shape now as she MOVES too, where they are on it (frontPanels.ts `nowMoving`). */
+  readonly moving: boolean;
 }
 
 /** One detail level's copy of her: its geometry, and which of her points each of its points is. */
@@ -178,6 +219,22 @@ export class ShapedBody {
    * is not live.
    */
   private hemHang: Float32Array | null = null;
+  /**
+   * THE FRONT PANELS' PLACE ON HER (frontPanels.ts; `panelRest` on every level), four numbers a point: where her skin
+   * was as baked, MOVED BY HER SKIN'S MOTION SINCE, LESS THAT MOTION SMOOTHED (`measurePanelShift`). Null when her look
+   * has no panels that ride her skin.
+   * WHY (2026-12-08, the Star Knight under her bust at a 200 % belly: teeth in the cups' edges and their gold): over a big
+   * belly the builder moves neighbouring points of her skin UNEVENLY (measured: each up to a centimetre off its
+   * neighbours under her bust). Panels laid on where each point was as baked ride each point exactly, so every edge
+   * zig-zagged with them. Here a point's place is its place now less her skin's motion there SMOOTHED over about 2 cm:
+   * the panels still go where her skin goes (her belly grown, they ride it), but drawn, an edge is moved only by the
+   * smoothed motion, so it stays a clean curve. At her baked belly it is exactly where her skin was as baked. The fourth
+   * number: how much of her motion shapes (her belly's tilt and sway, her bust's bounce: the graphics chip adds them each
+   * frame) the panels are laid on her shape now for there (0 riding her skin through them; frontPanels.ts `nowMoving`).
+   */
+  private panelAt: Float32Array | null = null;
+  /** The points it is smoothed over (her trunk, round the panels' picture: `setPanelRegion`) and the grid it uses. */
+  private panelRegion: PanelGrid | null = null;
   /** For each point of those triangles, the first point in the same place (liveBand.ts `samePlace`): summed as one. */
   private bandOne: Int32Array | null = null;
   /** ...and those points. */
@@ -208,6 +265,112 @@ export class ShapedBody {
       this.bandWeight = new Float32Array(n);
     }
     if (source.hemCover && source.hemCover.length === n) this.hemHang = new Float32Array(n);
+    // (the front panels' place, and how much of her motion they are on her shape now there: as baked and none, until
+    //  her shape changes and the region is known)
+    if (source.panelRest) {
+      const at = new Float32Array(n * 4);
+      for (let v = 0; v < n; v++) { at[v * 4] = source.position[v * 3]; at[v * 4 + 1] = source.position[v * 3 + 1]; at[v * 4 + 2] = source.position[v * 3 + 2]; }
+      this.panelAt = at;
+    }
+  }
+
+  /**
+   * WHERE THE FRONT PANELS' PLACE IS SMOOTHED (`panelAt`): every point of her as baked for which `inside` says yes (her
+   * trunk round the panels' picture, with room to spare: the points outside keep their place as baked, and where the two
+   * meet there are no panels). `now`: where the look lays them on her shape as it is now (frontPanels.ts). Told
+   * once her skeleton is measured (fastHeroine.ts); her levels are refilled. `unitsPerMetre`: her model's units.
+   */
+  setPanelRegion(inside: (x: number, y: number, z: number) => boolean, unitsPerMetre: number, now: PanelsNow | null = null, moving = false): void {
+    const R = this.source.position, n = this.source.count;
+    if (!this.panelAt) return;
+    const chosen: number[] = [];
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let v = 0; v < n; v++) {
+      const x = R[v * 3], y = R[v * 3 + 1], z = R[v * 3 + 2];
+      if (!inside(x, y, z)) continue;
+      chosen.push(v);
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); z0 = Math.min(z0, z); x1 = Math.max(x1, x); y1 = Math.max(y1, y); z1 = Math.max(z1, z);
+    }
+    if (!chosen.length) return;
+    // the grid: cubes PANEL_SHIFT_CELL a side, one spare all round (the blur reaches over the edge)
+    const cell = PANEL_SHIFT_CELL * unitsPerMetre, pad = PANEL_SHIFT_BLUR + 2;
+    const nx = Math.ceil((x1 - x0) / cell) + 2 * pad, ny = Math.ceil((y1 - y0) / cell) + 2 * pad, nz = Math.ceil((z1 - z0) / cell) + 2 * pad;
+    const points = Uint32Array.from(chosen), corner = new Uint32Array(points.length), weight = new Float32Array(points.length * 8);
+    points.forEach((v, k) => {
+      // where it was as baked, in cubes, and the eight corners round it (each as near as it is: trilinear)
+      const gx = (R[v * 3] - x0) / cell + pad, gy = (R[v * 3 + 1] - y0) / cell + pad, gz = (R[v * 3 + 2] - z0) / cell + pad;
+      const ix = Math.floor(gx), iy = Math.floor(gy), iz = Math.floor(gz), fx = gx - ix, fy = gy - iy, fz = gz - iz;
+      corner[k] = ix + nx * (iy + ny * iz);
+      for (let c = 0; c < 8; c++) weight[k * 8 + c] = (c & 1 ? fx : 1 - fx) * (c & 2 ? fy : 1 - fy) * (c & 4 ? fz : 1 - fz);
+    });
+    const cubes = nx * ny * nz;
+    this.panelRegion = { points, corner, weight, nx, ny, nz, sum: new Float32Array(cubes * 3), mass: new Float32Array(cubes), sum2: new Float32Array(cubes * 3), mass2: new Float32Array(cubes), now, moving };
+    this.measurePanelShift();
+    for (const level of this.levels.values()) this.fill(level);
+  }
+
+  /**
+   * THE FRONT PANELS' PLACE (`panelAt`) for her shape now: inside the region, each point's place now less her skin's
+   * motion since the bake, smoothed (spread onto the grid, blurred, read back: `PanelGrid`). A few milliseconds, as her
+   * shape changes.
+   */
+  private measurePanelShift(): void {
+    const g = this.panelRegion, at = this.panelAt;
+    if (!g || !at) return;
+    const P = this.position, R = this.source.position, { points, corner, weight, nx, ny, nz } = g;
+    // (`at` holds four numbers a point: its place, and how much of her motion shapes the panels are laid on there)
+    const step = [1, nx, nx * ny];
+    const cornerAt = (c: number) => (c & 1 ? 1 : 0) + (c & 2 ? nx : 0) + (c & 4 ? nx * ny : 0);
+    const offsets = [0, 1, 2, 3, 4, 5, 6, 7].map(cornerAt);
+    let sum = g.sum, mass = g.mass, sum2 = g.sum2, mass2 = g.mass2;
+    sum.fill(0); mass.fill(0);
+    // each point's motion since the bake, spread onto the eight corners round it
+    for (let k = 0; k < points.length; k++) {
+      const o = points[k] * 3, dx = P[o] - R[o], dy = P[o + 1] - R[o + 1], dz = P[o + 2] - R[o + 2];
+      for (let c = 0; c < 8; c++) {
+        const w = weight[k * 8 + c], q = corner[k] + offsets[c];
+        sum[q * 3] += dx * w; sum[q * 3 + 1] += dy * w; sum[q * 3 + 2] += dz * w; mass[q] += w;
+      }
+    }
+    // blurred: each cube a quarter of each neighbour and half itself, along each of the three ways in turn (the grid has
+    // a spare cube all round, never written: so the cubes at its edge are left as they are)
+    for (let pass = 0; pass < PANEL_SHIFT_BLUR; pass++) {
+      for (let axis = 0; axis < 3; axis++) {
+        const d = step[axis];
+        for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) {
+          const row = nx * (y + ny * z);
+          for (let x = 1; x < nx - 1; x++) {
+            const q = row + x, b = q - d, a = q + d;
+            mass2[q] = 0.5 * mass[q] + 0.25 * (mass[b] + mass[a]);
+            sum2[q * 3] = 0.5 * sum[q * 3] + 0.25 * (sum[b * 3] + sum[a * 3]);
+            sum2[q * 3 + 1] = 0.5 * sum[q * 3 + 1] + 0.25 * (sum[b * 3 + 1] + sum[a * 3 + 1]);
+            sum2[q * 3 + 2] = 0.5 * sum[q * 3 + 2] + 0.25 * (sum[b * 3 + 2] + sum[a * 3 + 2]);
+          }
+        }
+        let swap = sum; sum = sum2; sum2 = swap; swap = mass; mass = mass2; mass2 = swap;
+      }
+    }
+    // read back at each point: its place now, less the smoothed motion; where the look lays them on her shape as it is
+    // now (`now`), less less of it, or none: there the panels are on her shape now (still a place for each point, so they
+    // ride her breathing). Where is read off the place with all the smoothed motion taken off (smooth: no unevenness).
+    const now = g.now;
+    for (let k = 0; k < points.length; k++) {
+      let ax = 0, ay = 0, az = 0, am = 0;
+      for (let c = 0; c < 8; c++) {
+        const w = weight[k * 8 + c], q = corner[k] + offsets[c];
+        ax += sum[q * 3] * w; ay += sum[q * 3 + 1] * w; az += sum[q * 3 + 2] * w; am += mass[q] * w;
+      }
+      const o = points[k] * 3, f = am > 1e-12 ? 1 / am : 0;
+      ax *= f; ay *= f; az *= f;
+      let x = P[o] - ax, y = P[o + 1] - ay, z = P[o + 2] - az;
+      let w = 0;
+      if (now) {
+        w = now(x, y, z);
+        x += ax * w; y += ay * w; z += az * w;
+      }
+      const q = points[k] * 4;
+      at[q] = x; at[q + 1] = y; at[q + 2] = z; at[q + 3] = g.moving ? w : 0;
+    }
   }
 
   /**
@@ -318,6 +481,8 @@ export class ShapedBody {
     const rest = new Float32Array(n * 3);
     for (let k = 0; k < n; k++) { const o = order[k]; rest[k * 3] = s.position[o * 3]; rest[k * 3 + 1] = s.position[o * 3 + 1]; rest[k * 3 + 2] = s.position[o * 3 + 2]; }
     geometry.setAttribute('knitRest', new THREE.BufferAttribute(rest, 3));
+    // THE FRONT PANELS' PLACE ON HER (`panelAt`: as baked, moved by her skin's motion smoothed), written by `fill`
+    if (this.panelAt) geometry.setAttribute('panelRest', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
     // HER LIVE BAND's numbers for each point (liveBand.ts): how far across from its middle and half its width (never
     // changed), and how stretched her skin is round her there (`bandStretch`, written by `fill`): her shader draws the
     // band from them
@@ -452,6 +617,7 @@ export class ShapedBody {
     }
     this.normalFix = extra && s.triangles ? this.renormal(extra, s.triangles) : null;
     this.measureBandStretch();
+    this.measurePanelShift();
     for (const level of this.levels.values()) this.fill(level);
   }
 
@@ -566,6 +732,13 @@ export class ShapedBody {
     if (level.detail < FRESH_NORMALS_BELOW && !level.live) freshNormals(P, N, level.triangles);
     position.needsUpdate = true;
     normal.needsUpdate = true;
+    // the front panels' place for this level's points (`measurePanelShift`)
+    const panelRest = level.geometry.getAttribute('panelRest') as THREE.BufferAttribute | undefined;
+    if (panelRest && this.panelAt) {
+      const A = panelRest.array as Float32Array, at = this.panelAt;
+      for (let k = 0; k < order.length; k++) { const o = order[k] * 4; A[k * 4] = at[o]; A[k * 4 + 1] = at[o + 1]; A[k * 4 + 2] = at[o + 2]; A[k * 4 + 3] = at[o + 3]; }
+      panelRest.needsUpdate = true;
+    }
     // her live band's stretch for this level's points (`measureBandStretch`)
     const bandAt = level.geometry.getAttribute('bandAt') as THREE.BufferAttribute | undefined;
     if (bandAt && this.bandStretch) {

@@ -157,6 +157,8 @@ const STAR_KNIGHT_GEAR: LookGear = {
       file: 'stencils/star-knight-front.png', halfWidth: 0.2, bottom: -0.1, top: 1.06, mmPerStep: 0.4,
       main: KNIGHT.crimson, outline: KNIGHT.gold, lines: KNIGHT.gold, outlineWidth: 0.006,
       roughness: 0.3, metalness: 0.2,
+      // (her cups on her shape as it is now, her side panels and belly lines riding her belly: frontPanels.ts `nowAbove`)
+      nowAbove: [0.48, 0.6],
     },
   },
   gun: { metal: 0x18161a, glow: 0xd8b25a },
@@ -389,11 +391,14 @@ export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
       // ITS HEM BAND UNDER HER BUST, DRAWN LIVE (Joshua, 2026-12-08: "check under the breasts... it gets off with a
       // larger belly"): the charcoal band, its pale glowing line and the zip through it, from the picture made by
       // scripts/make_crop_jacket_stencil.py (whose numbers these must match), over her bare skin too (`onSkin`: the
-      // jacket's painted edge is raised under it, cropJacket.ts `FRONT_LIFT`); the jacket's own smooth cloth's shine
+      // jacket's painted edge is raised under it, cropJacket.ts `FRONT_LIFT`); the jacket's own smooth cloth's shine.
+      // In front, on her shape as it is now (a level cut, clean at any belly); round her side, from 8.5 to 12.5 cm out
+      // from her middle, riding her skin as the jacket's paint does where it is no longer raised under the band, so the
+      // two stay together as her belly grows (frontPanels.ts `nowWithin`)
       frontPanels: {
         file: 'stencils/crop-jacket-front.png', halfWidth: 0.2, bottom: 0.5, top: 0.8, mmPerStep: 0.2,
         main: '#2d2c32', outline: '#d6eeff', lines: '#c2c1c8', outlineWidth: 0,
-        roughness: 0.34, metalness: 0, onSkin: true, onShapeNow: true,
+        roughness: 0.34, metalness: 0, onSkin: true, nowWithin: [0.085, 0.125], nowMoving: true,
       },
     },
     gun: { metal: 0x2d2c32, glow: 0xd6eeff },

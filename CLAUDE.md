@@ -2114,16 +2114,21 @@ use the game's single copy of three.js.
   over it (2-3.4 cm further forward than the skin above). Paint and front panels both ride her skin, so both came out in
   teeth there (a panel laid as the Star Knight's was tried, in test colours: the same teeth). NOW the band, its glowing
   line and the zip through it are a picture (`scripts/make_crop_jacket_stencil.py`, `public/stencils/crop-jacket-front.png`,
-  its lines MEASURED on the band as painted at 10 %) laid on her SHAPE AS IT IS NOW (frontPanels.ts `onShapeNow`: her
-  points before her bones move them, `vKnitPos`), a level cut across her front and round to her sides, clean at any
-  belly; drawn over her bare skin too (`onSkin`: her skin's pores, shine and normal left off under it,
+  its lines MEASURED on the band as painted at 10 %) laid on her SHAPE AS IT IS NOW in front (a level cut across her,
+  clean at any belly) and RIDING HER SKIN round her side (frontPanels.ts `nowWithin` 8.5-12.5 cm out from her middle,
+  `nowMoving`: on her shape now as she moves too, her belly's tilt and sway; see THE FRONT PANELS' PLACE below); drawn over her bare skin too (`onSkin`: her skin's pores, shine and normal left off under it,
   `GDM_PANELS_SKIN` in skinTexture.ts and skinShine.ts); and the jacket's own painted edge RAISED three quarters of the
   way up the band (cropJacket.ts `FRONT_LIFT`, full to 70 degrees round her, eased out by 84 where the picture fades
   with her side), so as her skin moves under the band its teeth stay under it. At 10 % it lies where the painted band
   did. Pictured close at 10, 100, 150 and 200 % from her front, three-quarter and side, and whole.
-  KNOWN: the boots a little bulky; small dashes in the glowing lines over the front of her shoulders; at 200 % a faint
-  light line along the band's bottom edge at her side; the Star Knight's panels, laid on her skin, show a little of the
-  same teeth under her bust at 200 % (not asked about).
+  THE GLOWING LINES UP HER SHOULDERS (the same day, "fix the remaining little issues first"): painted as stripes a
+  centimetre wide they came out in dashes over her shoulders (her points about a centimetre apart there). Now her side
+  panels are carried on up over her shoulders as CRIMSON (cropJacket.ts `shoulder`: the charcoal and the glow left off
+  it), so the panels' glowing seams run on up its edges, each line's two edges two layers' own (the glow's, the crimson
+  over it), to 0.96 of her trunk in front and 0.94 behind (`lineTop`). And the top crimson layer (5) now covers her
+  collar and the tops of her sleeves as the crimson under it does: where her trunk's measure hands over to her neck's
+  or arm's, the charcoal and glow under it faded out with it and the glow showed as a faint light line across her upper
+  chest and back. KNOWN: the boots a little bulky (left as they are).
   (2) THE FANTASY STAR KNIGHT (`looks/starKnight.ts`, `?look=starKnight`; look 3 of `04-four-looks-board.png`): the
   builder's drawn catsuit in black #151317, a turtleneck; DRAWN LIVE on her front (frontPanels.ts, the picture from
   `scripts/make_star_knight_stencil.py`, `public/stencils/star-knight-front.png`): a crimson #7d1c2b cup over each breast
@@ -2134,7 +2139,14 @@ use the game's single copy of three.js.
   one holster, no pouches; and THE CAPE: Look 2's hip panels made a crimson cape lined darker #3e0d16, from her belt round
   her sides to her back's middle (98-180 degrees, where the two meet), 0.68 m below her hip joints (mid-calf), each
   swinging with its own thigh (suitGear.ts `hipPanelColour`, `hipPanelDown`, `hipPanelArc`, new). Pictured at 10, 100
-  and 200 %: the panels stretch over her bump as paint does. KNOWN: running, her heels kick up behind into the cape.
+  and 200 %: the panels stretch over her bump as paint does. HER CUPS ON HER SHAPE NOW (frontPanels.ts `nowAbove`
+  0.48-0.6 of her trunk; see THE FRONT PANELS' PLACE below): riding her skin, the cups' lower edges were pulled down
+  onto her belly in drips at 150 and 200 %; her side panels and belly lines still ride her belly. HER LOWER LEGS PUSH
+  THE CAPE OUT (suitGear.ts `legRoom`, `legMost`, `pushEase`, `legPush`): running, her heels came up behind her through
+  it; each panel now also swings out far enough to clear her knee, the middle of her shin and her ankle on both sides
+  (7, 7 and 9 cm of room for her calf and boot) wherever they come up under it, quickly (pushEase 80), back down at its
+  own ease. MEASURED (120 frames at each pace, how far short of clearing them with that room): walk 0.4 degrees at most,
+  jog 0, run 0.8, sprint 1.5, sprint at 150 % 1.9; standing 0 (it hangs as before). Look 2's short panels as before.
   (3) THE SUPERHERO VANGUARD (`looks/vanguard.ts`, `?look=vanguard`; look 4 of the same board): the builder's drawn
   catsuit in navy #1d2848, a turtleneck; PAINTED BY CODE: a red #a51d2b panel down each side of her trunk from over her
   shoulder to her hip, in at her waist, a gold line down its front edge (the gold layer is the panel grown by the line's
@@ -2147,9 +2159,24 @@ use the game's single copy of three.js.
   blotchy over a big belly). Gear (`vanguard`): SILVER metal shoulder plates and wrist guards edged red, red gloves, a red
   collar edged gold, silver knee guards edged gold, navy knee boots with small heels, gold piping and SILVER TOES
   (suitGear.ts `bootToe`, new: her gloves' red there read loud), a dark leather belt with silver fittings and its
-  pouches, one holster. KNOWN (not new: every high-necked catsuit has it, the bronze one too): at a big belly a faint
-  line across between her breasts, the lower edge of the builder's gap under the high neck as filled.
-  Skin heights, packed pictures and thumbnails made for all three.
+  pouches, one holster.
+  THE HIGH-NECKED CATSUITS' FILL FROM 0.55 (catsuit.ts `catsuitLook`, the same day): a thin line of her skin showed across
+  under her breasts at every belly, the bottom of the builder's gap under the high neck, which the fill from 0.7 left;
+  from 0.55, as Mary's suits' fill, it is gone. Baked again: the Vanguard, the Star Knight, the green and gold, and the
+  bronze, gold, black and silver High.
+  THE FRONT PANELS' PLACE (shapedBody.ts `panelAt`, `setPanelRegion`, `measurePanelShift`; the attribute `panelRest`,
+  four numbers a point): panels that ride her skin are no longer laid on where each point was as baked (`knitRest`),
+  but on its place now LESS HER SKIN'S MOTION SINCE THE BAKE, SMOOTHED over about 2 cm: each point's motion spread onto
+  a grid of 1.5 cm cubes round her trunk, the grid blurred, read back (`PANEL_SHIFT_CELL`, `PANEL_SHIFT_BLUR`; about
+  10 ms each time her shape changes; over her own triangles, 48 passes, it was 140 ms and more). They still ride her
+  belly, but an edge drawn is moved only by the smoothed motion: over a big belly the builder moves neighbouring points
+  unevenly (up to a centimetre apart), and riding each one exactly put teeth in every edge under her bust. At her baked
+  belly it is exactly as before. A look may lay them ON HER SHAPE AS IT IS NOW from a height up (`nowAbove`) and within
+  so far of her middle (`nowWithin`), blended into the ride, on the CPU (still riding her breathing and her bust's
+  bounce), or as she moves too (`nowMoving`: the fourth number, how much of her motion shapes, added by the graphics
+  chip each frame, are not ridden there). `onShapeNow` (all on her shape now, in the shader) is kept, used by no look.
+  The green and gold suit and the Vanguard's emblem ride the same way (pictured at 200 %: clean).
+  Skin heights, packed pictures and thumbnails made for all three, and for the four High catsuits and the green and gold.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

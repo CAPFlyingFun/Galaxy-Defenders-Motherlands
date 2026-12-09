@@ -123,7 +123,9 @@ export function catsuitLook(style: CatsuitStyle): HeroineLook {
       ],
     },
     // (layer 1 is the builder's template; layer 3 fills the gap under a high neck, or is bare)
-    maskPainters: [null, NOTHING, fill ? fillCleavage(neck.neckFront) : NOTHING],
+    // (from 0.55 up her trunk, as Mary's suits' fill: from 0.7 a thin line of her skin showed across under her breasts,
+    //  the bottom of the builder's gap, at every belly; 2026-12-08)
+    maskPainters: [null, NOTHING, fill ? fillCleavage(neck.neckFront, 0.55) : NOTHING],
     ...(fill ? { noCleavageBridge: true } : {}),
     // (the room's unnamed sheet over her crotch, in her skin's colour, is left out: heroineLook.ts)
     onlyNamedPieces: true,

@@ -91,8 +91,10 @@ export const JACKET = Object.freeze({
  * her skin under her bust is stretched, its points far apart: the band's painted bottom edge broke into teeth of
  * charcoal and skin. So in front the game draws the band and its glowing line from a picture (looks/gear.ts
  * `cropJacket.clothShine.frontPanels`, frontPanels.ts, made by scripts/make_crop_jacket_stencil.py), clean at any belly,
- * where the painted ones were at 10 %, laid on her shape as it is NOW (frontPanels.ts `onShapeNow`): a level cut across
- * her. Here the jacket's own painted edge is RAISED three quarters of the way up that band, so as her skin moves under
+ * where the painted ones were at 10 %, laid on her shape as it is NOW in front (a level cut across her) and riding her
+ * skin round her side, where this raise eases out (frontPanels.ts `nowWithin`: there the band and the paint stay
+ * together; laid on her shape now there too, the paint's lit edge showed under the band at 200 %). Here the jacket's
+ * own painted edge is RAISED three quarters of the way up that band, so as her skin moves under
  * the band with her belly (measured at 200 %: down 0.3-0.5 cm just over the hem, each point up to 0.4 cm more off its
  * neighbours) its teeth stay under it; and below it is her skin.
  * Full in front and round to `full` degrees, eased out by `none`, where the drawn band fades out as her side turns away
@@ -219,8 +221,9 @@ export const paintCrimson = layer({
 //   4 glow      above the hem band, outside the side panels (its edges: the band's top, the seams): so the charcoal
 //               still shows in the side panels and the hem band
 //   5 crimson   above the glowing line over the hem band, outside the side panels grown by a line's width (its edges:
-//               that line's top, the seams a line's width out), and outside the lines up to her shoulders: so the glow
-//               still shows as a line along the hem band and down each seam
+//               that line's top, the seams a line's width out), and outside her shoulders above them grown the same
+//               (`shoulder`, crimson under it): so the glow still shows as a line along the hem band, down each seam and
+//               on up over her shoulder
 //   6 silver    the zip, the collar's edge, the straps, the leggings' piping
 // Her arms and legs, whose points lie closer, keep plain lines.
 
@@ -240,32 +243,49 @@ const sidePanel = (p: LegPlace, grow: number): number => Math.min(
 );
 /** Above `over` (shares of her trunk) over the hem. */
 const overHem = (p: LegPlace, over: number): number => (p.along - jacketHem(p.turn) - over) * 0.7;
-/** The lines up from the top of each side panel to her shoulder, front and back (about a centimetre wide). */
-const upperLines = (p: LegPlace): number => {
-  const up = JACKET.sideTop - 0.02;
-  return any(
-    Math.min(line(p, FRONT_SEAM(p.along) - 2, 0.006), between(p, up, 0.96)),
-    Math.min(line(p, BACK_SEAM(p.along) + 2, 0.006), between(p, up, 0.94)),
-  );
-};
+/**
+ * HER SHOULDER ABOVE EACH SIDE PANEL: the panel's two seams carried on up over her shoulder (FRONT_SEAM, BACK_SEAM),
+ * from `from` up her trunk, grown by `grow` across the seams. CRIMSON (the charcoal and the glow are left off it), so the
+ * side panel's glowing seams carry on up its edges to her shoulder, as his reference's lines do.
+ * WHY (2026-12-08): those lines were painted as stripes (inside between two edges of the same layer, a centimetre wide),
+ * and over her shoulders, where her skin's points are about a centimetre apart, they came out in dashes. Now each line's
+ * edges are two layers' own edges, as the seams' are: the glow's (this shoulder's edge) and the crimson over it (the
+ * edge grown by a line's width).
+ */
+const shoulder = (p: LegPlace, grow: number, from: number): number => Math.min(
+  turnBetween(p.turn, FRONT_SEAM(p.along)) * RADIANS * p.radius + grow,
+  turnBetween(BACK_SEAM(p.along), p.turn) * RADIANS * p.radius + grow,
+  (p.along - from) * 0.7,
+);
+/** Where the glowing lines up her shoulder end, in front and behind (shares of her trunk): over them the crimson again. */
+const lineTop = (p: LegPlace): number => (Math.abs(p.turn) < 90 ? 0.96 : 0.94);
 
-/** 3. CHARCOAL: the jacket's whole body (all but the side panels and the hem band covered next), the sleeves' undersides. */
+/** 3. CHARCOAL: the jacket's whole body (all but the side panels and the hem band covered next), the sleeves' undersides;
+ *  not over her shoulders above the side panels (`shoulder`: its edge half a line out, under the glowing line). */
 export const paintCharcoal = layer({
   arm: sleeveUnder,
-  trunk: (p) => body(p) + 0.003,
+  trunk: (p) => Math.min(body(p) + 0.003, -shoulder(p, GLOW_LINE / 2, JACKET.sideTop)),
 });
 
 /** 4. THE GLOWING LINES: above the hem band outside the side panels (crimson covers all but the lines next); on the
  *  sleeves, lines down both edges of their undersides; high on each thigh. */
 export const paintGlow = layer({
   arm: (p) => Math.min(any(line(p, JACKET.sleeveFrom, 0.0045), line(p, JACKET.sleeveTo, 0.0045)), between(p, JACKET.sleeveCharcoalFrom, 0.95, 0.6)),
-  trunk: (p) => Math.min(overHem(p, JACKET.hemBand), -sidePanel(p, 0)),
+  // (and not over her shoulders above the side panels: from a little under the panels' top, so the two meet)
+  trunk: (p) => Math.min(overHem(p, JACKET.hemBand), -sidePanel(p, 0), -shoulder(p, 0, JACKET.sideTop - 0.02)),
   leg: legGlow,
 });
 
-/** 5. CRIMSON AGAIN: over all of the jacket's body but the side panels and the hem band and the lines along them. */
+/** 5. CRIMSON AGAIN: over all of the jacket's body but the side panels and the hem band and the lines along them; over
+ *  her shoulders above the side panels only past its glowing lines' tops. ALSO OVER HER NECK'S COLLAR AND THE TOPS OF HER
+ *  SLEEVES, as the crimson under it: where her trunk's measure hands over to her neck's or her arm's, the layers under it
+ *  (charcoal and glow, trunk only) faded out under the crimson there with it, and the glow showed in a faint light line
+ *  across her upper chest and back (2026-12-08); covered on both sides, they fade out unseen. */
 export const paintCrimsonOver = layer({
-  trunk: (p) => Math.min(overHem(p, JACKET.hemBand + JACKET.hemLine), -sidePanel(p, GLOW_LINE), -upperLines(p)),
+  arm: (p) => Math.min(sleeve(p), any((JACKET.sleeveCharcoalFrom - p.along) * 0.6, inSleeveBand(p) * RADIANS * p.radius - 0.0045)),
+  trunk: (p) => Math.min(overHem(p, JACKET.hemBand + JACKET.hemLine), -sidePanel(p, GLOW_LINE),
+    any(-shoulder(p, GLOW_LINE, JACKET.sideTop - 0.02), (p.along - lineTop(p)) * 0.7)),
+  neck: (p) => onNeck(p, (JACKET.collar - p.along) * 0.35),
 });
 
 /** 6. SILVER: the zip, the collar's edge, a strap on each upper arm, the leggings' piping. */

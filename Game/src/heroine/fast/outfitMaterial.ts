@@ -559,6 +559,12 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
           shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nattribute vec3 knitRest;\nvarying vec3 vKnitPos;\nvarying vec3 vKnitRest;\nvarying vec3 vKnitNormal;')
             .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvKnitPos = transformed;\nvKnitRest = knitRest;\nvKnitNormal = objectNormal;');
+          // (the front panels' place on her, her skin's motion SMOOTHED: shapedBody.ts `panelRest`; not when they are laid
+          //  on her shape as it is now, frontPanels.ts `onShapeNow`)
+          if (panels && !panels.onShapeNow) shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nattribute vec4 panelRest;\nvarying vec3 vPanelRest;')
+            // (and, where they are on her shape now as she moves too, her motion shapes added: as on her shape now)
+            .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvPanelRest = panelRest.xyz + panelRest.w * (transformed - position);');
           // (the live band's two numbers for each point: liveBand.ts)
           if (bandUniforms) shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nattribute vec3 bandAt;\nvarying vec3 vBand;')
@@ -574,7 +580,7 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
             (toneUniforms ? '\nuniform vec3 toneOn;\nuniform vec3 toneTop;\nuniform float toneLineY;' : '') +
             (armUniforms ? '\nvarying float vToneArm;' : '') +
             (bandUniforms ? '\nuniform vec3 bandColour;\nvarying vec3 vBand;\n' + BAND_GLSL : '') +
-            (panelUniforms ? '\nuniform sampler2D panelsMap;\nuniform vec3 panelsOrigin;\nuniform vec3 panelsLeft;\nuniform vec3 panelsUp;\nuniform vec3 panelsForward;\nuniform float panelsUnits;\nuniform float panelsTrunk;\nuniform float panelsHalfWidth;\nuniform float panelsBottom;\nuniform float panelsTop;\nuniform float panelsMetresPerStep;\nuniform float panelsOutlineWidth;\nuniform vec3 panelsMainColour;\nuniform vec3 panelsOutlineColour;\nuniform vec3 panelsLineColour;\nuniform float panelsOnSkin;' + (panels?.onSkin ? '\n#define GDM_PANELS_SKIN' : '') + (panels?.onShapeNow ? '\n#define GDM_PANELS_NOW' : '') : '') +
+            (panelUniforms ? '\nuniform sampler2D panelsMap;\nuniform vec3 panelsOrigin;\nuniform vec3 panelsLeft;\nuniform vec3 panelsUp;\nuniform vec3 panelsForward;\nuniform float panelsUnits;\nuniform float panelsTrunk;\nuniform float panelsHalfWidth;\nuniform float panelsBottom;\nuniform float panelsTop;\nuniform float panelsMetresPerStep;\nuniform float panelsOutlineWidth;\nuniform vec3 panelsMainColour;\nuniform vec3 panelsOutlineColour;\nuniform vec3 panelsLineColour;\nuniform float panelsOnSkin;' + (panels?.onSkin ? '\n#define GDM_PANELS_SKIN' : '') + (panels?.onShapeNow ? '\n#define GDM_PANELS_NOW' : '\n#define GDM_PANELS_SMOOTH\nvarying vec3 vPanelRest;') : '') +
             (emblemUniforms ? '\nuniform sampler2D emblemMap;\nuniform vec3 emblemMark;\nuniform vec3 emblemText;\nuniform vec3 emblemCentre;\nuniform vec3 emblemAcross;\nuniform vec3 emblemUp;\nuniform vec3 emblemFacing;\nuniform float emblemDepth;' : ''));
         }
         shader.fragmentShader = shader.fragmentShader

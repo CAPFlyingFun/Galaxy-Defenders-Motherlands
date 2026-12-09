@@ -2060,7 +2060,7 @@ use the game's single copy of three.js.
   line is SMOOTHED along its length (40 passes, ends kept), any move into her taken back (so it is TAUT: straight across
   a hollow, resting on a rise), its width laid out square to it in metres. From 33.5 cm over her hip joints (the
   crop's hem at her sides) to 2.2 cm (on her bikini's band, the belt), 64 degrees round her at the top to 78 at the
-  bottom; navy, its edges pale blue. THEN, HIS FIRST LOOK (Joshua, 2026-12-08: "it's missing the belt buckle look...
+  bottom (now 90 at both, below); navy, its edges pale blue. THEN, HIS FIRST LOOK (Joshua, 2026-12-08: "it's missing the belt buckle look...
   since our bottom is a little thinner then the reference, maybe modify the bottom thinner going thicker higher up";
   "You also have the side straps latching to the front edge of the breast cups which look weird"): it WIDENS evenly from
   1.2 cm at the bottom to 3.2 cm at the top (`halfTop`, `halfBottom`); its top moved round from 50 to 64 degrees, off her
@@ -2076,6 +2076,10 @@ use the game's single copy of three.js.
   Two fixes on the way: its bottom rows may be pinned to her hips' skin, which her thigh bones carry much of (it took
   only trunk skin, so its end was held 2 cm up); and a buckle is laid on the ROW NEAREST ITS HEIGHT (laid on the end row
   and moved 2 cm along its way down, the top one went into her: that row lies on the underside of her bust).
+  THEN (his: "Shift the strap so the top and bottom are directly on each side of her… it's too far forward still";
+  "if her hands are to her side, you won't really see them… halfway between front and back"): STRAIGHT DOWN HER SIDE,
+  90 degrees round her at both ends (`turnTop`, `turnBottom`); the hem is a little lower there, so its top buckle's
+  middle is at 30.6 cm. Pictured at 10, 150 and 200 %: on her side behind her bump, hidden by her arm from the front.
   (5) HER COLOURS, read off his reference (`BREEZY_COLOURS`): a slate navy #363b4f in the builder's smooth Flat cloth (a
   leather's sheen, `clothShine.trim` 0.32), SILVER #c3c1c9 cups (a round patch about each breast's tip, measured from
   her skin: `paintSilver`, `CUPS`, a navy V between and a navy band under them) and knee panels, a pale blue #8fc4ff

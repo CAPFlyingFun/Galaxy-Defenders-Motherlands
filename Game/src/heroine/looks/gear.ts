@@ -296,7 +296,7 @@ export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
     // (then, of his circled picture: "the top and bottom are flush with the top and bottom so it looks off and like it
     //  doesn't belong": it now runs up in under her cup, its buckle across her top's hem, and down over her belt to its
     //  middle, its buckle on the belt)
-    sideStraps: { topAboveHips: 0.352, topBuckleAboveHips: 0.318, bottomAboveHips: 0.022, bottomOnBelt: true, turnTop: 64, turnBottom: 78, halfTop: 0.016, halfBottom: 0.006 },
+    sideStraps: { topAboveHips: 0.352, topBuckleAboveHips: 0.306, bottomAboveHips: 0.022, bottomOnBelt: true, turnTop: 90, turnBottom: 90, halfTop: 0.016, halfBottom: 0.006 },
     pieces: {
       plate: '#363b4f', trim: '#7a2632', accent: '#c3c1c9', sole: '#1d2030', glow: '',
       // (low boots, so her painted boot legs -- his slanted tops, the silver knee panels, the blue line -- show above)

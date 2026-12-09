@@ -24,6 +24,7 @@ import { wearsLightSkin } from '@charb/sarahlab/skinChoice';
 import { TARGET_FPS, type TargetFps } from './fast/autoDetail';
 import { nearestDetail, type Detail } from './fast/detailLevels';
 import { asTextureSize, textureDefaults, type TextureSize } from '../core/textureSizes';
+import { isPaletteKey, PALETTES, type JohnPaletteKey, type PaletteKey } from './looks/palettes';
 
 export type BodyMode = 'performance' | 'visual';
 export type DetailChoice = 'autoLive' | 'auto' | Detail;
@@ -156,6 +157,13 @@ export interface HeroineSettings {
    * while you play, as hers does.
    */
   johnOutfit: string;
+  /**
+   * HER OUTFIT'S COLOUR (Joshua, 2026-12-09: matching colour options for Mary and John; looks/palettes.ts): 'original'
+   * (its own) or a palette's name, for the outfits that take one (her catsuits M1-M3). ?palette= wins. Live.
+   */
+  palette: PaletteKey;
+  /** JOHN'S OUTFIT'S COLOUR: as hers ('match': whatever hers is), for his outfits that take one (his black suit). ?john_palette= wins. Live. */
+  johnPalette: JohnPaletteKey;
   /**
    * THE MAP (Joshua, 2026-11-19): the real island from Beyond Extinction (src/world/island/), or the domed town, kept as
    * a test map until its place on the island is chosen. The address's ?map= still wins. Changing it reloads the game.
@@ -344,7 +352,22 @@ export const JOHN_OUTFIT_CHOICES: readonly (readonly [string, string])[] = Objec
   // (johnSuit.ts: the board's J1 in his colours; the camouflage one is the same suit's bake with a camouflage over its green)
   ['Hunter green suit', 'johnSuit'],
   ['Hunter camouflage suit', 'johnSuitCamo'],
+  // (the board's J1 in black with his neon: its trim in any palette's colour, looks/palettes.ts)
+  ['Black suit (any colour)', 'johnSuitBlack'],
 ] as const);
+/**
+ * THE OUTFIT COLOURS (Settings -> HEROINE -> Outfit colour, John's outfit colour; looks/palettes.ts): what is shown, and
+ * the palette's name. Only the outfits that take a palette change (Mary's catsuits M1-M3, John's black suit).
+ */
+export const PALETTE_CHOICES: readonly (readonly [string, PaletteKey])[] = Object.freeze([
+  ['Its own colours', 'original'] as const,
+  ...(Object.keys(PALETTES) as (keyof typeof PALETTES)[]).map((k) => [PALETTES[k].name, k] as const),
+]);
+export const JOHN_PALETTE_CHOICES: readonly (readonly [string, JohnPaletteKey])[] = Object.freeze([
+  ['Match Mary', 'match'] as const,
+  ...PALETTE_CHOICES,
+]);
+
 /** His outfit asked for, if it is one of his (anything else: his own). */
 export const asJohnOutfit = (text: string | null): string => (JOHN_OUTFIT_CHOICES.some(([, v]) => v === text) ? text! : JOHN_OUTFIT_CHOICES[0][1]);
 
@@ -397,6 +420,8 @@ export const SETTING_KEYS = Object.freeze({
   outfit: 'gdm.outfit',
   catsuitNeck: 'gdm.catsuitNeck',
   johnOutfit: 'gdm.johnOutfit',
+  palette: 'gdm.palette',
+  johnPalette: 'gdm.johnPalette',
   map: 'gdm.map',
   landscaping: 'gdm.landscaping',
   ground: 'gdm.ground',
@@ -504,6 +529,9 @@ export function loadHeroineSettings(address: URLSearchParams = new URLSearchPara
     outfit: address.get('look') ?? read(SETTING_KEYS.outfit) ?? OUTFIT_CHOICES[0][1],
     catsuitNeck: asCatsuitNeck(address.get('neck') ?? read(SETTING_KEYS.catsuitNeck)),
     johnOutfit: asJohnOutfit(address.get('john_look') ?? read(SETTING_KEYS.johnOutfit)),
+    // (her own colours unless a palette was chosen; John matches her unless chosen)
+    palette: ((v) => (isPaletteKey(v) ? v : 'original'))(address.get('palette') ?? read(SETTING_KEYS.palette)),
+    johnPalette: ((v) => (v === 'match' || isPaletteKey(v) ? v : 'match'))(address.get('john_palette') ?? read(SETTING_KEYS.johnPalette)),
     // (the island unless the town or the prologue was chosen)
     map: ((v) => (v === 'town' || v === 'prologue' || v === 'home' ? v : 'island'))(address.get('map') ?? read(SETTING_KEYS.map)),
     // (Hybrid unless another was chosen; v0.2.93's Trees off is kept as Off)

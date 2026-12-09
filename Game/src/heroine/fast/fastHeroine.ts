@@ -43,7 +43,7 @@ import { type BodyFacing, type BodyVitals, type FrameInfo, type Hand, type Heroi
 import { ArmAim, findKnuckles, type ArmBones } from '../aimArms';
 import { createGun, seatGunInHand, type Gun } from '../guns';
 import { AutoDetail, type TargetFps } from './autoDetail';
-import { loadBakedLook, type BakedLook } from './bakedLook';
+import { loadBakedLook, loadPaletteMask, type BakedLook } from './bakedLook';
 import { loadBreak } from '../../core/loadPace';
 import { BAREFOOT_HEIGHT_METRES, makePaintedMaterials, shapeFromFile, type PaintedLook } from './devRoomLook';
 import { bodyFileFor, loadBodyFile } from './bodyFile';
@@ -72,7 +72,7 @@ import { buildBeltGear, type BeltGear } from './beltGear';
 import { dressInKnit } from '../shirtHem';
 import { makeLiveDrape, type LiveDrape } from './liveDrape';
 import { buildSuitGear, type SuitGear } from './suitGear';
-import { LOOK_GEAR } from '../looks/gear';
+import { LOOK_GEAR, paletteGear } from '../looks/gear';
 import { loadFastHair, type FastHair } from './fastHair';
 import { FINE_FROM_DETAIL, makeSkinMaterials, SUIT_KNITS, type ClothShine, type SkinMaterials } from './outfitMaterial';
 import { addSkinTexture, loadSkinPictures, type SkinPictures } from './skinTexture';
@@ -327,6 +327,12 @@ export interface FastHeroineOptions {
   readonly oneLevel?: boolean;
   /** The catsuit's knit in place of her look's own (outfitMaterial.ts SUIT_KNITS), for looks that wear a live knit. */
   readonly suitKnit?: keyof typeof SUIT_KNITS;
+  /**
+   * HER LOOK'S ACCENT IN THIS COLOUR ('#rrggbb'; looks/palettes.ts), for a look that takes a palette and has its mask
+   * (scripts/make_palette_mask.py): her baked stripes and trim, her side band, emblem, belt, boots and guns in it. Unset
+   * (or a look without one): her own colours.
+   */
+  readonly palette?: string | null;
   /** Her hair drawn as strands and locks (hairStrands.ts). Default true. */
   readonly hairStrands?: boolean;
   /** Leave the small loose locks by her face where the file has them, on her cheeks (fastHair.ts liftFaceLocks). Default false: lifted out of her cheeks. */
@@ -642,13 +648,19 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
   // ---- 4. her outfit: the baked pictures on one plain material -----------------------------------------------------
   // (her look's gear and shine by the look ASKED FOR, not the folder it was baked in: a two-tone catsuit wears another
   //  look's bake (looks/gear.ts `bakedAs`) with its own colours)
-  const lookGear = LOOK_GEAR[options.look] ?? LOOK_GEAR[look.manifest.look];
+  // (in a palette: looks/palettes.ts. Its mask, where her accent is, from her look's folder: without it, her own colours)
+  const paletteMask = options.palette && !painted && LOOKS[options.look]?.palette && options.palette.toLowerCase() !== look.manifest.palette?.accent.toLowerCase()
+    ? await loadPaletteMask(look).catch((error: unknown) => { console.warn(`[palette] ${options.look}'s palette mask did not load (${String(error)}): her own colours`); return null; })
+    : null;
+  if (options.palette && LOOKS[options.look]?.palette && !look.manifest.palette) console.warn(`[palette] ${options.look} has no palette mask yet (scripts/make_palette_mask.py): her own colours`);
+  const palette = paletteMask && look.manifest.palette ? { mask: paletteMask, from: look.manifest.palette.accent, to: options.palette! } : undefined;
+  const lookGear = (palette ? paletteGear(options.look, palette.to) : null) ?? LOOK_GEAR[options.look] ?? LOOK_GEAR[look.manifest.look];
   // (or, the DEV Room's way, the file's own skin material with a tee and leggings coloured over it in the shader)
   const fileMaterial = Array.isArray(skin.material) ? skin.material[0] : skin.material;
   // (her skin model's own units to a metre, for the live knit's size: her height in the model is about 1.68 m)
   skin.geometry.computeBoundingBox();
   const unitsPerMetre = (skin.geometry.boundingBox!.max.y - skin.geometry.boundingBox!.min.y) / 1.68;
-  const materials = painted ? makePaintedMaterials(fileMaterial, box, painted) : makeSkinMaterials(fileMaterial, look, options.renderer, withKnit(lookGear?.clothShine, options.suitKnit ? SUIT_KNITS[options.suitKnit] : undefined), unitsPerMetre);
+  const materials = painted ? makePaintedMaterials(fileMaterial, box, painted) : makeSkinMaterials(fileMaterial, look, options.renderer, withKnit(lookGear?.clothShine, options.suitKnit ? SUIT_KNITS[options.suitKnit] : undefined), unitsPerMetre, palette);
   // HER SKIN'S DEPTH (Joshua, 2026-11-19; skinTexture.ts): the builder's hybrid, her own skin picture's depth and its pore
   // and crease tile, on her bare skin
   /** Her skin-depth pictures (kept here so `dispose` lets them go: they live only in her shader's uniforms). */

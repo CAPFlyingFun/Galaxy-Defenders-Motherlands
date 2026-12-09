@@ -25,6 +25,7 @@
 import { BLAZE_LOOK } from './heroine/looks/blaze';
 import { BLAZE_SUIT_LOOK } from './heroine/looks/blazeSuit';
 import { LOOKS } from './heroine/looks';
+import { paletteAccent } from './heroine/looks/palettes';
 import { DEFAULT_BELLY, type HeroineLook } from './heroine/heroineLook';
 import * as THREE from 'three';
 import { WeaponTable } from './world/weaponTable';
@@ -111,6 +112,8 @@ async function start(): Promise<void> {
       handsDetail: asked.has('hands') ? Number(asked.get('hands')) : undefined,
       // (?shoulders=100: her shoulders and neck at 100 % near the camera instead of 60 %, to compare)
       shouldersDetail: asked.has('shoulders') ? Number(asked.get('shoulders')) : undefined,
+      // (?palette=electricBlue: her look's accent in a palette's colour, looks/palettes.ts; ?palette=%23ff00aa any colour)
+      palette: paletteAccent(asked.get('palette')) ?? (asked.get('palette')?.startsWith('#') ? asked.get('palette') : null),
       onProgress: (stage) => { status.textContent = `Loading the fast heroine: ${stage}…`; },
     });
     scene.add(heroine.root);

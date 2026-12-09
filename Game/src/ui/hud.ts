@@ -27,7 +27,8 @@ import './hud.css';
 import type { Controls } from '../input/controls';
 import type { ViewMode } from '../camera/cameraRig';
 import { GROUND_COLOURS, GROUND_KINDS, groundColoursNow, type GroundKind } from '../world/island/groundPaint';
-import { EYE_HEIGHT_RANGE, EYE_RANGE, FOV_RANGE, SENSITIVITY_RANGE, OUTFIT_CHOICES, CATSUIT_NECKS, JOHN_OUTFIT_CHOICES, LANDSCAPING_CHOICES, GROUND_CHOICES, ISLAND_GRID_CHOICES, LIDAR_CHOICES, BEACH_SAND_CHOICES, SKY_CHOICES, GAME_SPEED_CHOICES, SKY_EVENT_CHOICES, TABLE_RANGE, outfitLook, type HeroineSettings } from '../heroine/heroineSettings';
+import { EYE_HEIGHT_RANGE, EYE_RANGE, FOV_RANGE, SENSITIVITY_RANGE, OUTFIT_CHOICES, CATSUIT_NECKS, JOHN_OUTFIT_CHOICES, PALETTE_CHOICES, JOHN_PALETTE_CHOICES, LANDSCAPING_CHOICES, GROUND_CHOICES, ISLAND_GRID_CHOICES, LIDAR_CHOICES, BEACH_SAND_CHOICES, SKY_CHOICES, GAME_SPEED_CHOICES, SKY_EVENT_CHOICES, TABLE_RANGE, outfitLook, type HeroineSettings } from '../heroine/heroineSettings';
+import { paletteAccent } from '../heroine/looks/palettes';
 import { BELLY_RANGE } from '../heroine/pregnancyPlan';
 import { ZOOM_MIN, thirdPersonDistance } from '../camera/cameraRig';
 import { TARGET_FPS } from '../heroine/fast/autoDetail';
@@ -669,8 +670,37 @@ export class Hud {
     }
     // (every catsuit colour in the same three styles: Joshua, 2026-11-20)
     choiceRow('Catsuit style', 'catsuitNeck', CATSUIT_NECKS, 'The style every catsuit is worn in: a keyhole under a turtleneck, a low neck, or a high neck. It changes while you play.');
-    // (John's own outfits, on his body: his black and neon, his hunter green suit, or the same in camouflage)
-    choiceRow('John\'s outfit', 'johnOutfit', JOHN_OUTFIT_CHOICES, 'What John wears: his own black and neon, his one-piece suit in dark hunter green with neon trim, or the same suit in hunter camouflage. It changes while you play (a few seconds).');
+    // THE OUTFIT COLOURS (Joshua, 2026-12-09: matching colour options for Mary and John; looks/palettes.ts): a row of
+    // round swatches each, the one chosen ringed. Only the outfits that take a palette change: her catsuits M1-M3 and
+    // John's black suit.
+    const paletteRow = <K extends 'palette' | 'johnPalette'>(label: string, key: K, choices: readonly (readonly [string, HeroineSettings[K]])[], note: string): void => {
+      const line = element('div', 'gd-palettes', settings);
+      element('span', 'gd-outfits-title', line, label);
+      const row = element('div', 'gd-palette-row', line);
+      const swatches = choices.map(([text, value]) => {
+        const swatch = element('button', 'gd-palette', row);
+        swatch.type = 'button';
+        swatch.title = text;
+        swatch.setAttribute('aria-label', text);
+        // (its own colours: half the teal of her research suit, half her stealth red; match: a split of her and him)
+        const accent = paletteAccent(value);
+        swatch.style.background = accent ?? (value === 'match' ? 'linear-gradient(135deg, #e8eaf0 0 48%, #121316 52%)' : 'conic-gradient(#18c6c8 0 33%, #f2961c 0 66%, #e0141c 0)');
+        if (value === 'match') element('span', '', swatch, '=');
+        swatch.addEventListener('click', () => { options.onGraphicsChange(key, value); refresh(); });
+        return { swatch, value };
+      });
+      const name = element('small', 'gd-palette-name', line);
+      const refresh = (): void => {
+        for (const { swatch, value } of swatches) swatch.classList.toggle('is-on', value === options.graphics[key]);
+        name.textContent = choices.find(([, v]) => v === options.graphics[key])?.[0] ?? '';
+      };
+      refresh();
+      element('small', 'gd-note', settings, note);
+    };
+    paletteRow('Outfit colour', 'palette', PALETTE_CHOICES, 'Mary\'s catsuits (A.R.C.H. Research, Subterranean Explorer, Stealth Operative) in any of these colours: their stripes, bands, trim, emblem, belt, boots and guns. It changes while you play (a few seconds).');
+    // (John's own outfits, on his body: his black and neon, his hunter green suit, the same in camouflage, or black)
+    choiceRow('John\'s outfit', 'johnOutfit', JOHN_OUTFIT_CHOICES, 'What John wears: his own black and neon, his one-piece suit in dark hunter green with neon trim, the same suit in hunter camouflage, or in black with its trim in his outfit colour (below). It changes while you play (a few seconds).');
+    paletteRow('John\'s outfit colour', 'johnPalette', JOHN_PALETTE_CHOICES, 'His black suit\'s trim, emblem, belt, boots and guns: the same colour as Mary\'s (Match Mary) or his own.');
     choiceRow('Body', 'body', [['Performance', 'performance'], ['Visual', 'visual']], 'Performance: the fast body, on the DEV Room\'s settings. Visual: the Character Builder\'s own room. Changing it reloads the game.');
     const fast = options.graphics.body === 'performance';
     // (the rows that belong to the other body are shown greyed out, so it is plain what each body offers)

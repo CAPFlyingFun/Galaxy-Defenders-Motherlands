@@ -106,29 +106,49 @@ const NEON = painter({
 
 // ------------------------------------------------------------------ the look
 
-/** JOHN IN HIS ONE-PIECE SUIT: his body and head (john.ts), the catsuit in hunter green, the neon painted on. */
-export const JOHN_SUIT_LOOK: HeroineLook = {
-  ...JOHN_LOOK,
-  clothes: {
-    ...(JOHN_LOOK.clothes as object),
-    // (the outfit's NAME stays his own: one the builder does not know makes it put its default clothes on)
-    // (his boots are the game's: looks/gear.ts)
-    shoes: 'none',
-    detail: { nipple: null, navel: null },
-    layers: [
-      // 1. the one-piece: the builder's drawn catsuit, a mock collar up his neck
-      layer(C.suit, template('bodysuitFull', { neckFront: NECK_FRONT, neckStyle: 'crew' })),
-      // 2. (painted by code, below: the gap at his chest filled in the suit's green)
-      layer(C.suit),
-      // 3. (painted by code, below: the neon)
-      layer(C.neon),
-      null, null, null,
-    ],
-  },
-  // (layer 1 the builder's template; 2 the chest gap, as john.ts fills his shirt's: from half way up his trunk, 70
-  //  degrees either side of his front; 3 the neon)
-  maskPainters: [null, fillCleavage(NECK_FRONT, 0.5, 70), NEON],
-  noCleavageBridge: true,
-  // (the room's unnamed sheet over the crotch, in the skin's colour, is left out: heroineLook.ts)
-  onlyNamedPieces: true,
-};
+/**
+ * JOHN'S ONE-PIECE SUIT in a body colour and a trim colour: his body and head (john.ts), the catsuit, the trim painted
+ * on. `palette`: its trim is the accent a palette changes (looks/palettes.ts).
+ */
+function johnSuitLook(suit: string, neon: string, palette = false): HeroineLook {
+  return {
+    ...JOHN_LOOK,
+    clothes: {
+      ...(JOHN_LOOK.clothes as object),
+      // (the outfit's NAME stays his own: one the builder does not know makes it put its default clothes on)
+      // (his boots are the game's: looks/gear.ts)
+      shoes: 'none',
+      detail: { nipple: null, navel: null },
+      layers: [
+        // 1. the one-piece: the builder's drawn catsuit, a mock collar up his neck
+        layer(suit, template('bodysuitFull', { neckFront: NECK_FRONT, neckStyle: 'crew' })),
+        // 2. (painted by code, below: the gap at his chest filled in the suit's colour)
+        layer(suit),
+        // 3. (painted by code, below: the trim)
+        layer(neon),
+        null, null, null,
+      ],
+    },
+    // (layer 1 the builder's template; 2 the chest gap, as john.ts fills his shirt's: from half way up his trunk, 70
+    //  degrees either side of his front; 3 the trim)
+    maskPainters: [null, fillCleavage(NECK_FRONT, 0.5, 70), NEON],
+    noCleavageBridge: true,
+    // (the room's unnamed sheet over the crotch, in the skin's colour, is left out: heroineLook.ts)
+    onlyNamedPieces: true,
+    ...(palette ? { palette: { accent: neon } } : {}),
+    // (his paint measured as when his suit was approved: heroineLook.ts)
+    paintWithoutShapes: true,
+  };
+}
+
+/** JOHN IN HIS ONE-PIECE SUIT: the catsuit in hunter green, the neon painted on. */
+export const JOHN_SUIT_LOOK: HeroineLook = johnSuitLook(C.suit, C.neon);
+
+/**
+ * THE BLACK ONE (Joshua, 2026-12-09: matching colour options for Mary and John, "use the existing catsuit designs"):
+ * the board's J1 as it is drawn there, BLACK (Mary's catsuits' black, marySuits.ts) with his neon trim, and that trim
+ * the accent a palette changes (looks/palettes.ts), so he can match her suits in any of their colours. His hunter
+ * green suit stays as it is (a hunter green trim would be lost on it).
+ */
+export const JOHN_SUIT_BLACK = '#121316';
+export const JOHN_SUIT_BLACK_LOOK: HeroineLook = johnSuitLook(JOHN_SUIT_BLACK, C.neon, true);

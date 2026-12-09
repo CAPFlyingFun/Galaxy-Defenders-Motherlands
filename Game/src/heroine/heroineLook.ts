@@ -61,6 +61,23 @@ export interface HeroineLook {
    */
   readonly liveBand?: LiveBand;
   /**
+   * ITS ACCENT IN ANY COLOUR (looks/palettes.ts; Joshua, 2026-12-09: "matching color options" for Mary and John,
+   * Electric Blue, Bright Orange, Red, Neon Green, Hunter Green and more, "primarily a recoloring task"): `accent` is the
+   * one colour of its painted panels, stripes and trim, as baked, that a palette changes. The bake is made once in its
+   * own colours; `scripts/make_palette_mask.py` bakes it a second time with that colour swapped for a far-off one and
+   * writes where it is, texel by texel (palette.webp, look.json `palette`), and the game's shader moves the colour there
+   * to the palette's (outfitMaterial.ts `palette`). Its live band, emblem and 3D gear take the palette's colour too.
+   */
+  readonly palette?: { readonly accent: string };
+  /**
+   * ITS PAINT MEASURED AS IT WAS APPROVED (v0.2.191): since v0.2.189 every code-painted look is measured on her skin
+   * where the room draws it, her body shapes laid on (paintMask.ts `drawnPoints`). Re-baked that way, Mary's research
+   * suit lost the teal yoke across the top of her chest that Joshua approved (its paint drawn a little higher on her):
+   * a look with this set is measured on her shaped skin alone, as it was when it was first baked and approved, so a
+   * re-bake (or its palette mask's bake) paints it exactly as before.
+   */
+  readonly paintWithoutShapes?: boolean;
+  /**
    * LEGGINGS WHOSE TOP SLIDES DOWN UNDER HER BELLY as it grows (liveWaist.ts; Mary's casual M5 and M6, 2026-11-23): the
    * bake draws them at their lowest, and her skin's shader draws them up to the line for her belly now, blended from
    * their 0% line to their 200% one. On the builder's own body they are as their layer's numbers say (the 200% ones).

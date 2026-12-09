@@ -328,7 +328,7 @@ export async function openBuilderRoom(options: BuilderRoomOptions): Promise<Buil
       const skin = findPaintedSkin(model);
       const lookClothes = options.look.clothes as { layers?: readonly unknown[] } | null;
       if (!skin || !lookClothes || !Array.isArray(lookClothes.layers)) throw new Error('the look has code-painted layers but no painted clothes for them to go on');
-      const surface = measureSkin(skin);
+      const surface = measureSkin(skin, !options.look.paintWithoutShapes);
       const layers = lookClothes.layers.map((layer, i) => {
         const painter = painters[i];
         if (!painter) return layer;
@@ -423,7 +423,7 @@ export async function openBuilderRoom(options: BuilderRoomOptions): Promise<Buil
       const paint = codePainted.skin.geometry.getAttribute(PAINT_ATTRIBUTE) as THREE.BufferAttribute | undefined;
       if (!paint) return;
       // her skin measured again as it is shaped now, and each layer's numbers worked out again on it
-      const surface = measureSkin(codePainted.skin);
+      const surface = measureSkin(codePainted.skin, !options.look.paintWithoutShapes);
       for (const { layer, painter } of codePainted.layers) {
         const bytes = finishMask(painter(surface));
         // (through bytes, so the values are exactly what a saved mask would hold)

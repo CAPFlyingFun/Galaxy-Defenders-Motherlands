@@ -238,9 +238,11 @@ function drawnPoints(skin: THREE.SkinnedMesh): THREE.BufferAttribute {
  * A crop top's hem worked out on `position` alone was level there but came out torn on her as drawn; with the shapes
  * added (`drawnPoints`) the points are where the room draws them, to 0.4 mm.
  */
-export function measureSkin(skin: THREE.SkinnedMesh): PaintSurface {
+export function measureSkin(skin: THREE.SkinnedMesh, withShapes = true): PaintSurface {
   const geometry = skin.geometry;
-  const points = drawnPoints(skin);   // (her shaped skin, her body shapes laid on: see above)
+  // (her shaped skin, her body shapes laid on: see above. `withShapes` false: `position` alone, as every look painted
+  //  before v0.2.189 was measured, for a look kept exactly as it was approved: heroineLook.ts `paintWithoutShapes`)
+  const points = withShapes ? drawnPoints(skin) : (geometry.getAttribute('position') as THREE.BufferAttribute);
   const count = points.count;
 
   // ---- her joints, in the space her rest points are in -------------------------------------------------------

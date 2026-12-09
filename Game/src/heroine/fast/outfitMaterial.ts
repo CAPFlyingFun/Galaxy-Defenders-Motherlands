@@ -250,9 +250,21 @@ const EMBLEM_ROUGHNESS = 0.32;
 const KNIT = Object.freeze({ tileMetres: 0.05 });
 
 /**
- * @param unitsPerMetre  how many of her skin model's own units make a metre (the live knit's size is in metres)
+ * A LOOK IN ANOTHER COLOUR (looks/palettes.ts; Joshua, 2026-12-09: matching colour options for Mary and John): its
+ * palette mask (bakedLook.ts `loadPaletteMask`: how much of each texel of her colour picture is the look's accent), the
+ * accent as baked and the colour it is worn in now.
  */
-export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook, renderer: THREE.WebGLRenderer, shine?: ClothShine, unitsPerMetre = 1): SkinMaterials {
+export interface PaletteShift {
+  readonly mask: THREE.Texture;
+  readonly from: string;
+  readonly to: string;
+}
+
+/**
+ * @param unitsPerMetre  how many of her skin model's own units make a metre (the live knit's size is in metres)
+ * @param palette        her look's accent worn in another colour (looks/palettes.ts), or none: its own colours
+ */
+export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook, renderer: THREE.WebGLRenderer, shine?: ClothShine, unitsPerMetre = 1, palette?: PaletteShift): SkinMaterials {
   // THE LIVE KNIT's swatch and its numbers, shared by both materials (so the slider moves them together)
   const knitColour = shine?.knitOn ? new THREE.Color(shine.knitOn) : null;   // (in the working colours: as her colour is read)
   const knitUniforms = shine?.knit ? {
@@ -349,8 +361,18 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
   }
   const printUniforms: Record<string, { value: unknown }> = {};
   prints.forEach((p, i) => { printUniforms[`printMap${i}`] = { value: p.map }; printUniforms[`printTile${i}`] = { value: p.tile }; });
-  // THE LIVE BAND (liveBand.ts): its colour, when her look has one and its numbers came with it
-  const bandColour = look.band && look.manifest.band ? new THREE.Color(look.manifest.band.colour) : null;
+  // THE PALETTE (looks/palettes.ts): where her colour picture is the accent, by how much (the mask), that much of the
+  // accent moved to the palette's colour. In linear light a texel that is part accent and part its neighbour is
+  // c x accent + (1 - c) x neighbour, and adding c x (new - accent) leaves exactly c x new + (1 - c) x neighbour: its soft
+  // edges and its mipmaps stay right, and so does any shading the cloth was baked with (it scales both alike).
+  const paletteUniforms = palette ? {
+    paletteMap: { value: palette.mask },
+    paletteShift: { value: new THREE.Vector3().subVectors(new THREE.Vector3().setFromColor(new THREE.Color(palette.to)), new THREE.Vector3().setFromColor(new THREE.Color(palette.from))) },
+  } : null;
+  // THE LIVE BAND (liveBand.ts): its colour, when her look has one and its numbers came with it (in the palette's colour
+  // when the band is the accent: Mary's side bands)
+  const bandAccent = !!palette && !!look.manifest.band && look.manifest.band.colour.toLowerCase() === palette.from.toLowerCase();
+  const bandColour = look.band && look.manifest.band ? new THREE.Color(bandAccent ? palette!.to : look.manifest.band.colour) : null;
   const bandUniforms = bandColour ? { bandColour: { value: bandColour } } : null;
   // THE LIVE WAISTBAND (liveWaist.ts): the leggings' colour and shine as baked, and where her belly has moved its top to
   const waistAs = look.waist && look.manifest.waist ? look.manifest.waist : null;
@@ -386,7 +408,7 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
     // A SHINIER SUIT (a look's `clothShine`): after three.js reads the roughness picture, every spot that reads as cloth
     // takes the look's roughness instead -- its knit one, or its smooth trim's -- each blended in over a short range so
     // the edges stay soft. A few lines in the shader; her skin, face and hair keep their own.
-    if (bandUniforms || waistUniforms || hemUniforms || emblemUniforms || panelUniforms || (shine && (shine.cloth !== undefined || shine.trim !== undefined || shine.darken !== undefined || shine.metal !== undefined || shine.knit || prints.length || tone))) {
+    if (paletteUniforms || bandUniforms || waistUniforms || hemUniforms || emblemUniforms || panelUniforms || (shine && (shine.cloth !== undefined || shine.trim !== undefined || shine.darken !== undefined || shine.metal !== undefined || shine.knit || prints.length || tone))) {
       // (a look with a live band but no shine of its own: nothing else changed)
       const own: ClothShine = shine ?? {};
       const lines: string[] = ['float ownRoughness = roughnessFactor;'];
@@ -419,6 +441,9 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
           ? `float knitGray = (1.0 - smoothstep(0.012, 0.03, distance(diffuseColor.rgb, vec3(${knitColour.r.toFixed(5)}, ${knitColour.g.toFixed(5)}, ${knitColour.b.toFixed(5)})))) * smoothstep(${(CLOTH_FROM - 0.04).toFixed(3)}, ${CLOTH_FROM.toFixed(3)}, knitRoughness);`
           : 'float knitGray = (1.0 - smoothstep(0.02, 0.06, knitColourful)) * knitHere;',
       ];
+      // THE PALETTE (above), first: her baked accent in the palette's colour (the knit's gray, found above from her colour
+      // as baked, is left as it was)
+      if (paletteUniforms) knitSuit.push('diffuseColor.rgb = max(diffuseColor.rgb + texture2D(paletteMap, vMapUv).r * paletteShift, vec3(0.0));');
       // THE FRONT PANELS (frontPanels.ts), first of all the game draws on her cloth: a print laid on the panels' colour
       // (the gold glitter) then covers them as it covers baked cloth of that colour
       if (panelUniforms) knitSuit.push(FRONT_PANELS_GLSL);
@@ -550,6 +575,11 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
             .replace('#include <common>', '#include <common>\nuniform vec3 hemColour;\nvarying vec2 vHemCut;\n' + HEM_GLSL)
             .replace('void main() {', 'void main() {\n  float hemIn = 0.0;');
         }
+        // (the palette: its mask, read by her colour picture's own place, and how far the accent moves)
+        if (paletteUniforms) {
+          Object.assign(shader.uniforms, paletteUniforms);
+          shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D paletteMap;\nuniform vec3 paletteShift;');
+        }
         if (laidOn) {
           if (knitUniforms) Object.assign(shader.uniforms, knitUniforms);
           if (emblemUniforms) Object.assign(shader.uniforms, emblemUniforms);
@@ -590,7 +620,7 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + metal.join('\n'));
       };
       // (three.js keeps one compiled shader per key: this one is its own)
-      material.customProgramCacheKey = () => `cloth-shine-${own.cloth}-${own.trim}-${own.darken}-${own.metal}-${tone ? 'tone' : ''}-${!!knitUniforms}-${own.knitOn ?? ''}-${(own.prints ?? []).map((p) => p.on + p.file + (p.depth ?? 0)).join('|')}-${bandUniforms ? 'band2' : ''}-${waistUniforms ? 'waist7' : ''}-${hemUniforms ? 'hem1' : ''}-${emblemUniforms ? 'emblem1' : ''}-${panels ? `panels1-${panels.roughness}-${panels.metalness}` : ''}-v5`;
+      material.customProgramCacheKey = () => `cloth-shine-${own.cloth}-${own.trim}-${own.darken}-${own.metal}-${tone ? 'tone' : ''}-${!!knitUniforms}-${own.knitOn ?? ''}-${(own.prints ?? []).map((p) => p.on + p.file + (p.depth ?? 0)).join('|')}-${bandUniforms ? 'band2' : ''}-${waistUniforms ? 'waist7' : ''}-${hemUniforms ? 'hem1' : ''}-${emblemUniforms ? 'emblem1' : ''}-${panels ? `panels1-${panels.roughness}-${panels.metalness}` : ''}-${paletteUniforms ? 'palette1' : ''}-v5`;
     }
     return material;
   };
@@ -642,6 +672,8 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
       for (const p of prints) p.map.dispose();
       emblemUniforms?.emblemMap.value.dispose();
       panelUniforms?.panelsMap.value.dispose();
+      // (the palette's mask: hers alone, made for this body)
+      paletteUniforms?.paletteMap.value.dispose();
     },
   };
 }

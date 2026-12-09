@@ -2177,6 +2177,46 @@ use the game's single copy of three.js.
   chip each frame, are not ridden there). `onShapeNow` (all on her shape now, in the shader) is kept, used by no look.
   The green and gold suit and the Vanguard's emblem ride the same way (pictured at 200 %: clean).
   Skin heights, packed pictures and thumbnails made for all three, and for the four High catsuits and the green and gold.
+- v0.2.191: MATCHING OUTFIT COLOURS FOR MARY AND JOHN, ONE BAKE EVERY COLOUR (Joshua, 2026-12-09: "Please create the
+  following shared color variants for both Mary and John: Electric Blue, Bright Orange, Red, Neon Green, Hunter Green.
+  Optional additional colors: Purple, Gold, White/Silver, Black/Stealth... primarily a recoloring task... separate the
+  outfit style from its color palette... reuse textures, materials and geometry"; his order: the colours first, then
+  checked at 0-200 %, then pictures of both in all five, and only then the lightweight export (for TOTL: Legacy, Team
+  Orange = Bright Orange, Team Lettuce = Neon Green) and the weapon grips, which are NOT started). `looks/palettes.ts`.
+  (1) A LOOK'S ACCENT (heroineLook.ts `palette: { accent }`): the one colour of its stripes, bands and trim that a palette
+  changes. Mary's catsuits M1 teal, M2 orange, M3 red (marySuits.ts), and JOHN'S BLACK SUIT (johnSuit.ts
+  `johnSuitBlack`, `johnSuitLook(suit, neon, palette)`): the board's J1 as drawn there, in Mary's catsuits' black #121316
+  with his neon, so he matches her suits (his hunter green suit keeps its own colours: a hunter green trim would be lost
+  on it). Baked once in its own colours, as before.
+  (2) ITS PALETTE MASK (`scripts/make_palette_mask.py <look>`; the bake page's `?palette_mask=1`, bakeLook.ts
+  `bakePaletteMask`): her colour picture baked TWICE in one run, as it is and with the accent swapped for the farthest
+  corner of the colour cube (`keyedLook`, `farCorner`); where they differ, in linear light, is the share of each texel that
+  is the accent, its soft edges included: `palette.png`, 2048, one gray, about 160-230 KB; look.json `palette` and
+  `files.palette`. The script checks it against the look's STORED picture and warns if over 2 % of its accent is left
+  out (a stored bake painted differently): M1 0.06 %, M2 0.09 %, M3 0.14 %, John 0.02 %. RE-RUN IT AFTER RE-BAKING A LOOK.
+  (3) IN THE GAME (outfitMaterial.ts `PaletteShift`, the `palette` uniforms; bakedLook.ts `loadPaletteMask`: a one-channel
+  texture at the Character textures size, a quarter of a colour one): right after her colour is read,
+  `colour += mask x (new - accent)`, in linear light: a texel that is part accent and part its neighbour comes out exactly
+  part new colour and part neighbour, its edges and mipmaps right, any shading baked in kept. Her LIVE SIDE BAND takes the
+  new colour when it is the accent (Mary's three), and the GEAR is made again in it (gear.ts `paletteGear`: the belt's
+  fittings, holsters and pouches, the guns' glow, the boots' band, John's soles a dark shade of it, the A.R.C.H. emblem).
+  One texture read and two lines of shader; nothing per colour downloaded or kept.
+  (4) THE PALETTES (GAME TUNING, first readings of their names, his to judge): Electric Blue #1a6dff, Bright Orange #ff7a00,
+  Red #e0141c, Neon Green #39ff14, Hunter Green #3a6b42 (a touch lighter than the named #355e3b, which was lost on the
+  black), Purple #8b3dff, Gold #e0a92a, White / Silver #dde2ea, Black / Stealth #3b3e46.
+  (5) SETTINGS -> HEROINE: OUTFIT COLOUR (`gdm.palette`, `?palette=`; 'original' her own) as a row of round swatches under
+  the outfit pictures; JOHN'S OUTFIT gains "Black suit (any colour)"; JOHN'S OUTFIT COLOUR (`gdm.johnPalette`,
+  `?john_palette=`): MATCH MARY, the default, or his own. Live: a change remakes her (or him) as an outfit change does
+  (main.ts `paletteOf`, `johnPaletteNow`), only when the outfit worn takes a palette. The heroine lab: `?palette=red` or
+  `?palette=%23ff00aa`.
+  (6) HER PAINT MEASURED AS IT WAS APPROVED (heroineLook.ts `paintWithoutShapes`; paintMask.ts `measureSkin(skin,
+  withShapes)`): re-baked on today's code, M1 LOST the teal yoke across the top of her chest that Joshua approved (since
+  v0.2.189 every code-painted look is measured where the room draws her, her body shapes laid on, and her paint came out
+  a little higher). Mary's three suits and John's suits now keep the old measure: re-baked so, M1 is the stored bake to
+  58 dB (no texel off by more than 20 of 255). Their stored bakes are untouched; only the masks and John's black suit are
+  new. OTHER LOOKS PAINTED BY CODE BEFORE v0.2.189 WILL CHANGE THE SAME WAY AT THEIR NEXT RE-BAKE: picture them first.
+  CHECKED in the heroine lab: every look in all nine colours (front, three-quarter, back), and M1, M2, M3 at bellies 0, 30,
+  60, 100, 150 and 200 % (front, three-quarter, side, back).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

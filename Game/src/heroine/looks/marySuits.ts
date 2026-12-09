@@ -90,6 +90,7 @@ const FILL_LAYER = { ...PLAIN_CATSUIT_LAYER, template: null };
 function marySuitLook(
   painted: readonly { readonly colour: string; readonly paint: MaskPainter }[],
   side: { readonly on: number; readonly trunk: LiveBand['trunk'] },
+  accent: string,
 ): HeroineLook {
   // (the painted layers come after his catsuit's two)
   const liveBand: LiveBand = { colour: painted[side.on].colour, layer: 2 + side.on, trunk: side.trunk };
@@ -108,6 +109,10 @@ function marySuitLook(
     // (filled from 0.55 up her trunk: from the usual 0.7 a slit of her skin showed under her cleavage, the first bake)
     maskPainters: [null, fillCleavage(PLAIN_CATSUIT_LAYER.template.params.neckFront, 0.55), ...painted.map((p) => p.paint)],
     liveBand,
+    // (its accent, the colour a palette changes: looks/palettes.ts)
+    palette: { accent },
+    // (its paint measured as when it was approved: heroineLook.ts)
+    paintWithoutShapes: true,
     noCleavageBridge: true,
     // (the room's unnamed sheet over her crotch, in her skin's colour, is left out: heroineLook.ts)
     onlyNamedPieces: true,
@@ -144,7 +149,7 @@ export const MARY_RESEARCH_SUIT_LOOK: HeroineLook = marySuitLook([
       arm: (p) => any(capOnArm(p, 1), armStripe(p, 0.008), cuff(p, 0.04)),
     }),
   },
-], { on: 1, trunk: sideBand(0.032, 0.012) });
+], { on: 1, trunk: sideBand(0.032, 0.012) }, C.research.teal);
 
 /**
  * M2, THE SUBTERRANEAN EXPLORER: orange caps over her shoulders, a broad orange band down each side, an orange stripe
@@ -159,7 +164,7 @@ export const MARY_EXPLORER_SUIT_LOOK: HeroineLook = marySuitLook([
       arm: (p) => any(capOnArm(p, 1), armStripe(p, 0.01), cuff(p, 0.045)),
     }),
   },
-], { on: 0, trunk: sideBand(0.04, 0.014) });
+], { on: 0, trunk: sideBand(0.04, 0.014) }, C.explorer.orange);
 
 /**
  * M3, THE STEALTH OPERATIVE: thin red lines, a small red cap over each shoulder, a red line down each side, the
@@ -174,4 +179,4 @@ export const MARY_STEALTH_SUIT_LOOK: HeroineLook = marySuitLook([
       arm: (p) => any(capOnArm(p, 0.6), armStripe(p, 0.008), cuff(p, 0.035)),
     }),
   },
-], { on: 0, trunk: sideBand(0.012, 0.009) });
+], { on: 0, trunk: sideBand(0.012, 0.009) }, C.stealth.red);

@@ -13,7 +13,7 @@ import { SPACE_HEROINE_LOOK } from './spaceHeroine';
 import { BRONZE_SUIT_HIGH_LOOK, BRONZE_SUIT_LOOK, BRONZE_SUIT_LOW_LOOK } from './bronzeSuit';
 import { COLOUR_CATSUIT_LOOKS, TWO_TONE_LOOKS } from './catsuitStyles';
 import { JOHN_LOOK } from './john';
-import { JOHN_SUIT_LOOK } from './johnSuit';
+import { JOHN_SUIT_BLACK_LOOK, JOHN_SUIT_LOOK } from './johnSuit';
 import { GREEN_GOLD_SUIT_LOOK } from './greenGoldSuit';
 import { MARY_EXPLORER_SUIT_LOOK, MARY_RESEARCH_SUIT_LOOK, MARY_STEALTH_SUIT_LOOK } from './marySuits';
 import { MARY_CASUAL_CROP_LOOK, MARY_CASUAL_FIELD_LOOK, MARY_CASUAL_HENLEY_LOOK, MARY_CASUAL_POLO_LOOK, MARY_CASUAL_TANK_LOOK, MARY_CASUAL_TEE_LOOK } from './casualSets';
@@ -76,6 +76,8 @@ const SAVED_LOOKS: Readonly<Record<string, HeroineLook>> = {
   /** John's one-piece suit, dark hunter green with neon green trim (johnSuit.ts); and the same in camouflage (bakedAs.ts). */
   johnSuit: JOHN_SUIT_LOOK,
   johnSuitCamo: JOHN_SUIT_LOOK,
+  /** The same suit in black with his neon trim, the trim in any palette's colour (johnSuit.ts, looks/palettes.ts). */
+  johnSuitBlack: JOHN_SUIT_BLACK_LOOK,
 };
 
 /**

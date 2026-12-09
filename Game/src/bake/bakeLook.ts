@@ -190,10 +190,121 @@ function levelShirtHem(scene: THREE.Object3D, skin: THREE.SkinnedMesh): { note: 
   return { note: `${rows} rows, its bottom ${(Math.max(...bottom) - Math.min(...bottom)).toFixed(2)} room units from level`, edge };
 }
 
+// ============================================================================
+// THE PALETTE MASK (?palette_mask=1; scripts/make_palette_mask.py; looks/palettes.ts; Joshua, 2026-12-09: matching
+// colour options for Mary and John). A look with a `palette` has ONE accent colour that a palette changes. Here its colour
+// picture is baked twice in one go: as it is, and with that accent swapped for a KEY colour far from it (the farthest
+// corner of the colour cube). Nothing else differs, so wherever the two pictures differ is where the accent is, and how
+// much they differ is how much of the texel it covers (its soft edges included): in linear light, the difference is
+// that share times (key - accent). Written as palette.png (2048 px, one gray: 255 all accent, 0 none), which the game's
+// shader reads to move that share of the colour to the palette's (outfitMaterial.ts `palette`).
+// ============================================================================
+
+/** The look with its accent colour swapped for `keyHex` wherever a paint layer's cloth or trim is in it. */
+function keyedLook(look: (typeof LOOKS)[string], accent: string, keyHex: string): (typeof LOOKS)[string] {
+  const same = (tint: unknown) => typeof tint === 'string' && tint.toLowerCase() === accent.toLowerCase();
+  const swap = (fabric: unknown) => (fabric && typeof fabric === 'object' && same((fabric as { tint?: unknown }).tint) ? { ...(fabric as object), tint: keyHex } : fabric);
+  const clothes = look.clothes as { layers?: unknown[] } | null;
+  const layers = (clothes?.layers ?? []).map((layer) => {
+    const l = layer as { choice?: { fabric?: unknown; trim?: unknown } } | null;
+    return l?.choice ? { ...l, choice: { ...l.choice, fabric: swap(l.choice.fabric), trim: swap(l.choice.trim) } } : layer;
+  });
+  return { ...look, clothes: { ...(clothes as object), layers } };
+}
+
+/** The corner of the colour cube farthest from a colour: the key it is swapped for (as far from it as can be). */
+function farCorner(hex: string): string {
+  const c = new THREE.Color(hex);
+  let best = '#000000', most = -1;
+  for (let k = 0; k < 8; k++) {
+    const r = k & 1, g = (k >> 1) & 1, b = (k >> 2) & 1;
+    const d = (r - c.r) ** 2 + (g - c.g) ** 2 + (b - c.b) ** 2;
+    if (d > most) { most = d; best = '#' + [r, g, b].map((x) => (x ? 'ff' : '00')).join(''); }
+  }
+  return best;
+}
+
+/** How big the palette mask is (the colour picture's half: on a phone both are held to 1024 anyway). */
+const PALETTE_MASK_SIZE = 2048;
+
+async function bakePaletteMask(key: string, look: (typeof LOOKS)[string]): Promise<void> {
+  const accent = look.palette?.accent;
+  if (!accent) throw new Error(`"${key}" has no palette accent (heroineLook.ts \`palette\`)`);
+  const keyHex = farCorner(accent);
+  const renderer = new THREE.WebGLRenderer({ antialias: false });
+  renderer.setPixelRatio(1);
+  renderer.setSize(16, 16, false);
+  document.getElementById('app')!.appendChild(renderer.domElement);
+  // her body file's triangles and the baked pictures' layout (as the full bake has them)
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const file = await loader.loadAsync(`${import.meta.env.BASE_URL}${bodyFileFor(look.body.model)}`);
+  const fileSkin = findBodySkin(file.scene);
+  const fileTriangles = fileSkin?.geometry.index?.array;
+  if (!fileSkin || !fileTriangles) throw new Error('the body file has no skin or no triangle list');
+  const fileLayout = fileSkin.geometry.getAttribute('uv');
+  const layout = repackUv(Float32Array.from({ length: fileLayout.count * 2 }, (_, k) => fileLayout.getComponent(k >> 1, k & 1)), fileTriangles, ISLAND_GAP_TEXELS / ALBEDO_SIZE);
+  const camera = new THREE.PerspectiveCamera(40, 1, 1, 2000);
+  camera.position.set(0, 1.0 * ROOM_UNITS, 3.2 * ROOM_UNITS);
+  camera.lookAt(0, 1.0 * ROOM_UNITS, 0);
+  camera.updateMatrixWorld(true);
+  // her colour picture, dressed as `dressed` (the room opened, settled, baked, let go)
+  const albedoOf = async (dressed: (typeof LOOKS)[string], what: string): Promise<Uint8Array> => {
+    say(`Palette mask for "${key}": ${what}: opening the Character Builder's room…`);
+    const room = await openBuilderRoom({ renderer, look: dressed, lightSkin: false, leaveOutLiveBand: true, onProgress: (stage) => say(`Palette mask for "${key}": ${what}: ${stage}…`) });
+    for (let k = 0; k < 30; k++) room.step(1 / 30);
+    const skin = findPaintedSkin(room.model);
+    if (!skin) throw new Error('the room has no painted skin to bake');
+    room.scene.updateMatrixWorld(true);
+    say(`Palette mask for "${key}": ${what}: her colour (${ALBEDO_SIZE} px)…`);
+    const picture = bakeSkinnedUV(renderer, skin, ALBEDO_SIZE, camera, 'albedo', fileTriangles, layout.uv, look.skinMarks, look.bakedFace?.upperLids ?? 0);
+    room.dispose();
+    return picture.rgba;
+  };
+  const plain = await albedoOf(look, 'as it is');
+  const keyed = await albedoOf(keyedLook(look, accent, keyHex), `its ${accent} as ${keyHex}`);
+  // the share of each texel that is the accent, in linear light, and half the picture's size (each mask texel the
+  // average of four)
+  say(`Palette mask for "${key}": where the two differ…`);
+  const linear = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  const a = new THREE.Color(accent), k = new THREE.Color(keyHex);
+  const dr = k.r - a.r, dg = k.g - a.g, db = k.b - a.b, dd = dr * dr + dg * dg + db * db;
+  const half = PALETTE_MASK_SIZE, step = ALBEDO_SIZE / half;
+  const mask = new Uint8Array(half * half * 4);
+  let covered = 0;
+  for (let y = 0; y < half; y++) for (let x = 0; x < half; x++) {
+    let sum = 0;
+    for (let j = 0; j < step; j++) for (let i = 0; i < step; i++) {
+      const o = ((y * step + j) * ALBEDO_SIZE + (x * step + i)) * 4;
+      const share = ((linear[keyed[o]] - linear[plain[o]]) * dr + (linear[keyed[o + 1]] - linear[plain[o + 1]]) * dg + (linear[keyed[o + 2]] - linear[plain[o + 2]]) * db) / dd;
+      sum += Math.min(1, Math.max(0, share));
+    }
+    const share = sum / (step * step);
+    // (a few hundredths either way of none or all is the picture's own rounding)
+    const v = share < 0.03 ? 0 : share > 0.97 ? 255 : Math.round(share * 255);
+    if (v) covered++;
+    const o = (y * half + x) * 4;
+    mask[o] = mask[o + 1] = mask[o + 2] = v;
+    mask[o + 3] = 255;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = half;
+  const context = canvas.getContext('2d')!;
+  const image = context.createImageData(half, half);
+  image.data.set(mask);
+  context.putImageData(image, 0, 0);
+  const blob = await new Promise<Blob>((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error('no PNG'))), 'image/png'));
+  const files = { 'palette.png': toBase64(new Uint8Array(await blob.arrayBuffer())) };
+  say(`Palette mask for "${key}": ${covered.toLocaleString()} of ${(half * half).toLocaleString()} texels are its accent ${accent} (keyed as ${keyHex}), ${(blob.size / 1024).toFixed(0)} KB.`);
+  (window as unknown as Record<string, unknown>).gdmBake = { done: true, look: key, palette: { accent, key: keyHex, size: half, covered }, files };
+}
+
 async function start(): Promise<void> {
   const asked = new URLSearchParams(location.search);
   const key = lookKey(asked.get('look'));
   const look = LOOKS[key];
+  // (only its palette mask: see above)
+  if (asked.get('palette_mask') === '1') { await bakePaletteMask(key, look); return; }
   say(`Baking "${key}": opening the Character Builder's room…`);
 
   // A renderer of our own. Nothing is shown on its canvas; the builder compiles and draws her materials with it.
@@ -303,13 +414,13 @@ async function start(): Promise<void> {
   let band: BandPoints | null = null;
   if (look.liveBand) {
     say(`Baking "${key}": her live band…`);
-    band = measureBand(look.liveBand, measureSkin(skin));
+    band = measureBand(look.liveBand, measureSkin(skin, !look.paintWithoutShapes));
     if (band.count !== count) throw new Error(`the live band was measured on ${band.count} points, her shape has ${count}`);
   }
 
   // ---- 3a'. her LIVE WAISTBAND, if the look has one (liveWaist.ts): which of her points are her trunk, told now, on
   // her skin as baked (the rest of it is measured once everything else is baked: 3c)
-  const waistTrunk = look.liveWaist ? trunkPoints(measureSkin(skin)) : null;
+  const waistTrunk = look.liveWaist ? trunkPoints(measureSkin(skin, !look.paintWithoutShapes)) : null;
 
   // ---- 3b. her extra pieces: what the room draws for this outfit that is not her skin (capturePieces.ts) --------------
   say(`Baking "${key}": her extra pieces…`);

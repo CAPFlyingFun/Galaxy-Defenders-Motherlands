@@ -34,6 +34,7 @@ import { NO_LIMITS, PACE_TUNING, Pace, type PaceLimits } from './input/pace';
 import { HeroineVitals, VITALS_TUNING, lungsOfSave, type HeroineBody as VitalsBodyOf } from './vitals/heroineVitals';
 import { VitalsPanel } from './vitals/vitalsPanel';
 import { loadHeroineSettings, outfitLook, saveSetting, skinOilyOf, type HeroineSettings } from './heroine/heroineSettings';
+import { paletteAccent } from './heroine/looks/palettes';
 import type { IntakeAction } from './ui/hud';
 import { Controls } from './input/controls';
 import { preventPageZoom } from './input/noZoom';
@@ -164,6 +165,14 @@ type GameHeroine = HeroineBody & {
  * If the fast heroine cannot be made (a look that has not been baked, a missing file) the Visual one is tried; if
  * that fails too the stand-in takes her place, so the game always starts.
  */
+/**
+ * THE COLOUR AN OUTFIT IS WORN IN (Settings -> HEROINE -> Outfit colour, John's outfit colour; looks/palettes.ts): hers,
+ * or his (John's own choice, or hers when he matches her). Null: its own colours.
+ */
+function paletteOf(settings: HeroineSettings, male: boolean): string | null {
+  return paletteAccent(male && settings.johnPalette !== 'match' ? settings.johnPalette : settings.palette);
+}
+
 async function createHeroine(renderer: THREE.WebGLRenderer, scene: THREE.Scene, settings: HeroineSettings, say: (text: string) => void, outfit: string | null, onlyFast = false, parts: { headDetail?: number; handsDetail?: number; oneLevel?: boolean } = {}): Promise<GameHeroine> {
   const asked = new URLSearchParams(location.search);
   if (asked.get('heroine') === 'standin' && !onlyFast) return createStandInHeroine();
@@ -196,6 +205,8 @@ async function createHeroine(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
         hairStrands: settings.hairStrands !== 'off',
         skinTexture: settings.skinTexture !== 'off',
         faceLocks: settings.faceLocks === 'on',
+        // (her outfit's colour, or his: looks/palettes.ts; only an outfit that takes a palette changes)
+        palette: paletteOf(settings, male),
         // (the head and hands at their own detail when the level is lighter: John's, JOHN_HEAD_DETAIL and
         //  JOHN_HANDS_DETAIL; unset for Blaze)
         headDetail: parts.headDetail,
@@ -759,6 +770,8 @@ async function start(): Promise<void> {
   let outfitNow: string | null = outfitLook(new URLSearchParams(location.search).get('look') ?? graphics.outfit, graphics.catsuitNeck) || null;
   /** JOHN'S OUTFIT NOW (Settings -> HEROINE -> John's outfit; the address's ?john_look=): one of his looks, his black and neon by default. */
   let johnOutfitNow: string = graphics.johnOutfit;
+  /** THE COLOUR HE WEARS IT IN NOW (looks/palettes.ts; null his own): a change to it changes his outfit too. */
+  let johnPaletteNow: string | null = paletteOf(graphics, true);
   /**
    * THE HEROINE AS THE REST OF THE GAME KNOWS HER (Joshua, 2026-11-20: "when I select a new outfit, does it restart the
    * whole app? It should freeze the screen, remove the old clothing, apply the new one, then unfreeze"). Everything
@@ -1733,6 +1746,7 @@ async function start(): Promise<void> {
     await breathe();
     // 4. his new body, as he was
     johnOutfitNow = graphics.johnOutfit;
+    johnPaletteNow = paletteOf(graphics, true);
     const body = await createHeroine(renderer, scene, johnSettings(), (text) => { outfitCover.textContent = text.replace(/^Loading John/, 'Changing John\'s outfit'); }, johnOutfitNow, true, johnParts());
     him.body = body;
     if (played) bodyNow = body;
@@ -1762,7 +1776,7 @@ async function start(): Promise<void> {
     try {
       // (one change at a time: Blaze's, if one is under way, first)
       while (outfitChanging) await new Promise((done) => setTimeout(done, 100));
-      do { johnAgain = false; if (graphics.johnOutfit !== johnOutfitNow) await swapJohnBody(); } while (johnAgain);
+      do { johnAgain = false; if (graphics.johnOutfit !== johnOutfitNow || paletteOf(graphics, true) !== johnPaletteNow) await swapJohnBody(); } while (johnAgain);
       // (only the outfits worn now are kept on the phone: `keepWornOutfits`)
       keepWornOutfits();
     } catch (error) {
@@ -2131,6 +2145,13 @@ async function start(): Promise<void> {
       else if (OUTFIT_CHANGE_KEYS.includes(key)) void changeOutfit();
       // (John's outfit changes while the game runs too: `changeJohnOutfit`)
       else if (key === 'johnOutfit') void changeJohnOutfit();
+      // (an OUTFIT COLOUR, looks/palettes.ts: live, for an outfit that takes one; John's when he matches her too)
+      else if (key === 'palette' || key === 'johnPalette') {
+        void import('./heroine/looks').then(({ LOOKS, lookKey }) => {
+          if (key === 'palette' && LOOKS[lookKey(outfitNow)]?.palette) void changeOutfit();
+          if (LOOKS[johnOutfitNow]?.palette) void changeJohnOutfit();
+        });
+      }
       else restart();
     },
     onToggleView: toggleView,

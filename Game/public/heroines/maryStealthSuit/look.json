@@ -29,7 +29,8 @@
     "surface": "surface.webp",
     "shape": "shape.bin",
     "pieces": null,
-    "band": "band.bin"
+    "band": "band.bin",
+    "palette": "palette.png"
   },
   "band": {
     "colour": "#e0141c"
@@ -76,5 +77,12 @@
     "surface": "surface.ktx2",
     "albedoSmall": "albedo-small.webp",
     "packedAt": "2026-11-29T03:23:47+00:00"
+  },
+  "palette": {
+    "accent": "#e0141c",
+    "key": "#00ffff",
+    "size": 2048,
+    "covered": 149061,
+    "madeAt": "2026-12-09T18:35:55+00:00"
   }
 }

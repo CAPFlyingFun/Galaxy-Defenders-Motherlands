@@ -531,6 +531,17 @@
 .gd-outfit span { max-width: 78px; text-align: center; }
 .gd-outfit.is-on { border-color: #5ee8c8; box-shadow: 0 0 0 1px #5ee8c8 inset; }
 
+/* THE OUTFIT COLOURS (Settings; looks/palettes.ts): round swatches in a row, the one chosen ringed, its name under them */
+.gd-palettes { display: flex; flex-direction: column; gap: 5px; margin: 8px 0 2px; }
+.gd-palette-row { display: flex; flex-wrap: wrap; gap: 7px; max-width: 270px; }
+.gd-palette {
+  width: 28px; height: 28px; padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 50%;
+  color: #e8eaf0; font: inherit; font-size: 13px; font-weight: 700; line-height: 1; text-shadow: 0 0 3px #000;
+}
+.gd-palette.is-on { box-shadow: 0 0 0 2px #0b1220, 0 0 0 4px #5ee8c8; }
+.gd-palette-name { font-size: 11px; opacity: 0.85; }
+
 /* CROUCH and PRONE (her stance, Joshua 2026-11-20): two small buttons side by side just above FIRE; lit while she is in
    that stance. Movable in Edit controls. */
 .gd-stance {

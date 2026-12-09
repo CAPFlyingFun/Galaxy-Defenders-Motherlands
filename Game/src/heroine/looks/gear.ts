@@ -212,19 +212,44 @@ const JOHN_SUIT = Object.freeze({ suit: '#26382a', neon: '#39ff14' });
  * combat boots with a neon band and neon soles (the board's boots). `camo`: his camouflage suit, the same bake with a
  * hunter camouflage over the suit's own green (scripts/make_camo_tile.py), half a metre a repeat.
  */
-function johnSuitGear(camo: boolean): LookGear {
+function johnSuitGear(camo: boolean, neon: string = JOHN_SUIT.neon): LookGear {
+  const n = parseInt(neon.slice(1), 16);
   return {
-    belt: { belt: 0x141416, edge: 0x24262a, buckle: 0x39ff14, accent: 0x39ff14, strap: 0x141416, holster: 0x101012, plate: 0x24262a },
+    belt: { belt: 0x141416, edge: 0x24262a, buckle: n, accent: n, strap: 0x141416, holster: 0x101012, plate: 0x24262a },
     beltLine: [-0.04, 0.04, 0.1],
     clothShine: {
       cloth: 0.5, trim: 0.45,
       ...(camo ? { prints: [{ file: 'fabrics/hunter-camo-tile.png', on: JOHN_SUIT.suit, metres: 0.5 }] } : {}),
       // (on his chest: a little bigger than on Mary, over his left pectoral as on the board's J1)
-      emblem: archEmblem(JOHN_SUIT.neon, { width: 0.07, down: 0.065, left: 0.08 }),
+      emblem: archEmblem(neon, { width: 0.07, down: 0.065, left: 0.08 }),
     },
-    gun: { metal: 0x121314, glow: 0x39ff14 },
-    pieces: { plate: '#1b1d1c', trim: '#111312', accent: JOHN_SUIT.neon, sole: '#1d4a14', glow: '', boots: true, cuffs: false, shoulders: false, bootTop: 0.55 },
+    gun: { metal: 0x121314, glow: n },
+    // (his soles a dark shade of the trim: the neon's was #1d4a14)
+    pieces: { plate: '#1b1d1c', trim: '#111312', accent: neon, sole: neon === JOHN_SUIT.neon ? '#1d4a14' : shadeOf(neon, 0.3), glow: '', boots: true, cuffs: false, shoulders: false, bootTop: 0.55 },
   };
+}
+
+/** A colour darkened to `share` of its brightness ('#rrggbb'). */
+function shadeOf(hex: string, share: number): string {
+  const v = parseInt(hex.slice(1), 16);
+  const c = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((x) => Math.round(x * share));
+  return '#' + c.map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * THE GEAR OF A LOOK IN A PALETTE (looks/palettes.ts; Joshua, 2026-12-09: "Changing colors should also update the
+ * matching... Boots and accessories, Emblems, Weapon accents"): the looks that come in every palette, each with its gear
+ * made again in the palette's colour where it wore its accent (the belt's fittings, holster and pouch trim, the guns'
+ * glow, the boots' band, the A.R.C.H. emblem). Null for a look that does not.
+ */
+const PALETTE_GEAR: Readonly<Record<string, (accent: string) => LookGear>> = {
+  maryResearchSuit: marySuitGear,
+  maryExplorerSuit: marySuitGear,
+  maryStealthSuit: marySuitGear,
+  johnSuitBlack: (accent) => johnSuitGear(false, accent),
+};
+export function paletteGear(look: string, accent: string): LookGear | null {
+  return PALETTE_GEAR[look]?.(accent) ?? null;
 }
 
 export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
@@ -237,6 +262,8 @@ export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
   /** JOHN'S ONE-PIECE SUIT, hunter green, and the same in camouflage (above). */
   johnSuit: johnSuitGear(false),
   johnSuitCamo: johnSuitGear(true),
+  /** JOHN'S ONE-PIECE SUIT IN BLACK, his neon trim (any palette's colour: `paletteGear`). */
+  johnSuitBlack: johnSuitGear(false),
   /** MARY'S CASUAL OUTFITS (casualSets.ts): M1 blue, M2 burgundy, M3 purple, M4 orange, M5 white, M6 olive. */
   maryCasualTee: maryCasualGear('#2f6fe0'),
   maryCasualTank: maryCasualGear('#a3304a'),

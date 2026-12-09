@@ -62,7 +62,13 @@ export interface BakedLookManifest {
    */
   readonly body?: 'v2-body' | 'male-base';
   /** File names, beside look.json. */
-  readonly files: { readonly albedo: string; readonly normal: string; readonly surface: string; readonly shape: string; readonly pieces: string | null; readonly band?: string; readonly waist?: string; readonly drape?: string };
+  readonly files: { readonly albedo: string; readonly normal: string; readonly surface: string; readonly shape: string; readonly pieces: string | null; readonly band?: string; readonly waist?: string; readonly drape?: string; readonly palette?: string };
+  /**
+   * ITS PALETTE MASK (scripts/make_palette_mask.py; looks/palettes.ts): where its accent colour is (`files.palette`, one
+   * gray, laid out as her colour picture), the accent as baked, the colour it was swapped for to find it, the mask's size
+   * and how many of its texels hold any of the accent.
+   */
+  readonly palette?: { readonly accent: string; readonly key: string; readonly size: number; readonly covered: number; readonly madeAt?: string };
   /** A LIVE BAND the game draws on her (liveBand.ts; its numbers in `files.band`): its colour, '#rrggbb'. */
   readonly band?: { readonly colour: string };
   /**
@@ -247,4 +253,51 @@ export async function loadBakedLook(look: string, renderer?: THREE.WebGLRenderer
       small?.close();
     },
   };
+}
+
+/**
+ * A LOOK'S PALETTE MASK (looks/palettes.ts; scripts/make_palette_mask.py): how much of each texel of her colour picture
+ * is the look's accent, one number a texel (a red-only texture: a quarter of the memory of a colour one), at the size
+ * her other pictures are drawn (Character textures) and kept so. Rows as her colour picture's. Null when the look has
+ * none (its folder never made one: it then wears its own colours).
+ */
+export async function loadPaletteMask(look: BakedLook): Promise<THREE.DataTexture | null> {
+  const name = look.manifest.files.palette;
+  if (!name || !look.manifest.palette) return null;
+  // (marked with when it was made: a mask made again, its look not re-baked, is never handed back from a cache)
+  const url = `${bakedLookFolder(look.manifest.look)}${name}?made=${encodeURIComponent(look.manifest.palette.madeAt ?? look.manifest.bakedAt)}`;
+  // (decoded at the size asked for, then its red numbers alone kept: its other channels are the same gray)
+  const decode = async (cap: number): Promise<{ data: Uint8Array; size: number }> => {
+    const blob = await (await fetchOk(url)).blob();
+    const picture = await decodeSized(blob, cap, { flipY: false, colour: false });
+    const canvas = new OffscreenCanvas(picture.width, picture.height);
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
+    context.drawImage(picture, 0, 0);
+    const rgba = context.getImageData(0, 0, picture.width, picture.height).data;
+    picture.close();
+    const data = new Uint8Array(rgba.length / 4);
+    for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4];
+    return { data, size: canvas.width };
+  };
+  const first = await decode(textureCap('character'));
+  const texture = new THREE.DataTexture(first.data, first.size, first.size, THREE.RedFormat, THREE.UnsignedByteType);
+  const setUp = (): void => {
+    texture.flipY = false;
+    texture.colorSpace = THREE.NoColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.generateMipmaps = true;
+    // (rows of one byte: not a multiple of four wide below 4 pixels, so packed one byte at a time)
+    texture.unpackAlignment = 1;
+    texture.needsUpdate = true;
+  };
+  setUp();
+  keepSized(texture, 'character', async (cap) => {
+    const next = await decode(cap);
+    texture.dispose();
+    texture.image = { data: next.data, width: next.size, height: next.size } as unknown as typeof texture.image;
+    setUp();
+  });
+  return texture;
 }

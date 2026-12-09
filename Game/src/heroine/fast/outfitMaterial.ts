@@ -337,6 +337,8 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
     panelsMainColour: { value: new THREE.Color(panels.main) },
     panelsOutlineColour: { value: new THREE.Color(panels.outline) },
     panelsLineColour: { value: new THREE.Color(panels.lines) },
+    // (1: drawn over her bare skin too, frontPanels.ts `onSkin`)
+    panelsOnSkin: { value: panels.onSkin ? 1 : 0 },
   } : null;
   if (panelUniforms) {
     const t = panelUniforms.panelsMap.value;
@@ -572,12 +574,12 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
             (toneUniforms ? '\nuniform vec3 toneOn;\nuniform vec3 toneTop;\nuniform float toneLineY;' : '') +
             (armUniforms ? '\nvarying float vToneArm;' : '') +
             (bandUniforms ? '\nuniform vec3 bandColour;\nvarying vec3 vBand;\n' + BAND_GLSL : '') +
-            (panelUniforms ? '\nuniform sampler2D panelsMap;\nuniform vec3 panelsOrigin;\nuniform vec3 panelsLeft;\nuniform vec3 panelsUp;\nuniform vec3 panelsForward;\nuniform float panelsUnits;\nuniform float panelsTrunk;\nuniform float panelsHalfWidth;\nuniform float panelsBottom;\nuniform float panelsTop;\nuniform float panelsMetresPerStep;\nuniform float panelsOutlineWidth;\nuniform vec3 panelsMainColour;\nuniform vec3 panelsOutlineColour;\nuniform vec3 panelsLineColour;' : '') +
+            (panelUniforms ? '\nuniform sampler2D panelsMap;\nuniform vec3 panelsOrigin;\nuniform vec3 panelsLeft;\nuniform vec3 panelsUp;\nuniform vec3 panelsForward;\nuniform float panelsUnits;\nuniform float panelsTrunk;\nuniform float panelsHalfWidth;\nuniform float panelsBottom;\nuniform float panelsTop;\nuniform float panelsMetresPerStep;\nuniform float panelsOutlineWidth;\nuniform vec3 panelsMainColour;\nuniform vec3 panelsOutlineColour;\nuniform vec3 panelsLineColour;\nuniform float panelsOnSkin;' + (panels?.onSkin ? '\n#define GDM_PANELS_SKIN' : '') + (panels?.onShapeNow ? '\n#define GDM_PANELS_NOW' : '') : '') +
             (emblemUniforms ? '\nuniform sampler2D emblemMap;\nuniform vec3 emblemMark;\nuniform vec3 emblemText;\nuniform vec3 emblemCentre;\nuniform vec3 emblemAcross;\nuniform vec3 emblemUp;\nuniform vec3 emblemFacing;\nuniform float emblemDepth;' : ''));
         }
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <map_fragment>', '#include <map_fragment>\n' + knitSuit.join('\n'))
-          .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (bandUniforms ? 'normal = normalize(mix(normal, nonPerturbedNormal, bandIn));\n' : '') + (waistUniforms ? 'normal = normalize(mix(normal, nonPerturbedNormal, waistIn));\n' : '') + (hemUniforms ? 'normal = normalize(mix(normal, nonPerturbedNormal, hemIn));\n' : '') + knitBump.join('\n') + '\n' + printBump.join('\n'))
+          .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (bandUniforms ? 'normal = normalize(mix(normal, nonPerturbedNormal, bandIn));\n' : '') + (waistUniforms ? 'normal = normalize(mix(normal, nonPerturbedNormal, waistIn));\n' : '') + (hemUniforms ? 'normal = normalize(mix(normal, nonPerturbedNormal, hemIn));\n' : '') + (panels?.onSkin ? 'normal = normalize(mix(normal, nonPerturbedNormal, panelsOverSkin));\n' : '') + knitBump.join('\n') + '\n' + printBump.join('\n'))
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + lines.join('\n'))
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + metal.join('\n'));
       };

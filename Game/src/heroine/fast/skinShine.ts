@@ -96,6 +96,10 @@ uniform float skinOily, skinWet, skinWetLine, skinWetSplash, skinWetEdge;`)
     // (not where her live waistband draws her leggings over her skin as baked: outfitMaterial.ts, liveWaist.ts)
     shineBare *= 1.0 - waistIn;
 #endif
+#ifdef GDM_PANELS_SKIN
+    // (nor where a look's front panels are drawn over her skin as baked: frontPanels.ts \`onSkin\`)
+    shineBare *= 1.0 - max(panelsMain, panelsOutline);
+#endif
     // her skin's own shine: rougher and a little darker when dry, smoother when oily
     float shineOwn = skinOily < 0.0 ? -skinOily * ${s.dryRougher.toFixed(3)} : -skinOily * ${s.oilySmoother.toFixed(3)};
     roughnessFactor = clamp(roughnessFactor + shineOwn * shineBare, 0.04, 1.0);

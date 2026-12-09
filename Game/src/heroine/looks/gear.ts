@@ -384,7 +384,18 @@ export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
   cropJacket: {
     belt: { belt: 0x5c1622, edge: 0x9a2c3c, buckle: 0xc2c1c8, accent: 0xd6eeff, strap: 0x5c1622, holster: 0x2d2c32, plate: 0xc2c1c8 },
     beltLine: [-0.075, 0.03, 0.06],
-    clothShine: { trim: 0.34 },
+    clothShine: {
+      trim: 0.34,
+      // ITS HEM BAND UNDER HER BUST, DRAWN LIVE (Joshua, 2026-12-08: "check under the breasts... it gets off with a
+      // larger belly"): the charcoal band, its pale glowing line and the zip through it, from the picture made by
+      // scripts/make_crop_jacket_stencil.py (whose numbers these must match), over her bare skin too (`onSkin`: the
+      // jacket's painted edge is raised under it, cropJacket.ts `FRONT_LIFT`); the jacket's own smooth cloth's shine
+      frontPanels: {
+        file: 'stencils/crop-jacket-front.png', halfWidth: 0.2, bottom: 0.5, top: 0.8, mmPerStep: 0.2,
+        main: '#2d2c32', outline: '#d6eeff', lines: '#c2c1c8', outlineWidth: 0,
+        roughness: 0.34, metalness: 0, onSkin: true, onShapeNow: true,
+      },
+    },
     gun: { metal: 0x2d2c32, glow: 0xd6eeff },
     holsters: ['right'], pouches: false,
     pieces: {

@@ -85,6 +85,26 @@ export const JACKET = Object.freeze({
   sleeveFrom: 40, sleeveTo: 165, sleeveCharcoalFrom: 0.18,
 });
 
+/**
+ * ITS HEM BAND IN FRONT IS DRAWN LIVE (Joshua, 2026-12-08, his circled pictures: "check under the breasts on these
+ * images... it gets off with a larger belly"). A painted edge is only as fine as her skin's points, and over a big belly
+ * her skin under her bust is stretched, its points far apart: the band's painted bottom edge broke into teeth of
+ * charcoal and skin. So in front the game draws the band and its glowing line from a picture (looks/gear.ts
+ * `cropJacket.clothShine.frontPanels`, frontPanels.ts, made by scripts/make_crop_jacket_stencil.py), clean at any belly,
+ * where the painted ones were at 10 %, laid on her shape as it is NOW (frontPanels.ts `onShapeNow`): a level cut across
+ * her. Here the jacket's own painted edge is RAISED three quarters of the way up that band, so as her skin moves under
+ * the band with her belly (measured at 200 %: down 0.3-0.5 cm just over the hem, each point up to 0.4 cm more off its
+ * neighbours) its teeth stay under it; and below it is her skin.
+ * Full in front and round to `full` degrees, eased out by `none`, where the drawn band fades out as her side turns away
+ * from the front (it is a picture seen from her front: frontPanels.ts).
+ */
+export const FRONT_LIFT = Object.freeze({ by: JACKET.hemBand * 0.75, full: 70, none: 84 });
+/** How far the jacket's painted edge is raised at `turn` degrees round her (shares of her trunk). */
+export function frontLift(turn: number): number {
+  const t = Math.min(1, Math.max(0, (Math.abs(turn) - FRONT_LIFT.full) / (FRONT_LIFT.none - FRONT_LIFT.full)));
+  return FRONT_LIFT.by * (1 - t * t * (3 - 2 * t));
+}
+
 /** Its hem up her trunk at `turn` degrees round her. */
 export function jacketHem(turn: number): number {
   const t = Math.abs(turn);
@@ -176,7 +196,8 @@ function layer(parts: {
 const onNeck = (p: LegPlace, value: number): number => Math.min(value, (p.along + 0.06) * 0.35);
 
 /** Inside the jacket's body: above its hem. */
-const body = (p: LegPlace): number => (p.along - jacketHem(p.turn)) * 0.7;
+// (its painted edge: raised in front to the middle of the band drawn live there, `FRONT_LIFT`)
+const body = (p: LegPlace): number => (p.along - jacketHem(p.turn) - frontLift(p.turn)) * 0.7;
 /** Inside a sleeve: down to her wrist. */
 const sleeve = (p: LegPlace): number => (JACKET.wrist - p.along) * 0.6;
 
@@ -251,7 +272,8 @@ export const paintCrimsonOver = layer({
 export const paintSilver = layer({
   // (the strap: a short silver band across the outside of her upper arm, as his reference's)
   arm: (p) => Math.min(within(p, 100, 34), between(p, 0.3, 0.355, 0.6)),
-  trunk: (p) => Math.min(line(p, 0, JACKET.zip), (p.along - jacketHem(p.turn)) * 0.7),
+  // (the zip down to the jacket's painted edge: the band drawn live in front carries it on to the hem)
+  trunk: (p) => Math.min(line(p, 0, JACKET.zip), (p.along - jacketHem(p.turn) - frontLift(p.turn)) * 0.7),
   neck: (p) => onNeck(p, any(
     Math.min(line(p, 0, JACKET.zip), (JACKET.collar - 0.03 - p.along) * 0.35),
     between(p, JACKET.collar - 0.022, JACKET.collar + 0.002, 0.35),

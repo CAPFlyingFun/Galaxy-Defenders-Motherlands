@@ -2107,7 +2107,23 @@ use the game's single copy of three.js.
   in her colours, its shoulder plates and wrist guards in SILVER METAL edged charcoal (suitGear.ts `metal`, `cuffFrom`
   0.72, new), charcoal gloves, crimson boots with silver piping to under her knee (`bootTop` 0.4); a crimson belt with a
   silver buckle, one holster, no pouches.
-  KNOWN: the boots a little bulky; small dashes in the glowing lines over the front of her shoulders.
+  ITS HEM BAND UNDER HER BUST, DRAWN LIVE (Joshua, his circled pictures: "check under the breasts on these images… it
+  gets off with a larger belly"): from 100 % the band's bottom edge broke into teeth of charcoal and skin. MEASURED (the
+  lab, her skin's points round the hem as baked and as they lie now): the builder's belly shape moves that skin
+  unevenly, each point up to about a centimetre off its neighbours at 200 %, and the skin just under the hem pushed out
+  over it (2-3.4 cm further forward than the skin above). Paint and front panels both ride her skin, so both came out in
+  teeth there (a panel laid as the Star Knight's was tried, in test colours: the same teeth). NOW the band, its glowing
+  line and the zip through it are a picture (`scripts/make_crop_jacket_stencil.py`, `public/stencils/crop-jacket-front.png`,
+  its lines MEASURED on the band as painted at 10 %) laid on her SHAPE AS IT IS NOW (frontPanels.ts `onShapeNow`: her
+  points before her bones move them, `vKnitPos`), a level cut across her front and round to her sides, clean at any
+  belly; drawn over her bare skin too (`onSkin`: her skin's pores, shine and normal left off under it,
+  `GDM_PANELS_SKIN` in skinTexture.ts and skinShine.ts); and the jacket's own painted edge RAISED three quarters of the
+  way up the band (cropJacket.ts `FRONT_LIFT`, full to 70 degrees round her, eased out by 84 where the picture fades
+  with her side), so as her skin moves under the band its teeth stay under it. At 10 % it lies where the painted band
+  did. Pictured close at 10, 100, 150 and 200 % from her front, three-quarter and side, and whole.
+  KNOWN: the boots a little bulky; small dashes in the glowing lines over the front of her shoulders; at 200 % a faint
+  light line along the band's bottom edge at her side; the Star Knight's panels, laid on her skin, show a little of the
+  same teeth under her bust at 200 % (not asked about).
   (2) THE FANTASY STAR KNIGHT (`looks/starKnight.ts`, `?look=starKnight`; look 3 of `04-four-looks-board.png`): the
   builder's drawn catsuit in black #151317, a turtleneck; DRAWN LIVE on her front (frontPanels.ts, the picture from
   `scripts/make_star_knight_stencil.py`, `public/stencils/star-knight-front.png`): a crimson #7d1c2b cup over each breast

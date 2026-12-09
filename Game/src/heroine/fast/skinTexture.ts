@@ -167,6 +167,10 @@ float skinTileHeight() {
     // (not where her live waistband draws her leggings over her skin as baked: outfitMaterial.ts, liveWaist.ts)
     skinBare *= 1.0 - waistIn;
 #endif
+#ifdef GDM_PANELS_SKIN
+    // (nor where a look's front panels are drawn over her skin as baked: frontPanels.ts \`onSkin\`)
+    skinBare *= 1.0 - max(panelsMain, panelsOutline);
+#endif
     // the two depths, in metres: the pore tile, and her own skin picture where her colour is
     float skinPores = skinTileHeight();
     float skinHeight = skinBare * (skinTileDepth * skinPores + skinOwnDepth * texture2D(skinOwnMap, vMapUv).r);

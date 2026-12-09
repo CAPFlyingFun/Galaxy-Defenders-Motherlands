@@ -12,10 +12,10 @@ organization behind the Harvest League. Both teams wear the same badge, each in 
 | File | Size | What |
 |---|---|---|
 | `mary.glb` | 1.91 MB | Mary in her M1 A.R.C.H. Research suit: body, hair, boots, emblem, skeleton, belly 0-200 %, pregnancy on/off, 15 clips |
-| `mary-far.glb` | 0.15 MB | Mary far off (the tactical camera zoomed out): 10,544 triangles, her belly, the idle and walk clips; wears `mary.glb`'s materials |
+| `mary-far.glb` | 0.20 MB | Mary far off (the tactical camera zoomed out): 10,544 triangles, her belly, the idle and walk clips; wears `mary.glb`'s materials |
 | `mary-palette-mask.png` | 0.10 MB | where her suit's accent is (for the palette swap) |
 | `john.glb` | 1.05 MB | John in his black J1 suit: body, boots, emblem, skeleton, 5 clips |
-| `john-far.glb` | 0.06 MB | John far off: 5,226 triangles |
+| `john-far.glb` | 0.09 MB | John far off: 5,226 triangles |
 | `john-palette-mask.png` | 0.11 MB | where his suit's accent is |
 | `palettes.json` | 1 KB | the nine shared palettes (the same as GDM's) and each suit's own accent |
 | `totlCharacters.ts` | 13 KB | load, copy, dress in a palette, set Mary's belly and pregnancy, play clips (three.js only) |

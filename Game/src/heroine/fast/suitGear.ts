@@ -70,6 +70,26 @@ export interface SuitGearStyle {
   readonly hipPanelTop?: readonly [number, number];
   /** How high the boots come: their top as a share of the way down her shin (0 her knee). Left out: `SUIT_GEAR.bootTop`. */
   readonly bootTop?: number;
+  /**
+   * METAL PIECES (2026-12-08: Joshua's crop jacket, Star Knight and Vanguard, docs/reference/outfits/01 and 04): her
+   * shoulder plates and cuffs (or bracers) in this colour (silver or gold), edged and banded in `trim`. Left out: as the
+   * design draws them. (Her knee caps stay `trim` edged `accent`.)
+   */
+  readonly metal?: string;
+  /**
+   * THE HIP PANELS AS A CAPE (2026-12-08, the Star Knight's crimson drape from her belt): their outside's colour (left
+   * out: `plate`), how far below her hip joints they reach (metres; left out: `SUIT_GEAR.panelDown`, mid-thigh), and how
+   * far round her each runs (degrees from her front; left out: `SUIT_GEAR.panels`).
+   */
+  readonly hipPanelColour?: string;
+  readonly hipPanelDown?: number;
+  readonly hipPanelArc?: readonly [number, number];
+  /** Where her cuffs start up her forearm (0 her elbow, 1 her wrist). Left out: the design's (cuffs 0.7, Look 2's bracers 0.4). */
+  readonly cuffFrom?: number;
+  /** Her knee caps' own colour, edged `accent` (2026-12-08, the Star Knight's gold knee plates). Left out: `trim`. */
+  readonly kneePlate?: string;
+  /** Her boots' toe caps and heel ends (2026-12-08, the Vanguard's silver toes: her gloves' red there read loud). Left out: `trim`. */
+  readonly bootToe?: string;
 }
 
 /** GAME TUNING: sizes of the pieces (metres) and where on each bone they sit (shares of the bone's length). */
@@ -214,7 +234,9 @@ export function buildSuitGear(src: SuitGearSource, style: SuitGearStyle): SuitGe
   // (the hip panels: both faces drawn, their own colours, a satin shine)
   const panelMaterial = new THREE.MeshStandardMaterial({ name: 'suit-gear-panels', vertexColors: true, roughness: 0.45, metalness: 0.05, side: THREE.DoubleSide });
   const glowMaterial = new THREE.MeshStandardMaterial({ name: 'suit-gear-glow', color: glowColour, emissive: glowColour, emissiveIntensity: 1.6, roughness: 0.4 });
-  const C = { plate: new THREE.Color(style.plate), trim: new THREE.Color(style.trim), accent: new THREE.Color(style.accent), sole: new THREE.Color(style.sole) };
+  const C = { plate: new THREE.Color(style.plate), trim: new THREE.Color(style.trim), accent: new THREE.Color(style.accent), sole: new THREE.Color(style.sole), metal: new THREE.Color(style.metal ?? style.plate), knee: new THREE.Color(style.kneePlate ?? style.trim), toe: new THREE.Color(style.bootToe ?? style.trim) };
+  /** Metal pieces (`style.metal`): the metal, edged in the trim. */
+  const metal = style.metal !== undefined;
   const meshes: THREE.Object3D[] = [];
   const add = (bone: THREE.Bone, geometry: THREE.BufferGeometry, material: THREE.Material, name: string): void => {
     if (material === glowMaterial && !style.glow) { geometry.dispose(); return; }   // (an outfit with no glowing strips)
@@ -266,14 +288,14 @@ export function buildSuitGear(src: SuitGearSource, style: SuitGearStyle): SuitGe
       add(leg.shin, glowRing(profile, glowT, SUIT_GEAR.bootGap + SUIT_GEAR.bootWall + SUIT_GEAR.glowOut, SUIT_GEAR.glowHalf / Math.max(1e-3, profile.length)), glowMaterial, `boot-glow-${hand}`);
 
       // ---- THE BOOT'S FOOT: her foot and toes, down to a flat sole, with a collar up round her ankle ----------
-      add(leg.foot, footShell(pointsOn(leg.foot, true), dirIn(leg.foot, 0, 0, 1), dirIn(leg.foot, 0, 1, 0), dirIn(leg.foot, side, 0, 0), C, anime), plateMaterial, `boot-foot-${hand}`);
+      add(leg.foot, footShell(pointsOn(leg.foot, true), dirIn(leg.foot, 0, 0, 1), dirIn(leg.foot, 0, 1, 0), dirIn(leg.foot, side, 0, 0), { ...C, trim: C.toe }, anime), plateMaterial, `boot-foot-${hand}`);
     }
 
     // ---- LOOK 2's KNEE CAP: round the front of her knee, on her shin, navy edged gold ------------------------------
     if (style.knees) {
       const line = childAt(leg.shin, leg.foot);
       const profile = measureRound(pointsOn(leg.shin, false), line, dirIn(leg.shin, 0, 0, 1), dirIn(leg.shin, side, 0, 0), SUIT_GEAR.kneeFrom, SUIT_GEAR.kneeTo, SUIT_GEAR.kneeHalfAngle);
-      const paint: Paint = (t, angle) => (t < 0.07 || t > 0.93 || Math.abs(angle) > SUIT_GEAR.kneeHalfAngle - 9 ? C.accent : C.trim);
+      const paint: Paint = (t, angle) => (t < 0.07 || t > 0.93 || Math.abs(angle) > SUIT_GEAR.kneeHalfAngle - 9 ? C.accent : C.knee);
       add(leg.shin, roundShell(profile, SUIT_GEAR.kneeGap, SUIT_GEAR.kneeWall, paint, SUIT_GEAR.kneeHalfAngle * 2), plateMaterial, `knee-${hand}`);
     }
 
@@ -295,11 +317,15 @@ export function buildSuitGear(src: SuitGearSource, style: SuitGearStyle): SuitGe
     if (style.cuffs) {
       const line = childAt(arm.fore, arm.hand);
       const front = dirIn(arm.fore, 0, 0, 1), outward = dirIn(arm.fore, side, 0, 0);
-      const profile = measureRound(pointsOn(arm.fore, false), line, front, outward, anime ? SUIT_GEAR.bracerFrom : SUIT_GEAR.cuffFrom, SUIT_GEAR.cuffTo);
+      const from = style.cuffFrom ?? (anime ? SUIT_GEAR.bracerFrom : SUIT_GEAR.cuffFrom);
+      const profile = measureRound(pointsOn(arm.fore, false), line, front, outward, from, SUIT_GEAR.cuffTo);
       // (Look 2's long bracer: white, gold at both ends, a navy band with gold edges round its middle)
-      const paint: Paint = anime
-        ? (t) => (t < 0.05 || t > 0.95 || Math.abs(t - 0.42) < 0.11 && Math.abs(t - 0.42) > 0.085 ? C.accent : Math.abs(t - 0.42) < 0.085 ? C.trim : C.plate)
-        : (t) => (t < 0.12 || t > 0.88 ? C.plate : C.trim);
+      // (metal: the metal, a band of the trim round its middle and a thin one at each end)
+      const paint: Paint = metal
+        ? (t) => (t < 0.06 || t > 0.94 || Math.abs(t - 0.5) < 0.14 ? C.trim : C.metal)
+        : anime
+          ? (t) => (t < 0.05 || t > 0.95 || Math.abs(t - 0.42) < 0.11 && Math.abs(t - 0.42) > 0.085 ? C.accent : Math.abs(t - 0.42) < 0.085 ? C.trim : C.plate)
+          : (t) => (t < 0.12 || t > 0.88 ? C.plate : C.trim);
       add(arm.fore, roundShell(profile, SUIT_GEAR.cuffGap, SUIT_GEAR.cuffWall, paint, 360), plateMaterial, `cuff-${hand}`);
       // a glowing slot on its outer side
       add(arm.fore, glowPatch(profile, 0.5, 90, 0.3, 22, SUIT_GEAR.cuffGap + SUIT_GEAR.cuffWall + SUIT_GEAR.glowOut), glowMaterial, `cuff-glow-${hand}`);
@@ -312,9 +338,11 @@ export function buildSuitGear(src: SuitGearSource, style: SuitGearStyle): SuitGe
       const up = dirIn(arm.upper, side * 0.45, 1, 0), outward = dirIn(arm.upper, 0, 0, -1);
       const profile = measureRound(pointsOn(arm.upper, false), line, up, outward, SUIT_GEAR.shoulderFrom, anime ? SUIT_GEAR.animeShoulderTo : SUIT_GEAR.shoulderTo, SUIT_GEAR.shoulderHalfAngle);
       // (Look 2's: navy, a thin gold edge all round)
-      const paint: Paint = anime
-        ? (t, angle) => (Math.abs(angle) > SUIT_GEAR.shoulderHalfAngle - 8 || t > 0.93 || t < 0.05 ? C.accent : C.trim)
-        : (t, angle) => (Math.abs(angle) > SUIT_GEAR.shoulderHalfAngle - 16 || t > 0.86 ? C.accent : C.plate);
+      const paint: Paint = metal
+        ? (t, angle) => (Math.abs(angle) > SUIT_GEAR.shoulderHalfAngle - 8 || t > 0.93 || t < 0.05 ? C.trim : C.metal)
+        : anime
+          ? (t, angle) => (Math.abs(angle) > SUIT_GEAR.shoulderHalfAngle - 8 || t > 0.93 || t < 0.05 ? C.accent : C.trim)
+          : (t, angle) => (Math.abs(angle) > SUIT_GEAR.shoulderHalfAngle - 16 || t > 0.86 ? C.accent : C.plate);
       add(arm.upper, roundShell(profile, SUIT_GEAR.shoulderGap, SUIT_GEAR.shoulderWall, paint, SUIT_GEAR.shoulderHalfAngle * 2), plateMaterial, `shoulder-${hand}`);
       add(arm.upper, glowPatch(profile, 0.5, 0, 0.55, 5, SUIT_GEAR.shoulderGap + SUIT_GEAR.shoulderWall + SUIT_GEAR.glowOut), glowMaterial, `shoulder-glow-${hand}`);
     }
@@ -335,16 +363,19 @@ export function buildSuitGear(src: SuitGearSource, style: SuitGearStyle): SuitGe
   if (style.hipPanelLining && carrier && carrier.isBone) {
     const T = SUIT_GEAR;
     const lining = new THREE.Color(style.hipPanelLining);
+    const outside = style.hipPanelColour ? new THREE.Color(style.hipPanelColour) : C.plate;
+    const panelDown = style.hipPanelDown ?? T.panelDown;
+    const panels = style.hipPanelArc ? [style.hipPanelArc] : T.panels;
     // her hip joints, in her root's frame: the panels hang round the point between them
     const hipL = src.leg.left.thigh.getWorldPosition(new THREE.Vector3()).applyMatrix4(rootInverse);
     const hipR = src.leg.right.thigh.getWorldPosition(new THREE.Vector3()).applyMatrix4(rootInverse);
     const centre = hipL.clone().add(hipR).multiplyScalar(0.5);
     const [hangSide, hangBack] = style.hipPanelTop ?? [T.panelTop.side, T.panelTop.back];
     const top = (deg: number): number => centre.y + hangSide + (hangBack - hangSide) * Math.max(0, Math.min(1, (deg - 90) / 90));
-    const bottom = centre.y - T.panelDown;
+    const bottom = centre.y - panelDown;
     // her outline round that point: for each degree round her (both sides folded together, 0 her front .. 180 her back)
     // and each 1 cm of height, how far out her skin is
-    const H = Math.ceil((T.panelTop.back + 0.04 + T.panelDown) / 0.01) + 1, A = 181;
+    const H = Math.ceil((Math.max(T.panelTop.back, hangSide, hangBack) + 0.04 + panelDown) / 0.01) + 1, A = 181;
     const reach = Array.from({ length: H }, () => new Float32Array(A));
     const toRoot = new THREE.Vector3();
     // (only her hips' and thighs' own skin: her hands hang beside her hips, and counted they stood the panels far out)
@@ -388,7 +419,7 @@ export function buildSuitGear(src: SuitGearSource, style: SuitGearStyle): SuitGe
       const sideX = hand === 'left' ? src.leftSign : -src.leftSign;
       legRest[hand] = legLine(hand);
       src.leg[hand].thigh.updateMatrixWorld(true);
-      T.panels.forEach(([from, to], k) => {
+      panels.forEach(([from, to], k) => {
         // the panel's points in her root's frame: a grid round her from `from` to `to` degrees, from its top down
         const COLS = 20, ROWS = 12;
         const at = (c: number, r: number, out: number): THREE.Vector3 => {
@@ -409,7 +440,7 @@ export function buildSuitGear(src: SuitGearSource, style: SuitGearStyle): SuitGe
           positions.push(p.x, p.y, p.z);
           // outside: white edged gold; inside: the red lining
           const edge = r === ROWS || c === 0 || c === COLS || r < T.panelHemRows;
-          const col = layer === 1 ? lining : edge ? C.accent : C.plate;
+          const col = layer === 1 ? lining : edge ? C.accent : outside;
           colours.push(col.r, col.g, col.b);
         }
         const id = (layer: number, r: number, c: number) => layer * P + r * (COLS + 1) + c;

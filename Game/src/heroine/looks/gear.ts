@@ -135,6 +135,73 @@ const GREEN_GOLD_GEAR: LookGear = {
   },
 };
 
+/** THE STAR KNIGHT's colours (starKnight.ts STAR_KNIGHT_COLOURS: the same; kept apart, as this file is). */
+const KNIGHT = Object.freeze({ black: '#151317', crimson: '#7d1c2b', lining: '#3e0d16', gold: '#c9a24f' });
+/**
+ * THE FANTASY STAR KNIGHT (starKnight.ts; look 3 of Joshua's four-looks board): the black suit glossy; the crimson cups
+ * and side panels, their gold edges, the gold crest, V and belly lines and the filigree drawn live on her front
+ * (frontPanels.ts, the picture from scripts/make_star_knight_stencil.py, whose numbers these must match), with Joshua's
+ * gold glitter over the gold; GOLD shoulder plates and long gold bracers (`metal`), a black collar edged gold, black
+ * fingerless gloves, black knee caps edged gold, black knee boots with small heels and gold piping (Look 2's set,
+ * `design: 'anime'`, in his colours); a dark leather belt with gold fittings, one holster, no pouches; and the CRIMSON
+ * CAPE from her belt round her sides and back, below her knees, edged gold and lined a darker crimson (Look 2's hip
+ * panels, `hipPanel*`), swinging with her thighs.
+ */
+const STAR_KNIGHT_GEAR: LookGear = {
+  belt: { belt: 0x3a1a14, edge: 0x6a2a1e, buckle: 0xd8b25a, accent: 0xd8b25a, strap: 0x2a130f, holster: 0x18161a, plate: 0xb8923e },
+  beltLine: [-0.06, 0.035, 0.1],
+  clothShine: {
+    cloth: 0.32, trim: 0.24,
+    prints: [{ ...GOLD_GLITTER, on: KNIGHT.gold, metres: 0.04, depth: 0.0003 }],
+    frontPanels: {
+      file: 'stencils/star-knight-front.png', halfWidth: 0.2, bottom: -0.1, top: 1.06, mmPerStep: 0.4,
+      main: KNIGHT.crimson, outline: KNIGHT.gold, lines: KNIGHT.gold, outlineWidth: 0.006,
+      roughness: 0.3, metalness: 0.2,
+    },
+  },
+  gun: { metal: 0x18161a, glow: 0xd8b25a },
+  holsters: ['right'], pouches: false,
+  pieces: {
+    plate: KNIGHT.black, trim: '#1c1a1e', accent: KNIGHT.gold, sole: '#0e0d0f', glow: '',
+    boots: true, cuffs: true, shoulders: true, knees: true, collar: true, gloves: true, design: 'anime',
+    metal: KNIGHT.gold,
+    // (the cape: from the belt round her sides and back, open in front, to below her knees)
+    // (and her knee plates gold, a darker gold edged in the bright, as his board's)
+    kneePlate: '#9a7632',
+    hipPanelLining: KNIGHT.lining, hipPanelColour: KNIGHT.crimson, hipPanelDown: 0.68, hipPanelArc: [98, 180],
+    hipPanelTop: [0.017, 0.082],
+  },
+};
+
+/** THE VANGUARD's colours (vanguard.ts VANGUARD_COLOURS: the same; kept apart, as this file is). */
+const VANGUARD = Object.freeze({ navy: '#1d2848', red: '#a51d2b', gold: '#c9a24f', silver: '#bfc3cb' });
+/**
+ * THE SUPERHERO VANGUARD (vanguard.ts; look 4 of Joshua's four-looks board): the navy suit glossy; her own emblem (a
+ * winged V) drawn live (frontPanels.ts, the picture from scripts/make_vanguard_stencil.py,
+ * whose numbers these must match); SILVER shoulder plates and silver wrist guards edged red (`metal`), red fingerless
+ * gloves, a red collar edged gold, silver knee guards edged gold, navy knee boots with small heels and gold piping (Look
+ * 2's set, `design: 'anime'`, in his colours; their toes silver); a dark leather belt with silver fittings and its pouches.
+ */
+const VANGUARD_GEAR: LookGear = {
+  belt: { belt: 0x3b2418, edge: 0x5e3a24, buckle: 0xc8ccd4, accent: 0xc9a24f, strap: 0x2e1c12, holster: 0x1a1c24, plate: 0x9aa0aa },
+  beltLine: [-0.06, 0.035, 0.1],
+  clothShine: {
+    cloth: 0.34, trim: 0.3,
+    frontPanels: {
+      file: 'stencils/vanguard-front.png', halfWidth: 0.2, bottom: -0.1, top: 1.06, mmPerStep: 0.4,
+      main: VANGUARD.gold, outline: VANGUARD.gold, lines: VANGUARD.navy, outlineWidth: 0.0015,
+      roughness: 0.3, metalness: 0.3,
+    },
+  },
+  gun: { metal: 0x1a1c24, glow: 0xc9a24f },
+  holsters: ['right'],
+  pieces: {
+    plate: VANGUARD.navy, trim: VANGUARD.red, accent: VANGUARD.gold, sole: '#101420', glow: '',
+    boots: true, cuffs: true, shoulders: true, knees: true, collar: true, gloves: true, design: 'anime',
+    metal: VANGUARD.silver, kneePlate: VANGUARD.silver, bootToe: VANGUARD.silver, cuffFrom: 0.74,
+  },
+};
+
 /** JOHN'S ONE-PIECE SUIT's colours (johnSuit.ts JOHN_SUIT_COLOURS: the same). */
 const JOHN_SUIT = Object.freeze({ suit: '#26382a', neon: '#39ff14' });
 /**
@@ -161,6 +228,10 @@ function johnSuitGear(camo: boolean): LookGear {
 export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
   /** THE GREEN AND GOLD CATSUIT (above). */
   greenGoldSuit: GREEN_GOLD_GEAR,
+  /** THE FANTASY STAR KNIGHT (above). */
+  starKnight: STAR_KNIGHT_GEAR,
+  /** THE SUPERHERO VANGUARD (above). */
+  vanguard: VANGUARD_GEAR,
   /** JOHN'S ONE-PIECE SUIT, hunter green, and the same in camouflage (above). */
   johnSuit: johnSuitGear(false),
   johnSuitCamo: johnSuitGear(true),
@@ -301,6 +372,25 @@ export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
       plate: '#363b4f', trim: '#7a2632', accent: '#c3c1c9', sole: '#1d2030', glow: '',
       // (low boots, so her painted boot legs -- his slanted tops, the silver knee panels, the blue line -- show above)
       boots: true, cuffs: true, shoulders: true, design: 'anime', bootTop: 0.72,
+    },
+  },
+  /**
+   * THE CRIMSON CROP JACKET (cropJacket.ts; Joshua's outfit design 1): a crimson leather belt slung low on her hips
+   * (under her belly in front), silver buckle and keepers; one holster, on her right thigh, no pouches (his reference
+   * has none: as Breezy); her jacket and leggings a leather's sheen. SILVER shoulder plates and wrist cuffs (`metal`),
+   * banded charcoal, their slots glowing; charcoal fingerless gloves; crimson boots to mid-calf with small heels, a
+   * charcoal toe cap, sole and heel, silver piping (Look 2's set, `design: 'anime'`, in his colours).
+   */
+  cropJacket: {
+    belt: { belt: 0x5c1622, edge: 0x9a2c3c, buckle: 0xc2c1c8, accent: 0xd6eeff, strap: 0x5c1622, holster: 0x2d2c32, plate: 0xc2c1c8 },
+    beltLine: [-0.075, 0.03, 0.06],
+    clothShine: { trim: 0.34 },
+    gun: { metal: 0x2d2c32, glow: 0xd6eeff },
+    holsters: ['right'], pouches: false,
+    pieces: {
+      plate: '#5c1723', trim: '#2d2c32', accent: '#c2c1c8', sole: '#1e1d22', glow: '#cfe9ff',
+      boots: true, cuffs: true, shoulders: true, gloves: true, design: 'anime', bootTop: 0.4,
+      metal: '#bebdc5', cuffFrom: 0.72,
     },
   },
   spaceHeroine: {

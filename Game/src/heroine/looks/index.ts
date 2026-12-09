@@ -18,6 +18,9 @@ import { GREEN_GOLD_SUIT_LOOK } from './greenGoldSuit';
 import { MARY_EXPLORER_SUIT_LOOK, MARY_RESEARCH_SUIT_LOOK, MARY_STEALTH_SUIT_LOOK } from './marySuits';
 import { MARY_CASUAL_CROP_LOOK, MARY_CASUAL_FIELD_LOOK, MARY_CASUAL_HENLEY_LOOK, MARY_CASUAL_POLO_LOOK, MARY_CASUAL_TANK_LOOK, MARY_CASUAL_TEE_LOOK } from './casualSets';
 import { BREEZY_LOOK } from './breezy';
+import { CROP_JACKET_LOOK } from './cropJacket';
+import { STAR_KNIGHT_LOOK } from './starKnight';
+import { VANGUARD_LOOK } from './vanguard';
 import { asMary } from './maryHead';
 
 /**
@@ -62,6 +65,12 @@ const SAVED_LOOKS: Readonly<Record<string, HeroineLook>> = {
   maryCasualField: MARY_CASUAL_FIELD_LOOK,
   /** BREEZY: the latched bikini harness and thigh boots, his outfit design 3 (breezy.ts). */
   breezy: BREEZY_LOOK,
+  /** THE CRIMSON CROP JACKET, his outfit design 1 (cropJacket.ts). */
+  cropJacket: CROP_JACKET_LOOK,
+  /** THE FANTASY STAR KNIGHT, look 3 of his four-looks board (starKnight.ts). */
+  starKnight: STAR_KNIGHT_LOOK,
+  /** THE SUPERHERO VANGUARD, look 4 of his four-looks board (vanguard.ts). */
+  vanguard: VANGUARD_LOOK,
   /** John, Blaze's husband, as Joshua saved him (john.ts): the builder's male body. */
   john: JOHN_LOOK,
   /** John's one-piece suit, dark hunter green with neon green trim (johnSuit.ts); and the same in camouflage (bakedAs.ts). */

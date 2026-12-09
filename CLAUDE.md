@@ -2090,6 +2090,50 @@ use the game's single copy of three.js.
   ALSO: PaintSurface `legLength` and `position(v)`; `trunkPlace(v, out, evenArm)`. Thumbnails, skin height and packed
   pictures made (lowest 48.6 dB). KNOWN: at 100 % and up the crop's painted hem under her bust is wavy (the same slide;
   as Mary's crop tees); the reference's stiletto heels, glowing lines and buckles not done; all colours his to judge.
+- v0.2.190: THE LAST THREE OUTFITS, THE CRIMSON CROP JACKET, THE FANTASY STAR KNIGHT AND THE SUPERHERO VANGUARD (Joshua,
+  2026-12-08: "Let's go ahead and finish up the last 3"; worn as Mary, baked at 10 % on builder v0.9.79; in Settings ->
+  Outfit with thumbnails, after Breezy; each `?look=`). Their colours are read off his references: all his to judge.
+  (1) THE CRIMSON CROP JACKET (`looks/cropJacket.ts`, `?look=cropJacket`; `docs/reference/outfits/01-crop-jacket-red-
+  black.png`): his M5 under-belly leggings in charcoal, their top drawn live under her belly as M5's (`liveWaist`), and
+  a cropped jacket PAINTED BY CODE: crimson #5c1723, its hem just under her bust rising in a bell under its middle
+  (`JACKET`, `jacketHem`), a stand-up collar, a charcoal #2d2c32 hem band and side panels under her arms, pale glowing
+  #d6eeff lines along the panels' seams and over the hem band, the sleeves crimson outside and charcoal under, a silver
+  zip, collar edge and strap on each upper arm; crimson stripes down the leggings' outsides with silver piping and a
+  glowing stretch on each thigh. THIN SHAPES AS EDGES OF WHOLE LAYERS: a line a few mm wide painted as a stripe tore
+  across her back (her skin's points about 1 cm apart there), so every band and line on her trunk is where one layer's
+  single edge shows past the next's (crimson / charcoal / glow / crimson again / silver, the comment in the file); her
+  arms and legs, more finely pointed, keep plain lines. Her NECK's measure reaches a hand's width down her chest, so it
+  is used only from just under her neck's base (`onNeck`: it had torn the hem). Gear (`cropJacket`): Look 2's fitted set
+  in her colours, its shoulder plates and wrist guards in SILVER METAL edged charcoal (suitGear.ts `metal`, `cuffFrom`
+  0.72, new), charcoal gloves, crimson boots with silver piping to under her knee (`bootTop` 0.4); a crimson belt with a
+  silver buckle, one holster, no pouches.
+  KNOWN: the boots a little bulky; small dashes in the glowing lines over the front of her shoulders.
+  (2) THE FANTASY STAR KNIGHT (`looks/starKnight.ts`, `?look=starKnight`; look 3 of `04-four-looks-board.png`): the
+  builder's drawn catsuit in black #151317, a turtleneck; DRAWN LIVE on her front (frontPanels.ts, the picture from
+  `scripts/make_star_knight_stencil.py`, `public/stencils/star-knight-front.png`): a crimson #7d1c2b cup over each breast
+  and crimson down each side of her waist, edged gold #c9a24f, a gold crest between her breasts, a gold V from her collar
+  to it, two gold lines down her belly, gold filigree over the crimson, his gold glitter on the gold. Gear (`starKnight`):
+  gold METAL shoulder plates and long bracers, a black collar edged gold, black gloves, knee plates in a darker gold edged
+  bright (suitGear.ts `kneePlate`, new), black knee boots with small heels and gold piping, a dark leather belt with gold,
+  one holster, no pouches; and THE CAPE: Look 2's hip panels made a crimson cape lined darker #3e0d16, from her belt round
+  her sides to her back's middle (98-180 degrees, where the two meet), 0.68 m below her hip joints (mid-calf), each
+  swinging with its own thigh (suitGear.ts `hipPanelColour`, `hipPanelDown`, `hipPanelArc`, new). Pictured at 10, 100
+  and 200 %: the panels stretch over her bump as paint does. KNOWN: running, her heels kick up behind into the cape.
+  (3) THE SUPERHERO VANGUARD (`looks/vanguard.ts`, `?look=vanguard`; look 4 of the same board): the builder's drawn
+  catsuit in navy #1d2848, a turtleneck; PAINTED BY CODE: a red #a51d2b panel down each side of her trunk from over her
+  shoulder to her hip, in at her waist, a gold line down its front edge (the gold layer is the panel grown by the line's
+  width, the red over it the panel: two clean edges, `VANGUARD`), her upper arms red but their inner side, the front of
+  each leg red from mid-thigh to under her knee with a gold line along its top, a gold line down the front of each thigh.
+  HER EMBLEM IS OUR OWN, DRAWN LIVE (`scripts/make_vanguard_stencil.py`, `public/stencils/vanguard-front.png`): his
+  board's emblem is a known hero's star, so a WINGED V (for Vanguard) with a diamond over its notch, gold, high on her
+  chest. Gold lines on her front were tried and taken out (seen from her front, a line under each breast fell on her
+  breast's underside and her ribs alike; one down her middle smeared where her breasts come near her middle and went
+  blotchy over a big belly). Gear (`vanguard`): SILVER metal shoulder plates and wrist guards edged red, red gloves, a red
+  collar edged gold, silver knee guards edged gold, navy knee boots with small heels, gold piping and SILVER TOES
+  (suitGear.ts `bootToe`, new: her gloves' red there read loud), a dark leather belt with silver fittings and its
+  pouches, one holster. KNOWN (not new: every high-necked catsuit has it, the bronze one too): at a big belly a faint
+  line across between her breasts, the lower edge of the builder's gap under the high neck as filled.
+  Skin heights, packed pictures and thumbnails made for all three.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

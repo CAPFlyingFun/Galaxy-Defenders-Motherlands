@@ -324,6 +324,12 @@ export const OUTFIT_CHOICES: readonly (readonly [string, string])[] = Object.fre
   ['Green & gold armoured catsuit', 'greenGoldSuit'],
   // (Joshua's outfit design 3, from his own start in the builder: breezy.ts)
   ['Breezy harness & boots', 'breezy'],
+  // (Joshua's outfit design 1: cropJacket.ts)
+  ['Crimson crop jacket', 'cropJacket'],
+  // (look 3 of his four-looks board: starKnight.ts)
+  ['Fantasy Star Knight', 'starKnight'],
+  // (look 4 of his four-looks board: vanguard.ts)
+  ['Superhero Vanguard', 'vanguard'],
   ['Plain black catsuit (Joshua\'s export)', 'blazeCatsuit'],
   ['Gray & red suit', 'graySuit'],
   ['All pink (Joshua\'s export)', 'blazePink'],

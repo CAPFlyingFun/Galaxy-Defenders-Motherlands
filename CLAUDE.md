@@ -2067,6 +2067,15 @@ use the game's single copy of three.js.
   cups onto the navy band under them; a SILVER BUCKLE at each end (`SIDE_STRAP.topBuckle`, `bottomBuckle`: a rectangular
   frame over the strap's end, square to it, laid on its frame each time, the bottom one with a prong bar across, set on
   the top edge of her belt). Pictured at 10, 100 and 200 %: on her sides behind her bump, never under it.
+  THEN, HIS SECOND LOOK (his circled picture: "the top and bottom are flush with the top and bottom so it looks off and
+  like it doesn't belong"): the top buckle had filled the navy band from her top's hem to her cup's edge, and the strap
+  ended on her bare skin 2 cm over her belt. Now each end OVERLAPS what it latches to: the strap runs up from 35.2 cm,
+  in under her cup, and its top buckle hangs ACROSS her top's hem (its middle at 31.8 cm, `topBuckleAboveHips`: about
+  half a centimetre over the hem, the rest under it); at the bottom it runs down OVER her belt (`bottomOnBelt`: to the
+  belt's middle height there, lifted onto its face, `SIDE_STRAP.overBelt`), its buckle hooked over the belt's top edge.
+  Two fixes on the way: its bottom rows may be pinned to her hips' skin, which her thigh bones carry much of (it took
+  only trunk skin, so its end was held 2 cm up); and a buckle is laid on the ROW NEAREST ITS HEIGHT (laid on the end row
+  and moved 2 cm along its way down, the top one went into her: that row lies on the underside of her bust).
   (5) HER COLOURS, read off his reference (`BREEZY_COLOURS`): a slate navy #363b4f in the builder's smooth Flat cloth (a
   leather's sheen, `clothShine.trim` 0.32), SILVER #c3c1c9 cups (a round patch about each breast's tip, measured from
   her skin: `paintSilver`, `CUPS`, a navy V between and a navy band under them) and knee panels, a pale blue #8fc4ff

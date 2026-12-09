@@ -149,12 +149,18 @@ export const SIDE_STRAP = Object.freeze({
   /**
    * A SILVER BUCKLE AT EACH END (Joshua, 2026-12-08: "it's missing the belt buckle look"; his reference's latches): a
    * rectangular frame laid over the strap's end, square to it. `spare` how much wider than the strap it is each side,
-   * `long` half its length along the strap, `bar` its frame's width, `high` how far out from her its face stands,
-   * `centre` how far past the strap's end its middle is (plus: off the end, onto her top or her bikini's band); `prong`
-   * a bar across its middle, as a belt buckle has. Metres.
+   * `long` half its length along the strap, `bar` its frame's width, `rise` how far its face stands out from the strap's,
+   * `prong` a bar across its middle, as a belt buckle has. Metres. Where each goes: `topBuckleAboveHips` (the look's).
+   * EACH END OVERLAPS WHAT IT LATCHES TO (Joshua, 2026-12-08, his circled picture: "the top and bottom are flush with
+   * the top and bottom so it looks off and like it doesn't belong"): at first the top buckle filled the navy band from
+   * her top's hem to her cup's edge, and the bottom one stood on her skin just over her belt. Now the strap runs up
+   * past the hem and the band, in under her cup, and its top buckle hangs ACROSS the hem (`topBuckleAboveHips`); and
+   * the strap runs down OVER her belt (`bottomOnBelt`), its bottom buckle hooked over the belt's top edge.
    */
-  topBuckle: { spare: 0.004, long: 0.009, bar: 0.0035, high: 0.008, centre: 0.002, prong: false },
-  bottomBuckle: { spare: 0.006, long: 0.012, bar: 0.0032, high: 0.013, centre: 0, prong: true },
+  topBuckle: { spare: 0.004, long: 0.009, bar: 0.0035, rise: 0.0045, prong: false },
+  bottomBuckle: { spare: 0.006, long: 0.012, bar: 0.0032, rise: 0.0045, prong: true },
+  /** Over her belt the strap lies on the belt's face: it comes out this much more, over the belt's top edge (metres). */
+  overBelt: 0.008, overBeltEase: 0.008,
 });
 
 /** The colours (one material with each point's own colour: one draw). An outfit can change any of them (`colours`). */
@@ -236,6 +242,10 @@ export interface BeltGearSource {
    */
   readonly sideStraps?: {
     readonly topAboveHips: number; readonly bottomAboveHips: number;
+    /** True: its bottom end at the middle of her belt's height there (and `bottomAboveHips` only if there is no belt line). */
+    readonly bottomOnBelt?: boolean;
+    /** Its top buckle's middle, over her hip joints (metres): across her top's hem. (Default: at the strap's top.) */
+    readonly topBuckleAboveHips?: number;
     readonly turnTop: number; readonly turnBottom: number;
     /** Half its width at its top and at its bottom (metres): it widens evenly from the one to the other. */
     readonly halfTop: number; readonly halfBottom: number;
@@ -1129,7 +1139,8 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
   // Every point of a strap (and of its buckles) is held by its row's middle spot, and put `across` (metres, toward the
   // row's `left` spot), `along` (metres, down the strap) and `out` (metres, off her) from where the strap's line lies.
   interface StrapPoint { point: number; across: number; along: number; out: number }
-  interface StrapRow { mid: Spot; left: Spot; right: Spot; points: StrapPoint[] }
+  /** A row of a strap: its spots, its points, and how much further out it lies, over her belt (`SIDE_STRAP.overBelt`). */
+  interface StrapRow { mid: Spot; left: Spot; right: Spot; lift: number; y: number; points: StrapPoint[] }
   const straps: StrapRow[][] = [];
   /** Half a strap's width at row `i` (0 its top): widening evenly from its bottom to its top (Joshua, 2026-12-08). */
   const strapHalf = (i: number): number => {
@@ -1143,8 +1154,11 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
     if (!o || strapList.length) return;
     for (let v = 0; v < count; v++) {
       const y = rest[v * 3 + 1];
-      if (y < hipY + o.bottomAboveHips - 0.08 || y > hipY + o.topAboveHips + 0.08) continue;
-      if (share(v, (k) => trunk.has(k)) < SIDE_STRAP.trunkShare) continue;
+      if (y < hipY + Math.min(o.bottomAboveHips, 0) - 0.08 || y > hipY + o.topAboveHips + 0.08) continue;
+      // (her trunk; and, down at her hips where her belt is, her hips as the belt takes them, her thighs' bones
+      //  carrying much of them: without them its bottom end was held to the lowest trunk skin, 2 cm over her belt)
+      const low = y < hipY + 0.1 && share(v, (k) => trunk.has(k) || k === thigh.left || k === thigh.right) >= 0.85;
+      if (!low && share(v, (k) => trunk.has(k)) < SIDE_STRAP.trunkShare) continue;
       strapList.push(v);
     }
   };
@@ -1159,12 +1173,17 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
     const at = new THREE.Vector3();
     [1, -1].forEach((sign, s) => {
       const rows: StrapRow[] = straps[s] ?? (straps[s] = []);
+      // its bottom end: the middle of her belt's height there, or as given
+      const bottomY = o.bottomOnBelt ? lineAt(deg(o.turnBottom) * sign).y - BELT.width / 2 : hipY + o.bottomAboveHips;
       for (let i = 0; i < SIDE_STRAP.rows; i++) {
         const t = i / (SIDE_STRAP.rows - 1);
         // (top to bottom; the turn eased between its two ends)
-        const y = hipY + o.topAboveHips + (o.bottomAboveHips - o.topAboveHips) * t;
+        const y = hipY + o.topAboveHips + (bottomY - hipY - o.topAboveHips) * t;
         const e = t * t * (3 - 2 * t), turn = deg(o.turnTop + (o.turnBottom - o.turnTop) * e) * sign;
         const out = outwardAt(turn);
+        // over her belt it lies on the belt's face, eased up over its top edge
+        const over = Math.min(1, Math.max(0, (lineAt(turn).y + SIDE_STRAP.overBeltEase / 2 - y) / SIDE_STRAP.overBeltEase));
+        const lift = o.bottomOnBelt ? SIDE_STRAP.overBelt * over * over * (3 - 2 * over) : 0;
         // how far out her skin is there: the furthest of her points at that height, that way round (a slice of her)
         let r = 0;
         for (const v of strapList) {
@@ -1180,8 +1199,9 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
         const left = spotAt(at.clone().addScaledVector(across, 0.015), strapList, undefined, out);
         const right = spotAt(at.clone().addScaledVector(across, -0.015), strapList, undefined, out);
         const row = rows[i];
-        if (!row) { rows.push({ mid, left, right, points: [] }); continue; }
+        if (!row) { rows.push({ mid, left, right, lift, y, points: [] }); continue; }
         row.mid.v = mid.v; row.mid.w = mid.w; row.left.v = left.v; row.left.w = left.w; row.right.v = right.v; row.right.w = right.w;
+        row.lift = lift; row.y = y;
       }
     });
   };
@@ -1245,7 +1265,8 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
       const frames = strapFrames(rows);
       /** One point of the strap or a buckle at row `i`, facing `hint` (world). */
       const add = (i: number, across: number, along: number, out: number, colour: [number, number, number], hint: THREE.Vector3): number => {
-        const p = { across, along, out }, push = strapPush(frames[i], p, new THREE.Vector3());
+        // (its row's lift over her belt is part of how far out it is)
+        const p = { across, along, out: out + rows[i].lift }, push = strapPush(frames[i], p, new THREE.Vector3());
         const point = pinned.point(rows[i].mid, push, hint, colour, frames[i].skin.clone().add(push));
         rows[i].points.push({ point, ...p });
         return point;
@@ -1275,17 +1296,25 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
         quad([[a0, b0, c0], [a0, b0, c1], [a1, b0, c1], [a1, b0, c0]], hint(0, -1, 0));
         quad([[a0, b1, c0], [a1, b1, c0], [a1, b1, c1], [a0, b1, c1]], hint(0, 1, 0));
       };
-      const buckle = (i: number, end: -1 | 1, b: typeof SIDE_STRAP.topBuckle | typeof SIDE_STRAP.bottomBuckle): void => {
-        const A = strapHalf(i) + b.spare, B = b.long, t = b.bar, mid = b.centre * end, c0 = SIDE_STRAP.standOff, c1 = b.high;
+      /**
+       * A buckle with its middle at the height `at` (rest frame), laid on the row NEAREST THAT HEIGHT and moved along
+       * its way down by what is left (under 7 mm): laid on the end row and moved 2 cm along that row's way down, it went
+       * into her (the strap's top row lies on the underside of her bust, its way down pointing in under it).
+       */
+      const buckle = (at: number, b: typeof SIDE_STRAP.topBuckle | typeof SIDE_STRAP.bottomBuckle): void => {
+        let i = 0;
+        for (let k = 1; k < rows.length; k++) if (Math.abs(rows[k].y - at) < Math.abs(rows[i].y - at)) i = k;
+        const A = strapHalf(i) + b.spare, B = b.long, t = b.bar, mid = rows[i].y - at, c0 = SIDE_STRAP.standOff, c1 = outer + b.rise;
         box(i, -A, -A + t, mid - B, mid + B, c0, c1);
         box(i, A - t, A, mid - B, mid + B, c0, c1);
         box(i, -A + t, A - t, mid - B, mid - B + t, c0, c1);
         box(i, -A + t, A - t, mid + B - t, mid + B, c0, c1);
         if (b.prong) box(i, -A + t, A - t, mid - t / 2, mid + t / 2, c0, c1 - 0.001);
       };
-      // (the top one at her top's hem, the bottom one where the strap meets her bikini's band)
-      buckle(0, -1, SIDE_STRAP.topBuckle);
-      buckle(rows.length - 1, 1, SIDE_STRAP.bottomBuckle);
+      // (the top one across her top's hem, `topBuckleAboveHips`; the bottom one at the strap's end, on her belt)
+      const o = src.sideStraps;
+      buckle(hipY + (o.topBuckleAboveHips ?? o.topAboveHips), SIDE_STRAP.topBuckle);
+      buckle(rows[rows.length - 1].y, SIDE_STRAP.bottomBuckle);
     }
     pushStraps();
   }

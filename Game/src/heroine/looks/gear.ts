@@ -276,8 +276,8 @@ export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
    * edges; the holster navy; her guns dark with gold. Her leotard a smooth satin sheen. (Her 3D pieces come next.)
    */
   /**
-   * BREEZY (breezy.ts; Joshua's outfit design 3): a strap down each side of her from her crop top's hem (33.5 cm over
-   * her hip joints at her sides, where its paint ends) to her bikini at her hips, 3.2 cm wide at the top narrowing to
+   * BREEZY (breezy.ts; Joshua's outfit design 3): a strap down each side of her from in under her cup (35.2 cm over
+   * her hip joints at her sides), across her crop top's hem, down over her belt (her bikini's band) to its middle, 3.2 cm wide at the top narrowing to
    * 1.2 at the bottom, 64 degrees round her from her front at the top (off her cups) to 78 at the bottom, navy edged
    * pale blue, a silver buckle at each end.
    * Her BELT is her bikini's waistband, slung low on her hips, navy with a silver buckle (his reference's silver plate);
@@ -293,7 +293,10 @@ export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
     holsters: ['right'], pouches: false,
     // (Joshua, 2026-12-08: "modify the bottom thinner going thicker higher up"; "latching to the front edge of the breast
     //  cups... look weird": its top moved round off her cups, onto the navy band under them, at her top's hem)
-    sideStraps: { topAboveHips: 0.335, bottomAboveHips: 0.022, turnTop: 64, turnBottom: 78, halfTop: 0.016, halfBottom: 0.006 },
+    // (then, of his circled picture: "the top and bottom are flush with the top and bottom so it looks off and like it
+    //  doesn't belong": it now runs up in under her cup, its buckle across her top's hem, and down over her belt to its
+    //  middle, its buckle on the belt)
+    sideStraps: { topAboveHips: 0.352, topBuckleAboveHips: 0.318, bottomAboveHips: 0.022, bottomOnBelt: true, turnTop: 64, turnBottom: 78, halfTop: 0.016, halfBottom: 0.006 },
     pieces: {
       plate: '#363b4f', trim: '#7a2632', accent: '#c3c1c9', sole: '#1d2030', glow: '',
       // (low boots, so her painted boot legs -- his slanted tops, the silver knee panels, the blue line -- show above)

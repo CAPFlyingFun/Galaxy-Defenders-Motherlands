@@ -289,6 +289,8 @@ async function start(): Promise<void> {
   };
   requestAnimationFrame(loop);
 
+  // (the live body the TOTL export opened, kept for its next export on this page)
+  let exportLive: import('./heroine/fast/liveBody').LiveBody | null = null;
   (window as unknown as Record<string, unknown>).heroineLab = {
     heroine, scene, camera, renderer, orbit, state, THREE,
     // (the weapon table, for scripts that test her hands: made and placed by the script)
@@ -311,13 +313,34 @@ async function start(): Promise<void> {
       if (!fast) throw new Error('the TOTL export needs the fast heroine (?heroine=fast)');
       const { exportCharacter } = await import('./export/totlExport');
       const key = asked.get('palette') ?? '';
+      // HER LIVE BODY (the builder's own hidden room, as the game runs her: Settings -> Live body, on by default): her
+      // belly's shape and her navel at each belly and pregnancy are the builder's, not the bake's few size shapes
+      // (Joshua, 2026-12-09: "preserve the separate Pregnancy ON/OFF setting... The body and belly appearance can differ")
+      const fh = heroine as FastHeroine;
+      if (spec.live && look && fh.attachLive && !exportLive) {
+        const { openLiveBody } = await import('./heroine/fast/liveBody');
+        status.textContent = 'TOTL export: opening her live body…';
+        exportLive = await openLiveBody(renderer, look, (stage) => { status.textContent = `TOTL export: live body, ${stage}…`; });
+        fh.attachLive(exportLive);
+      }
+      // (her live body's shape SETTLED: the builder smooths the fold under her breasts in a worker, which answers in
+      // real time, not in the lab's stepped frames; so the page is let go a moment and her shape read again, twice)
+      const live = exportLive;
+      const settle = live ? async (): Promise<void> => {
+        for (let round = 0; round < 2; round++) {
+          await new Promise((done) => setTimeout(done, 900));
+          live.readAgain();
+          for (let k = 0; k < 15; k++) frame(1 / 30, false);
+        }
+      } : undefined;
       const result = await exportCharacter({
         heroine: heroine as FastHeroine, renderer, key,
         step: (frames: number, dt: number) => { for (let k = 0; k < frames; k++) frame(dt, false); },
         setSpeed: (v: number) => { testSpeed.value = v; },
+        settle,
       }, spec, (text) => { status.textContent = `TOTL export: ${text}…`; console.info('[totl]', text); });
       const b64 = async (blob: Blob): Promise<string> => { const bytes = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
-      const files: Record<string, string> = { [`${spec.id}.glb`]: await b64(new Blob([result.glb])) };
+      const files: Record<string, string> = { [`${spec.id}${spec.far ? '-far' : ''}.glb`]: await b64(new Blob([result.glb])) };
       for (const [name, blob] of Object.entries(result.files)) files[name] = await b64(blob);
       return { files, meta: result.meta };
     },

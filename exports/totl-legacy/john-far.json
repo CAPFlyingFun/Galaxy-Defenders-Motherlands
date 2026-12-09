@@ -1,0 +1,399 @@
+{
+ "id": "john",
+ "madeAt": "2026-12-09T21:07:54.167Z",
+ "from": {
+  "game": "Galaxy Defenders: Motherlands",
+  "version": "0.9.79",
+  "look": "johnSuitBlack",
+  "builder": "0.9.79"
+ },
+ "units": "metres, Y up, facing +Z",
+ "heightMetres": 1.759,
+ "triangles": {
+  "body": 3564,
+  "hair": 0,
+  "emblem": 0,
+  "boots": 1662
+ },
+ "points": {
+  "body": 3684
+ },
+ "lod": {
+  "body": 1.2,
+  "sharp": 2.5,
+  "head": 4,
+  "hands": 2
+ },
+ "textures": "none: drawn with the full version's materials",
+ "far": true,
+ "palette": {
+  "accent": "#39ff14",
+  "mask": "john-palette-mask.png",
+  "key": "#ff00ff",
+  "accentMaterials": [
+   "accent"
+  ],
+  "soleMaterials": {
+   "names": [
+    "accent-sole"
+   ],
+   "shadeOfAccent": 0.3
+  },
+  "emblemMark": "emblem-mark"
+ },
+ "belly": null,
+ "bones": [
+  {
+   "name": "root",
+   "parent": null,
+   "role": "root"
+  },
+  {
+   "name": "hips",
+   "parent": "root",
+   "role": "pelvis"
+  },
+  {
+   "name": "hips2",
+   "parent": "hips",
+   "role": "pelvis 2"
+  },
+  {
+   "name": "spine",
+   "parent": "hips2",
+   "role": "spine"
+  },
+  {
+   "name": "spine2",
+   "parent": "spine",
+   "role": "spine 2"
+  },
+  {
+   "name": "chest",
+   "parent": "spine2",
+   "role": "chest"
+  },
+  {
+   "name": "neck",
+   "parent": "chest",
+   "role": "neck"
+  },
+  {
+   "name": "neck2",
+   "parent": "neck",
+   "role": "neck 2"
+  },
+  {
+   "name": "head",
+   "parent": "neck2",
+   "role": "head"
+  },
+  {
+   "name": "shoulder_R",
+   "parent": "chest",
+   "role": "clavicle"
+  },
+  {
+   "name": "upperArm_R",
+   "parent": "shoulder_R",
+   "role": "shoulderR"
+  },
+  {
+   "name": "lowerArm_R",
+   "parent": "upperArm_R",
+   "role": "elbowR"
+  },
+  {
+   "name": "hand_R",
+   "parent": "lowerArm_R",
+   "role": "wristR"
+  },
+  {
+   "name": "palm_R",
+   "parent": "hand_R",
+   "role": "palm"
+  },
+  {
+   "name": "thumb1_R",
+   "parent": "palm_R",
+   "role": "thumb"
+  },
+  {
+   "name": "thumb2_R",
+   "parent": "thumb1_R",
+   "role": "thumb"
+  },
+  {
+   "name": "thumb3_R",
+   "parent": "thumb2_R",
+   "role": "thumb"
+  },
+  {
+   "name": "thumbTip_R",
+   "parent": "thumb3_R",
+   "role": "finger tip"
+  },
+  {
+   "name": "little1_R",
+   "parent": "palm_R",
+   "role": "little"
+  },
+  {
+   "name": "little2_R",
+   "parent": "little1_R",
+   "role": "little"
+  },
+  {
+   "name": "little3_R",
+   "parent": "little2_R",
+   "role": "little"
+  },
+  {
+   "name": "littleTip_R",
+   "parent": "little3_R",
+   "role": "finger tip"
+  },
+  {
+   "name": "ring1_R",
+   "parent": "palm_R",
+   "role": "ring"
+  },
+  {
+   "name": "ring2_R",
+   "parent": "ring1_R",
+   "role": "ring"
+  },
+  {
+   "name": "ring3_R",
+   "parent": "ring2_R",
+   "role": "ring"
+  },
+  {
+   "name": "ringTip_R",
+   "parent": "ring3_R",
+   "role": "finger tip"
+  },
+  {
+   "name": "index1_R",
+   "parent": "palm_R",
+   "role": "index"
+  },
+  {
+   "name": "index2_R",
+   "parent": "index1_R",
+   "role": "index"
+  },
+  {
+   "name": "index3_R",
+   "parent": "index2_R",
+   "role": "index"
+  },
+  {
+   "name": "indexTip_R",
+   "parent": "index3_R",
+   "role": "finger tip"
+  },
+  {
+   "name": "middle1_R",
+   "parent": "palm_R",
+   "role": "middle"
+  },
+  {
+   "name": "middle2_R",
+   "parent": "middle1_R",
+   "role": "middle"
+  },
+  {
+   "name": "middle3_R",
+   "parent": "middle2_R",
+   "role": "middle"
+  },
+  {
+   "name": "middleTip_R",
+   "parent": "middle3_R",
+   "role": "finger tip"
+  },
+  {
+   "name": "shoulder_L",
+   "parent": "chest",
+   "role": "clavicle"
+  },
+  {
+   "name": "upperArm_L",
+   "parent": "shoulder_L",
+   "role": "shoulderL"
+  },
+  {
+   "name": "lowerArm_L",
+   "parent": "upperArm_L",
+   "role": "elbowL"
+  },
+  {
+   "name": "hand_L",
+   "parent": "lowerArm_L",
+   "role": "wristL"
+  },
+  {
+   "name": "palm_L",
+   "parent": "hand_L",
+   "role": "palm"
+  },
+  {
+   "name": "ring1_L",
+   "parent": "palm_L",
+   "role": "ring"
+  },
+  {
+   "name": "ring2_L",
+   "parent": "ring1_L",
+   "role": "ring"
+  },
+  {
+   "name": "ring3_L",
+   "parent": "ring2_L",
+   "role": "ring"
+  },
+  {
+   "name": "ringTip_L",
+   "parent": "ring3_L",
+   "role": "finger tip"
+  },
+  {
+   "name": "thumb1_L",
+   "parent": "palm_L",
+   "role": "thumb"
+  },
+  {
+   "name": "thumb2_L",
+   "parent": "thumb1_L",
+   "role": "thumb"
+  },
+  {
+   "name": "thumb3_L",
+   "parent": "thumb2_L",
+   "role": "thumb"
+  },
+  {
+   "name": "thumbTip_L",
+   "parent": "thumb3_L",
+   "role": "finger tip"
+  },
+  {
+   "name": "little1_L",
+   "parent": "palm_L",
+   "role": "little"
+  },
+  {
+   "name": "little2_L",
+   "parent": "little1_L",
+   "role": "little"
+  },
+  {
+   "name": "little3_L",
+   "parent": "little2_L",
+   "role": "little"
+  },
+  {
+   "name": "littleTip_L",
+   "parent": "little3_L",
+   "role": "finger tip"
+  },
+  {
+   "name": "index1_L",
+   "parent": "palm_L",
+   "role": "index"
+  },
+  {
+   "name": "index2_L",
+   "parent": "index1_L",
+   "role": "index"
+  },
+  {
+   "name": "index3_L",
+   "parent": "index2_L",
+   "role": "index"
+  },
+  {
+   "name": "indexTip_L",
+   "parent": "index3_L",
+   "role": "finger tip"
+  },
+  {
+   "name": "middle1_L",
+   "parent": "palm_L",
+   "role": "middle"
+  },
+  {
+   "name": "middle2_L",
+   "parent": "middle1_L",
+   "role": "middle"
+  },
+  {
+   "name": "middle3_L",
+   "parent": "middle2_L",
+   "role": "middle"
+  },
+  {
+   "name": "middleTip_L",
+   "parent": "middle3_L",
+   "role": "finger tip"
+  },
+  {
+   "name": "upperLeg_R",
+   "parent": "hips",
+   "role": "hipR"
+  },
+  {
+   "name": "lowerLeg_R",
+   "parent": "upperLeg_R",
+   "role": "kneeR"
+  },
+  {
+   "name": "foot_R",
+   "parent": "lowerLeg_R",
+   "role": "ankleR"
+  },
+  {
+   "name": "toes_R",
+   "parent": "foot_R",
+   "role": "toes"
+  },
+  {
+   "name": "toesEnd_R",
+   "parent": "toes_R",
+   "role": "toes end"
+  },
+  {
+   "name": "upperLeg_L",
+   "parent": "hips",
+   "role": "hipL"
+  },
+  {
+   "name": "lowerLeg_L",
+   "parent": "upperLeg_L",
+   "role": "kneeL"
+  },
+  {
+   "name": "foot_L",
+   "parent": "lowerLeg_L",
+   "role": "ankleL"
+  },
+  {
+   "name": "toes_L",
+   "parent": "foot_L",
+   "role": "toes"
+  },
+  {
+   "name": "toesEnd_L",
+   "parent": "toes_L",
+   "role": "toes end"
+  }
+ ],
+ "clips": [],
+ "emblem": null,
+ "seconds": 0.7,
+ "files": {
+  "john-far.glb": 59868
+ },
+ "unpackedGlbBytes": 443788
+}

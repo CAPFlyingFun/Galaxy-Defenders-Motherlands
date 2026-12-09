@@ -9,6 +9,7 @@
 //   const runner = mary.instance('brightOrange');      // Team Orange
 //   scene.add(runner.root);
 //   runner.setBelly(60);                               // 0..200 %
+//   runner.setPregnant(true);                          // pregnancy on or off: its own setting, not the belly's
 //   runner.play('jog');                                // idle, walk, jog, run, sprint
 //   // each frame:  runner.update(dt);
 //
@@ -46,6 +47,12 @@ export interface TotlInstance {
   /** Her belly, 0-200 % (Mary only; John has none: nothing happens). */
   setBelly(percent: number): void;
   /**
+   * PREGNANCY ON OR OFF, its own setting beside the belly (as in the Character Builder and GDM: a belly can be round
+   * without a baby). Pregnant, her womb presses her navel out as her belly grows: MEASURED on Mary, the most any point
+   * moves is 0 mm at 0 %, 0.9 at 25, 6 at 50, 12 at 75, 15 at 100 and 16 from 125 % (her navel and the skin round it).
+   */
+  setPregnant(on: boolean): void;
+  /**
    * Play a clip (idle, walk, jog, run, sprint), faded in over `fade` seconds from what was playing. Mary's clips were taken
    * at bellies 0, 100 and 200 % (a big belly walks with a shorter stride, her knees round it): the set nearest her belly
    * is played, and changed over (faded) when `setBelly` moves her nearer another.
@@ -63,6 +70,8 @@ export interface TotlCharacter {
   readonly speeds: Record<string, number>;
   /** The belly keys (percent; empty for John). */
   readonly bellies: readonly number[];
+  /** The belly keys that have a pregnancy target (`pregnant_N`; empty for John). */
+  readonly pregnantBellies: readonly number[];
   /** The bellies the clips were taken at (percent; [0] for John): `walk` at the first, `walk@100` and so on. */
   readonly clipBellies: readonly number[];
   instance(palette?: TotlPalette | string | null): TotlInstance;
@@ -83,14 +92,22 @@ export async function loadTotlCharacter(glbUrl: string, maskUrl: string): Promis
   for (const clip of gltf.animations) clips[clip.name] = clip;
   const speeds: Record<string, number> = { idle: 0, walk: 1.1, jog: 2.64, run: 4.18, sprint: 6.05 };
   const clipBellies = [0, ...new Set(Object.keys(clips).filter((n) => n.includes('@')).map((n) => Number(n.split('@')[1])))].sort((a, b) => a - b);
-  let bellies: number[] = [];
+  // (her belly and pregnancy keys, from every mesh that has targets: the body has both, the emblem's pieces only the belly's)
+  const bellyKeys = new Set<number>([0]), pregnantKeys = new Set<number>();
   gltf.scene.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (mesh.isMesh && mesh.morphTargetDictionary) bellies = [0, ...Object.keys(mesh.morphTargetDictionary).filter((n) => n.startsWith('belly_')).map((n) => Number(n.slice(6))).sort((a, b) => a - b)];
+    if (mesh.isMesh && mesh.morphTargetDictionary) {
+      for (const name of Object.keys(mesh.morphTargetDictionary)) {
+        if (name.startsWith('belly_')) bellyKeys.add(Number(name.slice(6)));
+        if (name.startsWith('pregnant_')) pregnantKeys.add(Number(name.slice(9)));
+      }
+    }
     mesh.frustumCulled = false;   // (a skinned character's box is where it was bound, not where it is posed)
   });
+  const bellies = [...bellyKeys].sort((a, b) => a - b), pregnantBellies = [...pregnantKeys].sort((a, b) => a - b);
+  if (bellies.length === 1) bellies.length = 0;   // (no belly targets: John)
   return {
-    clips, speeds, bellies, clipBellies,
+    clips, speeds, bellies, pregnantBellies, clipBellies,
     instance(palette = null): TotlInstance {
       const root = SkeletonUtils.clone(gltf.scene);
       // its own materials (a team's palette is per character)
@@ -108,10 +125,29 @@ export async function loadTotlCharacter(glbUrl: string, maskUrl: string): Promis
       const mixer = new THREE.AnimationMixer(root);
       let playing: THREE.AnimationAction | null = null;
       // (what was asked to play, and her belly now: together they say which clip)
-      let wanted = 'idle', belly = 0;
+      let wanted = 'idle', belly = 0, pregnant = false;
       const clipFor = (name: string): THREE.AnimationClip | undefined => {
         const near = clipBellies.reduce((best, k) => (Math.abs(k - belly) < Math.abs(best - belly) ? k : best), clipBellies[0]);
         return (near === clipBellies[0] ? undefined : clips[`${name}@${near}`]) ?? clips[name];
+      };
+      // HER SHAPE: the two belly keys either side of her belly (each target is the whole change at its key, so a blend of
+      // the two is the shape between), and pregnant, the same two keys' pregnancy targets with the same weights (a key
+      // with none has no difference there)
+      const layShape = (): void => {
+        for (const mesh of morphMeshes) {
+          const influences = mesh.morphTargetInfluences!, dictionary = mesh.morphTargetDictionary!;
+          influences.fill(0);
+          const put = (name: string, w: number) => { const at = dictionary[name]; if (at !== undefined) influences[at] = w; };
+          for (let i = 0; i < bellies.length - 1; i++) {
+            const lo = bellies[i], hi = bellies[i + 1];
+            if (belly < lo || belly > hi) continue;
+            const t = (belly - lo) / (hi - lo);
+            if (i > 0) put(`belly_${lo}`, 1 - t);
+            put(`belly_${hi}`, t);
+            if (pregnant) { put(`pregnant_${lo}`, 1 - t); put(`pregnant_${hi}`, t); }
+            break;
+          }
+        }
       };
       const bonesByName = new Map<string, THREE.Bone>();
       root.traverse((o) => { if ((o as THREE.Bone).isBone) bonesByName.set(o.name, o as THREE.Bone); });
@@ -129,25 +165,13 @@ export async function loadTotlCharacter(glbUrl: string, maskUrl: string): Promis
         },
         setBelly(percent) {
           if (bellies.length < 2) return;
-          const b = Math.max(bellies[0], Math.min(bellies[bellies.length - 1], percent));
-          belly = b;
+          belly = Math.max(bellies[0], Math.min(bellies[bellies.length - 1], percent));
           // (her clips for this belly, faded in if they are not the ones playing)
           const clip = clipFor(wanted);
           if (clip && playing && playing.getClip() !== clip) self.play(wanted, 0.4);
-          for (const mesh of morphMeshes) {
-            const influences = mesh.morphTargetInfluences!, dictionary = mesh.morphTargetDictionary!;
-            influences.fill(0);
-            // the two keys either side: each target is the whole change at its key, so a blend of the two is the shape between
-            for (let i = 0; i < bellies.length - 1; i++) {
-              const lo = bellies[i], hi = bellies[i + 1];
-              if (b < lo || b > hi) continue;
-              const t = (b - lo) / (hi - lo);
-              if (i > 0) influences[dictionary[`belly_${lo}`]] = 1 - t;
-              influences[dictionary[`belly_${hi}`]] = t;
-              break;
-            }
-          }
+          layShape();
         },
+        setPregnant(on) { pregnant = on; layShape(); },
         play(name, fade = 0.25) {
           const clip = clipFor(name);
           if (!clip) return;

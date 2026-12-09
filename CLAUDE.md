@@ -2259,6 +2259,18 @@ use the game's single copy of three.js.
   to the texel, maryCasualPolo 58.4 dB, its live band 14 bytes of 113,112; stored bakes put back unchanged); and the
   versioning plan (`paintRecipe: 1 | 2`, later). NEXT (his order): the reusable weapon
   grip and arm positioning system.
+- v0.2.193 (claude-work, the TOTL export only; the game is unchanged): PREGNANCY ON AND OFF IN THE TOTL EXPORT (Joshua,
+  2026-12-09: "preserve the separate Pregnancy ON/OFF setting from CCBS/GDM, not just the 0–200% belly morph slider").
+  The export now shapes Mary with her LIVE BODY attached (totlExport.ts `live`, the lab opens it: before, the lab had none
+  and her belly targets were the bake's few size shapes), reads every belly key with pregnancy off and on, and writes
+  `pregnant_N` targets (the difference) beside `belly_N`. MEASURED: the only difference is her navel pressed out, 0 mm
+  at 0 %, 0.9 / 6.3 / 11.6 / 15.0 at 25-100 %, 16.1 from 125 %. FOUND ON THE WAY: (1) the builder smooths the fold under
+  her breasts in a WORKER (bodyCrease.ts), which answers in real time, so a live shape read 0.2 s after a change (as
+  liveBody.ts reads it) may or may not have it: two readings of one shape differed by up to 18 mm on one side of her
+  waist. The export now waits for it (`settle`) and checks its base read twice (0.45 mm). In the GAME her live shape is
+  still read 0.2 s after a change: on a phone the worker may land after it (her fold unsmoothed until the next change):
+  NOT CHANGED, his call. (2) The runtime read its belly keys from the last mesh (the emblem's 8): from every mesh now.
+  Far versions `mary-far.glb` (0.15 MB) and `john-far.glb` (0.06 MB) for TOTL's zoomed-out camera (totlExport.ts `far`).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

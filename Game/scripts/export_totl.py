@@ -20,11 +20,14 @@ from playwright.sync_api import sync_playwright
 
 # THE TWO CHARACTERS (GAME TUNING for TOTL's phones: TOTL looks down on them from above, several on screen at once)
 PACES = [{"name": "idle", "speed": 0}, {"name": "walk", "speed": 1.1}, {"name": "jog", "speed": 2.64}, {"name": "run", "speed": 4.18}, {"name": "sprint", "speed": 6.05}]
+# THE FAR VERSIONS (TOTL's zoomed-out camera: a character there is 30-150 px tall): geometry only, drawn with the full
+# version's materials and skeleton (totlExport.ts `far`). GAME TUNING: about a tenth of the full body's triangles.
+FAR_LOD = {"body": 1.2, "sharp": 2.5, "head": 4, "hands": 2}
 CHARACTERS = {
     # Mary in M1, the A.R.C.H. Research suit (its teal the palette's accent; the key the far-off colour it is swapped for)
     "mary": {"look": "maryResearchSuit", "key": "#ff0000",
              "spec": {"id": "mary", "lod": {"body": 12, "sharp": 35, "head": 40, "hands": 30},
-                      "bellies": [0, 25, 50, 75, 100, 125, 150, 175, 200], "clipBellies": [0, 100, 200], "textureSize": 1024, "renderSize": 2048, "paces": PACES, "hair": "light"}},
+                      "bellies": [0, 25, 50, 75, 100, 125, 150, 175, 200], "clipBellies": [0, 100, 200], "live": True, "pregnancy": True, "textureSize": 1024, "renderSize": 2048, "paces": PACES, "hair": "light"}},
     # John in his black J1, the A.R.C.H. Engineer suit (his neon the accent)
     "john": {"look": "johnSuitBlack", "key": "#ff00ff",
              "spec": {"id": "john", "lod": {"body": 12, "sharp": 35, "head": 40, "hands": 30},
@@ -34,6 +37,8 @@ CHARACTERS = {
 parser = argparse.ArgumentParser()
 parser.add_argument("who", nargs="*", default=["mary", "john"])
 parser.add_argument("--quick", action="store_true")
+parser.add_argument("--far", action="store_true", help="only the far versions (<id>-far.glb)")
+parser.add_argument("--near", action="store_true", help="only the full versions")
 parser.add_argument("--url", default="http://localhost:5173")
 parser.add_argument("--chrome", default="/usr/bin/google-chrome")
 args = parser.parse_args()
@@ -50,9 +55,13 @@ GLTFPACK = ["npx", "--yes", "gltfpack@1.3.0", "-cc", "-kn", "-km", "-ke"]
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=args.chrome or None, args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-    for who in args.who:
+    jobs = [(who, far) for who in args.who for far in ([False] if args.near else [True] if args.far else [False, True])]
+    for who, far in jobs:
         c = CHARACTERS[who]
         spec = dict(c["spec"])
+        if far:
+            # (a far version keeps her belly but not pregnancy's few millimetres at her navel: too small to see far off)
+            spec.update({"far": True, "lod": FAR_LOD, "paces": [], "pregnancy": False})
         if args.quick:
             spec["bellies"] = spec["bellies"][::4] if spec["bellies"] else []
             spec["paces"] = PACES[:2]
@@ -78,9 +87,10 @@ with sync_playwright() as p:
                 subprocess.run(GLTFPACK + ["-i", path, "-o", packed, "-r", report], check=True, capture_output=True)
                 print(f"packed {packed} ({os.path.getsize(packed) / 1048576:.2f} MB)")
         meta = result["meta"]
-        meta["files"] = {name: os.path.getsize(os.path.join(out, name)) for name in result["files"]}
-        meta["unpackedGlbBytes"] = os.path.getsize(os.path.join(unpacked, f"{who}.glb"))
-        with open(os.path.join(out, f"{who}.json"), "w") as f:
+        name = who + ("-far" if far else "")
+        meta["files"] = {n: os.path.getsize(os.path.join(out, n)) for n in result["files"]}
+        meta["unpackedGlbBytes"] = os.path.getsize(os.path.join(unpacked, f"{name}.glb"))
+        with open(os.path.join(out, f"{name}.json"), "w") as f:
             json.dump(meta, f, indent=1)
         print(json.dumps({k: meta[k] for k in ("triangles", "points", "heightMetres", "seconds")}))
         page.close()

@@ -27,6 +27,8 @@
 // ============================================================================
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import { DetailMaker } from '../heroine/fast/detailLevels';
 import type { FastHeroine, HeroineExportSource } from '../heroine/fast/fastHeroine';
 import { bakedLookFolder } from '../heroine/fast/bakedLook';
@@ -52,7 +54,28 @@ export interface TotlSpec {
   readonly clipBellies?: readonly number[];
   /** Her hair: GDM's light hair (far off) or its full hair. */
   readonly hair: 'light' | 'full';
+  /**
+   * A FAR VERSION (TOTL's zoomed-out camera; Joshua, 2026-12-09: "Consider lower-detail character versions for the
+   * zoomed-out tactical camera"): geometry only, on the same skeleton and texture layout as the full one, so a game draws
+   * it with the full one's materials (its pictures, palette and all) and its skeleton. No pictures, no emblem (a few pixels
+   * across far off), its hair cards once (not twice), no clips. Written as `<id>-far.glb`.
+   */
+  readonly far?: boolean;
+  /**
+   * Shape her with her LIVE BODY attached (the lab opens it): the builder's own belly shape and navel at every key, as
+   * the game draws her with Live body on. Without it the fast heroine has only the bake's few size shapes.
+   */
+  readonly live?: boolean;
+  /**
+   * PREGNANCY ON as well as off (Joshua, 2026-12-09: "preserve the separate Pregnancy ON/OFF setting from CCBS/GDM, not
+   * just the 0-200% belly morph slider"): her shape is read at every belly key with Pregnancy off (the `belly_N` targets)
+   * and with it on; where on differs from off by more than `PREGNANT_LEAST` a target `pregnant_N` holds the difference.
+   */
+  readonly pregnancy?: boolean;
 }
+
+/** A pregnancy-on target is kept where her shape differs from pregnancy off by more than this (metres) anywhere. */
+const PREGNANT_LEAST = 0.0005;
 
 /** What the lab gives the export: her, and its clock. */
 export interface ExportLab {
@@ -64,6 +87,8 @@ export interface ExportLab {
   setSpeed(speed: number): void;
   /** The palette's key colour she was made with (her accent as the far-off colour), and her accent as baked. */
   readonly key: string;
+  /** With her live body: wait until its shape has settled (the builder's worker done) and read it again. */
+  readonly settle?: () => Promise<void>;
 }
 
 /** What comes out: the GLB, the files beside it (by name), and what is written in its metadata file. */
@@ -88,29 +113,65 @@ export async function exportCharacter(lab: ExportLab, spec: TotlSpec, say: (text
   say('her body, lighter');
   const level = await lightBody(src, spec);
 
-  // 3. HER SHAPE at each belly key (the first is her base), as GDM shapes her
+  // 3. HER SHAPE at each belly key (the first is her base), as GDM shapes her, pregnancy off; then pregnancy on.
+  //    MEASURED (2026-12-09, Mary with her live body): her first reading after the live body opens has a dent of up to
+  //    18 mm on one side of her waist that is gone after pregnancy has been on and off once, and never comes back (read
+  //    again 12 s later and after another on and off: 0 mm). So pregnancy goes on and off once before anything is read.
+  if (spec.live && spec.bellies.length) {
+    say('settling her live body (pregnancy on, then off)');
+    await shapeAt(lab, src, spec.bellies[0], level.order, true);
+    await shapeAt(lab, src, spec.bellies[0], level.order, false);
+  }
   const shapes: { belly: number; position: Float32Array; normal: Float32Array }[] = [];
   for (const belly of spec.bellies.length ? spec.bellies : [null]) {
-    say(belly === null ? 'her shape' : `her shape at ${belly} %`);
-    shapes.push({ belly: belly ?? -1, ...(await shapeAt(lab, src, belly, level.order)) });
+    say(belly === null ? 'her shape' : `her shape at ${belly} %, pregnancy off`);
+    shapes.push({ belly: belly ?? -1, ...(await shapeAt(lab, src, belly, level.order, false)) });
+  }
+  // (each pregnancy-on key as its difference from pregnancy off at the same belly, kept where there is one)
+  const pregnant: { belly: number; position: Float32Array; normal: Float32Array }[] = [];
+  const pregnantFacts: Record<string, number> = {}, pregnantWhere: Record<string, number[]> = {};
+  if (spec.pregnancy && spec.bellies.length) {
+    for (const [i, belly] of spec.bellies.entries()) {
+      say(`her shape at ${belly} %, pregnancy on`);
+      const on = await shapeAt(lab, src, belly, level.order, true), off = shapes[i];
+      const position = on.position.map((x, k) => x - off.position[k]), normal = on.normal.map((x, k) => x - off.normal[k]);
+      let most = 0, at = 0;
+      for (let k = 0; k < position.length; k += 3) { const d = Math.hypot(position[k], position[k + 1], position[k + 2]); if (d > most) { most = d; at = k; } }
+      pregnantFacts[`${belly}`] = +(most * 1000).toFixed(2);
+      pregnantWhere[`${belly}`] = [off.position[at], off.position[at + 1], off.position[at + 2]].map((v) => +v.toFixed(3));
+      if (most > PREGNANT_LEAST) pregnant.push({ belly, position, normal });
+    }
+    lab.heroine.setPregnant?.(false);
   }
 
-  // 4. HER PICTURES: colour, roughness and metal, normal, and the palette mask
-  say('her pictures');
-  const pictures = await renderPictures(lab, src, spec, accent);
+  // 4. HER PICTURES: colour, roughness and metal, normal, and the palette mask (none for a far version: it wears the full
+  //    one's). Drawn at her BASE shape: her live side band is drawn by how her skin has stretched, and drawn after the
+  //    last belly key (200 %) it went into the picture a third narrower, for every belly.
+  //    Her base read AGAIN here, and how far it is from the first reading kept in the metadata (`repeatMm`): the check
+  //    that her shapes are steady (0 when they are).
+  say(spec.far ? 'no pictures (a far version)' : 'her pictures');
+  let repeatMm: number | null = null;
+  if (spec.bellies.length) {
+    const again = await shapeAt(lab, src, spec.bellies[0], level.order, false), first = shapes[0].position;
+    let most = 0;
+    for (let k = 0; k < first.length; k += 3) most = Math.max(most, Math.hypot(again.position[k] - first[k], again.position[k + 1] - first[k + 1], again.position[k + 2] - first[k + 2]));
+    repeatMm = +(most * 1000).toFixed(2);
+  }
+  const pictures = spec.far ? null : await renderPictures(lab, src, spec, accent);
 
   // 5. THE MESHES on her skeleton: body, hair, emblem, boots
   say('her meshes');
   const root = new THREE.Group();
   root.name = spec.id;
   root.add(rig.bones[rig.rootIndex]);
-  const body = bodyMesh(src, rig, level, shapes, pictures, spec.id, accent);
+  const body = bodyMesh(src, rig, level, shapes, pregnant, pictures, spec.id, accent);
   root.add(body);
   const hair = hairMesh(src, rig, spec);
   if (hair) root.add(hair);
-  const emblem = await emblemMeshes(src, rig, level, shapes, spec.id, accent);
+  const emblem = spec.far ? { meshes: [] as THREE.SkinnedMesh[], facts: null } : await emblemMeshes(src, rig, level, shapes, spec.id, accent);
   for (const m of emblem.meshes) root.add(m);
-  const boots = gearMeshes(src, rig, lab.key, accent);
+  // (a far version's boots simplified to a fifth: drawn whole they were more triangles than her far body)
+  const boots = await gearMeshes(src, rig, lab.key, accent, spec.far ? FAR_GEAR_SHARE : null);
 
   // 6. HER CLIPS, at each of `clipBellies` (GDM walks a big belly with a shorter stride, her knees round it: a set of clips
   //    for each; the first set has the plain names, the others `walk@100`...). Her belly is set first: the first exports
@@ -118,7 +179,7 @@ export async function exportCharacter(lab: ExportLab, spec: TotlSpec, say: (text
   //    0.77 m, her 0 % one's 1.17).
   const clips: THREE.AnimationClip[] = [];
   const clipFacts: Record<string, unknown>[] = [];
-  const clipBellies = spec.clipBellies?.length ? spec.clipBellies : [spec.bellies[0] ?? null];
+  const clipBellies = spec.far ? [] : spec.clipBellies?.length ? spec.clipBellies : [spec.bellies[0] ?? null];
   for (const belly of clipBellies) {
     if (belly !== null) {
       lab.setSpeed(0);
@@ -152,15 +213,18 @@ export async function exportCharacter(lab: ExportLab, spec: TotlSpec, say: (text
     triangles: { body: triangles(body), hair: triangles(hair), emblem: emblem.meshes.reduce((n, m) => n + triangles(m), 0), boots: boots.triangles },
     points: { body: level.order.length },
     lod: spec.lod,
-    textures: { size: spec.textureSize, colour: `${spec.id}-colour.jpg (inside the GLB)`, normal: 'inside the GLB', roughnessMetal: 'inside the GLB (green roughness, blue metal)', paletteMask: `${spec.id}-palette-mask.png` },
+    textures: spec.far ? 'none: drawn with the full version\'s materials' : { size: spec.textureSize, colour: `${spec.id}-colour.jpg (inside the GLB)`, normal: 'inside the GLB', roughnessMetal: 'inside the GLB (green roughness, blue metal)', paletteMask: `${spec.id}-palette-mask.png` },
+    far: !!spec.far,
     palette: accent ? { accent, mask: `${spec.id}-palette-mask.png`, key: lab.key, accentMaterials: ['accent'], soleMaterials: { names: ['accent-sole'], shadeOfAccent: ACCENT_SOLE }, emblemMark: 'emblem-mark' } : null,
     belly: spec.bellies.length ? { base: spec.bellies[0], keys: spec.bellies, targets: spec.bellies.slice(1).map((b) => `belly_${b}`), rule: 'piecewise linear between the two keys either side (totlCharacters.ts setBelly)' } : null,
+    repeatMm,
+    pregnancy: spec.pregnancy ? { targets: pregnant.map((p) => `pregnant_${p.belly}`), mostMmOnAgainstOff: pregnantFacts, mostAtPoint: pregnantWhere, liveBody: !!spec.live, rule: 'pregnancy on: the same weights as the belly targets, on the pregnant_N targets too' } : null,
     bones: rig.bones.map((b) => ({ name: b.name, parent: b.parent && (b.parent as THREE.Bone).isBone ? b.parent.name : null, role: rig.roles.get(b) ?? null })),
     clips: clipFacts,
     emblem: emblem.facts,
     seconds: +((performance.now() - t0) / 1000).toFixed(1),
   };
-  const files: Record<string, Blob> = { [`${spec.id}-palette-mask.png`]: pictures.maskPng };
+  const files: Record<string, Blob> = pictures ? { [`${spec.id}-palette-mask.png`]: pictures.maskPng } : {};
   return { glb, files, meta };
 }
 
@@ -307,13 +371,17 @@ async function lightBody(src: HeroineExportSource, spec: TotlSpec): Promise<Body
 // ------------------------------------------------------------------ 3. her shape at a belly
 
 /** Her points and directions (the light body's, export space) at a belly, read once GDM has shaped her to it. */
-async function shapeAt(lab: ExportLab, src: HeroineExportSource, belly: number | null, order: Uint32Array): Promise<{ position: Float32Array; normal: Float32Array }> {
+async function shapeAt(lab: ExportLab, src: HeroineExportSource, belly: number | null, order: Uint32Array, pregnant: boolean): Promise<{ position: Float32Array; normal: Float32Array }> {
   if (belly !== null) {
-    // (not pregnant: no kicks to move her skin while she is read; her belly follows the slider either way)
-    lab.heroine.setPregnant?.(false);
+    lab.heroine.setPregnant?.(pregnant);
     lab.heroine.setBelly(belly);
     // (her hidden live body follows once her belly has held still a moment; its shape reaches her a moment after)
     lab.step(150, 1 / 30);
+    // (pregnant, her baby kicks, and a kick is a bump on her skin for a few seconds: wait until none shows)
+    for (let k = 0; pregnant && k < 40 && (lab.heroine.liveInfo?.()?.kicks ?? 0) > 0; k++) lab.step(15, 1 / 30);
+    // (her live body's shape once it has settled: MEASURED 2026-12-09, the builder's smoothing of the fold under her
+    // breasts lands seconds later, up to 18 mm on her side; read before it, two readings of one shape differed by that)
+    await lab.settle?.();
   }
   const now = src.shapeNow();
   const m = src.skin.bindMatrix, nm = new THREE.Matrix3().getNormalMatrix(m);
@@ -564,7 +632,7 @@ async function blankPng(size: number): Promise<Blob> {
 
 // ------------------------------------------------------------------ 5. the meshes
 
-function bodyMesh(src: HeroineExportSource, rig: Rig, level: BodyLevel, shapes: { belly: number; position: Float32Array; normal: Float32Array }[], pictures: Pictures, id: string, accent: string | null): THREE.SkinnedMesh {
+function bodyMesh(src: HeroineExportSource, rig: Rig, level: BodyLevel, shapes: { belly: number; position: Float32Array; normal: Float32Array }[], pregnant: { belly: number; position: Float32Array; normal: Float32Array }[], pictures: Pictures | null, id: string, accent: string | null): THREE.SkinnedMesh {
   const geometry = new THREE.BufferGeometry();
   const n = level.order.length;
   const uv = new Float32Array(n * 2), skinIndex = new Uint16Array(n * 4), skinWeight = new Float32Array(n * 4);
@@ -580,20 +648,27 @@ function bodyMesh(src: HeroineExportSource, rig: Rig, level: BodyLevel, shapes: 
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
   geometry.setIndex(new THREE.BufferAttribute(level.triangles, 1));
   // HER BELLY: each other key's change from her base, as a morph target (relative: only the change is kept)
+  // and with PREGNANCY ON, each key's difference from pregnancy off at the same belly (`pregnant_N`)
   if (shapes.length > 1) {
     geometry.morphTargetsRelative = true;
-    geometry.morphAttributes.position = shapes.slice(1).map((s) => new THREE.BufferAttribute(s.position.map((x, i) => x - base.position[i]), 3));
-    geometry.morphAttributes.normal = shapes.slice(1).map((s) => new THREE.BufferAttribute(s.normal.map((x, i) => x - base.normal[i]), 3));
+    geometry.morphAttributes.position = [
+      ...shapes.slice(1).map((s) => new THREE.BufferAttribute(s.position.map((x, i) => x - base.position[i]), 3)),
+      ...pregnant.map((p) => new THREE.BufferAttribute(p.position, 3)),
+    ];
+    geometry.morphAttributes.normal = [
+      ...shapes.slice(1).map((s) => new THREE.BufferAttribute(s.normal.map((x, i) => x - base.normal[i]), 3)),
+      ...pregnant.map((p) => new THREE.BufferAttribute(p.normal, 3)),
+    ];
   }
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   const material = new THREE.MeshStandardMaterial({
     name: 'body',
-    map: pictures.colour,
-    normalMap: pictures.normal,
-    roughnessMap: pictures.roughnessMetal,
-    metalnessMap: pictures.roughnessMetal,
-    roughness: 1, metalness: 1,
+    map: pictures?.colour ?? null,
+    normalMap: pictures?.normal ?? null,
+    roughnessMap: pictures?.roughnessMetal ?? null,
+    metalnessMap: pictures?.roughnessMetal ?? null,
+    roughness: pictures ? 1 : 0.5, metalness: pictures ? 1 : 0,
   });
   // (as GDM reads her normal map: the exporter writes it the glTF way)
   material.normalScale.set(src.look.manifest.normalScale[0], src.look.manifest.normalScale[1]);
@@ -602,8 +677,9 @@ function bodyMesh(src: HeroineExportSource, rig: Rig, level: BodyLevel, shapes: 
   const mesh = new THREE.SkinnedMesh(geometry, material);
   mesh.name = `${id}-body`;
   if (shapes.length > 1) {
-    mesh.morphTargetDictionary = Object.fromEntries(shapes.slice(1).map((s, i) => [`belly_${s.belly}`, i]));
-    mesh.morphTargetInfluences = shapes.slice(1).map(() => 0);
+    const names = [...shapes.slice(1).map((s) => `belly_${s.belly}`), ...pregnant.map((p) => `pregnant_${p.belly}`)];
+    mesh.morphTargetDictionary = Object.fromEntries(names.map((n, i) => [n, i]));
+    mesh.morphTargetInfluences = names.map(() => 0);
   }
   bindTo(mesh, rig, null);
   return mesh;
@@ -708,13 +784,15 @@ function hairMesh(src: HeroineExportSource, rig: Rig, spec: TotlSpec): THREE.Ski
   // in GDM they are drawn from both sides with the normal NOT turned for the back (the builder's `patchHairMaterial`:
   // each lock lit as one round thing). A plain double-sided glTF material turns it, and a card seen from behind went
   // dark (MEASURED in the test page: dark locks over her cheek from her side). Two copies need no shader of TOTL's own.
+  // (a far version keeps each card once: from far off and above the cards seen are the ones facing out)
   const one = g.index ? Array.from(g.index.array as ArrayLike<number>) : Array.from({ length: count }, (_, i) => i);
   const both = one.slice();
-  for (let t = 0; t < one.length; t += 3) both.push(one[t], one[t + 2], one[t + 1]);
+  if (!spec.far) for (let t = 0; t < one.length; t += 3) both.push(one[t], one[t + 2], one[t + 1]);
   geometry.setIndex(both);
-  // (its picture as a PNG -- the hair file's own is WebP, which plain glTF does not read -- in her colour)
+  // (its picture as a PNG -- the hair file's own is WebP, which plain glTF does not read -- in her colour; a far version
+  //  wears the full one's)
   const colour = src.look.manifest.hair?.colour ?? null;
-  const hairMap = was.map ? hairPicture(was.map, colour) : null;
+  const hairMap = was.map && !spec.far ? hairPicture(was.map, colour) : null;
   const material = new THREE.MeshStandardMaterial({
     name: 'hair', map: hairMap, color: 0xffffff, roughness: 0.7, metalness: 0, vertexColors: !!geometry.getAttribute('color'),
     side: THREE.FrontSide, alphaTest: was.alphaTest || (was.map ? 0.4 : 0), transparent: false,
@@ -835,7 +913,11 @@ async function emblemPicture(channel: 0 | 1): Promise<THREE.Texture> {
 export const ACCENT_SOLE = 0.3;
 const shadeHex = (hex: string, share: number): string => '#' + [16, 8, 0].map((b) => Math.round(((parseInt(hex.slice(1), 16) >> b) & 255) * share).toString(16).padStart(2, '0')).join('');
 
-function gearMeshes(src: HeroineExportSource, rig: Rig, key: string, accent: string | null): { triangles: number } {
+/** A far version's boots: this share of their triangles (meshoptimizer's simplifier, holding its error to 2 % of a piece). */
+const FAR_GEAR_SHARE = 0.2;
+
+async function gearMeshes(src: HeroineExportSource, rig: Rig, key: string, accent: string | null, simplifyTo: number | null): Promise<{ triangles: number }> {
+  if (simplifyTo) await MeshoptSimplifier.ready;
   let triangles = 0;
   if (!src.suit) return { triangles };
   const toRig = new Map(src.skin.skeleton.bones.map((b, i) => [b, i]));
@@ -857,7 +939,8 @@ function gearMeshes(src: HeroineExportSource, rig: Rig, key: string, accent: str
       if (!up) return;
       const bone = up as THREE.Bone, r = toRig.get(bone)!;
       const local = bone.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
-      const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      let g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      if (simplifyTo) g = simplified(g, simplifyTo);
       const colour = g.getAttribute('color');
       const material = mesh.material as THREE.MeshStandardMaterial;
       // SPLIT BY HER ACCENT, CUT WHERE GDM'S COLOUR IS HALF-WAY. Her accent is painted on the boots' points (the key colour
@@ -928,6 +1011,20 @@ function gearMeshes(src: HeroineExportSource, rig: Rig, key: string, accent: str
     });
   }
   return { triangles };
+}
+
+/**
+ * A piece simplified to `share` of its triangles: its points merged where they are the same (colour and all, so a colour's
+ * edge stays a seam), meshoptimizer's simplifier, and back to one point a corner as the boots' split wants it.
+ */
+function simplified(g: THREE.BufferGeometry, share: number): THREE.BufferGeometry {
+  const merged = mergeVertices(g);
+  const index = merged.index!.array as ArrayLike<number>;
+  const positions = merged.getAttribute('position').array as Float32Array;
+  const target = Math.max(3, Math.floor((index.length / 3) * share) * 3);
+  const [kept] = MeshoptSimplifier.simplify(Uint32Array.from(index), positions, 3, target, 0.02, []);
+  merged.setIndex(new THREE.BufferAttribute(kept, 1));
+  return merged.toNonIndexed();
 }
 
 // ------------------------------------------------------------------ 6. her clips

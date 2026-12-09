@@ -1,6 +1,6 @@
 {
  "id": "mary",
- "madeAt": "2026-12-09T20:31:13.775Z",
+ "madeAt": "2026-12-09T21:24:38.869Z",
  "from": {
   "game": "Galaxy Defenders: Motherlands",
   "version": "0.9.79",
@@ -31,6 +31,7 @@
   "roughnessMetal": "inside the GLB (green roughness, blue metal)",
   "paletteMask": "mary-palette-mask.png"
  },
+ "far": false,
  "palette": {
   "accent": "#18c6c8",
   "mask": "mary-palette-mask.png",
@@ -70,6 +71,79 @@
    "belly_200"
   ],
   "rule": "piecewise linear between the two keys either side (totlCharacters.ts setBelly)"
+ },
+ "repeatMm": 0.45,
+ "pregnancy": {
+  "targets": [
+   "pregnant_25",
+   "pregnant_50",
+   "pregnant_75",
+   "pregnant_100",
+   "pregnant_125",
+   "pregnant_150",
+   "pregnant_175",
+   "pregnant_200"
+  ],
+  "mostMmOnAgainstOff": {
+   "0": 0,
+   "25": 0.9,
+   "50": 6.25,
+   "75": 11.55,
+   "100": 15.02,
+   "125": 16.12,
+   "150": 16.12,
+   "175": 16.11,
+   "200": 16.11
+  },
+  "mostAtPoint": {
+   "0": [
+    -0.001,
+    0.233,
+    0.118
+   ],
+   "25": [
+    -0.001,
+    0.232,
+    0.147
+   ],
+   "50": [
+    -0.001,
+    0.232,
+    0.202
+   ],
+   "75": [
+    -0.001,
+    0.232,
+    0.246
+   ],
+   "100": [
+    -0.001,
+    0.233,
+    0.285
+   ],
+   "125": [
+    -0.001,
+    0.221,
+    0.32
+   ],
+   "150": [
+    -0.001,
+    0.21,
+    0.349
+   ],
+   "175": [
+    -0.001,
+    0.198,
+    0.381
+   ],
+   "200": [
+    -0.002,
+    0.186,
+    0.414
+   ]
+  },
+  "liveBody": true,
+  "rule": "pregnancy on: the same weights as the belly targets, on the pregnant_N targets too"
  },
  "bones": [
   {
@@ -587,10 +661,10 @@
   "letters": "#e4e8ee",
   "triangles": 257
  },
- "seconds": 16,
+ "seconds": 99.8,
  "files": {
-  "mary.glb": 1828884,
-  "mary-palette-mask.png": 109200
+  "mary.glb": 2004720,
+  "mary-palette-mask.png": 114976
  },
- "unpackedGlbBytes": 11425548
+ "unpackedGlbBytes": 17569708
 }

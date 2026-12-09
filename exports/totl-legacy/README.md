@@ -11,12 +11,14 @@ organization behind the Harvest League. Both teams wear the same badge, each in 
 
 | File | Size | What |
 |---|---|---|
-| `mary.glb` | 1.74 MB | Mary in her M1 A.R.C.H. Research suit: body, hair, boots, emblem, skeleton, belly 0-200 %, 15 clips |
+| `mary.glb` | 1.91 MB | Mary in her M1 A.R.C.H. Research suit: body, hair, boots, emblem, skeleton, belly 0-200 %, pregnancy on/off, 15 clips |
+| `mary-far.glb` | 0.15 MB | Mary far off (the tactical camera zoomed out): 10,544 triangles, her belly, the idle and walk clips; wears `mary.glb`'s materials |
 | `mary-palette-mask.png` | 0.10 MB | where her suit's accent is (for the palette swap) |
 | `john.glb` | 1.05 MB | John in his black J1 suit: body, boots, emblem, skeleton, 5 clips |
+| `john-far.glb` | 0.06 MB | John far off: 5,226 triangles |
 | `john-palette-mask.png` | 0.11 MB | where his suit's accent is |
 | `palettes.json` | 1 KB | the nine shared palettes (the same as GDM's) and each suit's own accent |
-| `totlCharacters.ts` | 12 KB | load, copy, dress in a palette, set Mary's belly, play clips (three.js only) |
+| `totlCharacters.ts` | 13 KB | load, copy, dress in a palette, set Mary's belly and pregnancy, play clips (three.js only) |
 | `mary.json`, `john.json` | 10 KB | what the export measured: bones, clips, sizes, belly keys |
 
 The GLBs are packed with **meshopt** (gltfpack 1.3: positions, normals and keys quantized, then compressed). three.js reads
@@ -36,6 +38,7 @@ const lettuce = john.instance('neonGreen');     // Team Lettuce
 scene.add(orange.root, lettuce.root);
 
 orange.setBelly(60);        // 0-200 % (Mary only)
+orange.setPregnant(true);   // pregnancy on or off: its own setting (Mary only)
 orange.play('jog');         // idle, walk, jog, run, sprint (faded over 0.25 s)
 // each frame:
 orange.update(dt); lettuce.update(dt);
@@ -54,8 +57,9 @@ orange.update(dt); lettuce.update(dt);
 | Draw calls | 12 | 13 |
 | Bones | 68 | 69 (his spine has one more) |
 | Pictures in the GLB | colour 1024 (JPEG), normal 1024 (JPEG), roughness/metal 1024 (PNG), hair 512 (PNG), emblem 2 x 256 (PNG) | the same, no hair |
-| Graphics memory (about) | 33 MB (pictures 24.5, her 8 belly shapes 8) | 25 MB |
+| Graphics memory (about) | 41 MB (pictures 24.5, her 16 belly and pregnancy shapes 16) | 25 MB |
 | Belly | 9 keys, 0-200 % | none |
+| Pregnancy | on / off, 8 targets | none |
 | Clips | 5 paces x 3 bellies | 5 paces |
 
 Her body is GDM's own, lightened (12 % of its triangles, her bust and belly 35 %, head 40 %, hands 30 %); her hair is
@@ -106,7 +110,23 @@ Between two keys the shape is a blend of those two (`setBelly` sets them):
 belly b between keys lo and hi:  t = (b - lo) / (hi - lo);  belly_lo = 1 - t;  belly_hi = t;  every other = 0
 ```
 
-The shapes are GDM's own (the Character Builder's weights, as GDM shapes her), her emblem riding them.
+The shapes are the Character Builder's own, read off GDM's hidden LIVE BODY (the builder's room, as the game runs her
+with Live body on) once it has settled, her emblem riding them. Read twice, her base shape is the same to 0.45 mm.
+
+## Pregnancy, on or off
+
+As in the Character Builder and GDM, PREGNANCY is its own setting beside the belly: a belly can be round without a baby.
+`setPregnant(true)` lays 8 more targets, `pregnant_25` ... `pregnant_200`, with the same weights as the belly's (each is
+the difference pregnancy makes at that belly). What it changes, MEASURED on Mary (the most any point moves, always at her
+navel: her womb presses it out, the builder's navel pressure):
+
+| Belly | 0 % | 25 % | 50 % | 75 % | 100 % | 125 % | 150 % | 175 % | 200 % |
+|---|---|---|---|---|---|---|---|---|---|
+| Pregnancy on against off | 0 mm | 0.9 | 6.3 | 11.6 | 15.0 | 16.1 | 16.1 | 16.1 | 16.1 |
+
+At 0 % the two are the same on Mary (her navel is pressed only as the weeks go on); the setting is kept apart all the same,
+for a character whose chart differs. Nothing else of her shape changes with it: her clips and belly are the same either
+way. (The far versions keep the belly but not pregnancy's few millimetres.)
 
 ## Palettes
 
@@ -142,6 +162,9 @@ In a plain three.js page with `totlCharacters.ts` alone (`Game/totl-test.html`, 
 - both load, packed, in 0.2-0.3 s; no errors;
 - every palette on both, and each suit's own colours: clean to the stripes' edges;
 - Mary at bellies 0, 30, 60, 100, 150 and 200 % from her side and three-quarter, the emblem on her;
+- pregnancy off and on at bellies 0, 30, 60, 100, 150 and 200 %: from 60 % her navel stands out with it on, the same
+  without it, nothing else changed;
+- the far versions on their own and swapped with the full ones (the same materials, palette and bones);
 - every clip over its loop, from her side; walk and sprint at 200 %;
 - TOTL's views (straight down, angled, close) on a phone's upright screen, one in Bright Orange and one in Neon Green.
 

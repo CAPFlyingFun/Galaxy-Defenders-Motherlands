@@ -2259,7 +2259,7 @@ use the game's single copy of three.js.
   to the texel, maryCasualPolo 58.4 dB, its live band 14 bytes of 113,112; stored bakes put back unchanged); and the
   versioning plan (`paintRecipe: 1 | 2`, later). NEXT (his order): the reusable weapon
   grip and arm positioning system.
-- v0.2.193 (claude-work, the TOTL export only; the game is unchanged): PREGNANCY ON AND OFF IN THE TOTL EXPORT (Joshua,
+- v0.2.193 (the TOTL export only; the game is unchanged): PREGNANCY ON AND OFF IN THE TOTL EXPORT (Joshua,
   2026-12-09: "preserve the separate Pregnancy ON/OFF setting from CCBS/GDM, not just the 0–200% belly morph slider").
   The export now shapes Mary with her LIVE BODY attached (totlExport.ts `live`, the lab opens it: before, the lab had none
   and her belly targets were the bake's few size shapes), reads every belly key with pregnancy off and on, and writes

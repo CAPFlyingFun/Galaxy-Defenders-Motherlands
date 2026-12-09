@@ -2216,7 +2216,11 @@ use the game's single copy of three.js.
   58 dB (no texel off by more than 20 of 255). Their stored bakes are untouched; only the masks and John's black suit are
   new. OTHER LOOKS PAINTED BY CODE BEFORE v0.2.189 WILL CHANGE THE SAME WAY AT THEIR NEXT RE-BAKE: picture them first.
   CHECKED in the heroine lab: every look in all nine colours (front, three-quarter, back), and M1, M2, M3 at bellies 0, 30,
-  60, 100, 150 and 200 % (front, three-quarter, side, back).
+  60, 100, 150 and 200 % (front, three-quarter, side, back): the recolour rides the paint as it stretches, her side band
+  keeps its width, no new clipping; close up at 150 % the edges clean, no teal left at them. In the BUILT game at 932 x 430
+  (town, Mary in M1, John in his black suit matching her): the swatches in Settings, Electric Blue picked, both changed in
+  about 8 s, no errors. NEXT (his order, not started): the lightweight character export for TOTL: Legacy, then reusable
+  weapon grips and holding poses.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

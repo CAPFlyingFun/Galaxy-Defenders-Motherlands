@@ -317,6 +317,10 @@ const C = SHADOW_SUIT_COLOURS;
 
 export const SHADOW_SUIT_LOOK: HeroineLook = {
   name: 'Blaze',
+  // APPROVED ON THE OLD PAINT MEASURE, KEPT SO (Joshua, 2026-12-09: "please protect those nine existing outfits so the next
+  // CCBS update or re-bake cannot accidentally change their approved appearances"): its paint is measured on her rest
+  // points alone, as it was when he approved it (heroineLook.ts `paintWithoutShapes`; docs/PAINT_RECIPES.md).
+  paintWithoutShapes: true,
   body: EXPORT_BODY,
   clothes: {
     ...(BLAZE_LOOK.clothes as object),

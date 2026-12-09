@@ -2254,8 +2254,10 @@ use the game's single copy of three.js.
   dark sole in linear light (compared in sRGB now). TESTED (plain three.js, packed files): both in 0.2-0.3 s, no errors;
   every palette clean to the stripes' edges; bellies 0-200; every clip; TOTL's top-down and angled views at 430 x 932.
   (2) THE OLDER PAINT RECIPES: `docs/PAINT_RECIPES.md`, measured with the bake page's `?paint_diff=1`: graySuit,
-  shadowSuit, spaceHeroine and the six casual tops (their live bands too) CHANGE at their next re-bake unless flagged
-  `paintWithoutShapes`; and the versioning plan (`paintRecipe: 1 | 2`, later). NEXT (his order): the reusable weapon
+  shadowSuit, spaceHeroine and the six casual tops (their live bands too) changed at a re-bake, so ALL NINE ARE FLAGGED
+  `paintWithoutShapes` now (Joshua: "please protect those nine existing outfits"; CHECKED: shadowSuit re-baked the same
+  to the texel, maryCasualPolo 58.4 dB, its live band 14 bytes of 113,112; stored bakes put back unchanged); and the
+  versioning plan (`paintRecipe: 1 | 2`, later). NEXT (his order): the reusable weapon
   grip and arm positioning system.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export

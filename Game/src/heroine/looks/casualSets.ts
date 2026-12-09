@@ -216,6 +216,10 @@ function casualLook(
   return {
     name: 'Blaze',
     body: EXPORT_BODY,
+    // APPROVED ON THE OLD PAINT MEASURE, KEPT SO (Joshua, 2026-12-09: "please protect those nine existing outfits so the next
+    // CCBS update or re-bake cannot accidentally change their approved appearances"): their paint is measured on her rest
+    // points alone, as it was when he approved the six (heroineLook.ts `paintWithoutShapes`; docs/PAINT_RECIPES.md).
+    paintWithoutShapes: true,
     // (his clothes as saved, the fill after his two layers, then the painted ones, the rest of the six empty)
     clothes: { ...clothes, layers: [...all, ...Array.from({ length: 6 - all.length }, () => null)] },
     maskPainters: [

@@ -30,17 +30,17 @@ The bake page's `?paint_diff=1` (`bakeLook.ts` `paintDiff`) paints each look bot
 painted layer differs between the two measures (and, for a look with a live side band, the band's points that move).
 2026-12-09, builder v0.9.79:
 
-| Look | Baked | Points that change / points painted | Live band points that change | At its next re-bake |
+| Look | Baked | Points that would change / points painted | Live band points that would change | At its next re-bake |
 |---|---|---|---|---|
-| `graySuit` (gray and red suit) | 2026-11-29 | 7,645 / 19,075 | - | **changes** |
-| `shadowSuit` (Look 1, Shadow Operative) | 2026-11-29 | 8,460 / 91,787 | - | **changes** |
-| `spaceHeroine` (Look 2, anime space heroine) | 2026-11-29 | 4,772 / 15,377 | - | **changes** |
-| `maryCasualTee` (casual M1) | 2026-11-29 | 1,311 / 4,592 | 643 / 643 | **changes** |
-| `maryCasualTank` (casual M2) | 2026-11-29 | 0 / 608 | 2,328 / 2,814 | **changes** (its band) |
-| `maryCasualHenley` (casual M3) | 2026-11-29 | 26 / 7,838 | 2,585 / 2,988 | **changes** (its band) |
-| `maryCasualPolo` (casual M4) | 2026-11-29 | 2,317 / 12,814 | 2,622 / 2,962 | **changes** |
-| `maryCasualCrop` (casual M5) | 2026-11-29 | 1,676 / 8,489 | - | **changes** |
-| `maryCasualField` (casual M6) | 2026-11-29 | 2,548 / 7,744 | - | **changes** |
+| `graySuit` (gray and red suit) | 2026-11-29 | 7,645 / 19,075 | - | safe: `paintWithoutShapes` (since v0.2.192) |
+| `shadowSuit` (Look 1, Shadow Operative) | 2026-11-29 | 8,460 / 91,787 | - | safe: `paintWithoutShapes` (since v0.2.192) |
+| `spaceHeroine` (Look 2, anime space heroine) | 2026-11-29 | 4,772 / 15,377 | - | safe: `paintWithoutShapes` (since v0.2.192) |
+| `maryCasualTee` (casual M1) | 2026-11-29 | 1,311 / 4,592 | 643 / 643 | safe: `paintWithoutShapes` (since v0.2.192) |
+| `maryCasualTank` (casual M2) | 2026-11-29 | 0 / 608 | 2,328 / 2,814 | safe: `paintWithoutShapes` (since v0.2.192) |
+| `maryCasualHenley` (casual M3) | 2026-11-29 | 26 / 7,838 | 2,585 / 2,988 | safe: `paintWithoutShapes` (since v0.2.192) |
+| `maryCasualPolo` (casual M4) | 2026-11-29 | 2,317 / 12,814 | 2,622 / 2,962 | safe: `paintWithoutShapes` (since v0.2.192) |
+| `maryCasualCrop` (casual M5) | 2026-11-29 | 1,676 / 8,489 | - | safe: `paintWithoutShapes` (since v0.2.192) |
+| `maryCasualField` (casual M6) | 2026-11-29 | 2,548 / 7,744 | - | safe: `paintWithoutShapes` (since v0.2.192) |
 | `maryResearchSuit`, `maryExplorerSuit`, `maryStealthSuit` (M1-M3) | | 1,852 / 9,039 (M1) | 2,440 / 2,937 (M1) | safe: `paintWithoutShapes` |
 | `johnSuit`, `johnSuitCamo`, `johnSuitBlack` | | 0 / 10,697 | - | safe: `paintWithoutShapes` |
 | `blazeSuit` (pink and black two-piece) | | 0 / 4,582 | - | safe: nothing moves |
@@ -52,13 +52,17 @@ A point that "changes" moves to the next layer over (a stripe's edge one point f
 edges, a few mm; where many change (the Shadow Operative's stripes, the gray suit's bands) a shape's whole edge moves,
 as M1's yoke did. The live bands (the casual tops' side panels) are measured on the same skin, so they move too.
 
-## Before the next re-bake
+## Protected (v0.2.192)
 
-Either of:
+Joshua, 2026-12-09: "please protect those nine existing outfits so the next CCBS update or re-bake cannot accidentally
+change their approved appearances". The nine are flagged `paintWithoutShapes: true` (graySuit.ts, shadowSuit.ts,
+spaceHeroine.ts, and casualSets.ts `casualLook` for the six casual tops). CHECKED by re-baking two of them on builder
+v0.9.79 and setting the new picture against the stored one: `shadowSuit` the same to the texel; `maryCasualPolo` 58.4 dB
+(no texel off by more than 11 of 255, the picture's own WebP encoding) and its live band 14 bytes of 113,112. The stored
+bakes were put back unchanged.
 
-1. **Flag them** `paintWithoutShapes: true` (the nine looks above): they re-bake as approved. Nothing else changes.
-2. **Picture them first**: re-bake each, set before and after side by side at 10 and 150 %, and let Joshua choose look by
-   look (some may look better on the new measure: their edges are cleaner).
+A look moves to the new measure only when Joshua has seen it re-baked and says so: drop its flag, re-bake, picture
+before and after at 10 and 150 %.
 
 ## Versioning the recipes (later)
 

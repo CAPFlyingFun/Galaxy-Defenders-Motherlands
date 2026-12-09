@@ -146,6 +146,10 @@ const C = GRAY_SUIT_COLOURS;
 
 export const GRAY_SUIT_LOOK: HeroineLook = {
   name: 'Blaze',
+  // APPROVED ON THE OLD PAINT MEASURE, KEPT SO (Joshua, 2026-12-09: "please protect those nine existing outfits so the next
+  // CCBS update or re-bake cannot accidentally change their approved appearances"): its paint is measured on her rest
+  // points alone, as it was when he approved it (heroineLook.ts `paintWithoutShapes`; docs/PAINT_RECIPES.md).
+  paintWithoutShapes: true,
   // her body and head as the game's Blaze has them (blazeSuit.ts: Joshua's export, with her dark ponytail)
   body: BLAZE_SUIT_LOOK.body,
   clothes: {

@@ -541,6 +541,8 @@
 }
 .gd-palette.is-on { box-shadow: 0 0 0 2px #0b1220, 0 0 0 4px #5ee8c8; }
 .gd-palette-name { font-size: 11px; opacity: 0.85; }
+/* 🎲 Random hair (looks/hairChoices.ts): a small button under the colour swatches */
+.gd-hair-random { align-self: flex-start; margin-top: 2px; padding: 5px 12px; border-radius: 8px; border: 1px solid #5ee8c8; background: rgba(94, 232, 200, 0.12); color: #e8f4ff; font: inherit; font-size: 12px; }
 
 /* CROUCH and PRONE (her stance, Joshua 2026-11-20): two small buttons side by side just above FIRE; lit while she is in
    that stance. Movable in Edit controls. */

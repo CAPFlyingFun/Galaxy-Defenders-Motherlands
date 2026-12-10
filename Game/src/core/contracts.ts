@@ -218,6 +218,12 @@ export interface HeroineBody {
   setWaterDepth?(metres: number): void;
   /** Her skin's own shine: -1 dry .. 0 natural .. +1 oily (Settings -> HEROINE -> Skin shine). */
   setSkinShine?(oily: number): void;
+  /**
+   * Another hairstyle or colour while playing (Settings -> HEROINE -> Hair, Hair colour; heroine/looks/hairChoices.ts):
+   * Settings' keys, a style's and a colour's ('own' each for the look's own); null: the look's own hair. Only the hair
+   * is made again.
+   */
+  setHair?(keys: { readonly style: string; readonly colour: string } | null): Promise<void>;
   /** Squat down for this many seconds, then stand up (the bathroom, where there is no room for a toilet). */
   squatFor?(seconds: number): void;
   /**

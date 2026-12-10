@@ -29,6 +29,7 @@ import type { ViewMode } from '../camera/cameraRig';
 import { GROUND_COLOURS, GROUND_KINDS, groundColoursNow, type GroundKind } from '../world/island/groundPaint';
 import { EYE_HEIGHT_RANGE, EYE_RANGE, FOV_RANGE, SENSITIVITY_RANGE, OUTFIT_CHOICES, CATSUIT_NECKS, JOHN_OUTFIT_CHOICES, PALETTE_CHOICES, JOHN_PALETTE_CHOICES, LANDSCAPING_CHOICES, GROUND_CHOICES, ISLAND_GRID_CHOICES, LIDAR_CHOICES, BEACH_SAND_CHOICES, SKY_CHOICES, GAME_SPEED_CHOICES, SKY_EVENT_CHOICES, TABLE_RANGE, outfitLook, type HeroineSettings } from '../heroine/heroineSettings';
 import { paletteAccent } from '../heroine/looks/palettes';
+import { HAIR_COLOUR_CHOICES, HAIR_OWN, hairStylesOf, randomHair } from '../heroine/looks/hairChoices';
 import { BELLY_RANGE } from '../heroine/pregnancyPlan';
 import { ZOOM_MIN, thirdPersonDistance } from '../camera/cameraRig';
 import { TARGET_FPS } from '../heroine/fast/autoDetail';
@@ -702,6 +703,52 @@ export class Hud {
     // (John's own outfits, on his body: his black and neon, his hunter green suit, the same in camouflage, or black)
     choiceRow('John\'s outfit', 'johnOutfit', JOHN_OUTFIT_CHOICES, 'What John wears: his own black and neon, his one-piece suit in dark hunter green with neon trim, the same suit in hunter camouflage, or in black with its trim in his outfit colour (below). It changes while you play (a few seconds).');
     paletteRow('John\'s outfit colour', 'johnPalette', JOHN_PALETTE_CHOICES, 'His black suit\'s trim, emblem, belt, boots and guns: the same colour as Mary\'s (Match Mary) or his own.');
+    // HAIR (Joshua, 2026-12-10: "hair style and color first… if I did one male and female character per team, they would
+    // look exactly the same except for the outfit color"; looks/hairChoices.ts): for each of them a style (a list), its
+    // colour (round swatches, the one chosen ringed) and 🎲 Random (a style and a colour, never the ones worn now). Hair
+    // is never part of an outfit's bake, so it goes with every outfit; only the hair is made again (a moment).
+    const hairRows = (who: string, styleKey: 'maryHair' | 'johnHair', colourKey: 'maryHairColour' | 'johnHairColour', male: boolean, own: string): void => {
+      const styles = hairStylesOf(male);
+      const line = element('label', 'gd-choice', settings);
+      element('span', '', line, `${who}'s hair`);
+      const list = element('select', '', line);
+      const keys = [HAIR_OWN, ...styles.map((st) => st.key)];
+      [own, ...styles.map((st) => st.name)].forEach((text, i) => { const option = element('option', '', list, text); option.value = keys[i]; });
+      list.addEventListener('change', () => { options.onGraphicsChange(styleKey, list.value); refresh(); });
+      const block = element('div', 'gd-palettes', settings);
+      element('span', 'gd-outfits-title', block, `${who}'s hair colour`);
+      const row = element('div', 'gd-palette-row', block);
+      const swatches = [[`Outfit's own`, HAIR_OWN, ''] as const, ...HAIR_COLOUR_CHOICES.map((c) => [c.name, c.key, c.colour] as const)].map(([text, value, colour]) => {
+        const swatch = element('button', 'gd-palette', row);
+        swatch.type = 'button';
+        swatch.title = text;
+        swatch.setAttribute('aria-label', text);
+        // (the outfit's own: her auburn, or for him, as he is saved, a plain mark)
+        swatch.style.background = colour || (male ? 'linear-gradient(135deg, #d9c2ad 0 48%, #2b211c 52%)' : '#4e2716');
+        if (!colour) element('span', '', swatch, '•');
+        swatch.addEventListener('click', () => { options.onGraphicsChange(colourKey, value); refresh(); });
+        return { swatch, value };
+      });
+      const name = element('small', 'gd-palette-name', block);
+      const dice = element('button', 'gd-hair-random', block, '🎲 Random');
+      dice.type = 'button';
+      dice.addEventListener('click', () => {
+        const pick = randomHair(male, { style: options.graphics[styleKey], colour: options.graphics[colourKey] });
+        options.onGraphicsChange(styleKey, pick.style);
+        options.onGraphicsChange(colourKey, pick.colour);
+        refresh();
+      });
+      const refresh = (): void => {
+        list.value = options.graphics[styleKey];
+        for (const { swatch, value } of swatches) swatch.classList.toggle('is-on', value === options.graphics[colourKey]);
+        name.textContent = HAIR_COLOUR_CHOICES.find((c) => c.key === options.graphics[colourKey])?.name ?? 'The outfit\'s own';
+      };
+      refresh();
+    };
+    hairRows('Mary', 'maryHair', 'maryHairColour', false, 'Her own (wavy low ponytail)');
+    element('small', 'gd-note', settings, 'Her hairstyle and its colour, on every outfit. It changes while you play (a moment).');
+    hairRows('John', 'johnHair', 'johnHairColour', true, 'His own (bald)');
+    element('small', 'gd-note', settings, 'His haircut and its colour, on every outfit. It changes while you play (a moment).');
     choiceRow('Body', 'body', [['Performance', 'performance'], ['Visual', 'visual']], 'Performance: the fast body, on the DEV Room\'s settings. Visual: the Character Builder\'s own room. Changing it reloads the game.');
     const fast = options.graphics.body === 'performance';
     // (the rows that belong to the other body are shown greyed out, so it is plain what each body offers)

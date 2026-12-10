@@ -173,6 +173,14 @@ function paletteOf(settings: HeroineSettings, male: boolean): string | null {
   return paletteAccent(male && settings.johnPalette !== 'match' ? settings.johnPalette : settings.palette);
 }
 
+/**
+ * THE HAIR WORN (Settings -> HEROINE -> Mary's hair, hair colour, John's; looks/hairChoices.ts): Settings' keys for her
+ * or for him ('own' each: the outfit's own). The heroine turns them into the builder's style and colour on her look.
+ */
+function hairKeysOf(settings: HeroineSettings, male: boolean): { style: string; colour: string } {
+  return male ? { style: settings.johnHair, colour: settings.johnHairColour } : { style: settings.maryHair, colour: settings.maryHairColour };
+}
+
 async function createHeroine(renderer: THREE.WebGLRenderer, scene: THREE.Scene, settings: HeroineSettings, say: (text: string) => void, outfit: string | null, onlyFast = false, parts: { headDetail?: number; handsDetail?: number; oneLevel?: boolean } = {}): Promise<GameHeroine> {
   const asked = new URLSearchParams(location.search);
   if (asked.get('heroine') === 'standin' && !onlyFast) return createStandInHeroine();
@@ -207,6 +215,8 @@ async function createHeroine(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
         faceLocks: settings.faceLocks === 'on',
         // (her outfit's colour, or his: looks/palettes.ts; only an outfit that takes a palette changes)
         palette: paletteOf(settings, male),
+        // (her hairstyle and its colour, or his, on any outfit: looks/hairChoices.ts)
+        hair: hairKeysOf(settings, male),
         // (the head and hands at their own detail when the level is lighter: John's, JOHN_HEAD_DETAIL and
         //  JOHN_HANDS_DETAIL; unset for Blaze)
         headDetail: parts.headDetail,
@@ -786,6 +796,8 @@ async function start(): Promise<void> {
   let johnOutfitNow: string = graphics.johnOutfit;
   /** THE COLOUR HE WEARS IT IN NOW (looks/palettes.ts; null his own): a change to it changes his outfit too. */
   let johnPaletteNow: string | null = paletteOf(graphics, true);
+  /** A hair change waiting to be made, hers [0] and his [1] (Settings: both keys of one change together, one new hair). */
+  const hairPending = [false, false];
   /**
    * THE HEROINE AS THE REST OF THE GAME KNOWS HER (Joshua, 2026-11-20: "when I select a new outfit, does it restart the
    * whole app? It should freeze the screen, remove the old clothing, apply the new one, then unfreeze"). Everything
@@ -2162,6 +2174,18 @@ async function start(): Promise<void> {
       else if (OUTFIT_CHANGE_KEYS.includes(key)) void changeOutfit();
       // (John's outfit changes while the game runs too: `changeJohnOutfit`)
       else if (key === 'johnOutfit') void changeJohnOutfit();
+      // (A HAIRSTYLE OR HAIR COLOUR, looks/hairChoices.ts: live, only the hair made again. Both keys of one person are
+      //  often changed together (🎲 Random): one new hair for both, a moment later)
+      else if (key === 'maryHair' || key === 'maryHairColour' || key === 'johnHair' || key === 'johnHairColour') {
+        const male = key === 'johnHair' || key === 'johnHairColour';
+        if (!hairPending[male ? 1 : 0]) {
+          hairPending[male ? 1 : 0] = true;
+          queueMicrotask(() => {
+            hairPending[male ? 1 : 0] = false;
+            void (male ? john : blaze)?.body.setHair?.(hairKeysOf(graphics, male));
+          });
+        }
+      }
       // (an OUTFIT COLOUR, looks/palettes.ts: live, for an outfit that takes one; John's when he matches her too)
       else if (key === 'palette' || key === 'johnPalette') {
         void import('./heroine/looks').then(({ LOOKS, lookKey }) => {

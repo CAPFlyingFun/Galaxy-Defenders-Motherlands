@@ -25,6 +25,7 @@ import { TARGET_FPS, type TargetFps } from './fast/autoDetail';
 import { nearestDetail, type Detail } from './fast/detailLevels';
 import { asTextureSize, textureDefaults, type TextureSize } from '../core/textureSizes';
 import { isPaletteKey, PALETTES, type JohnPaletteKey, type PaletteKey } from './looks/palettes';
+import { asHairColourKey, asHairStyleKey } from './looks/hairChoices';
 
 export type BodyMode = 'performance' | 'visual';
 export type DetailChoice = 'autoLive' | 'auto' | Detail;
@@ -164,6 +165,17 @@ export interface HeroineSettings {
   palette: PaletteKey;
   /** JOHN'S OUTFIT'S COLOUR: as hers ('match': whatever hers is), for his outfits that take one (his black suit). ?john_palette= wins. Live. */
   johnPalette: JohnPaletteKey;
+  /**
+   * HER HAIRSTYLE AND HAIR COLOUR (Joshua, 2026-12-10: "hair style and color first… if I did one male and female
+   * character per team, they would look exactly the same"; looks/hairChoices.ts): 'own' (what her outfit was saved
+   * with, her wavy low ponytail in auburn) or a style's key / a colour's key, on every outfit. ?hair= and ?hair_colour=
+   * win. Live: only her hair is made again.
+   */
+  maryHair: string;
+  maryHairColour: string;
+  /** HIS (?john_hair=, ?john_hair_colour=): 'own' is bald, as his outfits were saved. Live. */
+  johnHair: string;
+  johnHairColour: string;
   /**
    * THE MAP (Joshua, 2026-11-19): the real island from Beyond Extinction (src/world/island/), or the domed town, kept as
    * a test map until its place on the island is chosen. The address's ?map= still wins. Changing it reloads the game.
@@ -429,6 +441,10 @@ export const SETTING_KEYS = Object.freeze({
   johnOutfit: 'gdm.johnOutfit',
   palette: 'gdm.palette',
   johnPalette: 'gdm.johnPalette',
+  maryHair: 'gdm.maryHair',
+  maryHairColour: 'gdm.maryHairColour',
+  johnHair: 'gdm.johnHair',
+  johnHairColour: 'gdm.johnHairColour',
   map: 'gdm.map',
   landscaping: 'gdm.landscaping',
   ground: 'gdm.ground',
@@ -540,6 +556,11 @@ export function loadHeroineSettings(address: URLSearchParams = new URLSearchPara
     // (her own colours unless a palette was chosen; John matches her unless chosen)
     palette: ((v) => (isPaletteKey(v) ? v : 'original'))(address.get('palette') ?? read(SETTING_KEYS.palette)),
     johnPalette: ((v) => (v === 'match' || isPaletteKey(v) ? v : 'match'))(address.get('john_palette') ?? read(SETTING_KEYS.johnPalette)),
+    // (their outfits' own hair unless a style or colour was chosen: looks/hairChoices.ts)
+    maryHair: asHairStyleKey(address.get('hair') ?? read(SETTING_KEYS.maryHair), false),
+    maryHairColour: asHairColourKey(address.get('hair_colour') ?? read(SETTING_KEYS.maryHairColour)),
+    johnHair: asHairStyleKey(address.get('john_hair') ?? read(SETTING_KEYS.johnHair), true),
+    johnHairColour: asHairColourKey(address.get('john_hair_colour') ?? read(SETTING_KEYS.johnHairColour)),
     // (the island unless the town or the prologue was chosen)
     map: ((v) => (v === 'town' || v === 'prologue' || v === 'home' || v === 'homestead' ? v : 'island'))(address.get('map') ?? read(SETTING_KEYS.map)),
     // (Hybrid unless another was chosen; v0.2.93's Trees off is kept as Off)

@@ -116,6 +116,8 @@ async function start(): Promise<void> {
       palette: paletteAccent(asked.get('palette')) ?? (asked.get('palette')?.startsWith('#') ? asked.get('palette') : null),
       // (?skin_texture=off, ?strands=off: her skin depth and hair strands off, as the TOTL export wants her)
       skinTexture: asked.get('skin_texture') !== 'off',
+      // (?hair=bob&hair_colour=platinum: another hairstyle and colour, looks/hairChoices.ts; 'his-bob' his file of hers)
+      hair: { style: asked.get('hair') ?? 'own', colour: asked.get('hair_colour') ?? 'own' },
       hairStrands: asked.get('strands') !== 'off',
       onProgress: (stage) => { status.textContent = `Loading the fast heroine: ${stage}…`; },
     });

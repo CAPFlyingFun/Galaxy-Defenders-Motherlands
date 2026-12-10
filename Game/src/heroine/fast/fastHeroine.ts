@@ -73,7 +73,9 @@ import { dressInKnit } from '../shirtHem';
 import { makeLiveDrape, type LiveDrape } from './liveDrape';
 import { buildSuitGear, type SuitGear } from './suitGear';
 import { LOOK_GEAR, paletteGear } from '../looks/gear';
-import { loadFastHair, type FastHair } from './fastHair';
+import { loadFastHair, type FastHair, type HairChoice } from './fastHair';
+import { hairWorn, type HairKeys } from '../looks/hairChoices';
+import { setHairColour } from '@charb/sarahlab/hairMaterial';
 import { FINE_FROM_DETAIL, makeSkinMaterials, SUIT_KNITS, type ClothShine, type SkinMaterials } from './outfitMaterial';
 import { addSkinTexture, loadSkinPictures, type SkinPictures } from './skinTexture';
 import { emblemFrame, jointAtBind, type EmblemFrame, type EmblemStyle } from './emblem';
@@ -333,6 +335,12 @@ export interface FastHeroineOptions {
    * (or a look without one): her own colours.
    */
   readonly palette?: string | null;
+  /**
+   * HER HAIR INSTEAD OF HER LOOK'S OWN (Settings -> HEROINE -> Hair and Hair colour; looks/hairChoices.ts): any of the
+   * builder's styles in any colour, on any outfit (hair is never part of a bake): Settings' keys, a style's and a
+   * colour's, each 'own' for her look's own. Unset: her look's own.
+   */
+  readonly hair?: HairKeys | null;
   /** Her hair drawn as strands and locks (hairStrands.ts). Default true. */
   readonly hairStrands?: boolean;
   /** Leave the small loose locks by her face where the file has them, on her cheeks (fastHair.ts liftFaceLocks). Default false: lifted out of her cheeks. */
@@ -880,10 +888,19 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
   const pieces = buildExtraPieces(look, skin, influences, maker, 1);
 
   // ---- 6. her hair ---------------------------------------------------------------------------------------------------
+  // (her look's own, or what Settings puts on her instead: options.hair, looks/hairChoices.ts)
   let hair: FastHair | null = null;
-  if (look.manifest.hair) {
+  /** Counts the hair asked for while she plays (`setHair`): a newer choice made while one loads wins. */
+  let hairAsked = 0;
+  /** The hair Settings' keys ask for on this look: a style and colour of the builder's, or the look's own. */
+  const hairFor = (keys: HairKeys | null | undefined): HairChoice | null =>
+    (keys ? hairWorn(keys.style, keys.colour, male, look.manifest.hair) : null) ?? look.manifest.hair;
+  const hairWanted = hairFor(options.hair);
+  /** The hair she wears now (its style, folder, colour and length): a change of colour alone only recolours it. */
+  let hairNow: HairChoice | null = hairWanted;
+  if (hairWanted) {
     say('hair');
-    hair = await loadFastHair(look.manifest.hair, skin, options.hairStrands !== false, options.faceLocks === true, male);
+    hair = await loadFastHair(hairWanted, skin, options.hairStrands !== false, options.faceLocks === true, male);
   }
 
   // ---- 7. her skeleton and how she moves ---------------------------------------------------------------------------
@@ -2107,7 +2124,7 @@ if (uHideHead > 0.5) {
         sharp: sharpParts(look.shape.position, box, shapeMoves, undefined, true),
         head: headPart(look.shape.position, box), hands: handPart(look.shape.position, box),
         shapeNow: () => ({ position: body.points, normal: body.normals }),
-        hair, suit, materials: painted ? null : (materials as SkinMaterials),
+        hair, suit, materials: painted ? null : (materials as SkinMaterials),   // (her hair as worn now)
         joints: { ...motion.measure.joints }, fingers: motion.fingers, look, emblem: emblemNow,
       };
     },
@@ -2464,6 +2481,31 @@ if (uHideHead > 0.5) {
     lieInfo: () => lieW,
     lieSideNow: () => lieSide.now,
     setSkinShine(oily: number): void { shine.skinOily.value = Math.max(-1, Math.min(1, oily)); },
+    /**
+     * ANOTHER HAIRSTYLE OR COLOUR WHILE SHE PLAYS (Settings -> HEROINE -> Hair, Hair colour; looks/hairChoices.ts; null:
+     * her look's own). The new style's files are loaded (about 1-1.5 MB, kept on the phone after) and hung on her
+     * skeleton, then the old hair is let go in the same moment, so she is never seen bald between them. Only the hair
+     * changes: nothing of her body, outfit or pose is made again. A newer choice made while one loads wins.
+     */
+    async setHair(keys: HairKeys | null): Promise<void> {
+      const asked = ++hairAsked, want = hairFor(keys);
+      // (the same style, only another colour: the same hair recoloured at once, nothing loaded)
+      if (hair && want && hairNow && want.style === hairNow.style && (want.his ?? male) === (hairNow.his ?? male) && want.length === hairNow.length) {
+        for (const mesh of [hair.full, hair.light]) {
+          if (!mesh) continue;
+          for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) setHairColour(material, want.colour);
+        }
+        hairNow = want;
+        return;
+      }
+      const next = want ? await loadFastHair(want, skin, options.hairStrands !== false, options.faceLocks === true, male) : null;
+      if (asked !== hairAsked || disposed) { next?.dispose(); return; }
+      hair?.dispose();
+      hair = next;
+      hairNow = want;
+      if (hair) { viewBall(hair.full); if (hair.light) viewBall(hair.light); }
+      showHair();
+    },
     soakSkin(): void { wetness.soak(); },
     bellyNow: () => body.belly,
     setVitals(now: BodyVitals): void { vitals = now; },

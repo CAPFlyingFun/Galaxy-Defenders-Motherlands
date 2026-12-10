@@ -49,8 +49,12 @@ function sizeHairPicture(map: THREE.Texture): void {
   void drawAt(textureCap('character'));
 }
 
-/** What the baked look says about her hair. */
-export interface HairChoice { readonly style: string; readonly colour: string | null; readonly length: number }
+/**
+ * What the baked look says about her hair, or what Settings puts on her instead (looks/hairChoices.ts). `his`: the file
+ * from HIS folder (models/hair/male/), whatever the body: his cuts, and her six as the builder laid them on his head,
+ * which Joshua asked for on her too (2026-12-10). Unset: the body's own folder.
+ */
+export interface HairChoice { readonly style: string; readonly colour: string | null; readonly length: number; readonly his?: boolean }
 
 export interface FastHair {
   /** The full hair and its light twin. Both are in the scene; one is shown at a time. */
@@ -164,7 +168,8 @@ function hangOnBody(hair: THREE.SkinnedMesh, body: THREE.SkinnedMesh): void {
 export async function loadFastHair(choice: HairChoice, body: THREE.SkinnedMesh, strands = true, faceLocks = false, male = false): Promise<FastHair> {
   // (`male`: HIS file of the style, made for his head and bound to his skeleton: the builder's `models/hair/male/`,
   //  since v0.9.71. John, 2026-11-21: his crew cut)
-  const style = hairStyle(choice.style, male);
+  // (a file from HIS folder on her body, when asked: it hangs on her bones by name, `hangOnBody`)
+  const style = hairStyle(choice.style, choice.his ?? male);
   if (!style) throw new Error(`[heroine] the Character Builder has no hairstyle called "${choice.style}"`);
   // (one after the other, v0.2.151: the start does one thing at a time)
   const fullFile = await loadHairFile(style.file);

@@ -2351,6 +2351,28 @@ use the game's single copy of three.js.
   five sofa seats, the shower (in its middle at 0 and 200 %), the toilet, the vanity, both dining chairs (at 200 % too),
   the desk chair, the kitchen sink, the fridge and pantry, a pasta eaten at the table, the open floor, the windows, the
   bed and nightstand; no errors.
+- v0.2.196: HAIRSTYLES AND HAIR COLOURS ON ANY OUTFIT, NO RE-BAKE (Joshua, 2026-12-10: "can I have multiple/random hair
+  styles, colors, and facial features without rebaking 30+ times since it's separate from outfits?"; then "hair style
+  and color first… if I did one male and female character per team, they would look exactly the same except for the
+  outfit color… Let's use all colors, but only these styles… Female: All hairstyles - no bald… Male: Crew cut, Buzz cut,
+  Side part, Slicked back, Curly top, Man bun"). Hair was never part of a bake: an outfit only names its hair (look.json
+  `hair`) and the game loads that style's own file and colours it (fast/fastHair.ts). `heroine/looks/hairChoices.ts`
+  (pure): MARY_HAIR_STYLES her six (ponytail, wavy low ponytail, long loose, braid, high bun, bob), JOHN_HAIR_STYLES
+  his six, HAIR_COLOUR_CHOICES the builder's sixteen swatches (hairColours.ts), `hairWorn` (Settings' keys -> the style,
+  folder, colour and length worn; a style chosen keeps the outfit's own length, else 1; his hair with no colour chosen is
+  his saved dark brown `JOHN_OWN_HAIR_COLOUR`, not the builder's copper), `randomHair`. Settings -> HEROINE -> Mary's
+  hair (a list), Mary's hair colour (swatches), 🎲 Random, the same for John (`gdm.maryHair`, `gdm.maryHairColour`,
+  `gdm.johnHair`, `gdm.johnHairColour`; `?hair=`, `?hair_colour=`, `?john_hair=`, `?john_hair_colour=`; 'own' each: the
+  outfit's own, her wavy ponytail in auburn, him bald). LIVE (fastHeroine.ts `setHair`, main.ts `hairPending`: both
+  keys of one change make one new hair): only the hair is made again, the new one hung before the old is let go; a
+  colour alone recolours the same hair at once (nothing loaded). Kept across outfit changes (createFastHeroine
+  `hair`). Shipped: every offered style and its light file (charb-files.json; about 0.7-1.2 MB each, only the one
+  worn is downloaded). TRIED AND LEFT OUT (his "you can confirm it"): the builder's files of HER six as laid on HIS
+  head (models/hair/male/), on her (`HairChoice.his`, kept): bound to his skeleton and shaped round his head, on her the
+  cap was missing (her scalp bare) and the rest hung at her neck; they need making for her head in the builder.
+  KNOWN: her and his BROWS stay as baked (the builder would colour them from the hair: `browFromHair`), part of the
+  face packs planned next. Pictured: every style on each, front, side and back; every colour on each; in the built
+  game (town) the address's choice at the start and 🎲 in Settings, live, no errors.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

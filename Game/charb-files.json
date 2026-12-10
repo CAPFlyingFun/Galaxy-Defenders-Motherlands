@@ -1,5 +1,5 @@
 {
-  "about": "The Character Builder files the heroine loads, relative to ../Char_B/public. `npm run build` copies ONLY these into dist/charb/. The dev server warns in its terminal when the builder asks for a file that is not listed here (and /__charb-requested lists everything asked for so far): add the path and build again. The FAST heroine (src/heroine/fast/) needs only the body file and her hair's two files (ponytail.glb and ponytail-light.glb; braid.glb and braid-light.glb for the catsuit's Blaze, 2026-11-19: left off this list, she was bald on the phone); the rest are for the Visual body (the builder's hosted room) and the bake page. And models/sarah-skeleton.glb (Joshua, 2026-11-19: her hidden live body complete, the organs placed by her skeleton; left out once while a freeze on his iPhone was tracked down). And models/skins/skin-detail-1024.png (the pore and crease tile of the skin depth hybrid, 2026-11-19: the game draws it on her, fast/skinTexture.ts) with models/skins/sarah-v2-skin-height-2048.png (the builder's own room uses it on her hidden live body). And models/skins/sarah-v2-skin-rough-2048.webp (2026-11-21: her even roughness, which the builder puts on her hidden live body under every skin but ORIGINAL; left off, it logged 'texture not loaded' on every start). And models/male-base.glb (2026-11-21: JOHN's body, 17 MB; left off, v0.2.126 shipped without it and he was quietly left out on Joshua's iPhone). And models/hair/male/crew.glb with crew-light.glb (2026-11-21: JOHN's crew cut, his file of the style for his head, builder v0.9.71). And models/skins/male-base-skin-even-2048.webp (2026-11-21: JOHN's own skin picture, which the game's builder room puts back on the male body over the room's FACE skin, hers: builderRoom.ts 5c). And models/hair/wavy-ponytail.glb with wavy-ponytail-light.glb (2026-11-22: MARY's hair, the builder's wavy low ponytail, on every outfit of hers: looks/maryHead.ts).",
+  "about": "The Character Builder files the heroine loads, relative to ../Char_B/public. `npm run build` copies ONLY these into dist/charb/. The dev server warns in its terminal when the builder asks for a file that is not listed here (and /__charb-requested lists everything asked for so far): add the path and build again. The FAST heroine (src/heroine/fast/) needs only the body file and her hair's two files (ponytail.glb and ponytail-light.glb; braid.glb and braid-light.glb for the catsuit's Blaze, 2026-11-19: left off this list, she was bald on the phone); the rest are for the Visual body (the builder's hosted room) and the bake page. And models/sarah-skeleton.glb (Joshua, 2026-11-19: her hidden live body complete, the organs placed by her skeleton; left out once while a freeze on his iPhone was tracked down). And models/skins/skin-detail-1024.png (the pore and crease tile of the skin depth hybrid, 2026-11-19: the game draws it on her, fast/skinTexture.ts) with models/skins/sarah-v2-skin-height-2048.png (the builder's own room uses it on her hidden live body). And models/skins/sarah-v2-skin-rough-2048.webp (2026-11-21: her even roughness, which the builder puts on her hidden live body under every skin but ORIGINAL; left off, it logged 'texture not loaded' on every start). And models/male-base.glb (2026-11-21: JOHN's body, 17 MB; left off, v0.2.126 shipped without it and he was quietly left out on Joshua's iPhone). And models/hair/male/crew.glb with crew-light.glb (2026-11-21: JOHN's crew cut, his file of the style for his head, builder v0.9.71). And models/skins/male-base-skin-even-2048.webp (2026-11-21: JOHN's own skin picture, which the game's builder room puts back on the male body over the room's FACE skin, hers: builderRoom.ts 5c). And models/hair/wavy-ponytail.glb with wavy-ponytail-light.glb (2026-11-22: MARY's hair, the builder's wavy low ponytail, on every outfit of hers: looks/maryHead.ts). And every hairstyle Settings offers (2026-12-10, Joshua: hairstyles and colours on any outfit; looks/hairChoices.ts): her bob, high bun and long loose hair, his buzz cut, side part, slicked back, curly top and man bun, each with its light file. Only the style worn is downloaded.",
   "files": [
     "models/sarah-v2-body-slim.glb",
     "models/sarah-v2-body-light.bin",
@@ -28,6 +28,22 @@
     "models/skins/male-base-skin-even-2048.webp",
     "models/male-base.glb",
     "models/hair/male/crew.glb",
-    "models/hair/male/crew-light.glb"
+    "models/hair/male/crew-light.glb",
+    "models/hair/bob.glb",
+    "models/hair/bob-light.glb",
+    "models/hair/high-bun.glb",
+    "models/hair/high-bun-light.glb",
+    "models/hair/long-loose.glb",
+    "models/hair/long-loose-light.glb",
+    "models/hair/male/buzz.glb",
+    "models/hair/male/buzz-light.glb",
+    "models/hair/male/side-part.glb",
+    "models/hair/male/side-part-light.glb",
+    "models/hair/male/slicked-back.glb",
+    "models/hair/male/slicked-back-light.glb",
+    "models/hair/male/curly-top.glb",
+    "models/hair/male/curly-top-light.glb",
+    "models/hair/male/man-bun.glb",
+    "models/hair/male/man-bun-light.glb"
   ]
 }

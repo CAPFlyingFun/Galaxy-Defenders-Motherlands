@@ -2438,6 +2438,29 @@ use the game's single copy of three.js.
   The outfit chips are held to 540 px (wide, they widened the whole panel over the controls). MEASURED (built game,
   the v0.2.199 test profile after Free up space, 617 files): This map on the prologue 107 MB, all kept, 0 fetched;
   Chosen maps (both) + Gold catsuit 193 MB, 21 files fetched (its three styles); back to Worn now 617 files, 153 MB.
+- v0.2.201: OUTFIT PICTURES, MAX QUALITY OR COMPRESSED (Joshua, 2026-12-10: "What about compressing the outfits and
+  characters like you did for TOTL?", then "Let's keep two options for saving, max quality (bigger size) or compressed
+  (smaller memory size)"). Settings -> ON THIS DEVICE -> OUTFIT PICTURES (`gdm.outfitPictures`, `?pictures=max|compressed`;
+  core/outfitPictures.ts): MAX QUALITY, each outfit's big pictures as baked (colour and skin depth 4096, normal 2048;
+  all outfits 624 MB; a computer's default) or COMPRESSED, the same pictures no bigger than 1024 (all 181 MB, about 5 MB
+  an outfit; a PHONE'S DEFAULT: it already drew them at 1024, so nothing on screen changes there; less to download, less
+  room and less memory while she loads). NO NEW FILES ON THE SITE (dist is 916 MB, Pages stops at 1 GB): a .ktx2 keeps its
+  levels SMALLEST FIRST, so its 1024-and-down is the START of the same file (core/ktx2Trim.ts `trimKtx2`, `ktx2PartFor`:
+  the header and index rewritten, every kept level byte for byte; checked on all 108 big outfit pictures). The game asks
+  with `gdm_cap=1024` (packedPictures.ts `loadPackedSized` -> `outfitPictureUrl`, asked again at each read); the worker
+  (sw.js `smallPicture`) cuts it from the whole file if that is kept, else fetches ONLY that start (a Range request:
+  Blaze's colour 0.9 of 7.3 MB) and keeps it under `?h=<hash>&cap=1024`, only if it comes out the size the build worked
+  out (sw.js `SMALL`, device-files.json's 5th field). trimKtx2 is ONE function: the build copies its source into sw.js
+  (`trimKtx2.toString()`, so no inner helpers in it). A server that sends the whole file anyway only costs the download;
+  with no worker the whole file comes and the loader leaves out the larger levels as before. The worker keeps ONE form
+  ('gdm-outfit-pictures', sent at game up, on a change and when a new worker takes over: `keepPictureForm`); the ping
+  answers `small: 1`, and Download ahead waits for such a worker and keeps the chosen form (keepOnDevice.ts `compressed`,
+  through the worker; sizes in Settings per form, `allOutfits`). CHARACTER TEXTURES: Compressed holds the characters'
+  pictures to 1024 (textureSizes.ts `setCharacterLimit`, `textureCap` the lesser); 2048/4096 are shown "(Max quality)"
+  and not offered; a change remakes pictures only if the size drawn changes. Readout: `textures 1024 / 512 · compr.`.
+  MEASURED (built game, town, Blaze and John): compressed 6 pictures 4.2 MB kept against 28.5 MB, BC7, no fallbacks;
+  computer Max -> Compressed remade 12 pictures in 7.7 s (cut from the kept whole files), back to Max 12 in 20.6 s, the
+  other form let go each time; a phone's switch remakes nothing.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

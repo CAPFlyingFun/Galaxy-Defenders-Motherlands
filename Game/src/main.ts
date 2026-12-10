@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { SHADOW_ONLY_LAYER, type Hand, type HeroineBody } from './core/contracts';
 import './core/screenFit'; // first: the screen measured once, the game box sized from it (Joshua, 2026-11-17)
 import { setTextureCaps, textureCap } from './core/textureSizes';
+import { applyOutfitPictures, outfitPictures } from './core/outfitPictures';
 import { isUpright, keepLandscape, onStageResize, onUprightChange, refitNow, whenOnItsSide } from './core/orientation';
 import { checkScreen } from './core/screenFit';
 import { loadKind, loadedAsPlanned, startLoadMeter } from './core/loadMeter';
@@ -449,6 +450,8 @@ async function start(): Promise<void> {
   const graphics = loadHeroineSettings();
   // TEXTURE SIZES (v0.2.148, core/textureSizes.ts): every picture made from here on is made to these, and Settings
   // changes them while the game runs (each picture of that kind made again, one at a time)
+  // (OUTFIT PICTURES, v0.2.201, core/outfitPictures.ts: Compressed holds the characters' pictures to 1024)
+  applyOutfitPictures();
   void setTextureCaps({ character: graphics.characterTextures, world: graphics.worldTextures });
   // THE GAME'S SOUND (audio/sound.ts): one Web Audio context, woken by the first touch, at Settings -> SOUND's master
   // volume. Her breathing is its first sound (audio/breathSound.ts, `playBreaths` in the loop).
@@ -3842,7 +3845,7 @@ async function start(): Promise<void> {
         //  closed it: core/startupLog.ts)
         if (gpuTally) lines.push(`GPU est ${Math.round(gpuTally.totalMB())}MB · tex ${Math.round(gpuTally.textureBytes / 1048576)}`);
         // (the texture sizes in force: characters / world, core/textureSizes.ts)
-        lines.push(`textures ${textureCap('character')} / ${textureCap('world')}`);
+        lines.push(`textures ${textureCap('character')} / ${textureCap('world')}${outfitPictures() === 'compressed' ? ' · compr.' : ''}`);
         // (the dome wave on the town: its state, its enemies and core, and its own draws and triangles)
         if (domeWave) lines.push(...domeWave.readout());
         for (const step of lastStartSteps()) lines.push(`last: ${step}`);

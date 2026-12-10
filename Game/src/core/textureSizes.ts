@@ -56,9 +56,35 @@ export function asTextureSize(text: string | null): TextureSize | null {
 // ---- The sizes in force, and every picture made to them ------------------------------------------------------------
 
 const caps: Record<TextureKind, number> = { character: textureDefaults().character, world: textureDefaults().world };
+/**
+ * OUTFIT PICTURES: COMPRESSED (v0.2.201, core/outfitPictures.ts): the outfits' pictures are then no bigger than 1024,
+ * so the characters' pictures are held to it whatever Character textures says (2048 and 4096 need Max quality).
+ */
+let characterLimit = Infinity;
 
 /** The largest side a picture of this kind may have now. */
-export function textureCap(kind: TextureKind): number { return caps[kind]; }
+export function textureCap(kind: TextureKind): number { return kind === 'character' ? Math.min(caps.character, characterLimit) : caps[kind]; }
+
+/** Every picture made of a kind whose size (as `textureCap` gives it) is no longer what it was, made again. */
+async function remakeChanged(before: Record<TextureKind, number>): Promise<void> {
+  const changed = (Object.keys(caps) as TextureKind[]).filter((k) => textureCap(k) !== before[k]);
+  if (changed.length === 0) return;
+  const began = performance.now();
+  let made = 0;
+  for (const [texture, entry] of [...sized]) {
+    if (!changed.includes(entry.kind) || !sized.has(texture)) continue;
+    entry.remaking = true;
+    try { await entry.remake(textureCap(entry.kind)); made++; } catch (error) { console.warn('[textures] a picture could not be made at its new size', error); } finally { entry.remaking = false; }
+  }
+  console.info(`[textures] characters ${textureCap('character')}, world ${textureCap('world')}: ${made} pictures made again in ${((performance.now() - began) / 1000).toFixed(1)} s`);
+}
+
+/** The most the characters' pictures may be (Infinity: Character textures alone decides). See `characterLimit`. */
+export async function setCharacterLimit(limit: number): Promise<void> {
+  const before = { character: textureCap('character'), world: textureCap('world') };
+  characterLimit = limit;
+  await remakeChanged(before);
+}
 
 /** How to make one picture again at a new size (from its file), and what it is. */
 interface Sized { kind: TextureKind; remake: (cap: number) => Promise<void>; remaking: boolean }
@@ -82,18 +108,10 @@ export function keepSized(texture: THREE.Texture, kind: TextureKind, remake: (ca
  * made of a kind whose size changed is made again, ONE AT A TIME (never two big pictures being decoded at once).
  */
 export async function setTextureCaps(next: { character: number; world: number }): Promise<void> {
-  const changed = (Object.keys(caps) as TextureKind[]).filter((k) => caps[k] !== next[k]);
+  const before = { character: textureCap('character'), world: textureCap('world') };
   caps.character = next.character;
   caps.world = next.world;
-  if (changed.length === 0) return;
-  const began = performance.now();
-  let made = 0;
-  for (const [texture, entry] of [...sized]) {
-    if (!changed.includes(entry.kind) || !sized.has(texture)) continue;
-    entry.remaking = true;
-    try { await entry.remake(caps[entry.kind]); made++; } catch (error) { console.warn('[textures] a picture could not be made at its new size', error); } finally { entry.remaking = false; }
-  }
-  console.info(`[textures] characters ${caps.character}, world ${caps.world}: ${made} pictures made again in ${((performance.now() - began) / 1000).toFixed(1)} s`);
+  await remakeChanged(before);
 }
 
 /**
@@ -111,7 +129,7 @@ export async function remakeAllTextures(): Promise<number> {
   for (const [texture, entry] of [...sized]) {
     if (!sized.has(texture) || entry.remaking) continue;
     entry.remaking = true;
-    try { await entry.remake(caps[entry.kind]); made++; } catch (error) { console.warn('[textures] a picture could not be made again', error); } finally { entry.remaking = false; }
+    try { await entry.remake(textureCap(entry.kind)); made++; } catch (error) { console.warn('[textures] a picture could not be made again', error); } finally { entry.remaking = false; }
   }
   console.info(`[textures] graphics restored: ${made} pictures made again in ${((performance.now() - began) / 1000).toFixed(1)} s`);
   return made;

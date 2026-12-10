@@ -18,6 +18,8 @@ import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize, sep } from 'node:path';
+// (the outfit pictures cut down to 1024: the build works out each file's part, the worker cuts it; one function for both)
+import { COMPRESSED_LARGEST, ktx2PartFor, trimKtx2 } from './src/core/ktx2Trim';
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -239,7 +241,21 @@ function pwa(): Plugin {
       for (const folder of new Set(big.map(tileFolder).filter((f): f is string => !!f))) {
         tiles[folder] = { h: hashes[folder], files: big.filter((f) => f.startsWith(folder)).map((f) => [f.slice(folder.length), sizeOf(f)]) };
       }
-      const deviceFiles = big.filter((f) => !tileFolder(f)).map((f) => [f, hashes[f], sizeOf(f), fallback.has(f) ? 1 : 0]);
+      // OUTFIT PICTURES: COMPRESSED (v0.2.201; Joshua, 2026-12-10: "Let's keep two options for saving, max quality
+      // (bigger size) or compressed (smaller memory size)"; core/outfitPictures.ts, core/ktx2Trim.ts): for each outfit
+      // picture larger than 1024, how much of its START holds its sizes up to 1024 (the worker fetches only that part)
+      // and what the cut-down file weighs (the worker keeps it only if it comes out that size: the right version's).
+      // No new files on the site: it is near GitHub Pages' 1 GB.
+      const small: Record<string, [number, number]> = {};
+      for (const f of big.filter((f) => /^heroines\/[^/]+\/[^/]+\.ktx2$/.test(f))) {
+        const bytes = readFileSync(join(dist, f));
+        const file = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length);
+        const end = ktx2PartFor(file, COMPRESSED_LARGEST);
+        const cut = end === null ? null : trimKtx2(file.slice(0, end), COMPRESSED_LARGEST);
+        if (end !== null && cut) small[f] = [end, cut.byteLength];
+      }
+      // ([path, fingerprint, bytes, 1 if only used when a packed picture fails, bytes when compressed (0: no other form)])
+      const deviceFiles = big.filter((f) => !tileFolder(f)).map((f) => [f, hashes[f], sizeOf(f), fallback.has(f) ? 1 : 0, small[f]?.[1] ?? 0]);
       writeFileSync(join(dist, 'device-files.json'), JSON.stringify({ files: deviceFiles, tiles }));
       const sw = `// Written by the build (vite.config.ts, pwa()). Do not edit: it is replaced on every build.
 const APP = 'gdm-app-${fingerprint(app)}';
@@ -257,6 +273,52 @@ const pathOf = (url) => (url.origin === self.location.origin && url.pathname.sta
 const fingerprintFor = (path) => (path === null ? undefined : HASHES[path] || HASHES[(/^island\\/kauai\\/height\\d*\\//.exec(path) || [''])[0]]);
 const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
+// OUTFIT PICTURES: COMPRESSED (v0.2.201; core/outfitPictures.ts). A packed picture keeps its sizes smallest first, so
+// its sizes up to ${COMPRESSED_LARGEST} are the START of the file: asked for with ?gdm_cap, only that part is fetched (a
+// "range"), cut into a file of its own (trimKtx2, the build's own function, copied here) and kept under its own key.
+// For each outfit picture larger than that: [bytes of its start to fetch, bytes of the cut-down file].
+const SMALL = ${JSON.stringify(small)};
+const SMALL_LARGEST = ${COMPRESSED_LARGEST};
+/** A compressed outfit picture's key in gdm-files: the whole file's, marked. */
+const smallKeyOf = (path, hash) => keyOf(path, hash) + '&cap=' + SMALL_LARGEST;
+${trimKtx2.toString()}
+/** A compressed outfit picture: kept, or cut from the whole file if that is kept, or from the start of it fetched now. */
+async function smallPicture(path, hash) {
+  const files = await caches.open(FILES);
+  const key = smallKeyOf(path, hash);
+  const hit = await files.match(key);
+  if (hit) return hit;
+  const [end, size] = SMALL[path];
+  let bytes;
+  const whole = await files.match(keyOf(path, hash));
+  if (whole) bytes = await whole.arrayBuffer();   // (nothing to download)
+  else {
+    // (only its start; a server that sends the whole file anyway only costs the download)
+    const response = await fetch(SCOPE + path, { headers: { Range: 'bytes=0-' + (end - 1) }, cache: 'no-store' });
+    if (!response.ok) return response;
+    bytes = await response.arrayBuffer();
+  }
+  const cut = trimKtx2(bytes, SMALL_LARGEST);
+  if (!cut) throw new Error('could not cut ' + path);
+  const headers = { 'Content-Type': 'image/ktx2' };
+  // (kept only if it is the size the build worked out: anything else is another version's file, used this once)
+  if (cut.byteLength === size) await files.put(key, new Response(cut, { headers })).catch(() => {});
+  return new Response(cut, { headers });
+}
+/** Keep only the form chosen of each outfit picture that has two (the page says which, 'gdm-outfit-pictures'). */
+async function keepPictureForm(compressed) {
+  const files = await caches.open(FILES);
+  let dropped = 0;
+  for (const request of await files.keys()) {
+    const url = new URL(request.url);
+    const path = pathOf(url);
+    if (!path || !SMALL[path] || url.searchParams.has('cap') === compressed) continue;
+    await files.delete(request);
+    dropped++;
+  }
+  if (dropped) console.log('[sw] outfit pictures ' + (compressed ? 'compressed' : 'at max quality') + ': ' + dropped + ' files of the other form let go');
+}
+
 // THE GAME IS UP: the page says so once it is playing (main.ts, 'gdm-up'); an install waits for it (or 90 s at most)
 let gameIsUp;
 const gameUp = new Promise((up) => { gameIsUp = up; });
@@ -264,7 +326,10 @@ self.addEventListener('message', (event) => {
   if (event.data === 'gdm-up') gameIsUp();
   // KEEP EVERYTHING ON THIS DEVICE (core/keepOnDevice.ts): the page asks whether this worker lets its keeping fetches
   // (?gdm_keep) straight through to the network; an older worker does not answer, and the page waits for a newer one
-  else if (event.data && event.data.type === 'gdm-keep-ping' && event.ports && event.ports[0]) event.ports[0].postMessage({ keep: 1 });
+  // (and 'small': it cuts outfit pictures down to their compressed form, ?gdm_cap: v0.2.201)
+  else if (event.data && event.data.type === 'gdm-keep-ping' && event.ports && event.ports[0]) event.ports[0].postMessage({ keep: 1, small: 1 });
+  // OUTFIT PICTURES (v0.2.201): which form to keep; the other form's files are let go
+  else if (event.data && event.data.type === 'gdm-outfit-pictures') event.waitUntil(keepPictureForm(!!event.data.compressed));
   // ONLY THE OUTFITS WORN NOW ARE KEPT (Joshua, 2026-11-22): the game says which outfit folders are worn (main.ts
   // \`keepWornOutfits\`); every other outfit's files are let go (fetched again if that outfit is worn again)
   else if (event.data && event.data.type === 'gdm-keep-outfits' && Array.isArray(event.data.folders)) {
@@ -371,6 +436,11 @@ self.addEventListener('fetch', (event) => {
 
   // A BIG FILE: the stored copy of THESE contents if there is one; otherwise the network, kept under its fingerprint.
   const hash = fingerprintFor(path);
+  // A COMPRESSED OUTFIT PICTURE (?gdm_cap): its own kept copy, cut from the start of the file (see SMALL)
+  if (hash && url.searchParams.has('gdm_cap') && SMALL[path]) {
+    event.respondWith(smallPicture(path, hash).catch(() => fetch(request)));
+    return;
+  }
   if (hash) {
     const key = keyOf(path, hash);
     event.respondWith(caches.open(FILES).then((files) => files.match(key).then((hit) => hit || fetch(request).then((response) => {

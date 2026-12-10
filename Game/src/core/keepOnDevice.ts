@@ -46,10 +46,15 @@
 //      signal: it waits and carries on by itself. The phone out of room: it stops and says so.
 // A WORKER OLDER THAN v0.2.199 would answer the page's fetches from its store: the page asks the running worker first
 // ('gdm-keep-ping') and waits for one that answers (the new one takes over a few seconds after the game is up).
+// OUTFIT PICTURES: COMPRESSED (v0.2.201, core/outfitPictures.ts): an outfit picture with a smaller form is kept in the
+// form chosen: compressed, it is asked of the worker itself (?gdm_cap), which fetches only the start of the file, cuts
+// it and keeps it under its own key (the page cannot check a cut file's fingerprint, only that it is the size the
+// build worked out). The worker is told which form to keep ('gdm-outfit-pictures') and lets go of the other.
 // Only in the published game: while developing there is no worker and no store.
 // =====================================================================================================================
 import { CATSUIT_FAMILIES, CATSUIT_NECKS, JOHN_OUTFIT_CHOICES, OUTFIT_CHOICES, SETTING_KEYS, asIslandGrid, outfitLook } from '../heroine/heroineSettings';
 import { BAKED_AS } from '../heroine/looks/bakedAs';
+import { COMPRESSED_LARGEST, outfitPictures } from './outfitPictures';
 
 /** The settings (localStorage). */
 const MODE_KEY = 'gdm.keepOnDevice';
@@ -119,6 +124,8 @@ export interface KeepSizes {
   /** Each outfit in Settings (by its key), all its folders. */
   readonly outfits: Readonly<Record<string, number>>;
   readonly everything: number;
+  /** Every outfit's files together, at Max quality and compressed (Settings -> Outfit pictures). */
+  readonly allOutfits: { readonly max: number; readonly compressed: number };
 }
 
 export interface KeepState {
@@ -150,12 +157,14 @@ interface Wanted {
   readonly key: string;
   /** False for an island tile: its fingerprint is its folder's, so only its size can be checked. */
   readonly ownHash: boolean;
+  /** An outfit picture kept in its compressed form (asked of the worker, which cuts it: see the header). */
+  readonly compressed?: boolean;
 }
 
 /** The list as the build writes it. */
 interface DeviceList {
-  /** [path, fingerprint, bytes, 1 if only used when a packed picture fails] */
-  readonly files: readonly [string, string, number, number][];
+  /** [path, fingerprint, bytes, 1 if only used when a packed picture fails, bytes compressed (0: none; v0.2.201)] */
+  readonly files: readonly [string, string, number, number, number?][];
   /** The island's height tiles, by folder: its fingerprint and each tile's [name, bytes]. */
   readonly tiles: Readonly<Record<string, { readonly h: string; readonly files: readonly [string, number][] }>>;
 }
@@ -244,12 +253,25 @@ let retry = 0;
 
 const sleep = (ms: number): Promise<void> => new Promise((done) => window.setTimeout(done, ms));
 
+/**
+ * OUTFIT PICTURES (v0.2.201): tell the running worker which form of the outfit pictures to keep; it lets go of the
+ * other (an older worker does not know the message and leaves things as they are). Never while the game loads.
+ */
+function tellPictureForm(): void {
+  if (!supported || !gameUp) return;
+  navigator.serviceWorker.controller?.postMessage({ type: 'gdm-outfit-pictures', compressed: outfitPictures() === 'compressed' });
+}
+
 /** The game is up (main.ts `tellGameIsUp`, 8 s into play): keeping may begin. */
 export function keepGameIsUp(): void {
   if (gameUp) return;
   gameUp = true;
+  tellPictureForm();
   if (keepMode() !== 'none') void fill();
 }
+
+/** Settings -> Outfit pictures changed (core/outfitPictures.ts): the worker told, and the kept files counted again. */
+export function outfitPicturesChanged(): void { tellPictureForm(); choicesChanged(); }
 
 /** After any change of choice: stop what is under way, let go of outfits no longer wanted, and begin again. */
 function choicesChanged(): void {
@@ -339,9 +361,15 @@ type Listed = Wanted & { readonly group: Group };
 async function allFiles(): Promise<{ files: Listed[]; sizes: KeepSizes }> {
   const list = await readList();
   const files: Listed[] = [];
-  for (const [path, hash, size, onlyIfPackedFails] of list.files) {
+  const compressed = outfitPictures() === 'compressed';
+  let outfitsMax = 0, outfitsCompressed = 0;
+  for (const [path, hash, size, onlyIfPackedFails, small] of list.files) {
     if (onlyIfPackedFails) continue;
-    files.push({ path, hash, size, key: keyOf(path, hash), ownHash: true, group: groupOf(path) });
+    const group = groupOf(path);
+    if (group.kind === 'outfit') { outfitsMax += size; outfitsCompressed += small || size; }
+    // (an outfit picture in the form chosen: compressed, its smaller size and its own key, as the worker keeps it)
+    if (compressed && small) files.push({ path, hash, size: small, key: `${keyOf(path, hash)}&cap=${COMPRESSED_LARGEST}`, ownHash: true, compressed: true, group });
+    else files.push({ path, hash, size, key: keyOf(path, hash), ownHash: true, group });
   }
   // (the island's heights for the grid chosen in Settings -> WORLD -> Island grid; 8 x 8 is the folder with no number)
   const grid = asIslandGrid(read(SETTING_KEYS.islandGrid)) ?? 16;
@@ -364,7 +392,7 @@ async function allFiles(): Promise<{ files: Listed[]; sizes: KeepSizes }> {
   }
   const outfits: Record<string, number> = {};
   for (const [, key] of KEEP_OUTFITS) outfits[key] = outfitFolders(key).reduce((sum, f) => sum + (byFolder.get(f) ?? 0), 0);
-  return { files, sizes: { characters, maps, outfits, everything } };
+  return { files, sizes: { characters, maps, outfits, everything, allOutfits: { max: outfitsMax, compressed: outfitsCompressed } } };
 }
 
 /** The files the choices want (with None: everything, to show how much of it is kept). */
@@ -401,14 +429,17 @@ async function measure(): Promise<Wanted[]> {
 }
 
 // ---- Keeping ----------------------------------------------------------------------------------------------------------
-/** Whether the running worker lets the page's own fetches through (one older than v0.2.199 does not answer). */
+/**
+ * Whether the running worker lets the page's own fetches through (one older than v0.2.199 does not answer) and cuts
+ * outfit pictures to their compressed form (one older than v0.2.201 does not say 'small').
+ */
 function workerLetsThrough(): Promise<boolean> {
   const worker = navigator.serviceWorker.controller;
   if (!worker) return Promise.resolve(false);
   return new Promise((answer) => {
     const channel = new MessageChannel();
     const timer = window.setTimeout(() => answer(false), PING_MS);
-    channel.port1.onmessage = (event: MessageEvent<{ keep?: number }>) => { window.clearTimeout(timer); answer(!!event.data?.keep); };
+    channel.port1.onmessage = (event: MessageEvent<{ keep?: number; small?: number }>) => { window.clearTimeout(timer); answer(!!event.data?.keep && !!event.data?.small); };
     worker.postMessage({ type: 'gdm-keep-ping' }, [channel.port2]);
   });
 }
@@ -421,6 +452,15 @@ const hex16 = async (bytes: ArrayBuffer): Promise<string> =>
 
 /** Fetch one file and keep it under the worker's key (see the header, step 3). */
 async function keepOne(store: Cache, file: Wanted): Promise<void> {
+  // A COMPRESSED OUTFIT PICTURE: asked of the worker, which fetches the start of the file, cuts it and keeps it (only if
+  // it comes out the size the build worked out: the right version's)
+  if (file.compressed) {
+    const response = await fetch(`${import.meta.env.BASE_URL}${file.path}?gdm_cap=${COMPRESSED_LARGEST}`);
+    if (!response.ok) throw new WrongFile(`${file.path} (compressed): ${response.status}`);
+    const body = await response.arrayBuffer();
+    if (body.byteLength !== file.size) throw new WrongFile(`${file.path} (compressed): ${body.byteLength} bytes, not ${file.size}`);
+    return;
+  }
   // (`gdm_keep` makes the address its own, so no copy kept on the way for the plain address can answer for it)
   const response = await fetch(`${import.meta.env.BASE_URL}${file.path}?gdm_keep=${file.hash}`, { cache: 'no-store' });
   if (response.status !== 200) throw new WrongFile(`${file.path}: ${response.status}`);
@@ -502,7 +542,7 @@ async function fill(): Promise<void> {
 }
 
 // (the new worker taking over is the moment a waiting fill can begin: no need to wait out its 30 s)
-if (supported) navigator.serviceWorker.addEventListener('controllerchange', () => { if (gameUp && keepMode() !== 'none' && !userPaused) void fill(); });
+if (supported) navigator.serviceWorker.addEventListener('controllerchange', () => { tellPictureForm(); if (gameUp && keepMode() !== 'none' && !userPaused) void fill(); });
 
 // ---- What Settings shows ----------------------------------------------------------------------------------------------
 /** Megabytes, as Settings shows them. */

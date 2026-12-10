@@ -36,7 +36,8 @@ import { TARGET_FPS } from '../heroine/fast/autoDetail';
 import { PACE_TUNING } from '../input/pace';
 import { DETAILS } from '../heroine/fast/detailLevels';
 import { clearAndStartFresh } from '../core/freshStart';
-import { KEEP_MAPS, KEEP_MODES, KEEP_OUTFITS, OUTFIT_KEEPS, keepLine, mb, pauseKeeping, refreshKept, setKeepMap, setKeepMode, setOutfitKeep, setOutfitKept, watchKeep, type KeepState } from '../core/keepOnDevice';
+import { KEEP_MAPS, KEEP_MODES, KEEP_OUTFITS, OUTFIT_KEEPS, keepLine, mb, outfitPicturesChanged, pauseKeeping, refreshKept, setKeepMap, setKeepMode, setOutfitKeep, setOutfitKept, watchKeep, type KeepState } from '../core/keepOnDevice';
+import { COMPRESSED_LARGEST, OUTFIT_PICTURE_CHOICES, setOutfitPictures, watchOutfitPictures } from '../core/outfitPictures';
 import { leaveGameFor } from '../core/restart';
 
 /** What the dome test buttons can ask for. */
@@ -757,7 +758,19 @@ export class Hud {
     const detailRow = choiceRow('Detail', 'detail', [['Auto live', 'autoLive'], ['Auto', 'auto'], ...DETAILS.map((d) => [`${d}%`, d] as const)]);
     const targetRow = choiceRow('Target FPS', 'targetFps', TARGET_FPS.map((f) => [String(f), f] as const), 'Auto live: from 30% down to 1% by the frame rate (her face, bust, belly and hands kept sharp near the camera). Auto: up to 100%, lighter only if the frame rate needs it.');
     choiceRow('Sharpness', 'sharpness', [['2x', 2], ['1x', 1]]);
-    choiceRow('Character textures', 'characterTextures', textureSizesOffered().map((s) => [String(s), s] as const), 'The largest her (and John\'s) outfit, skin depth and hair pictures are drawn (pixels; each step down is a quarter of the memory). It changes while you play (a few seconds).');
+    {
+      const sizes = textureSizesOffered();
+      const row = choiceRow('Character textures', 'characterTextures', sizes.map((s) => [String(s), s] as const), 'The largest her (and John\'s) outfit, skin depth and hair pictures are drawn (pixels; each step down is a quarter of the memory). Above 1024 needs ON THIS DEVICE -> Outfit pictures: Max quality. It changes while you play (a few seconds).');
+      // (OUTFIT PICTURES: COMPRESSED, v0.2.201: the outfits' pictures are then no bigger than 1024, so the larger sizes
+      //  are shown as needing Max quality, and not offered)
+      const list = row.querySelector('select');
+      if (list) watchOutfitPictures((now) => sizes.forEach((size, i) => {
+        const option = list.options[i];
+        if (!option) return;
+        option.disabled = now === 'compressed' && size > COMPRESSED_LARGEST;
+        option.textContent = `${size}${option.disabled ? ' (Max quality)' : ''}`;
+      }));
+    }
     choiceRow('Skin depth', 'skinTexture', [['On', 'on'], ['Off', 'off']], 'Pores and fine creases on her bare skin, and her own skin picture\'s depth: the Character Builder\'s hybrid. It changes while you play (a few seconds).');
     choiceRow('Locks by her face', 'faceLocks', [['Eased off her cheeks', 'off'], ['As the builder has them', 'on']], 'The small loose locks of hair by her cheeks. It changes while you play (a few seconds).');
     choiceRow('Hair strands', 'hairStrands', [['On', 'on'], ['Off', 'off']], 'On: her hair drawn as strands and locks with hair\'s own banded shine; Off: as the Character Builder draws it. It changes while you play (a few seconds).');
@@ -914,6 +927,11 @@ export class Hud {
         list.addEventListener('change', () => pick(list.value as T));
         return { row, list, options };
       };
+      // OUTFIT PICTURES (v0.2.201; Joshua, 2026-12-10: "Let's keep two options for saving, max quality (bigger size) or
+      // compressed (smaller memory size)"; core/outfitPictures.ts): the size beside each, every outfit together
+      const pictures = listRow('Outfit pictures', OUTFIT_PICTURE_CHOICES, (value) => { setOutfitPictures(value); outfitPicturesChanged(); });
+      watchOutfitPictures((now) => { pictures.list.value = now; });
+      element('small', 'gd-note', settings, 'Max quality: each outfit\'s pictures as they were made (her colour and skin depth 4096), about 17 MB an outfit. Compressed: the same pictures no bigger than 1024, about 4-5 MB an outfit: what a phone draws anyway, so nothing looks different there; less to download, less room on the phone and less memory while she loads. Only the form chosen is kept; switching lets go of the other. Character textures above 1024 need Max quality.');
       // DOWNLOAD AHEAD: none, this map, chosen maps, everything
       const mode = listRow('Download ahead', KEEP_MODES, (value) => setKeepMode(value));
       // THE MAPS (Chosen maps): only the island and the Homestead have files of their own
@@ -954,6 +972,11 @@ export class Hud {
         mode.list.disabled = off;
         const size = (bytes: number | undefined): string => (bytes ? ` · ${mb(bytes)}` : '');
         const sz = k.sizes;
+        // (Outfit pictures: every outfit together, in each form)
+        pictures.options.forEach((o, i) => {
+          const [text, value] = OUTFIT_PICTURE_CHOICES[i];
+          o.textContent = `${text}${size(value === 'max' ? sz?.allOutfits.max : sz?.allOutfits.compressed)}`;
+        });
         mode.options.forEach((o, i) => {
           const value = KEEP_MODES[i][1];
           const text = KEEP_MODES[i][0];

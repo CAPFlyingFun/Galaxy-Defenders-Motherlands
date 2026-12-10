@@ -24,6 +24,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { keepSized, textureCap, type TextureKind } from '../../core/textureSizes';
+import { outfitPictureUrl } from '../../core/outfitPictures';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 
 /** Whether packed pictures are used: always, unless the page was opened with `?packed=off`. */
@@ -86,7 +87,9 @@ export async function packedTexture(bytes: ArrayBuffer, colour: boolean, rendere
  */
 export async function loadPackedSized(url: string, colour: boolean, renderer: THREE.WebGLRenderer, kind: TextureKind, fetched?: (bytes: number) => void): Promise<THREE.CompressedTexture> {
   const read = async (): Promise<ArrayBuffer> => {
-    const response = await fetch(url);
+    // OUTFIT PICTURES (v0.2.201, core/outfitPictures.ts): its address as the setting is NOW (Compressed: only the start
+    // of the file, its sizes up to 1024, fetched and kept by the offline worker), asked again each time it is read
+    const response = await fetch(outfitPictureUrl(url));
     if (!response.ok) throw new Error(`${url} did not load (${response.status})`);
     const bytes = await response.arrayBuffer();
     fetched?.(bytes.byteLength);

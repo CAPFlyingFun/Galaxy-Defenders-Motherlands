@@ -35,7 +35,7 @@ export type ShadowChoice = 'on' | 'off';
  * Which map she is on: the real island (the main game), the domed town (kept to test in until its place is chosen), or
  * the PROLOGUE (v0.2.153: the story's opening, John beneath the island; story/chapters/johnPrologue.ts).
  */
-export type MapChoice = 'island' | 'town' | 'prologue' | 'home';
+export type MapChoice = 'island' | 'town' | 'prologue' | 'home' | 'homestead';
 
 /** Settings -> WORLD -> Landscaping (src/world/island/treeObjects.ts). */
 // (FLORA, 2026-11-24: 'flora', the island's own sci-fi flora: src/world/island/flora/floraPlanting.ts)
@@ -281,6 +281,13 @@ export interface HeroineSettings {
    * in her pregnancy mostly with one), ALWAYS or NEVER (legs together, the top knee on the lower one). Live.
    */
   kneePillow: 'mixed' | 'always' | 'never';
+  /**
+   * THE HOMESTEAD LAB'S ROOF SEEN FROM ABOVE (2026-12-09, the Homestead Lab: "Roof/obstructing-wall hiding for an overhead
+   * view if feasible"; world/homestead/homesteadScene.ts `view`): AUTO hides the roof while the camera is above it
+   * looking at someone inside (the top and drone cameras) and shows it otherwise; ROOF always shows it; CUTAWAY never.
+   * Live.
+   */
+  homesteadView: 'auto' | 'roof' | 'cutaway';
 }
 
 
@@ -455,6 +462,7 @@ export const SETTING_KEYS = Object.freeze({
   units: 'gdm.units',
   npcThoughts: 'gdm.npcThoughts',
   kneePillow: 'gdm.kneePillow',
+  homesteadView: 'gdm.homesteadView',
 });
 
 function read(key: string): string | null {
@@ -533,7 +541,7 @@ export function loadHeroineSettings(address: URLSearchParams = new URLSearchPara
     palette: ((v) => (isPaletteKey(v) ? v : 'original'))(address.get('palette') ?? read(SETTING_KEYS.palette)),
     johnPalette: ((v) => (v === 'match' || isPaletteKey(v) ? v : 'match'))(address.get('john_palette') ?? read(SETTING_KEYS.johnPalette)),
     // (the island unless the town or the prologue was chosen)
-    map: ((v) => (v === 'town' || v === 'prologue' || v === 'home' ? v : 'island'))(address.get('map') ?? read(SETTING_KEYS.map)),
+    map: ((v) => (v === 'town' || v === 'prologue' || v === 'home' || v === 'homestead' ? v : 'island'))(address.get('map') ?? read(SETTING_KEYS.map)),
     // (Hybrid unless another was chosen; v0.2.93's Trees off is kept as Off)
     landscaping: asLandscaping(address.get('land') ?? read(SETTING_KEYS.landscaping) ?? (read('gdm.trees') === 'off' || address.get('trees') === 'off' ? 'off' : null)),
     ground: (address.get('ground') ?? read(SETTING_KEYS.ground)) === 'textures' ? 'textures' : 'colours',
@@ -575,5 +583,6 @@ export function loadHeroineSettings(address: URLSearchParams = new URLSearchPara
     // (on unless hidden: it is for testing the brain)
     npcThoughts: ((v) => (v === 'off' || v === 'compact' ? v : 'on'))(address.get('thoughts') ?? read(SETTING_KEYS.npcThoughts)),
     kneePillow: ((v) => (v === 'always' || v === 'never' ? v : 'mixed'))(address.get('knee_pillow') ?? read(SETTING_KEYS.kneePillow)),
+    homesteadView: ((v) => (v === 'roof' || v === 'cutaway' ? v : 'auto'))(address.get('hs_view') ?? read(SETTING_KEYS.homesteadView)),
   };
 }

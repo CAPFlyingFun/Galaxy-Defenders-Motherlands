@@ -28,7 +28,9 @@
 // RUN IT (from Game/; esbuild comes with Vite, `@charb` is the builder's folder as in vite.config.ts):
 //   node_modules/.bin/esbuild scripts/sim_household.ts --bundle --platform=node --format=esm \
 //     --alias:@charb=../Char_B/src --outfile=/tmp/sim_household.mjs && node /tmp/sim_household.mjs [scenario...]
-// WITH (environment): SIM_SEED=n other dice for every mind (a result that changes with them is chance);
+// WITH (environment): SIM_HOME=homestead the Homestead Lab (Revision B) instead of the Fishers' home (run spots, normal,
+//   takeover, companion and save there: the others name the Fishers' own doors and shelves);
+//   SIM_SEED=n other dice for every mind (a result that changes with them is chance);
 //   SIM_DEBUG=1 a line for each frame someone stands inside the furniture, or nearer another than 0.55 m;
 //   SIM_TRACE=<hour> SIM_DAY=<day> [SIM_WHO=mary] each frame for about 5 game minutes from then: what each is doing,
 //   where, their chair's step and which chairs are out (v0.2.182: how the chairs' troubles were found).
@@ -38,6 +40,7 @@ import { GameClock } from '../src/core/gameClock';
 import { HeroineVitals, type HeroineBody } from '../src/vitals/heroineVitals';
 import { Mind, Society, MARY_PROFILE, JOHN_PROFILE, type ActorId, type CharacterProfile, type ControlMode, type GameTime, type Vec2 } from '../src/mind';
 import { generateHome, type HomeLayout } from '../src/world/home/homeLayout';
+import { homesteadLayout } from '../src/world/homestead/homesteadLayout';
 import { HomeWorld } from '../src/world/home/homeWorld';
 import { needsFromReading } from '../src/world/home/mindBridge';
 import { BODY_RADIUS, HomeWalls, PEOPLE_APART, SPOT_REACH, layoutBlocks, spotPush, type Block } from '../src/world/home/homeBlocks';
@@ -189,7 +192,8 @@ interface Resident { readonly mind: Mind; readonly body: SimBody; readonly vital
 
 class Household {
   readonly clock: GameClock;
-  readonly world = new HomeWorld(generateHome());
+  // (SIM_HOME=homestead: the Homestead Lab, Revision B, instead of the Fishers' home: world/homestead/homesteadLayout.ts)
+  readonly world = new HomeWorld(process.env.SIM_HOME === 'homestead' ? homesteadLayout() : generateHome());
   /** the game's own boxes and walk grid, made from the same layout (homeBlocks.ts, homeNav.ts), and its chairs */
   readonly blocks: Block[];
   readonly chairs: HomeChairs;
@@ -404,6 +408,10 @@ function normal(): Household {
     const nights = [1, 2].map((d) => at(d + 1, 3)), mornings = [2, 3].map((d) => at(d, 10));
     const evenings = [1, 2, 3].map((d) => at(d, 21));
     console.log(`  ${id} belt off at 03:00 on days 2-3: ${nights.join(', ')}; at 10:00: ${mornings.join(', ')}; at 21:00 days 1-3: ${evenings.join(', ')}`);
+    // (only someone with a nightstand of their own, or a shared one, puts their belt down for the night: in the
+    //  Homestead Lab the blueprint has one, by Mary's side of the double bed, and John sleeps in the spare room)
+    const stand = h.world.layout.objects.some((o) => o.type === 'nightstand' && o.slots.some((s) => !s.owner || s.owner === id));
+    if (!stand) { console.log(`  ${id}: no nightstand of their own here, so the belt stays on (not checked)`); continue; }
     check('normal', `${id}: belt off at night, on in the morning`, nights.every((x) => x === true) && mornings.every((x) => x === false), `nights ${nights.join(' ')}, mornings ${mornings.join(' ')}`);
   }
   for (const id of ['mary', 'john']) {
@@ -439,10 +447,12 @@ function normal(): Household {
 function pantry(): void {
   console.log('\n=== 2. PANTRY: 3 meals in the fridge and 2 snacks, two days ===');
   const h = new Household(7);
-  h.world.setStock('fridge-1', 'meals', 3);
-  h.world.setStock('cabinet-1', 'snacks', 2);
+  // (the home's own fridge and pantry, whatever their ids: the Fishers' 'fridge-1', the Homestead's 'kitchen_e.fridge')
+  const fridge = h.world.layout.objects.find((o) => o.type === 'fridge')!.id, cabinet = h.world.layout.objects.find((o) => o.type === 'cabinet')!.id;
+  h.world.setStock(fridge, 'meals', 3);
+  h.world.setStock(cabinet, 'snacks', 2);
   // (the fridge's own snacks too, since v0.2.181 kept by item: its apples and cheese)
-  h.world.setStock('fridge-1', 'snacks', 0);
+  h.world.setStock(fridge, 'snacks', 0);
   h.add(MARY_PROFILE, MARY_BODY);
   h.add(JOHN_PROFILE, JOHN_BODY);
   h.runUntil(3, 7);
@@ -547,7 +557,9 @@ function companion(): void {
   const h = new Household(10);
   const mary = h.add(MARY_PROFILE, MARY_BODY, 'manual'), john = h.add(JOHN_PROFILE, JOHN_BODY, 'companion');
   // (the player walks Mary from room to room, two game minutes in each)
-  const stops: Vec2[] = ['kitchen', 'hall', 'bedroom', 'living', 'mainBedroom', 'kitchen'].map((r) => h.world.standSpots(r)[0]);
+  // (the rooms by their kind, so the Homestead Lab's own room ids do as well: SIM_HOME=homestead)
+  const roomOf = (kind: string): string => h.world.layout.rooms.find((r) => r.kind === kind)?.id ?? kind;
+  const stops: Vec2[] = ['kitchen', 'hall', 'bedroom', 'living', 'mainBedroom', 'kitchen'].map((k) => h.world.standSpots(roomOf(k))[0]);
   let stop = 0, stay = 0, near = 0, samples = 0;
   h.runUntil(1, 12, () => {
     if (mary.body.mb.goTo(stops[stop % stops.length], null) === 'arrived') { stay += STEP * 6; if (stay > 120) { stay = 0; stop++; } }

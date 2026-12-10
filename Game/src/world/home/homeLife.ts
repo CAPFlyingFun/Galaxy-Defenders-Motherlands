@@ -1637,8 +1637,13 @@ const TABLE_TOP = 0.76;
 /** A sink's spout (homeScene.ts): its water falls from this height, this far in from the sink's back, metres. */
 export const SPOUT_Y = 1.03, SPOUT_REACH = 0.24;
 
-/** A bed's duvet colour, as homeScene.ts draws it: the double bed's blue, the spare beds' violet and green in turn. */
+/**
+ * A bed's duvet colour, as homeScene.ts draws it: the double bed's blue, the spare beds' violet and green in turn; or the
+ * bed's own, named in its tags as 'duvet:#rrggbb' (the Homestead Lab's orange blankets: homesteadLayout.ts).
+ */
 function duvetColour(layout: HomeLayout, bed: SmartObject): number {
+  const own = bed.tags?.find((t) => t.startsWith('duvet:#'));
+  if (own) return parseInt(own.slice(7), 16);
   if (bed.tags?.includes('double')) return 0x5b7fa6;
   const guests = layout.objects.filter((o) => o.type === 'bed' && !o.tags?.includes('double'));
   return guests.indexOf(bed) % 2 === 0 ? 0x7d6aa6 : 0x5f9c84;

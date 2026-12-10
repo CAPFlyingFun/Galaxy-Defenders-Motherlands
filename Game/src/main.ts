@@ -405,7 +405,7 @@ async function start(): Promise<void> {
     const meterStep = meter.step.bind(meter);
     meter.step = (key: string, label: string): void => { meterStep(key, label); markStart(label); };
   }
-  meter.step('world', startSettings.map === 'prologue' ? 'Beneath the island…' : startSettings.map === 'home' ? 'Building the Fishers\' home…' : 'Building the dome and the city…');
+  meter.step('world', startSettings.map === 'prologue' ? 'Beneath the island…' : startSettings.map === 'home' ? 'Building the Fishers\' home…' : startSettings.map === 'homestead' ? 'Building the Homestead Lab…' : 'Building the dome and the city…');
   /**
    * A SHORT BREAK between loading steps (Joshua, 2026-11-17). The page can only redraw (a turn of the phone, the
    * loading bar) when the game's code stops for a moment; one picture's time, here and there, lets it catch up.
@@ -481,7 +481,11 @@ async function start(): Promise<void> {
   // THE FISHERS' HOME (v0.2.179; Joshua, 2026-11-26, the AI Brain & Home plan, his 1a: "Separate Home map initially,
   // then integrate it into the island later"): their house, drawn from the same layout the minds live in
   // (world/home/homeScene.ts), under the procedural sky. Settings -> WORLD -> Map -> The Fishers' home, or ?map=home.
-  const onHome = graphics.map === 'home';
+  // THE HOMESTEAD LAB (2026-12-09; Joshua and ChatGPT's TOTL farmhouse, Revision B: world/homestead/): a home too, run as
+  // the Fishers' is (the same minds, walls, walk grid, chairs, home life and prompt), its own house and plot.
+  // Settings -> WORLD -> Map -> Homestead Lab, or ?map=homestead.
+  const onHomestead = graphics.map === 'homestead';
+  const onHome = graphics.map === 'home' || onHomestead;
   /** The domed town (not the island, the prologue or the home): its sky, ground, city and dome are made only for it. */
   const onTown = !onIsland && !prologue && !onHome;
   const sky = onTown ? createSky(renderer) : null;
@@ -597,7 +601,17 @@ async function start(): Promise<void> {
     await breathe();
   }
   let home: HomeScene | null = null;
-  if (onHome) {
+  if (onHomestead) {
+    meter.step('home', 'The Homestead Lab…');
+    const { createHomesteadScene } = await import('./world/homestead/homesteadScene');
+    const lab = await createHomesteadScene(renderer, import.meta.env.BASE_URL, (text) => meter.step('home', text));
+    lab.setOverhead(graphics.homesteadView);
+    home = lab;
+    scene.add(home.group);
+    scene.background = new THREE.Color(0x9fc6df);
+    scene.fog = new THREE.Fog(0x9fc6df, 60, 260);
+    await breathe();
+  } else if (onHome) {
     meter.step('home', 'The Fishers\' home…');
     const { createHomeScene } = await import('./world/home/homeScene');
     home = createHomeScene();
@@ -1366,10 +1380,13 @@ async function start(): Promise<void> {
     rig.keepClear = (from, to) => h.keepClear(from, to);
     // (the follow camera's pivot under the ceilings: 2.2 m, half a metre under them, so she is in the picture when the
     //  walls bring the camera in close)
+    // (the Homestead Lab sets them each frame from where she and the camera are: its ceilings are not all one height)
     rig.pivotCeiling = HOME_WALL_HEIGHT - 0.5;
     rig.cameraCeiling = HOME_WALL_HEIGHT - 0.12;
     rig.faceAtOnce(START.yaw);
   }
+  /** The home's walls for the camera, made once (the Homestead Lab lets go of them for a view from above, and back). */
+  const homeKeepClear = home ? rig.keepClear : null;
   /**
    * AIMED BY HAND: always in first person; in third person when auto-fire is off (Joshua, 2026-11-18: "so you could
    * also shoot in 3rd person... over the shoulder view and a simple cross hair"). Then the camera is over her
@@ -2140,7 +2157,7 @@ async function start(): Promise<void> {
       else if (key === 'eyeForward' || key === 'eyeHigher' || key === 'lookSensitivity' || key === 'moveSensitivity' || key === 'paceCap') { /* live: read every frame */ }
       // (the AI's thought bubble and the knee pillow are read every frame too: the bubble's setting had fallen through to
       //  a restart, its note's "Changes at once" untrue)
-      else if (key === 'npcThoughts' || key === 'kneePillow') { /* live: read every frame */ }
+      else if (key === 'npcThoughts' || key === 'kneePillow' || key === 'homesteadView') { /* live: read every frame */ }
       // (her outfit, and the choices that make her a different body of the same kind, change while the game runs)
       else if (OUTFIT_CHANGE_KEYS.includes(key)) void changeOutfit();
       // (John's outfit changes while the game runs too: `changeJohnOutfit`)
@@ -3404,7 +3421,26 @@ async function start(): Promise<void> {
     // (the prologue: how far along the passage he is, which also tells the passage where to look first for him, for
     //  his steps, the camera and the flashlight's beam)
     if (tunnel) prologueProgress = tunnel.progressAt(motion.x, motion.z);
+    // THE HOMESTEAD LAB'S CEILINGS (homesteadScene.ts `ceilingAt`): 2.8 m, up to 3.6 m under the living room's vault, none
+    // outside; the camera is kept under the lower of the ceiling over her and over where it was (a camera under the
+    // hall's 2.8 m behind her under the vault), and lets go outside
+    // A VIEW FROM ABOVE (Settings -> WORLD -> Homestead view from above, Auto or Cutaway): the top and drone cameras are
+    // let up over the walls and the roof (no ceiling, no walls in their way), and the roof lifts while they look at
+    // someone inside (`home.view`, below); with Roof on they stay under the ceilings, as in the Fishers' home
+    if (home?.ceilingAt) {
+      const fromAbove = rig.mode === 'third' && (rig.style === 'top' || rig.style === 'drone') && graphics.homesteadView !== 'roof';
+      rig.keepClear = fromAbove ? null : homeKeepClear;
+      const over = home.ceilingAt(motion.x, motion.z), overCam = home.ceilingAt(rig.camera.position.x, rig.camera.position.z);
+      rig.pivotCeiling = fromAbove || over === null ? null : over - 0.5;
+      const lowest = over === null ? overCam : overCam === null ? over : Math.min(over, overCam);
+      rig.cameraCeiling = fromAbove || lowest === null ? null : lowest - 0.12;
+    }
     rig.update(dt, heroine);
+    // (and its roof, lifted for a view from above: Settings -> WORLD -> Homestead view from above)
+    if (home?.view) {
+      (home as import('./world/homestead/homesteadScene').HomesteadScene).setOverhead(graphics.homesteadView);
+      home.view(rig.camera, motion);
+    }
     // THE PROLOGUE, once the camera is placed: the flashlight IN HIS RIGHT HAND (Joshua's handoff, 2026-11-23), its beam
     // from its lens to the spot his eyes look at (first person his eyes are the camera), his arm pointing it there; the
     // gap's light, the drips, the story's beats, and the stone's shake on the camera

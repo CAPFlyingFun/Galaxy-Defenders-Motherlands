@@ -204,8 +204,9 @@ function pwa(): Plugin {
       // (the test and bake pages are not kept at all)
       const LAB_PAGES = ['armor-lab.html', 'bake.html', 'flora-lab.html', 'heroine-lab.html', 'pose-lab.html', 'vitals-lab.html'];
       // THE BIG FILES, kept as they are first used, each by its own fingerprint: her outfits, fabrics and their pictures
-      // in Settings (about 135 small ones), the builder's files, the island's tiles, the sounds (audio/: her breathing)
-      const isBig = (f: string) => /^(heroines|fabrics|thumbs|charb|island|audio)\//.test(f);
+      // in Settings (about 135 small ones), the builder's files, the island's tiles, the sounds (audio/: her breathing),
+      // the Homestead Lab's material pictures (homestead/: only fetched on its map)
+      const isBig = (f: string) => /^(heroines|fabrics|thumbs|charb|island|audio|homestead)\//.test(f);
       const app = files.filter((f) => !isBig(f) && !LAB_PAGES.includes(f));
       const big = files.filter(isBig);
       const hashes: Record<string, string> = {};

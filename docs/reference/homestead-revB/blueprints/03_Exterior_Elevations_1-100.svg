@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="297mm" viewBox="0 0 42.0 29.7">
+<rect x="0" y="0" width="42.0" height="29.7" rx="0" fill="#0c2030" stroke="none" stroke-width="0.02"/>
+<text x="1.3" y="1.24" font-family="DejaVu Sans,sans-serif" font-size="0.9" fill="#e4eff5" text-anchor="start" font-weight="700">TOTL / HOMESTEAD LAB</text>
+<text x="1.3" y="2.04" font-family="DejaVu Sans,sans-serif" font-size="0.44" fill="#61daf1" text-anchor="start" font-weight="700">EXTERIOR ELEVATIONS • ORTHOGRAPHIC</text>
+<text x="40.7" y="1.24" font-family="DejaVu Sans,sans-serif" font-size="0.48" fill="#ffb45d" text-anchor="end" font-weight="700">REV B  /  1:100  /  A3</text>
+<text x="40.7" y="2.04" font-family="DejaVu Sans,sans-serif" font-size="0.38" fill="#a6c2d3" text-anchor="end" font-weight="400">Envelope and opening positions • proposed facade styling</text>
+<g transform="translate(3 9)">
+<rect x="0" y="-3.15" width="16" height="3.15" rx="0.18" fill="#526975" stroke="#afcbd9" stroke-width="0.055"/>
+<polygon points="3.7,-3.15 4.05,-3.2 4.4,-3.4 4.75,-3.75 5.15,-3.95 8.85,-3.95 9.25,-3.75 9.6,-3.4 9.95,-3.2 10.15,-3.15 10.15,-3.15 3.7,-3.15" fill="#9dafb5" stroke="#e4eff5" stroke-width="0.04"/>
+<rect x="1.2" y="-2.55" width="1.9000000000000001" height="2.3" rx="0.12" fill="#244b65" stroke="#61daf1" stroke-width="0.045"/>
+<rect x="4.4" y="-2.55" width="2.0" height="2.3" rx="0.12" fill="#244b65" stroke="#61daf1" stroke-width="0.045"/>
+<rect x="9.6" y="-2.55" width="5.4" height="2.3" rx="0.12" fill="#244b65" stroke="#61daf1" stroke-width="0.045"/>
+<rect x="6.8" y="-2.35" width="2.4" height="2.35" rx="0.16" fill="#17354b" stroke="#ffb45d" stroke-width="0.06"/>
+<line x1="8" y1="-2.25" x2="8" y2="0" stroke="#61daf1" stroke-width="0.045" stroke-dasharray=""/>
+<rect x="5.5" y="0" width="5" height="0.12" rx="0" fill="#a6c2d3" stroke="none" stroke-width="0.02"/>
+<line x1="0.18" y1="-2.75" x2="15.82" y2="-2.75" stroke="#ffb45d" stroke-width="0.055" stroke-dasharray=""/>
+<line x1="0.15" y1="-0.15" x2="15.85" y2="-0.15" stroke="#61daf1" stroke-width="0.035" stroke-dasharray=""/>
+<line x1="0" y1="0.65" x2="16" y2="0.65" stroke="#a6c2d3" stroke-width="0.025" stroke-dasharray=""/>
+<line x1="0" y1="0.53" x2="0" y2="0.77" stroke="#a6c2d3" stroke-width="0.025" stroke-dasharray=""/>
+<line x1="16" y1="0.53" x2="16" y2="0.77" stroke="#a6c2d3" stroke-width="0.025" stroke-dasharray=""/>
+<text x="8.0" y="0.53" font-family="DejaVu Sans,sans-serif" font-size="0.4" fill="#e4eff5" text-anchor="middle" font-weight="400">16.00 m</text>
+<text x="8.0" y="1.35" font-family="DejaVu Sans,sans-serif" font-size="0.38" fill="#e4eff5" text-anchor="middle" font-weight="700">SOUTH / FRONT</text>
+</g>
+<g transform="translate(23 9)">
+<rect x="0" y="-3.15" width="16" height="3.15" rx="0.18" fill="#526975" stroke="#afcbd9" stroke-width="0.055"/>
+<polygon points="12.3,-3.15 11.95,-3.2 11.6,-3.4 11.25,-3.75 10.85,-3.95 7.15,-3.95 6.75,-3.75 6.4,-3.4 6.050000000000001,-3.2 5.85,-3.15 5.85,-3.15 12.3,-3.15" fill="#9dafb5" stroke="#e4eff5" stroke-width="0.04"/>
+<rect x="11.8" y="-2.45" width="2.6999999999999993" height="1.6" rx="0.12" fill="#244b65" stroke="#61daf1" stroke-width="0.045"/>
+<rect x="4.199999999999999" y="-2.45" width="3.0" height="1.6" rx="0.12" fill="#244b65" stroke="#61daf1" stroke-width="0.045"/>
+<rect x="1.3000000000000007" y="-2.45" width="1.5" height="1.6" rx="0.12" fill="#244b65" stroke="#61daf1" stroke-width="0.045"/>
+<rect x="8.6" y="-2.3" width="1.5999999999999996" height="0.8999999999999999" rx="0.12" fill="#244b65" stroke="#61daf1" stroke-width="0.045"/>
+<line x1="0.18" y1="-2.75" x2="15.82" y2="-2.75" stroke="#ffb45d" stroke-width="0.055" stroke-dasharray=""/>
+<line x1="0.15" y1="-0.15" x2="15.85" y2="-0.15" stroke="#61daf1" stroke-width="0.035" stroke-dasharray=""/>
+<line x1="0" y1="0.65" x2="16" y2="0.65" stroke="#a6c2d3" stroke-width="0.025" stroke-dasharray=""/>
+<line x1="0" y1="0.53" x2="0" y2="0.77" stroke="#a6c2d3" stroke-width="0.025" stroke-dasharray=""/>
+<line x1="16" y1="0.53" x2="16" y2="0.77" stroke="#a6c2d3" stroke-width="0.025" stroke-dasharray=""/>
+<text x="8.0" y="0.53" font-family="DejaVu Sans,sans-serif" font-size="0.4" fill="#e4eff5" text-anchor="middle" font-weight="400">16.00 m</text>
+<text x="8.0" y="1.35" font-family="DejaVu Sans,sans-serif" font-size="0.38" fill="#e4eff5" text-anchor="middle" font-weight="700">NORTH / REAR</text>
+</g>
+<g transform="translate(6 18)">
+<rect x="0" y="-3.15" width="10" height="3.15" rx="0.18" fill="#526975" stroke="#afcbd9" stroke-width="0.055"/>
+<polygon points="5.4,-3.15 5.4,-3.95 10,-3.95 10,-3.15" fill="#9dafb5" stroke="#e4eff5" stroke-width="0.04"/>
+<rect x="5.2" y="-2.55" width="3.2" height="2.3" rx="0.12" fill="#244b65" stroke="#61daf1" stroke-width="0.045"/>
+<rect x="1.1" y="-2.45" width="2.1" height="1.6" rx="0.12" fill="#244b65" stroke="#61daf1" stroke-width="0.045"/>
+<line x1="0.18" y1="-2.75" x2="9.82" y2="-2.75" stroke="#ffb45d" stroke-width="0.055" stroke-dasharray=""/>
+<line x1="0.15" y1="-0.15" x2="9.85" y2="-0.15" stroke="#61daf1" stroke-width="0.035" stroke-dasharray=""/>
+<line x1="0" y1="0.65" x2="10" y2="0.65" stroke="#a6c2d3" stroke-width="0.025" stroke-dasharray=""/>
+<line x1="0" y1="0.53" x2="0" y2="0.77" stroke="#a6c2d3" stroke-width="0.025" stroke-dasharray=""/>
+<line x1="10" y1="0.53" x2="10" y2="0.77" stroke="#a6c2d3" stroke-width="0.025" stroke-dasharray=""/>
+<text x="5.0" y="0.53" font-family="DejaVu Sans,sans-serif" font-size="0.4" fill="#e4eff5" text-anchor="middle" font-weight="400">10.00 m</text>
+<text x="5.0" y="1.35" font-family="DejaVu Sans,sans-serif" font-size="0.38" fill="#e4eff5" text-anchor="middle" font-weight="700">EAST / RIGHT</text>
+</g>
+<g transform="translate(26 18)">
+<rect x="0" y="-3.15" width="10" height="3.15" rx="0.18" fill="#526975" stroke="#afcbd9" stroke-width="0.055"/>
+<polygon points="0,-3.15 0,-3.95 4.6,-3.95 4.6,-3.15" fill="#9dafb5" stroke="#e4eff5" stroke-width="0.04"/>
+<rect x="1.5999999999999996" y="-2.45" width="2.4000000000000004" height="1.6" rx="0.12" fill="#244b65" stroke="#61daf1" stroke-width="0.045"/>
+<line x1="0.18" y1="-2.75" x2="9.82" y2="-2.75" stroke="#ffb45d" stroke-width="0.055" stroke-dasharray=""/>
+<line x1="0.15" y1="-0.15" x2="9.85" y2="-0.15" stroke="#61daf1" stroke-width="0.035" stroke-dasharray=""/>
+<line x1="0" y1="0.65" x2="10" y2="0.65" stroke="#a6c2d3" stroke-width="0.025" stroke-dasharray=""/>
+<line x1="0" y1="0.53" x2="0" y2="0.77" stroke="#a6c2d3" stroke-width="0.025" stroke-dasharray=""/>
+<line x1="10" y1="0.53" x2="10" y2="0.77" stroke="#a6c2d3" stroke-width="0.025" stroke-dasharray=""/>
+<text x="5.0" y="0.53" font-family="DejaVu Sans,sans-serif" font-size="0.4" fill="#e4eff5" text-anchor="middle" font-weight="400">10.00 m</text>
+<text x="5.0" y="1.35" font-family="DejaVu Sans,sans-serif" font-size="0.38" fill="#e4eff5" text-anchor="middle" font-weight="700">WEST / LEFT</text>
+</g>
+<text x="3" y="22.0" font-family="DejaVu Sans,sans-serif" font-size="0.52" fill="#61daf1" text-anchor="start" font-weight="700">FACADE DESIGN</text>
+<text x="3" y="23.0" font-family="DejaVu Sans,sans-serif" font-size="0.42" fill="#a6c2d3" text-anchor="start" font-weight="400">Cream metallic composite panels • dark graphite joints • orange primary and cyan secondary emissive accents.</text>
+<text x="3" y="23.8" font-family="DejaVu Sans,sans-serif" font-size="0.42" fill="#a6c2d3" text-anchor="start" font-weight="400">Rounded rectangular glazing and sliding entry; exterior wall corner fillets follow the floor plan.</text>
+<text x="3" y="24.6" font-family="DejaVu Sans,sans-serif" font-size="0.42" fill="#a6c2d3" text-anchor="start" font-weight="400">Roof shape uses the raised living-room profile; solar panels and decorative antennae are optional art details.</text>
+<text x="3" y="25.4" font-family="DejaVu Sans,sans-serif" font-size="0.42" fill="#a6c2d3" text-anchor="start" font-weight="400">Elevation view conventions: front/rear x projection, east/west z projection. Dimensions exclude roof decoration.</text>
+<rect x="3" y="27" width="1" height="0.3" rx="0" fill="#e4eff5" stroke="#e4eff5" stroke-width="0.02"/>
+<rect x="4" y="27" width="1" height="0.3" rx="0" fill="#203d4b" stroke="#e4eff5" stroke-width="0.02"/>
+<rect x="5" y="27" width="1" height="0.3" rx="0" fill="#e4eff5" stroke="#e4eff5" stroke-width="0.02"/>
+<rect x="6" y="27" width="1" height="0.3" rx="0" fill="#203d4b" stroke="#e4eff5" stroke-width="0.02"/>
+<rect x="7" y="27" width="1" height="0.3" rx="0" fill="#e4eff5" stroke="#e4eff5" stroke-width="0.02"/>
+<text x="3" y="26.7" font-family="DejaVu Sans,sans-serif" font-size="0.4" fill="#e4eff5" text-anchor="start" font-weight="400">0</text>
+<text x="8" y="26.7" font-family="DejaVu Sans,sans-serif" font-size="0.4" fill="#e4eff5" text-anchor="start" font-weight="400">5 m</text>
+<text x="3" y="29" font-family="DejaVu Sans,sans-serif" font-size="0.38" fill="#a6c2d3" text-anchor="start" font-weight="400">Game design only • print A3 at 100% for scale</text>
+</svg>

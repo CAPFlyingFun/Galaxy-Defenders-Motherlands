@@ -2275,6 +2275,31 @@ use the game's single copy of three.js.
   transform on each material, which the far version, wearing the full one's materials, cannot share; and `-kv` on the
   far ones, which have no pictures of their own, so their layout is not dropped). In TOTL: v0.3.30 on its branch
   `claude/characters` (docs/CHARACTERS.md there), a PR into its `claude/typescript`.
+- v0.2.194 (branch `claude/homestead-lab`, NOT on main: Joshua tests and approves it first): THE HOMESTEAD LAB, TOTL'S
+  REVISION B FARMHOUSE AS A ROOM OF GDM (Joshua, 2026-12-09, with ChatGPT's handoff and material pack: "reuse our existing
+  GDM house functions, character brains, interactions, first-person and third-person controls to create an isolated
+  Homestead Lab... Use the Revision B JSON and blueprints for the actual geometry, and the approved Concept B images for
+  the visual appearance"; "Do not integrate it into TOTL yet"). Settings -> WORLD -> Map -> Homestead Lab (`?map=homestead`).
+  `src/world/homestead/` (its README.md: what it reuses, what TOTL would need): `homesteadLayout.ts` the blueprint as a
+  GDM HomeLayout (pure data: rooms, the shell's and partitions' walls, D01-D06, the 28 pieces as smart objects with slots,
+  props, the sectional's collision slices `shapes`, potted plants, the 40 x 40 m plot, spawn/entry/return anchors);
+  `homesteadMaterials.ts` the pack's 20 materials, one each, shared (pictures at the World textures size; the metals reflect
+  one small RoomEnvironment; GLOW WITHOUT TONE MAPPING: the pack's emissive 2.0 burned the orange neon yellow in GDM's
+  untone-mapped renderer, so glows are at 1 with their lit colour at a tenth); `homesteadScene.ts` the drawn house (a
+  HomeScene: main.ts runs it as the Fishers' home, same minds, walls, walk grid, chairs, home life, prompt, doors), plus
+  `ceilingAt` (2.8 m, the living room's vault to 3.6 m, none outside: the camera kept under it) and `view` (THE ROOF
+  LIFTED for a view from above: Settings -> WORLD -> Homestead view from above, Auto / Roof on / Cutaway, `gdm.homesteadView`,
+  `?hs_view=`; in Auto and Cutaway the TOP and DRONE cameras (AUTO aim's CAM) are let up over the walls and roof). The
+  data as it came: `data/homestead-revB.json`, `data/materials-revB.json`; pictures `public/homestead/textures/` (0.7 MB,
+  kept offline on first use); blueprints, art and notes `docs/reference/homestead-revB/` (its TEST_REPORT.md).
+  CHANGED IN THE HOME STACK (the Fishers' home unchanged: its 39 household checks pass): turned wall pieces
+  (homeBlocks.ts `wallBlock`), `HomeLayout.shapes`/`props` (`floorBlock`, `layoutBlocks`), room kinds office/utility, a body
+  let out of a multi-box seat it got up from (homeMindBody.ts, `shapes` only), a bed's own duvet colour (`duvet:#rrggbb`,
+  homeLife.ts), `HomeScene.ceilingAt?`/`view?`. The household simulation runs it: `SIM_HOME=homestead` (38 of 38; its
+  pantry check now finds any home's fridge and pantry; the belt check only for someone with a nightstand).
+  LIMITS (in the report): the double bed is used from its east side only, John has no nightstand (belt kept on at night,
+  sleeps in the spare bed); the sectional's three middle seats and the stools and two south dining chairs are not used;
+  the fridge is counter-height (the blueprint's); its walls and roof cast no shadow (as the Fishers').
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

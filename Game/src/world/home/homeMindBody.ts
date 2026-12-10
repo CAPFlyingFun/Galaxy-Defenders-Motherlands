@@ -430,6 +430,13 @@ export class HomeMindBody implements MindBody {
       }
       this.chairWait = 0;
       this.path = way; this.pathTo = { ...dest }; this.pathUsing = using;
+      // (OFF A CURVED SEAT SHE STILL STANDS IN: a thing made of several boxes (the layout's `shapes`: the Homestead
+      //  Lab's sectional) lets her walk out of it, as a chair left out does (homeBlocks.ts `escape`, let go of as soon
+      //  as she is out of it). Stood up from a seat, her body is a little into it; let go of at once, the walls pushed
+      //  her out of it into whatever stood in front: the coffee table 0.33 m from the sectional's seats, and she was
+      //  wedged between the two. Only for such things: the Fishers' home lives exactly as it did.)
+      const was = this.hooks.walls.ignore;
+      if (was && was !== using && this.hooks.walls.escape === null && this.layout.shapes?.[was]) this.hooks.walls.escape = was;
       this.hooks.walls.ignore = using; this.hooks.walls.ignoreAt = letInAt;
       this.stuckFor = 0; this.tries = 0; this.waitedFor = 0; this.spotWaited = 0; this.lastAt = { ...here };
     }

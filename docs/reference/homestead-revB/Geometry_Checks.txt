@@ -1,0 +1,6 @@
+Static geometric checks (Shapely; not an in-engine test)
+16 x 10 m bounding envelope verified.
+All 28 furniture footprints lie within interior polygon and have no area overlap with walls or each other.
+With open doors and a 0.30 m circular navigation radius, the player spawn connects to a test point in each room, porch and partner spawn.
+Window openings retain collision.
+Actual GDM avatar collision, animations, interactions and mobile FPS still require engine testing.

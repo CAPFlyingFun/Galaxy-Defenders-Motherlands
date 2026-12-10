@@ -30,7 +30,9 @@ import { START_STOCK } from '../../mind/food';
 import { CHAIR } from './homeChairs';
 
 /** The kinds of room a home is made of. */
-export type RoomKind = 'mainBedroom' | 'bedroom' | 'bathroom' | 'ensuite' | 'living' | 'entry' | 'kitchen' | 'hall';
+export type RoomKind = 'mainBedroom' | 'bedroom' | 'bathroom' | 'ensuite' | 'living' | 'entry' | 'kitchen' | 'hall'
+  // (the Homestead Lab's, Revision B: its office / farm terminal and its utility room: world/homestead/homesteadLayout.ts)
+  | 'office' | 'utility';
 
 /** A rectangle on the floor, metres: x from x0 to x1, z from z0 to z1. */
 export interface Rect {
@@ -72,6 +74,27 @@ export interface WallPiece {
   readonly outer: boolean;
   /** a window along it (only the drawing cares: it is still wall to walk into) */
   readonly window?: boolean;
+  /**
+   * how thick it is, metres (the Homestead Lab's: its shell 0.20, its partitions 0.15); without it, homeBlocks.ts
+   * OUTER_THICK or INNER_THICK. Its two ends may be anywhere: a piece need not run along x or z (the Homestead's
+   * chamfered corners).
+   */
+  readonly thick?: number;
+}
+
+/**
+ * A PLAIN BOX ON THE FLOOR, metres: its middle, its width across its front (`w`) and its depth (`d`), the way its front
+ * faces (compass yaw: 0 faces +z). The Homestead Lab's static things that nobody uses (a coffee table, a stool, a
+ * counter's corner), and the boxes a curved thing is made of (its sectional sofa).
+ */
+export interface FloorBox {
+  readonly cx: number;
+  readonly cz: number;
+  readonly w: number;
+  readonly d: number;
+  readonly facing: number;
+  /** what it is, for the readout and the tests */
+  readonly name?: string;
 }
 
 /** The whole home. */
@@ -89,6 +112,17 @@ export interface HomeLayout {
   readonly spawns: Readonly<Record<ActorId, Vec2>>;
   /** a place or two in each room to stand about in (wandering, a chat): room id to spots */
   readonly standSpots: Readonly<Record<string, readonly Vec2[]>>;
+  /**
+   * SOLID THINGS NOBODY USES (the Homestead Lab: its coffee table, bar stools, the dining chairs against the glass, the
+   * counters' corners, the plot's fence): they stop a body as furniture does, and are never let through
+   * (homeBlocks.ts `layoutBlocks`). The Fishers' home has none.
+   */
+  readonly props?: readonly FloorBox[];
+  /**
+   * A THING MADE OF MORE THAN ONE BOX, by its id (the Homestead's curved sectional): these stop a body in place of the
+   * one box its `size` would make (homeBlocks.ts `layoutBlocks`); using it lets a body through all of them near its spot.
+   */
+  readonly shapes?: Readonly<Record<string, readonly FloorBox[]>>;
 }
 
 /** One room of a row in the list, and how wide it is. */

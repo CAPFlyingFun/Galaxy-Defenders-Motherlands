@@ -127,6 +127,10 @@ export interface HomeScene {
   setEnvironment(env: Environment, seconds: number): void;
   /** How open each sliding door is now, 0..1 (for the readout and tests). */
   doorStates(): Record<string, number>;
+  /** (the Homestead Lab, world/homestead/: ceilings of more than one height) the clear height over this spot, or null outside */
+  ceilingAt?(x: number, z: number): number | null;
+  /** (the Homestead Lab) once a frame, the camera placed: its roof lifted for a view from above at someone inside */
+  view?(camera: THREE.Camera, focus: Vec2): void;
 }
 
 // ---- THE PALETTE (a blockout's: light walls, graphite furniture, cyan accents) -----------------------------------------
@@ -181,6 +185,8 @@ type MaterialName = keyof Materials;
 const FLOOR_OF: Record<RoomKind, MaterialName> = {
   mainBedroom: 'floorWood', bedroom: 'floorWood', living: 'floorWarm', ensuite: 'floorTile', bathroom: 'floorTile',
   kitchen: 'floorKitchen', hall: 'floorPale', entry: 'floorPale',
+  // (the Homestead Lab's own rooms: it draws its own floors, world/homestead/homesteadScene.ts; these only complete the list)
+  office: 'floorWood', utility: 'floorPale',
 };
 
 // ---- MERGING: every box of one material becomes one mesh (one draw) -------------------------------------------------

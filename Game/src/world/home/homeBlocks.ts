@@ -25,7 +25,7 @@
 import type { GroundPoint } from '../collision';
 import type { Walls } from '../../input/playerMotion';
 import type { SmartObject, Vec2 } from '../../mind/types';
-import type { Doorway, HomeLayout, WallPiece } from './homeLayout';
+import type { Doorway, FloorBox, HomeLayout, WallPiece } from './homeLayout';
 import type { HomeChairs } from './homeChairs';
 
 /** A bed's mattress top over the floor, metres (its frame 0.3 high, the mattress 0.2 on it): where she lies. */
@@ -136,12 +136,23 @@ export function rayToBlock(p: Vec2, dir: Vec2, b: Block): number {
 
 /** The box of one wall piece (the whole piece, windows and all). */
 export function wallBlock(p: WallPiece): Block {
-  const thick = p.outer ? OUTER_THICK : INNER_THICK;
-  const alongX = Math.abs(p.a.z - p.b.z) < 1e-6;
-  const lo = alongX ? Math.min(p.a.x, p.b.x) : Math.min(p.a.z, p.b.z), hi = alongX ? Math.max(p.a.x, p.b.x) : Math.max(p.a.z, p.b.z);
-  const line = alongX ? p.a.z : p.a.x;
-  const len = hi - lo, mid = (lo + hi) / 2;
-  return alongX ? block(mid, line, len, thick, 0, true) : block(line, mid, thick, len, 0, true);
+  const thick = p.thick ?? (p.outer ? OUTER_THICK : INNER_THICK);
+  const alongX = Math.abs(p.a.z - p.b.z) < 1e-6, alongZ = Math.abs(p.a.x - p.b.x) < 1e-6;
+  if (alongX || alongZ) {
+    const lo = alongX ? Math.min(p.a.x, p.b.x) : Math.min(p.a.z, p.b.z), hi = alongX ? Math.max(p.a.x, p.b.x) : Math.max(p.a.z, p.b.z);
+    const line = alongX ? p.a.z : p.a.x;
+    const len = hi - lo, mid = (lo + hi) / 2;
+    return alongX ? block(mid, line, len, thick, 0, true) : block(line, mid, thick, len, 0, true);
+  }
+  // (A PIECE AT AN ANGLE, the Homestead Lab's chamfered corners: its box turned so its own x runs from a to b. A box's
+  //  frame (Block): lx = dx cos - dz sin, so cos = ux and sin = -uz puts its x along the unit way (ux, uz).)
+  const dx = p.b.x - p.a.x, dz = p.b.z - p.a.z, len = Math.hypot(dx, dz);
+  return block((p.a.x + p.b.x) / 2, (p.a.z + p.b.z) / 2, len, thick, Math.atan2(-dz / len, dx / len), true);
+}
+
+/** The box of a plain floor box (homeLayout.ts FloorBox): a static prop's (objectId null) or one piece of a thing's shape. */
+export function floorBlock(b: FloorBox, objectId: string | null = null): Block {
+  return block(b.cx, b.cz, b.w, b.d, b.facing, false, undefined, objectId);
 }
 
 /** The box of a sliding door, solid while `shut()` says so. */
@@ -163,7 +174,15 @@ export function objectBlock(o: SmartObject): Block {
 export function layoutBlocks(layout: HomeLayout, doorShut?: (dw: Doorway) => () => boolean, chairs?: HomeChairs): Block[] {
   const blocks = layout.walls.map(wallBlock);
   if (doorShut) for (const dw of layout.doors.filter((d) => d.kind === 'sliding')) blocks.push(doorBlock(dw, doorShut(dw)));
-  for (const o of layout.objects) if (isSolid(o)) blocks.push(chairs?.get(o.id)?.block ?? objectBlock(o));
+  for (const o of layout.objects) {
+    if (!isSolid(o)) continue;
+    // (a thing of several boxes, the Homestead's curved sectional: each of them, all its own)
+    const shape = layout.shapes?.[o.id];
+    if (shape) for (const b of shape) blocks.push(floorBlock(b, o.id));
+    else blocks.push(chairs?.get(o.id)?.block ?? objectBlock(o));
+  }
+  // (the props nobody uses: stopped by, never let through, as a wall is in the walk grid)
+  for (const b of layout.props ?? []) blocks.push(floorBlock(b));
   return blocks;
 }
 

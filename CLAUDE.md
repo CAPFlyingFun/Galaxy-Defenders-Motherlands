@@ -2373,6 +2373,11 @@ use the game's single copy of three.js.
   KNOWN: her and his BROWS stay as baked (the builder would colour them from the hair: `browFromHair`), part of the
   face packs planned next. Pictured: every style on each, front, side and back; every colour on each; in the built
   game (town) the address's choice at the start and 🎲 in Settings, live, no errors.
+- v0.2.197: THE PAGES DEPLOY GIVEN 30 MINUTES (Joshua, 2026-12-10: "Yes, push the fix"): v0.2.196 built, but GitHub's
+  copy of the site to Pages ran past the deploy step's 10 minutes three times ("Timeout reached" while "syncing_files");
+  the site is about 840 MB (outfit pictures about 700, the island about 135), near Pages' 1 GB cap.
+  `.github/workflows/deploy.yml` `deploy-pages` `timeout: 1800000`. LATER (offered, not asked for): slim the site (each
+  outfit ships its WebP pictures and its packed KTX2 ones; the island ships heights for all four grids).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

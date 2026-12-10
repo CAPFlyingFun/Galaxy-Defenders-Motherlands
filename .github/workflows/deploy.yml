@@ -45,3 +45,8 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          # How long to wait for GitHub to copy the site to Pages (milliseconds). The default is 10 minutes; the site
+          # is about 840 MB (mostly outfit pictures), and on 2026-12-10 v0.2.196's copy ran past 10 minutes three times
+          # ("Timeout reached" while "syncing_files"). 30 minutes (Joshua: "Yes, push the fix").
+          timeout: 1800000

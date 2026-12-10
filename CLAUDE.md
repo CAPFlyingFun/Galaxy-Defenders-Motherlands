@@ -2378,6 +2378,22 @@ use the game's single copy of three.js.
   the site is about 840 MB (outfit pictures about 700, the island about 135), near Pages' 1 GB cap.
   `.github/workflows/deploy.yml` `deploy-pages` `timeout: 1800000`. LATER (offered, not asked for): slim the site (each
   outfit ships its WebP pictures and its packed KTX2 ones; the island ships heights for all four grids).
+- v0.2.198: THE FIRST PICTURE DRAWN IN STAGES, A SECOND BETWEEN EACH (Joshua, 2026-12-10, after the Homestead Lab on
+  v0.2.197 was closed once by his iPhone at "Drawing the first picture…", 24.7 s in, ~44 MB graphics est., and ran after:
+  "maybe the fix is also a slight pause when loading each item like a house, texture, furniture, etc…. Just add maybe a
+  1s pause between each item but don't have to show the pause visually each time… just have it hold on that one until
+  next item starts to load"). `core/stagedPicture.ts` `drawInStages`, called in main.ts after the pause before the first
+  picture: everything loaded is only sent to the graphics chip when first drawn, so the game's first frame sent it ALL at
+  once (on the Homestead: the house's 66 meshes, 174,000 points, 23 pictures, and both characters). Now the scene's
+  things are hidden and shown back one STAGE at a time behind the splash, drawn after each (out-of-view things too: their
+  view test off for these pictures, then put back), with `loadBreak` (1 s) after each: each CHARACTER a stage of its own,
+  the world in parts of about 60,000 points (`STAGE_POINTS`; a big group with no character split one level down into
+  its own meshes: on the homes each is one material, so its pictures go up with it). The splash and start log show one
+  line, "Drawing the first picture (2 of 6)…", no pause message. Things hidden at the start (the pop-up toilets) go up
+  when first shown, as before. The pictures are NOT paused one by one: they already load one at a time (the Homestead's
+  20 in about 0.7 MB), and a second each would add about 20 s. MEASURED (built game): stages and load time, Homestead 6
+  (19.9 s), Fishers' home 3 (19.8), island 7 (23.7), town 4 (18.8), prologue 2 (10.4), no errors; the Homestead's
+  graphics est. through the stages 20 -> 40 -> 49 -> 57 -> 60 -> 89 -> 94 MB (before, 20 -> 94 in its first frame).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

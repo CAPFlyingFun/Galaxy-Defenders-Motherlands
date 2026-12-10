@@ -20,6 +20,7 @@ import { loadKind, loadedAsPlanned, startLoadMeter } from './core/loadMeter';
 import { connectSplash, showLastStart, showSplashError, showStartCount } from './ui/splash';
 import { installGpuTally, type GpuTally } from './core/gpuTally';
 import { loadBreak } from './core/loadPace';
+import { drawInStages } from './core/stagedPicture';
 import { START_SURVIVED, beginStartLog, lastStartClosed, lastStartSteps, markStart, startCountText } from './core/startupLog';
 import { restartGame, setRestart } from './core/restart';
 import { STANCE } from './heroine/fast/groundPose';
@@ -2568,6 +2569,17 @@ async function start(): Promise<void> {
     console.warn('The materials could not be got ready ahead of time; the first picture does it instead.', error);
   }
   await pauseBefore('the first picture');
+  // THE FIRST PICTURE IN STAGES (v0.2.198; Joshua, 2026-12-10, after the Homestead Lab was closed once at "Drawing the
+  // first picture…": "a slight pause when loading each item like a house, texture, furniture… a 1s pause between each
+  // item but don't have to show the pause visually"; core/stagedPicture.ts): each character, then the world in parts of
+  // about 60,000 points, sent up to the graphics chip one at a time behind the splash, a second between each. The splash
+  // shows one line, the part it is on; the game's own first frame then has nothing left to send.
+  try {
+    await drawInStages(renderer, scene, rig.camera, (n, of) => meter.step(`first picture ${n}`, `Drawing the first picture (${n} of ${of})…`));
+  } catch (error) {
+    // (never a reason not to start: the game's own first frame sends whatever is left)
+    console.warn('The first picture could not be drawn in stages; the first frame draws it whole instead.', error);
+  }
   meter.step('first picture', 'Drawing the first picture…');
   /** How many frames have begun. The first one is drawn behind the splash; the game starts with the second. */
   let framesBegun = 0;

@@ -72,6 +72,14 @@ export interface TotlSpec {
    * and with it on; where on differs from off by more than `PREGNANT_LEAST` a target `pregnant_N` holds the difference.
    */
   readonly pregnancy?: boolean;
+  /**
+   * THE LIVE VERSION (v0.2.201; Joshua, 2026-12-10: TOTL runs "the real live model" for a woman with pregnancy on, the
+   * light one with it off; "add all the points"): a second GLB, `<id>-live.glb`, the same character with EVERY ONE of
+   * her body file's own body shapes as well (morph targets `body:<name>`, all at 0: not linked to anything) and each
+   * point's number in the builder's body file (TEXCOORD_1.x), so a game running the builder's live body beside her can
+   * shape her as GDM does (totlCharacters.ts `takeBodyShapes`, README "The live version").
+   */
+  readonly bodyShapes?: boolean;
 }
 
 /** A pregnancy-on target is kept where her shape differs from pregnancy off by more than this (metres) anywhere. */
@@ -123,9 +131,20 @@ export async function exportCharacter(lab: ExportLab, spec: TotlSpec, say: (text
     await shapeAt(lab, src, spec.bellies[0], level.order, false);
   }
   const shapes: { belly: number; position: Float32Array; normal: Float32Array }[] = [];
+  // (THE LIVE VERSION: every body shape's weight at each belly key, pregnancy off and on, as GDM had them)
+  const keyWeights: Record<string, Record<string, number>> = {};
+  // (and the points the builder moved itself there, every point: for THE CHECK below)
+  const keyPointMoves: Record<string, Float32Array | null> = {};
+  const weightsHere = (key: string): void => {
+    if (!spec.bodyShapes || spec.far) return;
+    keyWeights[key] = src.bodyShapes.weightsNow();
+    const moves = src.bodyShapes.pointMovesNow();
+    keyPointMoves[key] = moves ? Float32Array.from(moves) : null;
+  };
   for (const belly of spec.bellies.length ? spec.bellies : [null]) {
     say(belly === null ? 'her shape' : `her shape at ${belly} %, pregnancy off`);
     shapes.push({ belly: belly ?? -1, ...(await shapeAt(lab, src, belly, level.order, false)) });
+    if (belly !== null) weightsHere(`${belly}`);
   }
   // (each pregnancy-on key as its difference from pregnancy off at the same belly, kept where there is one)
   const pregnant: { belly: number; position: Float32Array; normal: Float32Array }[] = [];
@@ -134,6 +153,7 @@ export async function exportCharacter(lab: ExportLab, spec: TotlSpec, say: (text
     for (const [i, belly] of spec.bellies.entries()) {
       say(`her shape at ${belly} %, pregnancy on`);
       const on = await shapeAt(lab, src, belly, level.order, true), off = shapes[i];
+      weightsHere(`pregnant_${belly}`);
       const position = on.position.map((x, k) => x - off.position[k]), normal = on.normal.map((x, k) => x - off.normal[k]);
       let most = 0, at = 0;
       for (let k = 0; k < position.length; k += 3) { const d = Math.hypot(position[k], position[k + 1], position[k + 2]); if (d > most) { most = d; at = k; } }
@@ -157,6 +177,8 @@ export async function exportCharacter(lab: ExportLab, spec: TotlSpec, say: (text
     for (let k = 0; k < first.length; k += 3) most = Math.max(most, Math.hypot(again.position[k] - first[k], again.position[k + 1] - first[k + 1], again.position[k + 2] - first[k + 2]));
     repeatMm = +(most * 1000).toFixed(2);
   }
+  // (THE LIVE VERSION: every body shape's weight at her base, as just read: what each target's change is measured from)
+  const baseWeights = spec.bodyShapes && !spec.far ? src.bodyShapes.weightsNow() : null;
   const pictures = spec.far ? null : await renderPictures(lab, src, spec, accent);
 
   // 5. THE MESHES on her skeleton: body, hair, emblem, boots
@@ -201,6 +223,41 @@ export async function exportCharacter(lab: ExportLab, spec: TotlSpec, say: (text
   say('writing the GLB');
   root.updateMatrixWorld(true);
   const glb = await new GLTFExporter().parseAsync(root, { binary: true, animations: clips, onlyVisible: false }) as ArrayBuffer;
+  // 7b. THE LIVE VERSION: the same, with every body shape and each point's number in the body file (see `bodyShapes`)
+  const live = baseWeights ? addBodyShapes(src, body, level.order) : null;
+  // (THE CHECK: each belly key's shape made again from the body shapes and the weights alone, against her shape as read:
+  //  what is left is what the live body moves itself (her navel, mostly), which a game adds from the live body's points)
+  const liveCheck: Record<string, { shapesOnlyMm: number; withPointMovesMm: number }> = {};
+  const toExport = new THREE.Matrix3().setFromMatrix4(src.skin.bindMatrix).elements;
+  if (live && baseWeights) {
+    const position = body.geometry.morphAttributes.position ?? [], first = Object.keys(body.morphTargetDictionary ?? {}).length - live.names.length;
+    for (const [i, belly] of spec.bellies.entries()) {
+      const w = keyWeights[`${belly}`];
+      if (!w || i === 0) continue;
+      const made = Float32Array.from(shapes[0].position);
+      live.names.forEach((name, s) => {
+        if (src.bodyShapes.motion.includes(name)) return;
+        const change = (w[name] ?? 0) - (baseWeights[name] ?? 0);
+        if (Math.abs(change) < 1e-5) return;
+        const target = position[first + s].array as Float32Array;
+        for (let k = 0; k < made.length; k++) made[k] += target[k] * change;
+      });
+      let most = 0, mostWith = 0;
+      const now = keyPointMoves[`${belly}`], atBase = keyPointMoves[`${spec.bellies[0]}`];
+      for (let v = 0, k = 0; k < made.length; v++, k += 3) {
+        const want = shapes[i].position;
+        most = Math.max(most, Math.hypot(made[k] - want[k], made[k + 1] - want[k + 1], made[k + 2] - want[k + 2]));
+        // (and with the builder's own point moves added, as a game does from the live body's points: `apply`)
+        if (now && atBase) {
+          const s = level.order[v] * 3, dx = now[s] - atBase[s], dy = now[s + 1] - atBase[s + 1], dz = now[s + 2] - atBase[s + 2];
+          const m = toExport;
+          mostWith = Math.max(mostWith, Math.hypot(made[k] + m[0] * dx + m[3] * dy + m[6] * dz - want[k], made[k + 1] + m[1] * dx + m[4] * dy + m[7] * dz - want[k + 1], made[k + 2] + m[2] * dx + m[5] * dy + m[8] * dz - want[k + 2]));
+        }
+      }
+      liveCheck[`${belly}`] = { shapesOnlyMm: +(most * 1000).toFixed(2), withPointMovesMm: now && atBase ? +(mostWith * 1000).toFixed(2) : -1 };
+    }
+  }
+  const liveGlb = live ? await new GLTFExporter().parseAsync(root, { binary: true, animations: clips, onlyVisible: false }) as ArrayBuffer : null;
 
   // 8. WHAT IS SAID ABOUT IT
   const triangles = (m: THREE.Mesh | null): number => (m ? (m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute('position').count) / 3 : 0);
@@ -219,12 +276,32 @@ export async function exportCharacter(lab: ExportLab, spec: TotlSpec, say: (text
     belly: spec.bellies.length ? { base: spec.bellies[0], keys: spec.bellies, targets: spec.bellies.slice(1).map((b) => `belly_${b}`), rule: 'piecewise linear between the two keys either side (totlCharacters.ts setBelly)' } : null,
     repeatMm,
     pregnancy: spec.pregnancy ? { targets: pregnant.map((p) => `pregnant_${p.belly}`), mostMmOnAgainstOff: pregnantFacts, mostAtPoint: pregnantWhere, liveBody: !!spec.live, rule: 'pregnancy on: the same weights as the belly targets, on the pregnant_N targets too' } : null,
+    live: live && baseWeights ? {
+      file: `${spec.id}-live.glb`,
+      targets: live.names.map((n) => `${BODY_SHAPE_PREFIX}${n}`),
+      // (each body shape's weight at her base shape, pregnancy off, as GDM had it: a target's change is from this)
+      baseWeights: Object.fromEntries(live.names.map((n) => [n, +(baseWeights[n] ?? 0).toFixed(5)])),
+      motion: src.bodyShapes.motion,
+      left: live.left,
+      mostMm: live.mostMm,
+      // (each belly key's weights, pregnancy off and on ("pregnant_N"): a game without the live body can lay any key)
+      keyWeights: Object.fromEntries(Object.entries(keyWeights).map(([key, w]) => [key, Object.fromEntries(live.names.map((n) => [n, +(w[n] ?? 0).toFixed(5)]))])),
+      // (THE CHECK, mm: each key made from the body shapes and its weights alone against her shape as read; the rest is
+      //  what the live body moves itself)
+      checkMm: liveCheck,
+      sourceIndex: 'TEXCOORD_1.x: each point\'s number in the builder\'s body file (as its live body numbers them)',
+      // (the builder's own point moves, in its body file's space, into this file's: multiply by this 3x3, column-major)
+      toExport: live.toExport,
+      normalToExport: live.normalToExport,
+      rule: 'position = base + sum over body shapes of target x (weight now - weight open) + toExport x (builder point now - builder point open)[sourceIndex]; GDM leaves out the motion shapes (its own motion moves them). Mixed on the CPU when the body changes, never as live GPU targets (totlCharacters.ts takeBodyShapes).',
+    } : null,
     bones: rig.bones.map((b) => ({ name: b.name, parent: b.parent && (b.parent as THREE.Bone).isBone ? b.parent.name : null, role: rig.roles.get(b) ?? null })),
     clips: clipFacts,
     emblem: emblem.facts,
     seconds: +((performance.now() - t0) / 1000).toFixed(1),
   };
   const files: Record<string, Blob> = pictures ? { [`${spec.id}-palette-mask.png`]: pictures.maskPng } : {};
+  if (liveGlb) files[`${spec.id}-live.glb`] = new Blob([liveGlb]);
   return { glb, files, meta };
 }
 
@@ -683,6 +760,55 @@ function bodyMesh(src: HeroineExportSource, rig: Rig, level: BodyLevel, shapes: 
   }
   bindTo(mesh, rig, null);
   return mesh;
+}
+
+// ------------------------------------------------------------------ 5b. the live version's body shapes
+
+/** The live version's body shape targets are named this, then the shape's own name. */
+const BODY_SHAPE_PREFIX = 'body:';
+/** A body shape that moves none of her kept points more than this (metres) is left out. */
+const BODY_SHAPE_LEAST = 0.00001;
+
+/**
+ * THE LIVE VERSION (TotlSpec `bodyShapes`): onto her body mesh, after the plain GLB is written, EVERY body shape of her
+ * body file as a morph target (relative, export space: her body file's own moves through her bind, as `shapeAt` reads her
+ * points), at 0 and linked to nothing; and each point's number in the body file as TEXCOORD_1.x. Returns what was added.
+ */
+function addBodyShapes(src: HeroineExportSource, body: THREE.SkinnedMesh, order: Uint32Array): { names: string[]; left: string[]; mostMm: Record<string, number>; toExport: number[]; normalToExport: number[] } {
+  const geometry = body.geometry;
+  const m = src.skin.bindMatrix;
+  const linear = new THREE.Matrix3().setFromMatrix4(m), normalMatrix = new THREE.Matrix3().getNormalMatrix(m);
+  const names: string[] = [], left: string[] = [], mostMm: Record<string, number> = {};
+  const positions: THREE.BufferAttribute[] = [], normals: THREE.BufferAttribute[] = [];
+  const p = new THREE.Vector3(), q = new THREE.Vector3();
+  for (const name of src.bodyShapes.names) {
+    const moves = src.bodyShapes.moves(name), turns = src.bodyShapes.turns(name);
+    if (!moves) continue;
+    const position = new Float32Array(order.length * 3), normal = new Float32Array(order.length * 3);
+    let most = 0;
+    order.forEach((v, k) => {
+      p.set(moves.getX(v), moves.getY(v), moves.getZ(v)).applyMatrix3(linear).toArray(position, k * 3);
+      most = Math.max(most, p.length());
+      if (turns) q.set(turns.getX(v), turns.getY(v), turns.getZ(v)).applyMatrix3(normalMatrix).toArray(normal, k * 3);
+    });
+    if (most <= BODY_SHAPE_LEAST) { left.push(name); continue; }
+    names.push(name);
+    mostMm[name] = +(most * 1000).toFixed(2);
+    positions.push(new THREE.BufferAttribute(position, 3));
+    normals.push(new THREE.BufferAttribute(normal, 3));
+  }
+  geometry.morphTargetsRelative = true;
+  geometry.morphAttributes.position = [...(geometry.morphAttributes.position ?? []), ...positions];
+  geometry.morphAttributes.normal = [...(geometry.morphAttributes.normal ?? []), ...normals];
+  const before = Object.keys(body.morphTargetDictionary ?? {}).sort((a, b) => body.morphTargetDictionary![a] - body.morphTargetDictionary![b]);
+  const all = [...before, ...names.map((n) => `${BODY_SHAPE_PREFIX}${n}`)];
+  body.morphTargetDictionary = Object.fromEntries(all.map((n, i) => [n, i]));
+  body.morphTargetInfluences = all.map(() => 0);
+  // (each point's number in the body file, as plain numbers: the export script keeps texture layouts unquantized)
+  const index = new Float32Array(order.length * 2);
+  order.forEach((v, k) => { index[k * 2] = v; });
+  geometry.setAttribute('uv1', new THREE.BufferAttribute(index, 2));
+  return { names, left, mostMm, toExport: linear.toArray().map((x) => +x.toFixed(7)), normalToExport: normalMatrix.toArray().map((x) => +x.toFixed(7)) };
 }
 
 /** A texture's picture copied onto a canvas, written as PNG (same layout and colour space). */

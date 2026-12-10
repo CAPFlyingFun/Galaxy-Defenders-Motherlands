@@ -9,6 +9,8 @@
 #   2. in another:        python3 scripts/export_totl.py            (both)   or   python3 scripts/export_totl.py mary
 #
 # Writes exports/totl-legacy/<id>.glb, <id>-palette-mask.png and <id>.json (what is in it: sizes, bones, clips, belly).
+# Mary also <id>-live.glb (v0.2.201): the same with every one of her body file's body shapes, for a game that runs the
+# builder's live body beside her (totlExport.ts `bodyShapes`; README "The live version").
 # Each GLB is packed by gltfpack (meshopt compression, positions and normals quantized: three.js reads it with its own
 # MeshoptDecoder, as totlCharacters.ts sets up); the plain GLB three.js writes is kept beside it, git-ignored, in
 # exports/totl-legacy/unpacked/ (for a tool that cannot read meshopt, Blender's importer among them).
@@ -27,7 +29,7 @@ CHARACTERS = {
     # Mary in M1, the A.R.C.H. Research suit (its teal the palette's accent; the key the far-off colour it is swapped for)
     "mary": {"look": "maryResearchSuit", "key": "#ff0000",
              "spec": {"id": "mary", "lod": {"body": 12, "sharp": 35, "head": 40, "hands": 30},
-                      "bellies": [0, 25, 50, 75, 100, 125, 150, 175, 200], "clipBellies": [0, 100, 200], "live": True, "pregnancy": True, "textureSize": 1024, "renderSize": 2048, "paces": PACES, "hair": "light"}},
+                      "bellies": [0, 25, 50, 75, 100, 125, 150, 175, 200], "clipBellies": [0, 100, 200], "live": True, "pregnancy": True, "bodyShapes": True, "textureSize": 1024, "renderSize": 2048, "paces": PACES, "hair": "light"}},
     # John in his black J1, the A.R.C.H. Engineer suit (his neon the accent)
     "john": {"look": "johnSuitBlack", "key": "#ff00ff",
              "spec": {"id": "john", "lod": {"body": 12, "sharp": 35, "head": 40, "hands": 30},
@@ -63,7 +65,7 @@ with sync_playwright() as p:
         spec = dict(c["spec"])
         if far:
             # (a far version keeps her belly but not pregnancy's few millimetres at her navel: too small to see far off)
-            spec.update({"far": True, "lod": FAR_LOD, "paces": [], "pregnancy": False})
+            spec.update({"far": True, "lod": FAR_LOD, "paces": [], "pregnancy": False, "bodyShapes": False})
         if args.quick:
             spec["bellies"] = spec["bellies"][::4] if spec["bellies"] else []
             spec["paces"] = PACES[:2]
@@ -88,7 +90,10 @@ with sync_playwright() as p:
                 report = os.path.join(unpacked, name + ".report.json")
                 # (a far version has no pictures of its own, so gltfpack would drop its texture layout as unused: -kv
                 # keeps it, as it wears the full version's pictures)
-                subprocess.run(GLTFPACK + (["-kv"] if far else []) + ["-i", path, "-o", packed, "-r", report], check=True, capture_output=True)
+                # (and the LIVE version, <id>-live.glb: -kv keeps its TEXCOORD_1, each point's number in the builder's body
+                # file, which no material uses; -vpf keeps its points in metres, so the live body's own point moves, in
+                # metres, add to them as they are: quantized, they would be in the packed file's own units)
+                subprocess.run(GLTFPACK + (["-kv"] if far else []) + (["-kv", "-vpf"] if name.endswith("-live.glb") else []) + ["-i", path, "-o", packed, "-r", report], check=True, capture_output=True)
                 print(f"packed {packed} ({os.path.getsize(packed) / 1048576:.2f} MB)")
         meta = result["meta"]
         name = who + ("-far" if far else "")

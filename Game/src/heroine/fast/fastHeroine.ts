@@ -512,6 +512,21 @@ export interface HeroineExportSource {
   readonly hands: Uint8Array;
   /** Her points and directions as shaped NOW (her belly as it is now), every point. */
   shapeNow(): { readonly position: Float32Array; readonly normal: Float32Array };
+  /**
+   * HER BODY FILE'S OWN BODY SHAPES (the TOTL export's live version, v0.2.201; Joshua, 2026-12-10: "add all the points"):
+   * every shape's name in the file's order, how far it moves each point and turns each direction (every point, her
+   * body file's own space), the weight of each NOW (the builder's, with her live body), and the four her motion moves
+   * (shapedBody.ts MOTION_SHAPES: GDM moves those itself, so it never takes them from the builder).
+   */
+  readonly bodyShapes: {
+    readonly names: readonly string[];
+    moves(name: string): THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined;
+    turns(name: string): THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined;
+    weightsNow(): Record<string, number>;
+    readonly motion: readonly string[];
+    /** The points the builder moves itself now (its live body's, against when it opened: every point; null: none). */
+    pointMovesNow(): Float32Array | null;
+  };
   readonly hair: FastHair | null;
   readonly suit: SuitGear | null;
   readonly materials: SkinMaterials | null;
@@ -2124,6 +2139,7 @@ if (uHideHead > 0.5) {
         sharp: sharpParts(look.shape.position, box, shapeMoves, undefined, true),
         head: headPart(look.shape.position, box), hands: handPart(look.shape.position, box),
         shapeNow: () => ({ position: body.points, normal: body.normals }),
+        bodyShapes: { names: shapeNames, moves: shapeMoves, turns: shapeTurns, weightsNow: () => body.shapeWeights(), motion: MOTION_SHAPES, pointMovesNow: () => body.builderPointMoves },
         hair, suit, materials: painted ? null : (materials as SkinMaterials),   // (her hair as worn now)
         joints: { ...motion.measure.joints }, fingers: motion.fingers, look, emblem: emblemNow,
       };

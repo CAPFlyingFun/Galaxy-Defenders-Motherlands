@@ -1,6 +1,6 @@
 {
  "id": "mary",
- "madeAt": "2026-12-09T22:04:27.944Z",
+ "madeAt": "2026-12-10T21:13:09.725Z",
  "from": {
   "game": "Galaxy Defenders: Motherlands",
   "version": "0.9.79",
@@ -68,6 +68,7 @@
  },
  "repeatMm": 0.02,
  "pregnancy": null,
+ "live": null,
  "bones": [
   {
    "name": "root",

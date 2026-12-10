@@ -403,6 +403,8 @@ export class ShapedBody {
   isLive(detail: number): boolean { return detailOfKey(detail) <= LIVE_UP_TO; }
   /** Every size shape's weight for her belly as it is now, by name (the builder's rules): a live level's weights. */
   shapeWeights(): Record<string, number> { return this.weightsNow(); }
+  /** The points the builder moves itself now, against when her live body opened (every point; null: none yet). Read only. */
+  get builderPointMoves(): Float32Array | null { return this.builderMoves; }
   /** Let a level's copy go (it is made again if she comes back to it): a live level is big. */
   release(detail: number): void {
     const level = this.levels.get(detail);

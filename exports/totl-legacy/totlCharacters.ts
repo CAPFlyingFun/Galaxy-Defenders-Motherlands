@@ -217,3 +217,137 @@ export function withPaletteSwap(material: THREE.MeshStandardMaterial, mask: THRE
   material.customProgramCacheKey = () => 'totl-palette-swap';
   return material;
 }
+
+// ============================================================================
+// THE LIVE VERSION (mary-live.glb; README "The live version"). Joshua, 2026-12-10: a woman with pregnancy on runs "the
+// real live model" (the Character Builder's live body, run out of sight as GDM and PocketForge run it), one with it off
+// this light one; "add all the points". mary-live.glb is mary.glb with EVERY ONE of her body file's body shapes as well
+// (targets `body:<name>`, all at 0) and each point's number in the builder's body file (TEXCOORD_1.x).
+//
+// GDM's way, and this one's: the live body gives a weight for each of its body shapes (and moves a few points itself:
+// her navel pushed out, a kick's bump); her drawn body takes them as
+//     position = base + sum of  shape x (weight now - weight at her base)  + (live point now - live point at base)
+// MIXED ON THE PROCESSOR, ONLY WHEN THE LIVE BODY'S SHAPE CHANGES: kept as targets on the graphics chip, her 40-odd
+// shapes would be about 30 MB more of graphics memory for a character. So `takeBodyShapes` takes every target off her
+// body mesh BEFORE it is first drawn (the emblem keeps its belly targets: `setBelly` still moves it and picks her clips)
+// and gives her body its own copy of her points (other copies of the character are not touched).
+//
+//   const mary = await loadTotlCharacter('characters/mary-live.glb', 'characters/mary-palette-mask.png');
+//   const meta = await (await fetch('characters/mary.json')).json();
+//   const her = mary.instance('brightOrange');
+//   const shapes = takeBodyShapes(her, meta.live);      // before scene.add(her.root)
+//   // the live body opened at her base (belly 0 %, pregnancy off): keep its points as `pointsAtBase`, then whenever its
+//   // shape changes:  shapes.apply(liveWeightsNow, livePointsNow, pointsAtBase)
+// ============================================================================
+
+/** What mary.json says of the live version (`live`). */
+export interface TotlLiveMeta {
+  /** Each body shape's weight at her base shape (belly 0 %, pregnancy off), as GDM had it. */
+  readonly baseWeights: Readonly<Record<string, number>>;
+  /** The shapes GDM moves itself with her motion (belly tilt, bob, sway; breast bob): left out of `apply` unless asked. */
+  readonly motion: readonly string[];
+  /** The live body's own point moves (its body file's space) into this file's: a 3 x 3, column-major. */
+  readonly toExport: readonly number[];
+}
+
+export interface TotlBodyShapes {
+  /** The body shapes, by the builder's own names. */
+  readonly names: readonly string[];
+  /** Each of her points' number in the builder's body file (TEXCOORD_1.x). */
+  readonly sourceIndex: Uint32Array;
+  /** Bytes the shapes take in the page (only the points each one moves are kept). */
+  readonly bytes: number;
+  /**
+   * Shape her body from the live body: each body shape's weight now (by name; one not given stays at its base), and,
+   * if given, the live body's own points now and at her base (every point of its body file, x y z: GDM's liveBody.ts
+   * `takeShape` reads them). `withMotion` takes the four motion shapes too (GDM leaves them to its own motion).
+   */
+  apply(weightsNow: Readonly<Record<string, number>>, pointsNow?: ArrayLike<number> | null, pointsAtBase?: ArrayLike<number> | null, withMotion?: boolean): void;
+}
+
+/** An attribute's values as plain floats (a packed file's may be stored as small whole numbers). */
+function floatsOf(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): Float32Array {
+  const out = new Float32Array(attribute.count * 3);
+  for (let i = 0; i < attribute.count; i++) { out[i * 3] = attribute.getX(i); out[i * 3 + 1] = attribute.getY(i); out[i * 3 + 2] = attribute.getZ(i); }
+  return out;
+}
+
+/** Take the live version's body shapes off one character's body (see above); call before it is first drawn. */
+export function takeBodyShapes(instance: TotlInstance, live: TotlLiveMeta): TotlBodyShapes {
+  let body: THREE.SkinnedMesh | null = null;
+  instance.root.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && (m.material as THREE.Material).name === 'body') body = m; });
+  if (!body) throw new Error('takeBodyShapes: no body mesh (its material is named "body")');
+  const mesh = body as THREE.SkinnedMesh;
+  // (its own points: the copies of a character share one geometry)
+  const geometry = mesh.geometry.clone();
+  mesh.geometry = geometry;
+  const dictionary = mesh.morphTargetDictionary ?? {};
+  const moves = geometry.morphAttributes.position ?? [], turns = geometry.morphAttributes.normal ?? [];
+  // (each shape kept SPARSE: only the points it moves or turns, their numbers and their moves; most shapes move a part
+  //  of her, a breast or her belly, so this is a fraction of every point times every shape)
+  const names: string[] = [], shapePoints: Uint32Array[] = [], shapeMoves: Float32Array[] = [], shapeTurns: Float32Array[] = [];
+  let bytes = 0;
+  for (const [name, at] of Object.entries(dictionary).sort((a, b) => a[1] - b[1])) {
+    if (!name.startsWith('body:')) continue;
+    const allMoves = floatsOf(moves[at]), allTurns = turns[at] ? floatsOf(turns[at]) : new Float32Array(allMoves.length);
+    const kept: number[] = [];
+    for (let v = 0; v < allMoves.length / 3; v++) {
+      const k = v * 3;
+      if (allMoves[k] || allMoves[k + 1] || allMoves[k + 2] || allTurns[k] || allTurns[k + 1] || allTurns[k + 2]) kept.push(v);
+    }
+    const points = Uint32Array.from(kept), mv = new Float32Array(kept.length * 3), tn = new Float32Array(kept.length * 3);
+    kept.forEach((v, i) => { for (let c = 0; c < 3; c++) { mv[i * 3 + c] = allMoves[v * 3 + c]; tn[i * 3 + c] = allTurns[v * 3 + c]; } });
+    names.push(name.slice(5));
+    shapePoints.push(points); shapeMoves.push(mv); shapeTurns.push(tn);
+    bytes += points.byteLength + mv.byteLength + tn.byteLength;
+  }
+  if (names.length === 0) throw new Error('takeBodyShapes: no body: targets (load the -live.glb)');
+  // EVERY TARGET OFF HER BODY (the belly's too: the live body's shape is the belly now); never sent to the chip
+  geometry.morphAttributes = {};
+  mesh.morphTargetDictionary = {};
+  mesh.morphTargetInfluences = [];
+  // her points and directions as plain numbers she is drawn from (rewritten by `apply`)
+  const base = floatsOf(geometry.getAttribute('position')), baseNormal = floatsOf(geometry.getAttribute('normal'));
+  const position = new THREE.BufferAttribute(base.slice(), 3), normal = new THREE.BufferAttribute(baseNormal.slice(), 3);
+  geometry.setAttribute('position', position);
+  geometry.setAttribute('normal', normal);
+  const index = geometry.getAttribute('uv1');
+  const sourceIndex = new Uint32Array(position.count);
+  for (let i = 0; i < position.count && index; i++) sourceIndex[i] = Math.round(index.getX(i));
+  geometry.deleteAttribute('uv1');   // (no material reads it)
+  const m = live.toExport;
+  const motion = new Set(live.motion);
+  return {
+    names, sourceIndex, bytes,
+    apply(weightsNow, pointsNow, pointsAtBase, withMotion = false) {
+      const P = position.array as Float32Array, N = normal.array as Float32Array;
+      P.set(base);
+      N.set(baseNormal);
+      names.forEach((name, s) => {
+        if (!withMotion && motion.has(name)) return;
+        const change = (weightsNow[name] ?? live.baseWeights[name] ?? 0) - (live.baseWeights[name] ?? 0);
+        if (Math.abs(change) < 1e-5) return;
+        const points = shapePoints[s], mv = shapeMoves[s], tn = shapeTurns[s];
+        for (let i = 0; i < points.length; i++) {
+          const k = points[i] * 3, j = i * 3;
+          P[k] += mv[j] * change; P[k + 1] += mv[j + 1] * change; P[k + 2] += mv[j + 2] * change;
+          N[k] += tn[j] * change; N[k + 1] += tn[j + 1] * change; N[k + 2] += tn[j + 2] * change;
+        }
+      });
+      // (the points the live body moves itself, from its own body file's numbering into hers)
+      if (pointsNow && pointsAtBase) {
+        for (let v = 0; v < sourceIndex.length; v++) {
+          const s = sourceIndex[v] * 3;
+          const dx = pointsNow[s] - pointsAtBase[s], dy = pointsNow[s + 1] - pointsAtBase[s + 1], dz = pointsNow[s + 2] - pointsAtBase[s + 2];
+          if (dx === 0 && dy === 0 && dz === 0) continue;
+          P[v * 3] += m[0] * dx + m[3] * dy + m[6] * dz;
+          P[v * 3 + 1] += m[1] * dx + m[4] * dy + m[7] * dz;
+          P[v * 3 + 2] += m[2] * dx + m[5] * dy + m[8] * dz;
+        }
+      }
+      for (let k = 0; k < N.length; k += 3) { const l = Math.hypot(N[k], N[k + 1], N[k + 2]) || 1; N[k] /= l; N[k + 1] /= l; N[k + 2] /= l; }
+      position.needsUpdate = true;
+      normal.needsUpdate = true;
+    },
+  };
+}

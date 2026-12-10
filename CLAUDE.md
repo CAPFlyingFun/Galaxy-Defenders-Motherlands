@@ -2461,6 +2461,16 @@ use the game's single copy of three.js.
   MEASURED (built game, town, Blaze and John): compressed 6 pictures 4.2 MB kept against 28.5 MB, BC7, no fallbacks;
   computer Max -> Compressed remade 12 pictures in 7.7 s (cut from the kept whole files), back to Max 12 in 20.6 s, the
   other form let go each time; a phone's switch remakes nothing.
+  THE TOTL EXPORT'S LIVE VERSION, the same version (Joshua, 2026-12-10: TOTL runs "the real live model" for a woman with
+  pregnancy on, the light one with it off, as PocketForge runs the builder's room; "add all the points"): totlExport.ts
+  `bodyShapes` (Mary only) writes `exports/totl-legacy/mary-live.glb`, mary.glb plus 40 of her body file's 43 body shapes
+  as targets `body:<name>` at 0 (three move none of her kept points) and each point's number in the body file as
+  TEXCOORD_1.x (packed `-kv -vpf`: kept, and in metres); mary.json `live`: baseWeights, keyWeights (every belly key, off
+  and on), motion, toExport, and THE CHECK (`checkMm`): a key from the shapes and weights alone is 27-37 mm off her
+  shape as read (the builder's own point moves, her hips and thighs), 0 mm with them added. HeroineExportSource
+  `bodyShapes` (fastHeroine.ts; ShapedBody `builderPointMoves`). totlCharacters.ts `takeBodyShapes`: every target off
+  her body before she is drawn, the shapes kept sparse in the page (7.8 MB, not ~30 MB on the graphics chip), `apply`
+  1.6 ms. 3.03 MB against mary.glb's 1.91. README "The live version".
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

@@ -2275,7 +2275,7 @@ use the game's single copy of three.js.
   transform on each material, which the far version, wearing the full one's materials, cannot share; and `-kv` on the
   far ones, which have no pictures of their own, so their layout is not dropped). In TOTL: v0.3.30 on its branch
   `claude/characters` (docs/CHARACTERS.md there), a PR into its `claude/typescript`.
-- v0.2.194 (branch `claude/homestead-lab`, NOT on main: Joshua tests and approves it first): THE HOMESTEAD LAB, TOTL'S
+- v0.2.194 (on main since 2026-12-10, Joshua: "Looks awesome!! Good to push"; not in TOTL yet): THE HOMESTEAD LAB, TOTL'S
   REVISION B FARMHOUSE AS A ROOM OF GDM (Joshua, 2026-12-09, with ChatGPT's handoff and material pack: "reuse our existing
   GDM house functions, character brains, interactions, first-person and third-person controls to create an isolated
   Homestead Lab... Use the Revision B JSON and blueprints for the actual geometry, and the approved Concept B images for
@@ -2298,8 +2298,59 @@ use the game's single copy of three.js.
   homeLife.ts), `HomeScene.ceilingAt?`/`view?`. The household simulation runs it: `SIM_HOME=homestead` (38 of 38; its
   pantry check now finds any home's fridge and pantry; the belt check only for someone with a nightstand).
   LIMITS (in the report): the double bed is used from its east side only, John has no nightstand (belt kept on at night,
-  sleeps in the spare bed); the sectional's three middle seats and the stools and two south dining chairs are not used;
-  the fridge is counter-height (the blueprint's); its walls and roof cast no shadow (as the Fishers').
+  sleeps in the spare bed); the sectional's three middle seats (USED SINCE v0.2.195) and the stools and two south dining
+  chairs are not used; the fridge is counter-height (the blueprint's); its walls and roof cast no shadow (as the Fishers').
+- v0.2.195: THE HOMESTEAD POLISHED: NO FLICKER AT THE DOORS, EVERY THING REACHED, ALL FIVE SOFA SEATS, THE SHOWER'S MIDDLE
+  (Joshua, 2026-12-10, after playing v0.2.194: smooth, but "a few issues around the couch getting in and out... the
+  animation sitting down in the chair and couch, and Z fighting at all the doors and stuff. Need to make sure everywhere
+  is reachable and the AI [can] walk around and do all the different tasks like sit on the couch, actually stand in the
+  middle of the shower vs right in front of the door... run all the commands, take screenshots as it does each one, look
+  for errors, check routes and walking paths and no obstacles or furniture in the way"). FOUND AND FIXED:
+  (1) THE FLICKER (homesteadScene.ts): two faces in one plane facing the same way. Found by a test that gathers every
+  triangle of the house and lists overlapping faces of different meshes in one plane (/tmp script, `coplanar.mjs`): the
+  door frames' inside edges lay exactly on the walls' ends and the lintels' undersides (now they LINE the opening, 1 cm
+  inside: `doorFrame`, `LINING`); the blueprint's partition centre lines run to the shell's OUTER face, so each
+  partition's end (a 15 cm strip the wall's height) and its coves' ends lay on the outside of the house (now 1 cm inside the
+  shell: `inShell`); the gable's and header's tops on the raised roof's top (the roof now stops at their inside faces and
+  a cap covers each: champagne at the front, graphite at the back); the vault and the ceilings beside it in the header's
+  underside; the plinth 2 mm under the porch (now 1 cm); the cyan and orange coves where they cross; the pots' rims; the
+  green light in the bath tiles; the first path stone in the porch. Left: only faces inside the walls, never seen.
+  (2) THE KITCHEN HAD ONE WAY IN, ONE BODY WIDE: 0.74 m between the stools and the dining table (the island stands 0.2 m
+  from the counter's corner, the south chairs against the glazing); two meeting in it stood face to face and gave up ("no
+  way to the fridge", "no way to the sectional sofa", the one in his screenshot; the household simulation found the same
+  on SIM_SEED=1). FURNITURE NUDGED (homesteadLayout.ts `NUDGED`; the blueprint's own note: "Furniture footprints are
+  proposed; check navigation with actual GDM colliders"): the stools 0.22 m north, tucked under the island's overhanging
+  top; the dining set 0.12 m south: 1.08 m, two can pass. The table tidied from its EAST end (from the middle of that way
+  the one tidying blocked it); the dining window's look spot moved east to 14.75 (at 14.3 it stood where dining chair 2
+  is pulled out to, and whoever went to sit there gave up).
+  (3) ALL FIVE SOFA SEATS: LOW FURNITURE (homeLayout.ts `FloorBox.low`, homeBlocks.ts `LOW_CLEAR` 0.12, `clearOf`;
+  homeNav.ts): a coffee table, a sofa's seat or arm in front of its back keeps a body's middle only 0.12 m off it (its
+  legs clear it, its body and belly may be over it), not 0.3. The sectional's slices are each a low front and a tall back
+  (`SECTIONAL_BACK`, a back under 5 cm left out: one stood 3 cm into the only way out of the office door), the coffee
+  table three low boxes (its rounded ends) and NUDGED 0.15 m north. So a body walks the 0.46-0.55 m between the sofa and
+  the table, from EITHER end (with its arms tall the west end was closed: two in front of the sofa had no way past each
+  other), to any of the five seats (seats 2-4 come at from just in front of their own spot). The squares beside low
+  furniture are walked at FOUR TIMES the cost (homeNav.ts `tight`, `TIGHT_COST`; and its straightened lines keep off them
+  unless the way went through them), so only a way to a seat goes between the sofa and the table.
+  (4) HER BELLY AT THE SHOWER'S DOOR, and short of a dining chair (homeBlocks.ts `move`): her belly's circle (v0.2.182) was
+  let in only where her body was let in, so at 200 % it met the shower's front 0.93 m from its middle and she stood at its
+  door (both homes); now the thing she uses lets her belly in near its spot too. And it may meet the chair she is taking
+  hold of (`WalkerWalls.bellyPast`, set by homeMindBody.ts): it stopped her 12 cm short of beside a chair's back.
+  (5) Her belly no longer moves her off the open floor's exercise spot or a window (homeMindBody.ts `bellyKeptOff`: a ray
+  from the mat's middle to "its front" started inside it: 1.3 m off the mat).
+  THE SIMULATION (scripts/sim_household.ts): a new scenario, TASKS (`node /tmp/sim_household.mjs tasks`, only when named;
+  `SIM_TASK=<thing id>`, `SIM_TASK_TRACE=<room>`, `SIM_TASK_BELLY=0.45`): every button of every thing's prompt (and a snack
+  and a full meal from the fridge and pantry), asked as the prompt asks it (`doNow`), from the middle of every room, with
+  a flat front and the biggest belly; the walk timed, where she stands as she begins, let go of after 20 s
+  (`stopNow` and the body's `release`, as main.ts `stopAsked`) and up again within 30 s. Its body now has a belly as the
+  game's walls do (`walls.belly`): without it the simulation never saw the shower's door. RESULTS: Homestead 576 asks from
+  8 rooms, Fishers' home 864 from 9, all done; Homestead 38 of 38, Fishers' 39 of 39; on 12 SIM_SEEDs of the Homestead's
+  days no "no way", nobody inside the furniture or on top of each other (before: on 8 seeds, 10 kinds of "no way", one
+  of each). "She eats more when stressed" still flips with the dice (4 of 12), as it does in the Fishers' home.
+  IN THE BUILT GAME (each thing asked of the one played, and of John, pictures at each stage; see the test report): all
+  five sofa seats, the shower (in its middle at 0 and 200 %), the toilet, the vanity, both dining chairs (at 200 % too),
+  the desk chair, the kitchen sink, the fridge and pantry, a pasta eaten at the table, the open floor, the windows, the
+  bed and nightstand; no errors.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

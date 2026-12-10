@@ -95,6 +95,13 @@ export interface FloorBox {
   readonly facing: number;
   /** what it is, for the readout and the tests */
   readonly name?: string;
+  /**
+   * LOW: under knee height (a coffee table, a sofa's seat in front of its back): a body is kept only LOW_CLEAR off it
+   * (homeBlocks.ts), its legs clear of it while the rest of it may be over it. (v0.2.195, the Homestead Lab's curved
+   * sectional: a coffee table 0.46-0.55 m in front of its seats left no way to three of them for a body kept 0.3 m off
+   * everything.) Not given: as anything else.
+   */
+  readonly low?: boolean;
 }
 
 /** The whole home. */

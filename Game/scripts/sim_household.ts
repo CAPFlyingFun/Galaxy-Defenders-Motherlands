@@ -45,6 +45,8 @@ import { HomeWorld } from '../src/world/home/homeWorld';
 import { needsFromReading } from '../src/world/home/mindBridge';
 import { BODY_RADIUS, HomeWalls, PEOPLE_APART, SPOT_REACH, layoutBlocks, spotPush, type Block } from '../src/world/home/homeBlocks';
 import { CHAIR, HomeChairs } from '../src/world/home/homeChairs';
+import { INTERACTIONS } from '../src/mind/interact';
+import { atTheTable, type FoodItem } from '../src/mind/food';
 import { seedOf } from '../src/mind/random';
 import { HomeNav } from '../src/world/home/homeNav';
 import { HomeMindBody } from '../src/world/home/homeMindBody';
@@ -91,6 +93,9 @@ class SimBody {
     this.x = start.x; this.z = start.z;
     this.walls = new HomeWalls(blocks, middle, layout.objects);
     this.walls.chairs = chairs;
+    // (her belly is solid too, as the game's walls have it (main.ts `walls.belly`): a circle at its front, standing only;
+    //  v0.2.195: without it here, the simulation never saw her belly stop her at the shower's door)
+    this.walls.belly = () => (this.belly > BODY_RADIUS && this.standing ? { ahead: this.belly, yaw: this.yaw } : null);
     this.mb = new HomeMindBody({
       id, vitals, walls: this.walls,
       position: () => ({ x: this.x, z: this.z }),
@@ -104,8 +109,13 @@ class SimBody {
       carry: (dx, dz) => { this.x += dx; this.z += dz; },
       // (their belt and guns, worn or not: home life takes them off at the nightstand, `stepBelt`)
       wearing: () => !this.beltOff,
+      // (how far their belly stands out in front of them: a flat front's 0.15 m unless a scenario sets it, `tasks`)
+      bellyAhead: () => this.belly,
     }, layout, nav, chairs);
   }
+
+  /** How far their belly stands out in front of their middle, metres (0.15 a flat front; Mary at 200 %, about 0.45). */
+  belly = 0.15;
 
   /** Their belt and guns are off (on their nightstand); and how long the act taking them off or putting them on has run. */
   beltOff = false;
@@ -632,6 +642,90 @@ function spots(): void {
   check('spots', 'every chair can be pulled out and sat at', chairBad.length === 0, chairBad.length ? chairBad.join('; ') : `${h.chairs.list.length} chairs, for a flat front and a big belly`);
 }
 
+/**
+ * EVERY THING THE ONE PLAYED CAN DO, FROM EVERY ROOM (v0.2.195; Joshua, 2026-12-10: "Need to make sure everywhere is
+ * reachable and the AI [can] walk around and do all the different tasks like sit on the couch, actually stand in the
+ * middle of the shower vs right in front of the door... check routes and walking paths"): for each thing, each of its
+ * spots and each button its prompt offers (and from the fridge and pantry a snack and a full meal), Mary is put in the
+ * middle of each room and asks for it, as the prompt does (mind.ts `doNow`), with a flat front and with her biggest
+ * belly. Each walk to a spot is timed and measured (how far she stands from it when she gets there), each sit or lie
+ * timed; once she is doing it (its first step of work), 20 s on she is let go of it (the stick: main.ts `stopAsked`, `stopNow` and the body's `release`) and must be
+ * on her feet again within 30 s. Failures are her mind's own notes ("no way to..."). SIM_TASK=<thing id> runs one.
+ */
+function tasks(): void {
+  console.log('\n=== 9. TASKS: every button of every thing, from the middle of every room, flat and big belly ===');
+  const probe = new Household(10), layout = probe.world.layout;
+  const starts = layout.rooms.map((r) => ({ name: r.id, at: probe.world.standSpots(r.id)[0] })).filter((s) => !!s.at);
+  const only = process.env.SIM_TASK;
+  const bad: string[] = [];
+  let cases = 0, longest = 0;
+  const lines: string[] = [];
+  for (const o of layout.objects) {
+    const offers = INTERACTIONS[o.type];
+    if (!offers || (only && o.id !== only)) continue;
+    for (const slot of o.slots) {
+      for (const offer of offers) {
+        if (offer.when && !offer.when(o, probe.world)) continue;
+        // (the fridge and pantry: one thing eaten standing there, and one full meal, eaten at the table)
+        const stock = offer.panel ? probe.world.items(o.id).filter((e) => e.count > 0).map((e) => e.item) : [];
+        const items = offer.panel ? [stock.find((it) => !atTheTable(it)), stock.find((it) => atTheTable(it))].filter((it): it is FoodItem => !!it) : [undefined];
+        for (const item of items) {
+          const label = `${o.id} ${slot.id} ${offer.word}${item ? ` (${item.name})` : ''}`;
+          let ok = 0, worstOff = 0, slowest = 0;
+          const fails = new Map<string, number>();
+          for (const start of starts) for (const belly of [0.15, 0.45]) {
+            cases++;
+            const h = new Household(10);
+            // (a slot of John's own: asked of him instead)
+            const his = slot.owner === 'john';
+            const who = h.add(his ? JOHN_PROFILE : MARY_PROFILE, his ? JOHN_BODY : MARY_BODY, 'manual');
+            who.body.x = start.at.x; who.body.z = start.at.z; who.body.belly = his ? 0.15 : belly;
+            const from = who.mind.memory.log.length;
+            const asked = who.mind.doNow({ word: offer.word, activity: offer.activity, object: o, slot, ...(item ? { item } : {}) });
+            let t = 0, working = -1, letGo = -1, up = -1, off = 0, lastIndex = -1;
+            const run = (): { steps: { kind: string; to?: Vec2; pick?: { object: { id: string } } }[]; index: number } | null => (who.mind as unknown as { running: { steps: { kind: string; to?: Vec2 }[]; index: number } | null }).running;
+            while (t < 400 && asked) {
+              const r = run();
+              if (r && r.index !== lastIndex) {
+                lastIndex = r.index;
+                if (working < 0 && r.steps[r.index].kind === 'work') {
+                  working = t;
+                  // (how far from the spot of the last thing walked to she is as she begins: a seat's, the shower's...
+                  //  a bed's is its pillow's, so not counted; at a counter her belly moves her back from it on purpose)
+                  const last = [...r.steps.slice(0, r.index)].reverse().find((st) => st.kind === 'go' && st.pick) as { to: Vec2; pick: { slot: { motion: string } } } | undefined;
+                  if (last && last.pick.slot.motion !== 'lie') off = Math.hypot(who.body.x - last.to.x, who.body.z - last.to.z);
+                }
+              }
+              if (!r && working < 0) break;
+              if (working >= 0 && letGo < 0 && t - working >= 20) { letGo = t; if (run()) { who.mind.stopNow(); who.body.mb.release(); } }
+              if (letGo >= 0 && !run() && who.body.standing) { up = t; break; }
+              if (!r && working >= 0 && letGo < 0) { letGo = t; }
+              if (process.env.SIM_TASK_TRACE && start.name === process.env.SIM_TASK_TRACE && String(belly) === (process.env.SIM_TASK_BELLY ?? "0.15")) console.log(`    t ${t.toFixed(2)} step ${r ? `${r.index} ${r.steps[r.index].kind}` : '-'} sitT ${who.body.sitT.toFixed(2)} standing ${who.body.standing} motion ${who.body.mb.motion()} at (${who.body.x.toFixed(2)}, ${who.body.z.toFixed(2)}) ${who.mind.doing} yaw ${who.body.yaw.toFixed(2)} to ${who.body.mb.walkTo ? `(${who.body.mb.walkTo.x.toFixed(2)}, ${who.body.mb.walkTo.z.toFixed(2)})` : "-"} ignore ${who.body.walls.ignore} chairs ${h.chairs.list.map((c) => `${c.object.id} ${c.out.toFixed(2)} edge ${c.edge.toFixed(2)}`).join(" ")} seat ${(who.body.mb as any).seat?.phase ?? "-"}`);
+              h.frame(); t += STEP;
+            }
+            const notes = who.mind.memory.log.slice(from).filter((e) => e.kind === 'fail').map((e) => e.text);
+            for (const n of notes) fails.set(n, (fails.get(n) ?? 0) + 1);
+            if (notes.length && process.env.SIM_TASK) console.log(`    ${label}: ${notes.join('; ')} (from ${start.name}, belly ${belly})`);
+            const fine = asked && working >= 0 && (up >= 0 || (letGo >= 0 && who.body.standing)) && notes.length === 0;
+            if (fine) ok++;
+            else if (!notes.length) fails.set(!asked ? 'could not be asked' : working < 0 ? `never got to it (${start.name}, belly ${belly})` : `not up again (${start.name}, belly ${belly})`, 1 + (fails.get('x') ?? 0));
+            worstOff = Math.max(worstOff, off);
+            if (working >= 0) slowest = Math.max(slowest, working);
+            longest = Math.max(longest, t);
+          }
+          const n = starts.length * 2;
+          const line = `  ${ok === n ? 'ok  ' : 'BAD '} ${label.padEnd(52)} ${ok}/${n}  ${(worstOff * 100).toFixed(0).padStart(3)} cm off its spot at worst as she begins, there in ${slowest.toFixed(0)} s at most${fails.size ? `  ${[...fails].map(([k, v]) => `${k} x${v}`).join('; ')}` : ''}`;
+          console.log(line);
+          lines.push(line);
+          if (ok < n) bad.push(label);
+        }
+      }
+    }
+  }
+  check('tasks', 'every button of every thing works from every room', bad.length === 0, bad.length ? `${bad.length} failing: ${bad.join('; ')}` : `${cases} asks from ${starts.length} rooms, the longest ${longest.toFixed(0)} s`);
+  writeFileSync(`${OUT}/tasks${process.env.SIM_HOME ? '-' + process.env.SIM_HOME : ''}.txt`, lines.join('\n') + '\n');
+}
+
 // ---- RUN -----------------------------------------------------------------------------------------------------------
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
@@ -648,6 +742,8 @@ if (want('takeover')) takeover();
 if (want('away') || want('normal')) { const away = johnAway(); writeLog('away', away); if (normalRun) compareStress(normalRun, away); }
 if (want('companion')) companion();
 if (want('save')) saveLoad();
+// (only when asked for by name: it takes a few minutes)
+if (only.includes('tasks')) { mkdirSync(OUT, { recursive: true }); tasks(); }
 const failed = results.filter((r) => !r.pass);
 console.log(`\n${results.length - failed.length} of ${results.length} checks passed in ${((performance.now() - t0) / 1000).toFixed(1)} s${failed.length ? `; FAILED: ${failed.map((f) => `${f.scenario}/${f.check}`).join('; ')}` : ''}`);
 console.log(`decision logs and timelines: ${OUT}/`);

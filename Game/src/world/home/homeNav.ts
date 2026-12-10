@@ -25,10 +25,12 @@
 // must be free in both.
 // ============================================================================
 import type { Vec2 } from '../../mind/types';
-import { LET_IN, type Person } from './homeBlocks';
+import { LET_IN, LOW_CLEAR, type Person } from './homeBlocks';
 
 /** The size of a square, metres. GAME TUNING (finer is smoother and slower: about 10,000 squares for the house). */
 export const CELL = 0.15;
+/** A step onto a TIGHT square (beside low furniture) costs this many ordinary ones. GAME TUNING (v0.2.195). */
+const TIGHT_COST = 4;
 
 /** A box on the floor, as homeScene.ts keeps them: its middle, half sizes in its own frame, and the way it faces. */
 export interface NavBox {
@@ -42,6 +44,8 @@ export interface NavBox {
   readonly objectId: string | null;
   /** a door: never in the way here (it opens) */
   readonly door: boolean;
+  /** a LOW thing (a coffee table, a sofa's seat): kept only LOW_CLEAR off, not the body's radius (homeBlocks.ts) */
+  readonly low?: boolean;
 }
 
 export class HomeNav {
@@ -51,6 +55,12 @@ export class HomeNav {
   private readonly nz: number;
   /** 1 a square a wall stops a body on */
   private readonly wall: Uint8Array;
+  /**
+   * 1 a TIGHT square: free only because the furniture beside it is low (a body passing a coffee table, a sofa's seat:
+   * FloorBox `low`), within a body's radius of it. Walked through at TIGHT_COST, so a way squeezes between the sectional
+   * and its coffee table only when that is where it is going (v0.2.195: as a short cut there, two met in it).
+   */
+  private readonly tight: Uint8Array;
   /** the furniture in the way on a square: -1 none, -2 more than one, else its index in `ids` */
   private readonly owner: Int16Array;
   private readonly ids: string[] = [];
@@ -87,6 +97,7 @@ export class HomeNav {
     this.nz = Math.ceil((bounds.z1 - bounds.z0) / CELL);
     const n = this.nx * this.nz;
     this.wall = new Uint8Array(n);
+    this.tight = new Uint8Array(n);
     this.owner = new Int16Array(n).fill(-1);
     this.cost = new Float32Array(n);
     this.from = new Int32Array(n);
@@ -104,8 +115,9 @@ export class HomeNav {
 
   /** Lay one box into a layer (`owner`/`owners`; a wall's box, idx -1, into the walls): the squares a body there would touch. */
   private lay(b: NavBox, idx: number, owner: Int16Array, owners: Map<number, Set<number>>, laid: number[] | null): void {
-    // (the squares within the box's reach and a body's radius, tested one by one)
-    const radius = this.radius;
+    // (the squares within the box's reach and a body's radius, tested one by one; a low thing stops only within
+    //  LOW_CLEAR, and the squares out to a body's radius round it are TIGHT)
+    const radius = this.radius, stops = b.low ? Math.min(LOW_CLEAR, radius) : radius;
     const reach = Math.hypot(b.hx, b.hz) + radius;
     const i0 = Math.max(0, Math.floor((b.cx - reach - this.x0) / CELL)), i1 = Math.min(this.nx - 1, Math.ceil((b.cx + reach - this.x0) / CELL));
     const j0 = Math.max(0, Math.floor((b.cz - reach - this.z0) / CELL)), j1 = Math.min(this.nz - 1, Math.ceil((b.cz + reach - this.z0) / CELL));
@@ -115,8 +127,10 @@ export class HomeNav {
         const dx = x - b.cx, dz = z - b.cz;
         const lx = dx * b.cos - dz * b.sin, lz = dx * b.sin + dz * b.cos;
         const ox = Math.max(0, Math.abs(lx) - b.hx), oz = Math.max(0, Math.abs(lz) - b.hz);
-        if (Math.hypot(ox, oz) >= radius) continue;
+        const away = Math.hypot(ox, oz);
+        if (away >= radius) continue;
         const k = j * this.nx + i;
+        if (away >= stops) { if (!laid) this.tight[k] = 1; continue; }
         laid?.push(k);
         if (idx < 0) this.wall[k] = 1;
         else if (owner[k] === -1 || owner[k] === idx) owner[k] = idx;
@@ -182,13 +196,16 @@ export class HomeNav {
     if (s < 0 || e < 0) return null;
     const cells = this.search(s, e, free);
     if (!cells) return null;
-    // (corners not needed taken out: from each point, on to the furthest it sees in a straight line)
+    // (corners not needed taken out: from each point, on to the furthest it sees in a straight line; through tight
+    //  squares only if the way found goes through them)
+    const squeezes = cells.some((k) => this.tight[k] === 1);
+    const see = squeezes ? free : (k: number): boolean => this.tight[k] === 0 && free(k);
     const points: Vec2[] = [];
     let at = start;
     let k = 0;
     while (k < cells.length) {
       let far = k;
-      for (let m = cells.length - 1; m > k; m--) { if (this.sees(at, this.centre(cells[m]), free)) { far = m; break; } }
+      for (let m = cells.length - 1; m > k; m--) { if (this.sees(at, this.centre(cells[m]), see)) { far = m; break; } }
       const p = this.centre(cells[far]);
       points.push(p);
       at = p;
@@ -199,7 +216,7 @@ export class HomeNav {
     //  walking on into the sofa, the walls held her short and she never arrived)
     const last = using === null && !free(this.cellOf(end)) ? this.centre(e) : end;
     if (points.length && Math.hypot(points[points.length - 1].x - last.x, points[points.length - 1].z - last.z) < CELL * 1.5) points.pop();
-    if (points.length && this.sees(points.length > 1 ? points[points.length - 2] : start, last, free)) points.pop();
+    if (points.length && this.sees(points.length > 1 ? points[points.length - 2] : start, last, see)) points.pop();
     points.push({ x: last.x, z: last.z });
     return points;
   }
@@ -315,7 +332,7 @@ export class HomeNav {
           const kk = jj * nx + ii;
           if (closed[kk] || !free(kk)) continue;
           if (di && dj && (!free(j * nx + ii) || !free(jj * nx + i))) continue;
-          const c = cost[k] + (di && dj ? Math.SQRT2 : 1);
+          const c = cost[k] + (di && dj ? Math.SQRT2 : 1) * (this.tight[kk] ? TIGHT_COST : 1);
           if (c < cost[kk]) { cost[kk] = c; from[kk] = k; push(kk, c + guess(kk)); }
         }
       }

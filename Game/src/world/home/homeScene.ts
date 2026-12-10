@@ -99,6 +99,8 @@ export interface WalkerWalls extends Walls {
   people: () => readonly Person[];
   /** their belly now, where it stands out past their body (main.ts: kept off the walls and furniture too, v0.2.182) */
   belly: () => { readonly ahead: number; readonly yaw: number } | null;
+  /** the thing their belly may meet: the chair they are taking hold of (homeMindBody.ts sets it; homeBlocks.ts) */
+  bellyPast: () => string | null;
   /** a chair (and its table) they were left standing in, let through until they are out of both (homeBlocks.ts) */
   escape: string | null;
   /** the chairs that pull out: one left out is bumped in when walked into (homeChairs.ts `bump`) */

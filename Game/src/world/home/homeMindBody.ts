@@ -47,7 +47,7 @@ import type { HeroineVitals } from '../../vitals/heroineVitals';
 import type { HomeLayout } from './homeLayout';
 import type { HomeNav } from './homeNav';
 import type { WalkerWalls } from './homeScene';
-import { DUVET_FROM_HEAD, DUVET_TOP, MATTRESS_TOP, SQUEEZE_LEAST, objectBlock, rayToBlock } from './homeBlocks';
+import { DUVET_FROM_HEAD, DUVET_TOP, MATTRESS_TOP, SQUEEZE_LEAST, isSolid, objectBlock, rayToBlock } from './homeBlocks';
 import { CHAIR, type HomeChairs, type PullChair } from './homeChairs';
 import { foodMlForBar, waterMlBetween } from './mindBridge';
 
@@ -239,6 +239,16 @@ interface BedPlan {
   readonly under: number;
 }
 
+/**
+ * WHETHER HER BELLY IS KEPT OFF A THING SHE STANDS AT (`clearOfBelly`, `keepFace`): a solid thing with a front, not the
+ * shower (she stands inside it) nor the open floor or a window (they stop no one). v0.2.195: the exercise mat's spot is
+ * in the middle of its own box, so a ray from it to "its front" started inside it, and a big belly sent her 1.3 m back
+ * off the mat, out of the room's open floor.
+ */
+function bellyKeptOff(o: SmartObject): boolean {
+  return o.type !== 'shower' && isSolid(o);
+}
+
 export class HomeMindBody implements MindBody {
   readonly id: ActorId;
   /** what the game reads each frame: where to walk (null: stand), where to look and which way to be held square */
@@ -294,6 +304,8 @@ export class HomeMindBody implements MindBody {
     /** the home's chairs that pull out (homeChairs.ts), or null: every chair a plain seat */
     private readonly chairs: HomeChairs | null = null) {
     this.id = hooks.id;
+    // (her belly may meet the chair she is taking hold of, pulling out or sitting at: homeBlocks.ts `bellyPast`)
+    hooks.walls.bellyPast = () => this.seat?.c.object.id ?? null;
   }
 
   /** Seated or lying (for the vitals: resting, and her pose). */
@@ -394,14 +406,14 @@ export class HomeMindBody implements MindBody {
     if (found && found.slot.motion === 'lie') {
       this.bed = this.bedPlan(found.object, found.slot);
       dest = this.bed.edge; destYaw = this.bed.sitYaw;
-    } else if (found && found.slot.motion === 'stand' && found.object.type !== 'shower') dest = this.clearOfBelly(found.object, found.slot);
+    } else if (found && found.slot.motion === 'stand' && bellyKeptOff(found.object)) dest = this.clearOfBelly(found.object, found.slot);
     const using = found?.object.id ?? null;
     // (where the thing lets her in: a seat's own spot to sit from, a bed's edge)
     const letInAt = found ? (found.slot.motion === 'lie' ? dest : found.slot.use) : null;
     const status = this.walk(dest, destYaw, using, letInAt, within, to, facing);
     // (there: her belly kept off the front of the thing she stands at)
-    // (not in the shower: she stands inside it)
-    if (status === 'arrived' && found && found.slot.motion === 'stand' && found.object.type !== 'shower') this.keepFace = this.faceOf(found.object, found.slot);
+    // (not in the shower: she stands inside it; nor on the open floor or at a window, which stop no one)
+    if (status === 'arrived' && found && found.slot.motion === 'stand' && bellyKeptOff(found.object)) this.keepFace = this.faceOf(found.object, found.slot);
     return status;
   }
 

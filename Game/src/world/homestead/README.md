@@ -40,6 +40,22 @@ still pass): turned (diagonal) wall pieces; things made of several boxes (`shape
 (`props`); two room kinds (office, utility); a body walking out of a multi-box seat is let out of it
 (`homeMindBody.ts`, only for `shapes`); a bed's own duvet colour (`duvet:#rrggbb`).
 
+Added in v0.2.195 (the polish pass after Joshua's first test), shared by both homes:
+
+- **LOW furniture** (`FloorBox.low`, homeBlocks.ts `LOW_CLEAR`): a coffee table or a sofa's seat in front of its back
+  keeps a body's middle only 0.12 m off it, not 0.3 m (its legs clear it; its body and belly may be over it). The walk
+  grid walks the squares beside low furniture at four times the cost (homeNav.ts `tight`), so a way squeezes past the
+  coffee table only when that is where it is going.
+- **Her belly** is let in where she is (the thing she uses lets her belly in near its spot, as it lets her in), and may
+  meet the chair she is taking hold of (`WalkerWalls.bellyPast`). With a big belly she had stood at the shower's door,
+  and short of a dining chair's back.
+- Her belly is no longer kept off the open floor's exercise spot or a window (they stop no one): with a big belly she
+  exercised 1.3 m off the mat.
+
+Furniture NUDGED from its blueprint place (homesteadLayout.ts `NUDGED`, the blueprint's own note: its footprints are
+proposed, to be checked against GDM's colliders): the stools 0.22 m north, tucked under the island's overhang; the
+dining table and its chairs 0.12 m south; the coffee table 0.15 m north. The house's own walls and dimensions never move.
+
 ## Taking it to TOTL (later, once approved)
 
 TOTL would need, from here:
@@ -62,8 +78,8 @@ timeline, tournaments and weapons.
 
 - The double bed is slept on from its east side only (the nightstand stands at the west side, by the hips, not at the
   head); John has no nightstand of his own (he keeps his belt on at night) and sleeps in the spare bed.
-- The sectional's three middle seats cannot be reached (the coffee table is 0.46-0.55 m in front of them; GDM's body
-  needs 0.6 m), and nobody naps on it (GDM's nap lies along a straight sofa).
+- All five of the sectional's seats are used (v0.2.195: its seats and the coffee table are low furniture); the way between
+  them is one person wide, and nobody naps on it (GDM's nap lies along a straight sofa).
 - The bar stools and the two dining chairs by the south glazing are props (a stool's 0.7 m seat needs a perching pose;
   0.67 m between that table side and the glass leaves no room to pull a chair out).
 - The fridge is counter-height, as the blueprint draws it (a tall one would stand in front of window W08).

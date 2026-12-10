@@ -56,6 +56,12 @@ export const WALK_OUT = 30;
 /** A body this near a spot has arrived there (homeMindBody.ts `ARRIVE_WITHIN`), metres: a spot it is pushed further off can never be reached. */
 export const SPOT_REACH = 0.12;
 /**
+ * HOW FAR A BODY IS KEPT OFF A LOW THING (FloorBox `low`: a coffee table, a sofa's seat), metres: only its legs must
+ * clear it (its feet are about 0.1 m either side of its middle walking), its body and belly may be over it. GAME
+ * TUNING (v0.2.195).
+ */
+export const LOW_CLEAR = 0.12;
+/**
  * THE THING BEING USED LETS A BODY IN ONLY THIS NEAR ITS SPOT, metres (its middle from the spot): a body steps into a
  * seat from in front of it, the last stretch, and walks round it the rest of the way (v0.2.181; Joshua, 2026-11-27: "I
  * saw them walk through the couch").
@@ -107,7 +113,12 @@ export interface Block {
   readonly door: boolean;
   /** how far from its middle any of it reaches (a quick first test) */
   readonly reach: number;
+  /** a LOW thing (FloorBox `low`): a body is kept only LOW_CLEAR off it, and her belly passes over it */
+  readonly low?: boolean;
 }
+
+/** How far a body's middle is kept off a box: BODY_RADIUS, or LOW_CLEAR for a low one. */
+export const clearOf = (b: { readonly low?: boolean }): number => (b.low ? LOW_CLEAR : BODY_RADIUS);
 
 export function block(cx: number, cz: number, w: number, d: number, facing: number, view: boolean, solid?: () => boolean, objectId: string | null = null): Block {
   return { cx, cz, hx: w / 2, hz: d / 2, cos: Math.cos(facing), sin: Math.sin(facing), view, solid, reach: Math.hypot(w, d) / 2, objectId, door: !!solid };
@@ -152,7 +163,8 @@ export function wallBlock(p: WallPiece): Block {
 
 /** The box of a plain floor box (homeLayout.ts FloorBox): a static prop's (objectId null) or one piece of a thing's shape. */
 export function floorBlock(b: FloorBox, objectId: string | null = null): Block {
-  return block(b.cx, b.cz, b.w, b.d, b.facing, false, undefined, objectId);
+  const out = block(b.cx, b.cz, b.w, b.d, b.facing, false, undefined, objectId);
+  return b.low ? { ...out, low: true } : out;
 }
 
 /** The box of a sliding door, solid while `shut()` says so. */
@@ -200,6 +212,12 @@ export class HomeWalls implements Walls {
   people: () => readonly Person[] = () => [];
   /** their belly now: how far it stands out in front of their middle and the way they face (null: none past their body) */
   belly: () => { readonly ahead: number; readonly yaw: number } | null = () => null;
+  /**
+   * THE THING HER BELLY MAY MEET (v0.2.195): the chair she is going to take hold of (homeMindBody.ts sets it). Walking
+   * up beside a chair's back with a big belly, it met the chair's side 12 cm before she was there, and she stood there
+   * (the household simulation, now with her belly as the game has it, at the Fishers' dining chair 2).
+   */
+  bellyPast: () => string | null = () => null;
   /**
    * A THING THEY ARE STILL STANDING IN, let go of (v0.2.182): a chair left pulled out with them still in the gap between
    * it and its table (someone stood where they were to step out: homeMindBody.ts `abandonSeat`). It and its kin let them
@@ -276,7 +294,7 @@ export class HomeWalls implements Walls {
     const push = { x: 0, z: 0 }, kin = this.kin.get(objectId);
     for (const b of this.blocks) {
       if (b.objectId !== objectId && !(b.objectId !== null && kin?.has(b.objectId))) continue;
-      if (this.pushOut(b, x, z, BODY_RADIUS, push) && Math.hypot(push.x, push.z) > 0.01) return true;
+      if (this.pushOut(b, x, z, clearOf(b), push) && Math.hypot(push.x, push.z) > 0.01) return true;
     }
     return false;
   }
@@ -286,7 +304,7 @@ export class HomeWalls implements Walls {
     for (const b of this.blocks) {
       if (b.solid && !b.solid()) continue;
       if (this.letsThrough(b.objectId, x, z)) continue;
-      if (this.pushOut(b, x, z, BODY_RADIUS, push) && Math.hypot(push.x, push.z) > 0.01) return true;
+      if (this.pushOut(b, x, z, clearOf(b), push) && Math.hypot(push.x, push.z) > 0.01) return true;
     }
     return false;
   }
@@ -316,12 +334,17 @@ export class HomeWalls implements Walls {
       for (const b of this.blocks) {
         if (b.solid && !b.solid()) continue;
         if (this.letsThrough(b.objectId, nx, nz)) continue;
-        let into = this.pushOut(b, nx, nz, BODY_RADIUS, push);
+        const r = clearOf(b);
+        let into = this.pushOut(b, nx, nz, r, push);
         // (a chair left out, walked into from behind: bumped in toward its table, and only what is left of it stops them)
-        if (into && this.bumpChair(b.objectId, nx, nz, people)) { moved = true; into = this.pushOut(b, nx, nz, BODY_RADIUS, push); }
+        if (into && this.bumpChair(b.objectId, nx, nz, people)) { moved = true; into = this.pushOut(b, nx, nz, r, push); }
         if (into) { nx += push.x; nz += push.z; moved = true; }
-        // (and her belly: where it would go into the thing, she is held back by as much)
-        if (off >= 0 && this.pushOut(b, nx + fx * off, nz + fz * off, BELLY_RADIUS, push)) { nx += push.x; nz += push.z; moved = true; }
+        // (and her belly: where it would go into the thing, she is held back by as much; a low thing it passes over, and
+        //  the thing she is using lets it in near its spot as it lets her in: v0.2.195, at 200 % her belly met the
+        //  shower's front while she was still 0.93 m from its middle, outside its LET_IN, and she stood at its door)
+        const bx = nx + fx * off, bz = nz + fz * off;
+        if (off >= 0 && !b.low && !this.letsThrough(b.objectId, bx, bz) && (b.objectId === null || b.objectId !== this.bellyPast())
+          && this.pushOut(b, bx, bz, BELLY_RADIUS, push)) { nx += push.x; nz += push.z; moved = true; }
       }
       if (!moved) break;
     }

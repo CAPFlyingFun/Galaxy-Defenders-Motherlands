@@ -306,18 +306,28 @@ function windowFrame(w: number, sill: number, head: number, f = 0.09): THREE.Sha
   return shapeOf(roundRect(-f, sill - f, w + f, head + f, r + f), [roundRect(0.035, sill + 0.035, w - 0.035, head - 0.035, r)]);
 }
 
-/** A ROUNDED ARCH round a door: open at the floor (a U), its top corners rounded. */
-function doorFrame(w: number, head: number, f = 0.08): THREE.Shape {
-  const r = REV_B.ceiling_and_roof.trim.door_frame_corner_radius_m, R = r + f, base = -0.05, steps = 5;
-  const pts: [number, number][] = [[-f, base], [0, base]];
+/**
+ * A ROUNDED ARCH round a door: open at the floor (a U), its top corners rounded. It LINES the opening: its inside edges
+ * stand `LINING` (1 cm) inside the wall's own ends and the lintel's underside, so the champagne covers them. (v0.2.194 put
+ * them exactly on the wall's ends: two faces in one place facing the same way, which flickered pearl and champagne as the
+ * camera moved: Joshua's "Z fighting at all the doors".)
+ */
+const LINING = 0.01;
+function doorFrame(w0: number, head0: number, f = 0.08): THREE.Shape {
+  // (the opening as the frame sees it: 1 cm narrower each side and 1 cm lower; the outside edge where it was)
+  const i0 = LINING, i1 = w0 - LINING, top = head0 - LINING;
+  const r = REV_B.ceiling_and_roof.trim.door_frame_corner_radius_m, R = r + f + LINING, base = -0.05, steps = 5;
+  const pts: [number, number][] = [[-f, base], [i0, base]];
   const arc = (cx: number, cy: number, rad: number, a0: number, a1: number): void => {
     for (let k = 0; k <= steps; k++) { const a = a0 + ((a1 - a0) * k) / steps; pts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]); }
   };
-  arc(r, head - r, r, Math.PI, Math.PI / 2);
-  arc(w - r, head - r, r, Math.PI / 2, 0);
-  pts.push([w, base], [w + f, base]);
-  arc(w + f - R, head + f - R, R, 0, Math.PI / 2);
-  arc(-f + R, head + f - R, R, Math.PI / 2, Math.PI);
+  // (inside: up the left jamb, round the top's two corners, down the right jamb)
+  arc(i0 + r, top - r, r, Math.PI, Math.PI / 2);
+  arc(i1 - r, top - r, r, Math.PI / 2, 0);
+  pts.push([i1, base], [w0 + f, base]);
+  // (outside: up the right, round, back to the left; f outside the wall's own opening, as before)
+  arc(w0 + f - R, head0 + f - R, R, 0, Math.PI / 2);
+  arc(-f + R, head0 + f - R, R, Math.PI / 2, Math.PI);
   return shapeOf(pts);
 }
 
@@ -462,8 +472,9 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
         house.add('champagne_brushed', plateGeo(windowFrame(w, o.sill, o.head), origin, dir, thick + 0.04), undefined, 'keep');
         // (the glass, in the wall's middle; SEGMENTED by mullions about every 1.1 m: Concept B's glazing)
         const mid = at(...pt((o.from + o.to) / 2, lineC));
-        if (axis === 0) house.box(o.frosted ? 'frosted' : 'glass', w, o.head - o.sill, 0.02, mid.x, (o.sill + o.head) / 2, mid.z);
-        else house.box(o.frosted ? 'frosted' : 'glass', 0.02, o.head - o.sill, w, mid.x, (o.sill + o.head) / 2, mid.z);
+        // (2 mm short of the sill and the head, so its edges never share a plane with the mullions' ends)
+        if (axis === 0) house.box(o.frosted ? 'frosted' : 'glass', w, o.head - o.sill - 0.004, 0.02, mid.x, (o.sill + o.head) / 2, mid.z);
+        else house.box(o.frosted ? 'frosted' : 'glass', 0.02, o.head - o.sill - 0.004, w, mid.x, (o.sill + o.head) / 2, mid.z);
         const panes = Math.max(1, Math.round(w / 1.1));
         for (let k = 1; k < panes; k++) {
           const m = at(...pt(o.from + (w * k) / panes, lineC));
@@ -501,27 +512,32 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
   for (const p of [clipBox(eaves, -Infinity, Infinity, -Infinity, VAULT.z0), clipBox(eaves, -Infinity, RAISED.x0, VAULT.z0, Infinity), clipBox(eaves, RAISED.x1, Infinity, VAULT.z0, Infinity)]) {
     if (p.length >= 3) top.add('graphite_brushed', prismGeo(p, WALL_TOP, ROOF_TOP), undefined, 'keep');
   }
-  // (the raised roof's top, along its profile from the header to the front wall)
-  top.add('graphite_brushed', profileGeo(ROOF_PROFILE, VAULT.z0, 10, true), undefined, 'keep');
-  // (a champagne cap along the gable's edge, and an orange line under it, on the front)
-  for (let i = 0; i + 1 < ROOF_PROFILE.length; i++) {
-    const a = ROOF_PROFILE[i], b = ROOF_PROFILE[i + 1];
-    const g = new THREE.BoxGeometry(Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.02, 0.06, 0.12);
-    boxUV(g);
-    const w = at((a[0] + b[0]) / 2, 10.0);
-    g.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.atan2(b[1] - a[1], b[0] - a[0])).setPosition(w.x, (a[1] + b[1]) / 2 + 0.03, w.z));
-    top.add('champagne_brushed', g, undefined, 'keep');
+  // (the raised roof's top, along its profile from the header to the gable: it STOPS at their inside faces, whose own
+  //  tops are the roof over them, under the caps below. v0.2.194 ran it over both: two tops in one place, which flickered)
+  const HEADER_T = 0.14, GABLE_T = 0.2;
+  top.add('graphite_brushed', profileGeo(ROOF_PROFILE, VAULT.z0 + HEADER_T / 2, 9.9 - GABLE_T / 2, true), undefined, 'keep');
+  // (a cap along each edge of it: champagne over the gable at the front, graphite over the header at the back; each as
+  //  deep as the wall under it and a little more, so it covers that wall's top)
+  for (const [z, deep, material] of [[9.92, 0.28, 'champagne_brushed'], [VAULT.z0, HEADER_T + 0.04, 'graphite_brushed']] as const) {
+    for (let i = 0; i + 1 < ROOF_PROFILE.length; i++) {
+      const a = ROOF_PROFILE[i], b = ROOF_PROFILE[i + 1];
+      const g = new THREE.BoxGeometry(Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.02, 0.06, deep);
+      boxUV(g);
+      const w = at((a[0] + b[0]) / 2, z);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.atan2(b[1] - a[1], b[0] - a[0])).setPosition(w.x, (a[1] + b[1]) / 2 + 0.03, w.z));
+      top.add(material, g, undefined, 'keep');
+    }
   }
   // THE GABLE over the entry (the front wall carried up to the raised roof) and THE HEADER at the vault's back (from the
   // ceiling up to the roof): both pearl, standing in their walls
   const gableShape = (foot: number): THREE.Shape => shapeOf([[0, foot], ...ROOF_PROFILE.map(([x, y]) => [x - RAISED.x0, y] as [number, number]), [RAISED.x1 - RAISED.x0, foot]]);
-  house.add('pearl_panel', plateGeo(gableShape(WALL_TOP), at(RAISED.x0, 9.9), { x: 1, z: 0 }, 0.2), undefined, 'keep');
-  house.add('pearl_panel', plateGeo(gableShape(CEILING), at(RAISED.x0, VAULT.z0), { x: 1, z: 0 }, 0.14), undefined, 'keep');
+  house.add('pearl_panel', plateGeo(gableShape(WALL_TOP), at(RAISED.x0, 9.9), { x: 1, z: 0 }, GABLE_T), undefined, 'keep');
+  house.add('pearl_panel', plateGeo(gableShape(CEILING), at(RAISED.x0, VAULT.z0), { x: 1, z: 0 }, HEADER_T), undefined, 'keep');
   // (an orange line following the gable's edge, outside)
   for (let i = 0; i + 1 < ROOF_PROFILE.length; i++) {
     const a = ROOF_PROFILE[i], b = ROOF_PROFILE[i + 1];
     const g = new THREE.BoxGeometry(Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.01, 0.035, 0.012);
-    const w = at((a[0] + b[0]) / 2, 10.006);
+    const w = at((a[0] + b[0]) / 2, 10.007);
     g.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.atan2(b[1] - a[1], b[0] - a[0])).setPosition(w.x, (a[1] + b[1]) / 2 - 0.14, w.z));
     house.add('neon_orange', g);
   }
@@ -547,15 +563,22 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
   // ---- 3. INSIDE: the partitions, their lintels and frames; the bathroom's tiles; the orange coves ---------------------
   const PT = B.partition_thickness;
   const partitions = B.interior_partition_centerline_segments;
-  for (const [a, b] of partitions) {
+  // (an end on the house's outline is brought back to 1 cm inside the shell's inner face, `into` 0.19 of its 0.20: the
+  //  blueprint's centre lines run on to its OUTER face, where each partition's end face lay on the outside of the shell,
+  //  a 15 cm strip the height of the wall flickering between the two: v0.2.195)
+  const W_ = B.outer_wall_thickness, BOX = { x1: Math.max(...OUT.map((p) => p[0])), z1: Math.max(...OUT.map((p) => p[1])) };
+  const inShell = (p: XZ, into: number): XZ => [p[0] <= 1e-6 ? into : p[0] >= BOX.x1 - 1e-6 ? BOX.x1 - into : p[0], p[1] <= 1e-6 ? into : p[1] >= BOX.z1 - 1e-6 ? BOX.z1 - into : p[1]];
+  for (const [a0, b0] of partitions) {
+    const a = inShell(a0 as XZ, W_ - 0.01), b = inShell(b0 as XZ, W_ - 0.01);
     const alongX = Math.abs(a[1] - b[1]) < 1e-6;
     const h = PT / 2;
     const quad: XZ[] = alongX ? [[a[0], a[1] - h], [b[0], b[1] - h], [b[0], b[1] + h], [a[0], a[1] + h]] : [[a[0] - h, a[1]], [b[0] - h, b[1]], [b[0] + h, b[1]], [a[0] + h, a[1]]];
     house.add('pearl_panel', prismGeo(quad, 0, CEILING), undefined, 'keep');
-    // (the orange cove both sides of it, under the ceiling)
+    // (the orange cove both sides of it, under the ceiling: from the shell's inner face, not inside it)
+    const ca = inShell(a0 as XZ, W_), cb = inShell(b0 as XZ, W_);
     for (const s of [-1, 1]) {
       const off = s * (h + 0.02);
-      const pa = alongX ? at(a[0], a[1] + off) : at(a[0] + off, a[1]), pb = alongX ? at(b[0], b[1] + off) : at(b[0] + off, b[1]);
+      const pa = alongX ? at(ca[0], ca[1] + off) : at(ca[0] + off, ca[1]), pb = alongX ? at(cb[0], cb[1] + off) : at(cb[0] + off, cb[1]);
       house.along('neon_orange', pa, pb, 2.71, 2.735, 0.012);
     }
   }
@@ -572,7 +595,9 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
       const off = s * (PT / 2 + 0.02);
       const pa = alongX ? at(lo, line + off) : at(line + off, lo), pb = alongX ? at(lo + w, line + off) : at(line + off, lo + w);
       house.along('neon_orange', pa, pb, 2.71, 2.735, 0.012);
-      const light = alongX ? at(lo + w + 0.17, line + s * (PT / 2 + 0.008)) : at(line + s * (PT / 2 + 0.008), lo + w + 0.17);
+      // (on the bathroom's side of its door the wall is tiled, 1.2 cm proud: the light stands off the tiles, not in them)
+      const tiles = d.id === 'D02' && s < 0 ? 0.018 : 0;
+      const light = alongX ? at(lo + w + 0.17, line + s * (PT / 2 + 0.008 + tiles)) : at(line + s * (PT / 2 + 0.008 + tiles), lo + w + 0.17);
       house.box('neon_green', alongX ? 0.035 : 0.016, 0.12, alongX ? 0.016 : 0.035, light.x, 1.2, light.z, undefined, 0.006);
     }
     house.add('champagne_brushed', plateGeo(doorFrame(w, DOOR_HEAD), alongX ? at(lo, line) : at(line, lo), alongX ? { x: 1, z: 0 } : { x: 0, z: 1 }, PT + 0.04), undefined, 'keep');
@@ -616,13 +641,17 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
   }
   // THE CEILINGS (2.8 m) everywhere but under the vault, seen from below; THE VAULT along its profile; the header's foot
   // stands on the ceiling's edge, so the ceiling stops at its north face
-  for (const p of [clipBox(inner, -Infinity, Infinity, -Infinity, VAULT.z0 - 0.07), clipBox(inner, -Infinity, VAULT.x0, VAULT.z0 - 0.07, Infinity), clipBox(inner, VAULT.x1, Infinity, VAULT.z0 - 0.07, Infinity)]) {
+  // (the pieces either side of the vault begin at the header's south face: begun at its north face, 15 cm of them lay
+  //  in the header's own underside, both facing down, at each end of it)
+  for (const p of [clipBox(inner, -Infinity, Infinity, -Infinity, VAULT.z0 - 0.07), clipBox(inner, -Infinity, VAULT.x0, VAULT.z0 + 0.07, Infinity), clipBox(inner, VAULT.x1, Infinity, VAULT.z0 + 0.07, Infinity)]) {
     if (p.length >= 3) house.add('ceiling', flatGeo(p, CEILING, false), undefined, 'keep');
   }
-  house.add('ceiling', profileGeo(VAULT_PROFILE, VAULT.z0, VAULT.z1, false), undefined, 'keep');
+  // (the vault from the header's south face: from its north face, the first 7 cm lay in the header's own underside)
+  house.add('ceiling', profileGeo(VAULT_PROFILE, VAULT.z0 + 0.07, VAULT.z1, false), undefined, 'keep');
   // (the vault's coves: orange along its long sides, cyan along its foot at the header)
   for (const x of [VAULT.x0 + 0.02, VAULT.x1 - 0.02]) { const c = at(x, (VAULT.z0 + VAULT.z1) / 2); house.box('neon_orange', 0.03, 0.02, VAULT.z1 - VAULT.z0 - 0.1, c.x, CEILING - 0.012, c.z); }
-  { const c = at((VAULT.x0 + VAULT.x1) / 2, VAULT.z0 + 0.075); house.box('neon_cyan', VAULT.x1 - VAULT.x0, 0.02, 0.02, c.x, CEILING - 0.012, c.z); }
+  // (a little thinner than the orange coves, so where they cross no two faces share a plane)
+  { const c = at((VAULT.x0 + VAULT.x1) / 2, VAULT.z0 + 0.075); house.box('neon_cyan', VAULT.x1 - VAULT.x0, 0.016, 0.02, c.x, CEILING - 0.012, c.z); }
   // THE RING LIGHT (trim.ring_light_center_xz, ring_light_radii_m, emissive_colors): orange and cyan rings round a
   // diffuser in a wooden recess, at the vault's top
   {
@@ -649,7 +678,9 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
   }
 
   // ---- 5. OUTSIDE: the plinth, the porch, the plot ------------------------------------------------------------------
-  house.add('graphite_brushed', prismGeo(offsetPoly(outerRing, 0.12), -0.14, -0.006), undefined, 'keep');
+  // (the plinth's top 1.4 cm under the floor and 1 cm under the porch's: at -0.006 against the porch's -0.004 the two
+  //  flickered where they meet)
+  house.add('graphite_brushed', prismGeo(offsetPoly(outerRing, 0.12), -0.14, -0.014), undefined, 'keep');
   house.add('porch_paver', prismGeo(B.porch_polygon_xz.map((p) => p as XZ), -0.16, -0.004), undefined, 'keep');
   { const c = at(8, 11.55); house.box('neon_cyan', 3.6, 0.006, 0.04, c.x, -0.003, c.z); }
   buildPlot(house);
@@ -912,7 +943,8 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
       b.add('hills', g, undefined, 'keep');
     }
     // THE PATH from the porch to the south gate: paving stones, glowing bollards each side
-    for (let z = 11.95, k = 0; z < P.z1 - 0.4; z += 0.68, k++) {
+    // (the first stone starts just past the porch's edge, 11.7: it overlapped the porch by 3 cm, 3 mm under its top)
+    for (let z = 12.03, k = 0; z < P.z1 - 0.4; z += 0.68, k++) {
       const c = at((P.path[0] + P.path[1]) / 2 + (k % 2 ? 0.1 : -0.1), z);
       b.box('porch_paver', 0.8 + (k % 3) * 0.06, 0.03, 0.56, c.x, -0.022, c.z, undefined, 0.02);
     }
@@ -973,7 +1005,7 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
     for (const [x, z] of PLANTS) {
       const c = at(x, z);
       b.cylinder('pearl_panel', 0.14, 0.17, 0.36, c.x, 0.18, c.z, undefined, 14);
-      b.cylinder('champagne_brushed', 0.172, 0.172, 0.03, c.x, 0.345, c.z, undefined, 14);
+      b.cylinder('champagne_brushed', 0.172, 0.172, 0.03, c.x, 0.35, c.z, undefined, 14);
       for (let k = 0; k < 3; k++) {
         const g = new THREE.IcosahedronGeometry(0.17 + plant() * 0.08, 0);
         g.scale(1, 1.3, 1);

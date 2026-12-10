@@ -25,7 +25,8 @@
 //             CHECKED against its own collision outline (collision_wall_polygons_open_doors): see the test report.
 //   doors     its six sliding doors (D01-D06), 1.00 m inside and 2.40 m at the front; the living room, kitchen and hall
 //             open to each other (a row of open doorways along each open side, as the Fishers' open plan has)
-//   things    its 28 furniture footprints, each where it is drawn, as the home's own kinds of thing (below)
+//   things    its 28 furniture footprints, each where it is drawn (but the stools and the dining set, NUDGED a few
+//             centimetres to open the way into the kitchen), as the home's own kinds of thing (below)
 //   spawns    test_scene's player and partner spawns (Mary is the one played first, John the partner)
 //
 // THE 28 PIECES OF FURNITURE AS GDM'S OWN THINGS (each keeps its blueprint footprint; where one piece does the work of
@@ -39,10 +40,10 @@
 //   bed_spare          bed (single, the guest's): from its east side
 //   utility_1..3       counter: a washer, a dryer and a supply locker (tidied at: laundry)
 //   desk               desk, the farm terminal;  office_chair: desk chair, pulled out as GDM's chairs are
-//   sofa               ONE armchair-kind thing with its TWO END SEATS to sit on (sit, read, watch the screen): GDM's sofa
-//                      dozes lying along a straight sofa, which a curved sectional is not; its three middle seats are
-//                      0.46-0.55 m from the coffee table, too narrow a way for GDM's 0.6 m body. Its blocks follow the
-//                      curve (`shapes`).
+//   sofa               ONE armchair-kind thing with FIVE SEATS to sit on (sit, read, watch the screen): GDM's sofa dozes
+//                      lying along a straight sofa, which a curved sectional is not. Its blocks follow the curve
+//                      (`shapes`), its seats and the coffee table LOW (v0.2.195: a body's legs kept 0.12 m off them, so
+//                      it walks the 0.46-0.55 m between them to the three middle seats).
 //   media              screen (the hologram over the media console: watched from the sectional)
 //   kitchen_n          stove + sink + a corner piece (cut at x 13.85 and 14.65)
 //   kitchen_e          a corner piece + FRIDGE + PANTRY + counter (cut at z 6.45, 7.25 and 8.0). The fridge keeps the
@@ -51,7 +52,7 @@
 //   island             counter (the kitchen island: tidied from its hall side)
 //   dining             dining table;  dining_chair_1, _2 (its ends): dining chairs, pulled out as GDM's are
 //   PROPS (solid, never used; with the potted plants in the corners, PLANTS): coffee (the table in the sectional's
-//                      curve), stool_1..3 (GDM's sit is for a chair's
+//                      curve: low), stool_1..3 (tucked under the island: NUDGED; GDM's sit is for a chair's
 //                      height, 0.47 m: a bar stool's 0.7 needs a perching pose, later), dining_chair_3 and _4 (their
 //                      backs are 0.15 m off the south glazing: 0.67 m between the table and the wall leaves no room to
 //                      pull them out and sit), and the counters' two corner pieces.
@@ -115,12 +116,33 @@ const ROOM_KIND: Readonly<Record<string, RoomKind>> = {
 
 /** One piece of furniture's footprint, as a box in blueprint metres. */
 export interface Extent { readonly x0: number; readonly x1: number; readonly z0: number; readonly z1: number }
-/** A piece of furniture's footprint's bounds (blueprint metres), from the blueprint. */
+/**
+ * FURNITURE NUDGED FROM ITS BLUEPRINT PLACE, blueprint metres (x, z). The blueprint says its footprints are proposed
+ * ("check navigation with actual GDM colliders and interactions"), and with GDM's own walls these were the one way from
+ * the rest of the house into the kitchen: 0.74 m between the stools and the dining table, one body wide. Two meeting in
+ * it stood face to face and gave up ("no way to the fridge", "no way to the sectional sofa": Joshua's v0.2.194 test,
+ * and the household simulation). So (v0.2.195):
+ *   - the three STOOLS are tucked under the island's overhanging top, 0.22 m north, 3 cm off its body;
+ *   - the DINING TABLE and its four chairs are 0.12 m south (the south pair's backs 3 cm off the glazing);
+ * which makes that way 1.08 m: two can pass. And
+ *   - the COFFEE TABLE 0.15 m north, toward the screen: with its seats and the table LOW (`low`: a body's legs kept
+ *     0.12 m off them), a body walks between the sectional and the table to all five seats; where the sectional's east
+ *     arm (a tall box) comes nearest the table, there was no way at all.
+ * Nothing else of the blueprint moves; the house's own walls never do.
+ */
+const NUDGED: Readonly<Record<string, XZ>> = {
+  stool_1: [0, -0.22], stool_2: [0, -0.22], stool_3: [0, -0.22],
+  dining: [0, 0.12], dining_chair_1: [0, 0.12], dining_chair_2: [0, 0.12], dining_chair_3: [0, 0.12], dining_chair_4: [0, 0.12],
+  coffee: [0, -0.15],
+};
+
+/** A piece of furniture's footprint's bounds (blueprint metres), from the blueprint (and NUDGED, if it is). */
 export function extentOf(id: string): Extent {
   const f = REV_B.furniture.find((p) => p.id === id);
   if (!f) throw new Error(`Homestead blueprint: no furniture '${id}'`);
   const xs = f.footprint_xz.map((p) => p[0]), zs = f.footprint_xz.map((p) => p[1]);
-  return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+  const [dx, dz] = NUDGED[id] ?? [0, 0];
+  return { x0: Math.min(...xs) + dx, x1: Math.max(...xs) + dx, z0: Math.min(...zs) + dz, z1: Math.max(...zs) + dz };
 }
 
 /**
@@ -166,25 +188,64 @@ export function sectionalSeats(): { readonly yaw: number; readonly box: FloorBox
 }
 
 /**
- * THE SECTIONAL'S SHAPE, as the walls see it: thin slices round its curve, every 8 degrees from its west arm to its east
- * arm, each a box from where a ray from the curve's middle enters its footprint to where it leaves it (so the rounded
- * arms are followed, not squared off: a square arm stood 20 cm into the way from the office door).
+ * THE SECTIONAL'S SHAPE, as the walls see it: thin slices round its curve, about 8 degrees each from its west arm to its
+ * east arm (cut where its arms meet its seats), each a box from where a ray from the curve's middle enters its footprint
+ * to where it leaves it (so the rounded arms are followed, not squared off: a square arm stood 20 cm into the way from
+ * the office door).
  */
 function sectionalShape(): FloorBox[] {
   const s = SECTIONAL, poly = REV_B.furniture.find((f) => f.id === 'sofa')!.footprint_xz;
   const cx = s.centre[0], cz = s.centre[1];
-  const step = 8, out: FloorBox[] = [];
-  for (let a = s.armFrom; a < s.armTo; a += step) {
-    const b = Math.min(s.armTo, a + step), yaw = (((a + b) / 2) * Math.PI) / 180, span = ((b - a) * Math.PI) / 180;
+  const out: FloorBox[] = [];
+  // (the slices' edges: each of its three stretches, arm, seats, arm, cut into pieces no wider than 8 degrees)
+  const edges: number[] = [s.armFrom];
+  for (const [from, to] of [[s.armFrom, s.from], [s.from, s.to], [s.to, s.armTo]] as const) {
+    const n = Math.ceil((to - from) / 8 - 1e-9);
+    for (let k = 1; k <= n; k++) edges.push(from + ((to - from) * k) / n);
+  }
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const a = edges[i], b = edges[i + 1], yaw = (((a + b) / 2) * Math.PI) / 180, span = ((b - a) * Math.PI) / 180;
     // (where the ray at this angle crosses the footprint: its nearest and furthest crossings)
     const hits = rayHits(cx, cz, Math.sin(yaw), Math.cos(yaw), poly);
     if (hits.length < 2) continue;
-    const r0 = Math.min(...hits), r1 = Math.max(...hits), rm = (r0 + r1) / 2;
-    const c = at(cx + Math.sin(yaw) * rm, cz + Math.cos(yaw) * rm);
+    const r0 = Math.min(...hits), r1 = Math.max(...hits);
     // (across: the slice's chord at its middle radius, a little more so the slices meet)
-    out.push({ cx: c.x, cz: c.z, w: 2 * rm * Math.sin(span / 2) + 0.04, d: r1 - r0, facing: yaw + Math.PI, name: 'sectional' });
+    const across = (r: number): number => 2 * r * Math.sin(span / 2) + 0.04;
+    // (each slice is TWO boxes: its FRONT, the seat or the arm (0.48 and 0.62 m), LOW: a body's legs kept off it,
+    //  nothing more; so a body walks the 0.46-0.55 m between it and the coffee table from either end, and stands at any
+    //  of its five seats; and its BACK behind, as tall as it is. With its arms tall, the west arm closed the way in at
+    //  that end, and two people in front of the sofa, one coming in and one going out at the east end, had no way past
+    //  each other: the household simulation found them stuck there)
+    // (a back of less than 5 cm, where a rounded arm ends just past the back's line, is left out: the slice is all low.
+    //  Its box, square to the curve and as wide as the slice there, stood 3 cm into the only way out of the office door,
+    //  between the media console and the sofa's west arm)
+    const split = r0 < SECTIONAL_BACK && r1 > SECTIONAL_BACK + 0.05;
+    const parts: (readonly [number, number, boolean])[] = split ? [[r0, SECTIONAL_BACK, true], [SECTIONAL_BACK, r1, false]] : [[r0, r1, r1 <= SECTIONAL_BACK + 0.05]];
+    for (const [ra, rb, low] of parts) {
+      const m = (ra + rb) / 2, cc = at(cx + Math.sin(yaw) * m, cz + Math.cos(yaw) * m);
+      const seat = a >= s.from - 1e-6 && b <= s.to + 1e-6;
+      out.push({ cx: cc.x, cz: cc.z, w: across(m), d: rb - ra, facing: yaw + Math.PI, name: `sectional ${low ? (seat ? 'seat' : 'arm') : 'back'}`, ...(low ? { low: true } : {}) });
+    }
   }
   return out;
+}
+
+/** Where the sectional's back begins, metres from its curve's middle: its seat cushions run in front of it (homesteadScene.ts draws them so). */
+export const SECTIONAL_BACK = SECTIONAL.outer - 0.24;
+
+/**
+ * THE COFFEE TABLE AS THE WALLS SEE IT: LOW (0.45 m: a body's legs kept off it, its body and belly may be over it), its
+ * rounded ends (homesteadScene.ts draws it with 0.26 m corners) as three boxes: its middle, and each end a little
+ * shallower.
+ */
+function coffeeShape(): FloorBox[] {
+  const e = extentOf('coffee'), r = 0.26, inset = 0.08;
+  const box = (x0: number, x1: number, z0: number, z1: number, name: string): FloorBox => ({ ...boxOf({ x0, x1, z0, z1 }, SOUTH, name), low: true });
+  return [
+    box(e.x0 + r, e.x1 - r, e.z0, e.z1, 'coffee table'),
+    box(e.x0, e.x0 + r, e.z0 + inset, e.z1 - inset, 'coffee table (west end)'),
+    box(e.x1 - r, e.x1, e.z0 + inset, e.z1 - inset, 'coffee table (east end)'),
+  ];
 }
 
 /** Every distance along a ray (from x, z along the unit dx, dz) at which it crosses the polygon's edges. */
@@ -394,22 +455,23 @@ export function homesteadLayout(): HomeLayout {
   // its shape the seats' boxes and its two arms. The media console's screen. The coffee table: a prop.
   {
     const seats = sectionalSeats(), c = SECTIONAL.centre;
-    // (ONLY ITS TWO END SEATS CAN BE SAT ON: the coffee table stands 0.46-0.55 m in front of the three middle ones, and
-    //  GDM keeps a body 0.6 m wide, so no way reaches them (measured with the game's walk grid). Its ends open out.)
-    // (each come at from the open floor beyond its end of the coffee table, clear of the sectional: getting up, a body
-    //  steps back there with the seat still letting it through; stepped off where it stood, it was pushed out of the
-    //  seat into the coffee table, 0.33 m in front, and wedged between the two)
+    // (ALL FIVE SEATS, v0.2.195; Joshua: "make sure everywhere is reachable... sit on the couch". Its seats and the
+    //  coffee table are LOW (`low`: a body's legs are kept 0.12 m off them, not 0.3 m), so a body walks the 0.46-0.55 m
+    //  between them, as people do, and stands in front of any seat. v0.2.194 offered only its two end seats: for a body
+    //  kept 0.3 m off everything there was no way to the middle three.)
+    // (the end seats come at from the open floor beyond each end of the coffee table; the middle three from just in
+    //  front of their own spot, between the seat and the table)
     const WAY_IN: Readonly<Record<number, XZ>> = { 0: [5.25, 7.0], [seats.length - 1]: [6.75, 8.25] };
-    const slots: SlotSpec[] = seats.flatMap((s, k) => {
-      if (!WAY_IN[k]) return [];
+    const slots: SlotSpec[] = seats.map((s, k) => {
       const use: XZ = [c[0] + Math.sin(s.yaw) * SECTIONAL_STAND, c[1] + Math.cos(s.yaw) * SECTIONAL_STAND];
-      return [{ id: `seat-${k + 1}`, use, facing: s.yaw + Math.PI, approach: WAY_IN[k], motion: 'sit' as Motion }];
+      const inFront: XZ = [c[0] + Math.sin(s.yaw) * (SECTIONAL_STAND - 0.08), c[1] + Math.cos(s.yaw) * (SECTIONAL_STAND - 0.08)];
+      return { id: `seat-${k + 1}`, use, facing: s.yaw + Math.PI, approach: WAY_IN[k] ?? inFront, motion: 'sit' as Motion };
     });
     const e = extentOf('sofa');
     // (its outline as its size: the boxes that stop a body are its shape's)
     put('sofa', 'armchair', 'Sectional sofa', 'living', boxOf(e, NORTH), slots, { tags: ['faces-screen', 'soft', 'sectional'] });
     shapes.sofa = sectionalShape();
-    props.push(boxOf(extentOf('coffee'), SOUTH, 'coffee table'));
+    props.push(...coffeeShape());
     const m = extentOf('media'), [mx] = mid(m);
     put('media', 'screen', 'Media screen', 'living', boxOf(m, SOUTH), [{ id: 'front', use: [mx + 0.15, m.z1 + 0.5], facing: NORTH, approach: [mx + 0.15, m.z1 + 0.95], motion: 'stand' }], { tags: ['screen'] });
     // (open floor to exercise on, east of the sectional, under the ring light's east side)
@@ -436,9 +498,10 @@ export function homesteadLayout(): HomeLayout {
     put('island', 'counter', 'Kitchen island', 'kitchen', boxOf(i, NORTH), [front('front', ix, iz, NORTH, (i.z1 - i.z0) / 2 + 0.35)]);
     for (const s of ['stool_1', 'stool_2', 'stool_3']) props.push(boxOf(extentOf(s), NORTH, s.replace('_', ' ')));
     const t = extentOf('dining'), [tx, tz] = mid(t);
-    // (tidied from its north side, between the stools)
-    // (come at from the east: between the stools there is no way through)
-    put('dining', 'diningTable', 'Dining table', 'kitchen', boxOf(t, SOUTH), [{ id: 'side', use: [tx + 0.03, t.z0 - 0.4], facing: SOUTH, approach: [13.0, t.z0 - 0.4], motion: 'stand' }]);
+    // (tidied from its north side at its EAST end, where the way between it and the stools opens into the kitchen:
+    //  tidied from the middle of that way, the one tidying stood in the only way into the kitchen, and whoever went to
+    //  the fridge waited behind them and gave up; come at from the east: between the stools there is no way through)
+    put('dining', 'diningTable', 'Dining table', 'kitchen', boxOf(t, SOUTH), [{ id: 'side', use: [t.x1 - 0.15, t.z0 - 0.4], facing: SOUTH, approach: [13.3, t.z0 - 0.45], motion: 'stand' }]);
     for (const [id, facing] of [['dining_chair_1', EAST], ['dining_chair_2', WEST]] as const) {
       const ch = extentOf(id), [x, z] = mid(ch);
       put(id, 'diningChair', 'Dining chair', 'kitchen', boxOf(ch, facing), [tableSeat(x, z, facing, [0, -1])], { tags: ['table'], partOf: 'dining', pullSide: [0, -1] });
@@ -451,7 +514,9 @@ export function homesteadLayout(): HomeLayout {
   for (const [id, name, room, x, z, into, w] of [
     ['W04', 'Office window', 'office', 0.2, 7.6, EAST, 2.4],
     ['W05', 'Office front window', 'office', 2.15, 9.8, NORTH, 1.9],
-    ['W07', 'Dining window', 'kitchen', 14.3, 9.8, NORTH, 1.4],
+    // (W07's east end, clear of dining chair 2 pulled out: at 14.3, someone looking out stood where it comes out to, and
+    //  whoever went to sit at it waited and gave up, "no way to the dining chair")
+    ['W07', 'Dining window', 'kitchen', 14.75, 9.8, NORTH, 0.5],
     ['W07b', 'Front window', 'living', 9.95, 9.8, NORTH, 0.8],
     ['W09', 'Utility window', 'utility', 15.8, 2.15, WEST, 2.1],
   ] as const) {

@@ -1,13 +1,14 @@
 # Homestead Lab (Revision B) in GDM: test report
 
 2026-12-10. The TOTL farmhouse built as an isolated room of Galaxy Defenders: Motherlands, from the Revision B handoff
-and ChatGPT's material pack, reusing GDM's home stack. **Not on `main`, not in TOTL**: on its own branch for Joshua to
-test and approve.
+and ChatGPT's material pack, reusing GDM's home stack. **On `main` since v0.2.194 (Joshua: "Looks awesome!! Good to
+push"); not in TOTL.** v0.2.195 is its polish after he played it (see "v0.2.195: the polish pass" below).
 
 | | Branch | Version | Commit |
 |---|---|---|---|
 | Started from | `claude-work` (= `main`) | v0.2.193 | `4e6ea72` |
-| Delivered on | `claude/homestead-lab` | v0.2.194 | see the branch's head (this report's commit) |
+| Delivered | `main` | v0.2.194 | `63ef03f` |
+| Polish | `claude-work` | v0.2.195 | see the branch's head (this report's commit) |
 
 **How to open it:** Settings -> WORLD -> Map -> **Homestead Lab (TOTL farmhouse, Rev B)**, or add `?map=homestead` to the
 game's address. (The game reloads on a map change.) Settings -> WORLD -> **Homestead view from above**: Auto, Roof on,
@@ -93,6 +94,51 @@ actual iPhone yet.
 | The house alone | | 66 draws (the house and plot merged by material, 6 doors, 3 chair instancings, the toilet, the sky), 61,400 triangles |
 | Its pictures | none | 20 at 512 px (the phone's World textures setting): about 28 MB on the graphics chip with mipmaps; Settings -> World textures 256 makes that a quarter |
 
+## v0.2.195: the polish pass
+
+Joshua played v0.2.194 on his iPhone ("Performance wise, it was smooth"): trouble getting in and out of the sofa, the
+sitting looked odd, flicker at the doors, the shower used from its door, and "no way to the sectional sofa". Asked: "run
+all the commands, take screenshots as it does each one, look for errors, check routes and walking paths".
+
+### What was found and fixed
+| Found | Why | Fixed |
+|---|---|---|
+| Flicker at every door and along several walls | Two faces in one plane: the door frames' inside edges on the walls' ends and lintels; each partition's end on the shell's outer face; the gable and header tops on the roof; the vault and side ceilings in the header; the coves where they cross; pot rims; the bath's green light in its tiles; plinth and porch; the first path stone. Found by a test listing every overlapping pair of faces in one plane | The frames line the openings 1 cm inside; partitions end 1 cm inside the shell; the roof stops at the gable and header and a cap covers each; the rest moved a few mm apart. Left: 9 pairs inside walls, never seen |
+| "No way to the fridge / sofa", two people stuck facing each other | The kitchen's only way in was 0.74 m between the stools and the table: one body wide | Stools tucked 0.22 m under the island, the dining set 0.12 m south: 1.08 m. The table tidied from its east end, the dining window's look spot moved clear of chair 2's pull |
+| Only the sofa's end seats worked; "SIT" wedged between the sofa and the coffee table | A body was kept 0.3 m off the coffee table and the seat's front alike: 0.46-0.55 m between them was too narrow | LOW furniture: a coffee table, a seat's front or an arm keeps a body's middle only 0.12 m off it (legs clear it); walked at 4x the cost, so only a way to a seat goes through there. Coffee table 0.15 m north, its ends rounded |
+| Shower used from its door with a big belly | Her belly's circle was stopped by the shower's front even where her body was let in | The thing she uses lets her belly in near its spot too; also past the chair she takes hold of (it stopped her 12 cm short) |
+| The exercise floor and windows: she stood 1.3 m off | Her belly's "keep the front clear" step treated the open floor as solid | Only solid things keep her back |
+| An office-door blockage after the sofa change | A sofa slice's back under 5 cm deep stood in the way | No back box under 5 cm |
+
+### Every task, from every room (the household simulation's new `tasks` scenario)
+Every button of every thing's prompt (and a snack and a full meal from the fridge and pantry), asked as the prompt asks
+it, from the middle of every room, with a flat front and the biggest belly; let go of after 20 s and up again.
+| Home | Asks | Result |
+|---|---|---|
+| Homestead | 576 from 8 rooms | all done, all up again |
+| The Fishers' home | 864 from 9 rooms | all done, all up again |
+
+Three days each: Homestead 38 of 38, the Fishers' 39 of 39. Homestead normal days on 12 sets of dice: no "no way", nobody
+inside the furniture or on top of each other (before: on 8 sets, 10 kinds of "no way"). "She eats more when stressed"
+flips with the dice (4 of 12), as it does in the Fishers' home.
+
+### In the built game (pictures at each stage)
+Mary played, each thing asked through its own action, from the living room; let go of after it began and up again.
+Distances are from where the walk ended to the slot's spot as she began.
+| Asked | Result |
+|---|---|
+| Sofa seats 1-5 (sit) | all five: sat 0.00-0.10 m from the seat's spot, up again; the middle seats walked to between the sofa and the table |
+| Shower | in its middle: 0.08 m at a flat front, 0.00 m at a 200 % belly (v0.2.194: "no way", at its door) |
+| Toilet, vanity | 0.00 m, up again |
+| Dining chairs 1 (west end) and 2 (east end) | pulled out, sat, scooted in 0.45 m, eaten at with a pasta (plate and fork), up and the chair pushed back; chair 2 at 200 % too |
+| Office chair | pulled out, sat, scooted in, up |
+| Kitchen sink, fridge (an apple, a pasta) | 0.00 m |
+| Open floor (exercise) | 0.00 m (with John elsewhere: while he exercises there it is his, and she says so) |
+| Window W07 | 0.01 m |
+| Double bed | to the nightstand first (belt off), then the bed |
+| John, by his own mind | the shower, a pasta at the table, sofa seat 2 |
+| Every map still loads (built game) | Homestead 19.8 s, the Fishers' home 17.4, island 17.5, town 17.5, prologue 11.0; no errors on any |
+
 ## Known limitations and deviations (for Joshua's call)
 
 1. **The double bed is used from its east side only.** The blueprint's nightstand stands at the bed's west side by the
@@ -100,11 +146,13 @@ actual iPhone yet.
    the head of the bed.
 2. **John has no nightstand of his own**, so he keeps his belt on at night, and he sleeps in the spare bed (the double
    bed has one usable side).
-3. **The sectional's three middle seats can't be reached**: the coffee table is 0.46-0.55 m in front of them and GDM's
-   body needs 0.6 m. Its two end seats work (sit, read, watch the screen). Nobody naps on it (GDM's nap lies along a
-   straight sofa). *Revision C idea:* the coffee table smaller or further in.
-4. **Props, not used:** the three bar stools (a 0.7 m perch needs a new pose) and the two dining chairs by the south
-   glazing (0.67 m between the table and the glass leaves no room to pull one out).
+3. **The sectional: all five seats used since v0.2.195** (sit, read, watch the screen), walked to between the sofa and
+   the coffee table, which v0.2.195 moved 0.15 m north (0.46-0.55 m of room: a body's legs clear the table and the
+   seat's front). Nobody naps on it (GDM's nap lies along a straight sofa). *Revision C idea:* the coffee table smaller
+   or further in, for an easier way to the middle seats.
+4. **Props, not used:** the three bar stools (a 0.7 m perch needs a new pose; since v0.2.195 tucked 0.22 m under the
+   island's top, to open the way into the kitchen) and the two dining chairs by the south glazing (no room between the
+   table and the glass to pull one out).
 5. **The fridge is counter-height**, as the blueprint draws `kitchen_e` (0.9 m); the art's tall fridge would stand in
    front of window W08.
 6. **Heights kept where a body meets the furniture** (GDM's, measured on Mary and John): mattress 0.50, duvet 0.555,
@@ -116,3 +164,7 @@ actual iPhone yet.
 8. **Decorative, not physical:** the rounded frames, coves, ring light and cushions are drawn only; walking and the
    camera use the layout's boxes (the sectional's are slices along its curve). The potted plants are solid.
 9. **Not tested on the iPhone yet**; frame rates in the test browser are not the phone's.
+10. **Furniture moved from the blueprint (v0.2.195)**, as its own note allows ("Furniture footprints are proposed; check
+    navigation with actual GDM colliders"): stools 0.22 m north, the dining table and its chairs 0.12 m south, the coffee
+    table 0.15 m north. The kitchen's only way in was 0.74 m wide between the stools and the table: two meeting there
+    blocked each other ("no way to the fridge"); it is 1.08 m now.

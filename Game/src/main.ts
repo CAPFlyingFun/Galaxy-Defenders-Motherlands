@@ -21,7 +21,7 @@ import { connectSplash, showLastStart, showSplashError, showStartCount } from '.
 import { installGpuTally, type GpuTally } from './core/gpuTally';
 import { loadBreak } from './core/loadPace';
 import { drawInStages } from './core/stagedPicture';
-import { keepGameIsUp, keepingEverything, whenKeepingStops } from './core/keepOnDevice';
+import { keepGameIsUp, keepOnMap, noteWornOutfits, outfitFoldersToKeep, whenKeepChanges } from './core/keepOnDevice';
 import { START_SURVIVED, beginStartLog, lastStartClosed, lastStartSteps, markStart, startCountText } from './core/startupLog';
 import { restartGame, setRestart } from './core/restart';
 import { STANCE } from './heroine/fast/groundPose';
@@ -477,6 +477,8 @@ async function start(): Promise<void> {
   // town's sky, drawn once into a 512-pixel cube on the graphics chip. On the island only the dome's twelve sections
   // are kept, as numbers (`Dome.sectionsOnly`): the danger she feels and the TEST TOOLS read them.
   const onIsland = graphics.map === 'island';
+  // (the map This map keeps on the phone: Settings -> ON THIS DEVICE, core/keepOnDevice.ts)
+  keepOnMap(graphics.map);
   // THE PROLOGUE (v0.2.153; Joshua, 2026-11-22: his opening demo, Draft 1, built first as a blockout): the story's
   // opening, John alone in a passage beneath the island (world/prologue/, story/). Its own small scene: no island, no
   // town, no Blaze (so no live body), only him. Settings -> WORLD -> Map -> Prologue, or ?map=prologue.
@@ -1710,14 +1712,15 @@ async function start(): Promise<void> {
    * developing.)
    */
   const keepWornOutfits = (): void => {
-    // (not while everything is kept on the phone: Settings -> ON THIS DEVICE, core/keepOnDevice.ts)
-    if (keepingEverything()) return;
     void Promise.all([import('./heroine/looks'), import('./heroine/looks/bakedAs')]).then(([{ lookKey }, { BAKED_AS }]) => {
       // (each outfit's files are in the folder it was BAKED as: a two-tone catsuit is drawn over another's bake)
       const hers = lookKey(outfitNow);
       const folders = [BAKED_AS[hers] ?? hers];
       if (john) folders.push(BAKED_AS[johnOutfitNow] ?? johnOutfitNow);
-      tellOfflineCopy({ type: 'gdm-keep-outfits', folders });
+      // (and the outfits chosen in Settings -> ON THIS DEVICE, or none let go at all: core/keepOnDevice.ts)
+      noteWornOutfits(folders);
+      const keep = outfitFoldersToKeep(folders);
+      if (keep) tellOfflineCopy({ type: 'gdm-keep-outfits', folders: keep });
     }).catch(() => {});
   };
   wornOutfitsNow = keepWornOutfits;
@@ -3871,8 +3874,8 @@ const tellWorkers = (registration: ServiceWorkerRegistration | undefined): void 
 };
 /** Which outfits are worn now, told to the offline copy (set by the game once it has made them: `keepWornOutfits`). */
 let wornOutfitsNow: (() => void) | null = null;
-// (keeping everything turned off: back to keeping only the outfits worn, as before)
-whenKeepingStops(() => wornOutfitsNow?.());
+// (what is kept on the phone changed: the worker told again which outfits to keep, the others let go)
+whenKeepChanges(() => wornOutfitsNow?.());
 /** A message for the game's RUNNING offline copy (the active service worker), if there is one. */
 function tellOfflineCopy(message: unknown): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;

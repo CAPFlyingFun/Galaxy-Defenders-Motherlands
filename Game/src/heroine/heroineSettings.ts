@@ -397,7 +397,7 @@ export const CATSUIT_NECKS: readonly (readonly [string, CatsuitNeck])[] = Object
 ] as const);
 const asCatsuitNeck = (text: string | null): CatsuitNeck => (text === 'low' || text === 'high' ? text : 'keyhole');
 /** The catsuit outfits that come in the three styles (each a look of that name, the keyhole, plus `Low` and `High`). */
-const CATSUIT_FAMILIES = ['bronzeSuit', 'catsuitGold', 'catsuitBlack', 'catsuitSilver', 'catsuitBlackGold', 'catsuitGoldBlack', 'catsuitBlackSilver'];
+export const CATSUIT_FAMILIES = ['bronzeSuit', 'catsuitGold', 'catsuitBlack', 'catsuitSilver', 'catsuitBlackGold', 'catsuitGoldBlack', 'catsuitBlackSilver'];
 /**
  * THE LOOK TO WEAR for an outfit and the catsuit style: a catsuit's look in that style (bronzeSuit + low ->
  * bronzeSuitLow); any other outfit (or a catsuit already named in its style) as it is.

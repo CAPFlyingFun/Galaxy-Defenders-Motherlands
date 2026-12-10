@@ -2422,6 +2422,22 @@ use the game's single copy of three.js.
   outfit never worn (vanguard) played at 24 s, every big file from the phone; one file changed and rebuilt: exactly
   that one fetched again; Free up space: 893 -> 617 files kept, 153 of 741 MB. (One no-signal start in the test stalled
   before play; not seen again in two more runs, the difference was the test's own listener.)
+- v0.2.200: WHAT TO KEEP ON THIS DEVICE: NONE, THIS MAP, CHOSEN MAPS, EVERYTHING, AND WHICH OUTFITS (Joshua, 2026-12-10:
+  "could we also have an option to download room specific content vs all or none?"; "Go ahead and add now").
+  core/keepOnDevice.ts rewritten round the choices; Settings -> ON THIS DEVICE: DOWNLOAD AHEAD (`gdm.keepOnDevice`
+  'none' | 'map' | 'maps' | 'all'; v0.2.199's 'on' reads as 'all'): None (the default, only what is used, as before),
+  This map (the map played, main.ts `keepOnMap`), Chosen maps (tick boxes, `gdm.keepMaps`: only the ISLAND, 46 MB, and the
+  HOMESTEAD, 0.7 MB, have files; the town, the Fishers' home and the prologue are made in code), Everything (741 MB).
+  With a map choice the CHARACTERS' files come too (charb/, fabrics/, thumbs/, audio/: 71 MB) and OUTFITS KEPT
+  (`gdm.keepOutfits` 'worn' | 'chosen' | 'all', `gdm.keepOutfitList`): Worn now, Chosen (a chip for every outfit in
+  Settings, hers then John's, ✓ when kept, its size beside it; a catsuit keeps its three styles, BAKED_AS looks share
+  their bake's folder: `outfitFolders`) or All. The sizes in the labels come from the list (`KeepSizes`). The worker is
+  told which outfit folders to keep (main.ts `keepWornOutfits` -> `noteWornOutfits`, `outfitFoldersToKeep`: worn ∪ chosen,
+  or none let go for All/Everything), again on every change of choice (`whenKeepChanges`), so choosing less lets go of
+  outfits no longer wanted; map files stay, as files used always have. The Free up space button is gone: None does it.
+  The outfit chips are held to 540 px (wide, they widened the whole panel over the controls). MEASURED (built game,
+  the v0.2.199 test profile after Free up space, 617 files): This map on the prologue 107 MB, all kept, 0 fetched;
+  Chosen maps (both) + Gold catsuit 193 MB, 21 files fetched (its three styles); back to Worn now 617 files, 153 MB.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

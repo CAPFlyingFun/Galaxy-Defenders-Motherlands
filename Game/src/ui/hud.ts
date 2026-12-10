@@ -36,7 +36,7 @@ import { TARGET_FPS } from '../heroine/fast/autoDetail';
 import { PACE_TUNING } from '../input/pace';
 import { DETAILS } from '../heroine/fast/detailLevels';
 import { clearAndStartFresh } from '../core/freshStart';
-import { keepLine, pauseKeeping, refreshKept, setKeepEverything, watchKeep, type KeepState } from '../core/keepOnDevice';
+import { KEEP_MAPS, KEEP_MODES, KEEP_OUTFITS, OUTFIT_KEEPS, keepLine, mb, pauseKeeping, refreshKept, setKeepMap, setKeepMode, setOutfitKeep, setOutfitKept, watchKeep, type KeepState } from '../core/keepOnDevice';
 import { leaveGameFor } from '../core/restart';
 
 /** What the dome test buttons can ask for. */
@@ -898,46 +898,87 @@ export class Hud {
     element('small', 'gd-note', settings, 'Close Settings to watch: she eats or drinks over a few seconds and her food or water bar and her belly rise with it. Make hungry / thirsty: her bar to 25%. Bathroom: she squats for 10 s and her bladder is emptied (until there is a toilet). From 85% full the 🚽 counts down; at 0:00 she goes wherever she is. Make tired: her energy to 10% (only sleep brings it back now). Sleep 8 hours: both of them sleep and the clock jumps 8 hours (until there are beds). Restock fridge: at home, the fridge and the pantry filled back to what they started with. The full readout shows her stomach, bladder, sleepiness and fatigue.');
     // ---- Settings: ON THIS DEVICE (v0.2.199; Joshua, 2026-12-10: "setup the download option and save to device and it
     // loads from local first if no changes. If there is a change to any of the already downloaded files, it will
-    // automatically clear those files and redownload only the new ones"; core/keepOnDevice.ts) -------------------------
+    // automatically clear those files and redownload only the new ones"; v0.2.200: "could we also have an option to
+    // download room specific content vs all or none?"; core/keepOnDevice.ts) -------------------------------------------
     element('h2', 'gd-settings-part', settings, 'ON THIS DEVICE');
     {
       const line = element('small', 'gd-note gd-keep-line', settings);
       const bar = element('div', 'gd-keep-bar', settings);
       const filled = element('div', '', bar);
-      const row = element('div', 'gd-debug-row', settings);
-      const keepAll = element('button', 'gd-button', row, 'Keep everything on this phone');
-      const pause = element('button', 'gd-button', row, 'Pause');
-      const free = element('button', 'gd-button', row, 'Free up space');
+      // (a drop-down row of its own: name on the left, the list on the right, as the other Settings rows)
+      const listRow = <T extends string>(label: string, choices: readonly (readonly [string, T])[], pick: (value: T) => void) => {
+        const row = element('label', 'gd-choice', settings);
+        element('span', '', row, label);
+        const list = element('select', '', row);
+        const options = choices.map(([text, value]) => { const o = element('option', '', list, text); o.value = value; return o; });
+        list.addEventListener('change', () => pick(list.value as T));
+        return { row, list, options };
+      };
+      // DOWNLOAD AHEAD: none, this map, chosen maps, everything
+      const mode = listRow('Download ahead', KEEP_MODES, (value) => setKeepMode(value));
+      // THE MAPS (Chosen maps): only the island and the Homestead have files of their own
+      const mapBoxes = KEEP_MAPS.map(([name, map]) => {
+        const row = element('label', 'gd-keep-map', settings);
+        const box = element('input', '', row);
+        box.type = 'checkbox';
+        const text = element('span', '', row, name);
+        box.addEventListener('change', () => setKeepMap(map, box.checked));
+        return { row, box, text, name, map };
+      });
+      const mapNote = element('small', 'gd-note', settings, 'The town, the Fishers\' home and the prologue are made in code: nothing of theirs to download.');
+      // OUTFITS KEPT (This map, Chosen maps): worn now, chosen, all
+      const outfits = listRow('Outfits kept', OUTFIT_KEEPS, (value) => setOutfitKeep(value));
+      // (Chosen: a chip for every outfit in Settings, hers then John's, ✓ when kept; its size beside its name)
+      const chips = element('div', 'gd-debug-row gd-keep-chips', settings);
+      const chipFor = new Map<string, HTMLButtonElement>();
+      for (const [name, key] of KEEP_OUTFITS) {
+        const chip = element('button', 'gd-button gd-keep-chip', chips, name);
+        chipFor.set(key, chip);
+        tapButton(chip, () => setOutfitKept(key, !chip.classList.contains('is-kept')));
+      }
+      const pauseRow = element('div', 'gd-debug-row', settings);
+      const pause = element('button', 'gd-button', pauseRow, 'Pause');
       let now: KeepState | null = null;
       /** Phases the download can be picked up again from (Resume). */
-      const stopped = (s: KeepState): boolean => s.phase === 'paused' || s.phase === 'offline' || s.phase === 'full';
-      tapButton(keepAll, () => setKeepEverything(true));
+      const stopped = (k: KeepState): boolean => k.phase === 'paused' || k.phase === 'offline' || k.phase === 'full';
       tapButton(pause, () => { if (now) pauseKeeping(!stopped(now)); });
-      // (two taps, as Clear saved files: a slip of the finger never lets go of hundreds of MB)
-      let armed = 0;
-      tapButton(free, () => {
-        if (!armed) {
-          free.textContent = 'Tap again to free up';
-          armed = window.setTimeout(() => { armed = 0; free.textContent = 'Free up space'; }, 3000);
-          return;
+      watchKeep((k) => {
+        now = k;
+        line.textContent = keepLine(k);
+        bar.hidden = !k.measured || k.ofBytes === 0;
+        filled.style.width = `${k.ofBytes ? Math.min(100, (k.haveBytes / k.ofBytes) * 100) : 0}%`;
+        bar.classList.toggle('is-done', k.phase === 'done');
+        const off = k.phase === 'unsupported';
+        // (what is chosen, and what each choice weighs once the list has been read)
+        mode.list.value = k.mode;
+        mode.list.disabled = off;
+        const size = (bytes: number | undefined): string => (bytes ? ` · ${mb(bytes)}` : '');
+        const sz = k.sizes;
+        mode.options.forEach((o, i) => {
+          const value = KEEP_MODES[i][1];
+          const text = KEEP_MODES[i][0];
+          o.textContent = value === 'all' ? `${text}${size(sz?.everything)}` : text;
+        });
+        for (const m of mapBoxes) {
+          m.row.hidden = k.mode !== 'maps' || off;
+          m.box.checked = k.maps.includes(m.map);
+          m.text.textContent = `${m.name}${size(sz?.maps[m.map])}`;
         }
-        window.clearTimeout(armed);
-        armed = 0;
-        free.textContent = 'Free up space';
-        setKeepEverything(false);
+        mapNote.hidden = k.mode !== 'maps' || off;
+        const picksOutfits = (k.mode === 'map' || k.mode === 'maps') && !off;
+        outfits.row.hidden = !picksOutfits;
+        outfits.list.value = k.outfitKeep;
+        chips.hidden = !picksOutfits || k.outfitKeep !== 'chosen';
+        for (const [name, key] of KEEP_OUTFITS) {
+          const chip = chipFor.get(key)!;
+          const kept = k.outfitList.includes(key);
+          chip.classList.toggle('is-kept', kept);
+          chip.textContent = `${kept ? '✓ ' : ''}${name}${size(sz?.outfits[key])}`;
+        }
+        pause.hidden = k.mode === 'none' || k.phase === 'done' || off;
+        pause.textContent = stopped(k) ? 'Resume' : 'Pause';
       });
-      watchKeep((s) => {
-        now = s;
-        line.textContent = keepLine(s);
-        bar.hidden = !s.measured || s.ofBytes === 0;
-        filled.style.width = `${s.ofBytes ? Math.min(100, (s.haveBytes / s.ofBytes) * 100) : 0}%`;
-        bar.classList.toggle('is-done', s.phase === 'done');
-        keepAll.hidden = s.on || s.phase === 'unsupported';
-        pause.hidden = !s.on || s.phase === 'done' || s.phase === 'unsupported';
-        pause.textContent = stopped(s) ? 'Resume' : 'Pause';
-        free.hidden = !s.on || s.phase === 'unsupported';
-      });
-      element('small', 'gd-note', settings, 'Keep everything: every outfit, hairstyle, the island and the homes are downloaded ahead, one file at a time while you play (never while the game loads), so nothing waits to download later and the game works with no signal. It is always read from the phone first; after each update, only the files that changed are let go and downloaded again, by themselves. Free up space: back to keeping only what is used (outfits not worn are let go). Clear saved files (TEST TOOLS) lets go of everything: with this on, it all downloads again.');
+      element('small', 'gd-note', settings, 'Download ahead: what is kept on this phone before it is first used, one file at a time while you play (never while the game loads), so nothing waits to download later and the game works with no signal. This map: the map you are on, the characters\' files (bodies, every hairstyle) and the outfits kept. Chosen maps: the same for the maps ticked. Everything: all of it, every outfit too. Outfits kept: the ones worn now, the ones ticked (a catsuit with its three styles), or all. It is always read from the phone first; after each update, only the files that changed are let go and downloaded again, by themselves. None: back to keeping only what is used (outfits not worn are let go). Clear saved files (TEST TOOLS) lets go of everything; with a choice here, it downloads again.');
     }
     element('h2', 'gd-settings-part', settings, 'TEST TOOLS');
     const tools = element('div', 'gd-debug-row', settings);

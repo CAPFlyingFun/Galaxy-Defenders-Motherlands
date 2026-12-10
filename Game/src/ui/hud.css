@@ -245,6 +245,12 @@
 .gd-keep-bar > div { height: 100%; width: 0; background: #00e5ff; transition: width 0.3s; }
 .gd-keep-bar.is-done > div { background: #39ff14; }
 .gd-keep-bar[hidden] { display: none; }
+/* its map tick boxes, set in under Download ahead, and the outfit chips (✓ when kept) */
+.gd-settings label.gd-keep-map { min-height: 32px; padding-left: 12px; }
+.gd-settings label[hidden], .gd-keep-chips[hidden] { display: none; }
+.gd-keep-chips { max-width: 540px; margin-bottom: 4px; } /* (no wider than the rest of Settings: wide, the chips widened the whole panel over the controls) */
+.gd-keep-chips .gd-keep-chip { font-size: 10px; padding: 3px 6px; opacity: 0.75; }
+.gd-keep-chips .gd-keep-chip.is-kept { opacity: 1; border-color: var(--teal); background: rgba(94, 232, 200, 0.22); }
 .gd-debug-row button {
   padding: 2px 6px;
   border: 1px solid var(--line);

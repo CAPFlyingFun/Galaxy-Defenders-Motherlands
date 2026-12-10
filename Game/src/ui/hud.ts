@@ -36,6 +36,7 @@ import { TARGET_FPS } from '../heroine/fast/autoDetail';
 import { PACE_TUNING } from '../input/pace';
 import { DETAILS } from '../heroine/fast/detailLevels';
 import { clearAndStartFresh } from '../core/freshStart';
+import { keepLine, pauseKeeping, refreshKept, setKeepEverything, watchKeep, type KeepState } from '../core/keepOnDevice';
 import { leaveGameFor } from '../core/restart';
 
 /** What the dome test buttons can ask for. */
@@ -583,7 +584,8 @@ export class Hud {
     // (the gear answers as the finger lands too, so Settings opens even while the MOVE stick is held)
     // (the outfit pictures follow her belly and the catsuit style: brought up to date as Settings opens)
     let refreshOutfits = (): void => {};
-    tapButton(gear, () => { settings.hidden = !settings.hidden; if (!settings.hidden) refreshOutfits(); });
+    // (and what is kept on the phone, ON THIS DEVICE: looked at again as Settings opens)
+    tapButton(gear, () => { settings.hidden = !settings.hidden; if (!settings.hidden) { refreshOutfits(); refreshKept(); } });
 
     // ---- Settings: how the heroine is drawn -----------------------------------
     // Each row is a label with a drop-down list. `choices` pairs what is shown with what is kept.
@@ -894,6 +896,49 @@ export class Hud {
     intakeRow([['Need to go', 'needToGo'], ['Need to go #2', 'needToGo2'], ['Must go now', 'mustGo']]);
     intakeRow([['Make tired', 'tired'], ['Sleep 8 hours', 'sleep8'], ['Restock fridge', 'restock']]);
     element('small', 'gd-note', settings, 'Close Settings to watch: she eats or drinks over a few seconds and her food or water bar and her belly rise with it. Make hungry / thirsty: her bar to 25%. Bathroom: she squats for 10 s and her bladder is emptied (until there is a toilet). From 85% full the 🚽 counts down; at 0:00 she goes wherever she is. Make tired: her energy to 10% (only sleep brings it back now). Sleep 8 hours: both of them sleep and the clock jumps 8 hours (until there are beds). Restock fridge: at home, the fridge and the pantry filled back to what they started with. The full readout shows her stomach, bladder, sleepiness and fatigue.');
+    // ---- Settings: ON THIS DEVICE (v0.2.199; Joshua, 2026-12-10: "setup the download option and save to device and it
+    // loads from local first if no changes. If there is a change to any of the already downloaded files, it will
+    // automatically clear those files and redownload only the new ones"; core/keepOnDevice.ts) -------------------------
+    element('h2', 'gd-settings-part', settings, 'ON THIS DEVICE');
+    {
+      const line = element('small', 'gd-note gd-keep-line', settings);
+      const bar = element('div', 'gd-keep-bar', settings);
+      const filled = element('div', '', bar);
+      const row = element('div', 'gd-debug-row', settings);
+      const keepAll = element('button', 'gd-button', row, 'Keep everything on this phone');
+      const pause = element('button', 'gd-button', row, 'Pause');
+      const free = element('button', 'gd-button', row, 'Free up space');
+      let now: KeepState | null = null;
+      /** Phases the download can be picked up again from (Resume). */
+      const stopped = (s: KeepState): boolean => s.phase === 'paused' || s.phase === 'offline' || s.phase === 'full';
+      tapButton(keepAll, () => setKeepEverything(true));
+      tapButton(pause, () => { if (now) pauseKeeping(!stopped(now)); });
+      // (two taps, as Clear saved files: a slip of the finger never lets go of hundreds of MB)
+      let armed = 0;
+      tapButton(free, () => {
+        if (!armed) {
+          free.textContent = 'Tap again to free up';
+          armed = window.setTimeout(() => { armed = 0; free.textContent = 'Free up space'; }, 3000);
+          return;
+        }
+        window.clearTimeout(armed);
+        armed = 0;
+        free.textContent = 'Free up space';
+        setKeepEverything(false);
+      });
+      watchKeep((s) => {
+        now = s;
+        line.textContent = keepLine(s);
+        bar.hidden = !s.measured || s.ofBytes === 0;
+        filled.style.width = `${s.ofBytes ? Math.min(100, (s.haveBytes / s.ofBytes) * 100) : 0}%`;
+        bar.classList.toggle('is-done', s.phase === 'done');
+        keepAll.hidden = s.on || s.phase === 'unsupported';
+        pause.hidden = !s.on || s.phase === 'done' || s.phase === 'unsupported';
+        pause.textContent = stopped(s) ? 'Resume' : 'Pause';
+        free.hidden = !s.on || s.phase === 'unsupported';
+      });
+      element('small', 'gd-note', settings, 'Keep everything: every outfit, hairstyle, the island and the homes are downloaded ahead, one file at a time while you play (never while the game loads), so nothing waits to download later and the game works with no signal. It is always read from the phone first; after each update, only the files that changed are let go and downloaded again, by themselves. Free up space: back to keeping only what is used (outfits not worn are let go). Clear saved files (TEST TOOLS) lets go of everything: with this on, it all downloads again.');
+    }
     element('h2', 'gd-settings-part', settings, 'TEST TOOLS');
     const tools = element('div', 'gd-debug-row', settings);
     const tool = (label: string, action: DomeDebugAction) => tapButton(element('button', 'gd-button', tools, label), () => options.onDomeDebug(action));

@@ -216,6 +216,31 @@ function pwa(): Plugin {
       const tileFolder = (f: string) => /^island\/kauai\/height\d*\//.exec(f)?.[0];
       for (const f of big) if (!tileFolder(f)) hashes[f] = hashOf(f);
       for (const folder of new Set(big.map(tileFolder).filter((f): f is string => !!f))) hashes[folder] = fingerprint(big.filter((f) => f.startsWith(folder)));
+      // THE LIST FOR "KEEP EVERYTHING ON THIS DEVICE" (v0.2.199; Joshua, 2026-12-10: "setup the download option and save
+      // to device and it loads from local first if no changes. If there is a change to any of the already downloaded
+      // files, it will automatically clear those files and redownload only the new ones"; core/keepOnDevice.ts): every
+      // big file with its fingerprint (the SAME one the worker keys it by) and its size, so the page can fetch, one at a
+      // time, each one not on the device yet, straight into the worker's store under the worker's own key. Outfit
+      // pictures used only when a packed one fails (a look's WebP copies beside its .ktx2 ones, look.json `packed`) are
+      // MARKED (1), so a phone does not keep them: about 80 MB it never reads. The island's height tiles by folder (one
+      // fingerprint each, as the worker keys them), with the name and size of each: the page keeps only the grid chosen.
+      // Written AFTER the list of app files was taken, so it is never kept at install: the page asks for it past the
+      // worker each time (?gdm_keep), so it is always this version's.
+      const sizeOf = (f: string) => statSync(join(dist, f)).size;
+      const fallback = new Set<string>();
+      for (const f of big.filter((f) => /^heroines\/[^/]+\/look\.json$/.test(f))) {
+        const folder = f.slice(0, -'look.json'.length);
+        const look = JSON.parse(readFileSync(join(dist, f), 'utf8')) as { files?: Record<string, string | null>; packed?: Record<string, string> };
+        const packed = look.packed ?? {};
+        for (const kind of ['albedo', 'normal', 'surface']) { const file = look.files?.[kind]; if (packed[kind] && file) fallback.add(folder + file); }
+        if (packed.skinHeight) fallback.add(folder + 'skinHeight.webp');
+      }
+      const tiles: Record<string, { h: string; files: [string, number][] }> = {};
+      for (const folder of new Set(big.map(tileFolder).filter((f): f is string => !!f))) {
+        tiles[folder] = { h: hashes[folder], files: big.filter((f) => f.startsWith(folder)).map((f) => [f.slice(folder.length), sizeOf(f)]) };
+      }
+      const deviceFiles = big.filter((f) => !tileFolder(f)).map((f) => [f, hashes[f], sizeOf(f), fallback.has(f) ? 1 : 0]);
+      writeFileSync(join(dist, 'device-files.json'), JSON.stringify({ files: deviceFiles, tiles }));
       const sw = `// Written by the build (vite.config.ts, pwa()). Do not edit: it is replaced on every build.
 const APP = 'gdm-app-${fingerprint(app)}';
 const FILES = 'gdm-files';
@@ -237,6 +262,9 @@ let gameIsUp;
 const gameUp = new Promise((up) => { gameIsUp = up; });
 self.addEventListener('message', (event) => {
   if (event.data === 'gdm-up') gameIsUp();
+  // KEEP EVERYTHING ON THIS DEVICE (core/keepOnDevice.ts): the page asks whether this worker lets its keeping fetches
+  // (?gdm_keep) straight through to the network; an older worker does not answer, and the page waits for a newer one
+  else if (event.data && event.data.type === 'gdm-keep-ping' && event.ports && event.ports[0]) event.ports[0].postMessage({ keep: 1 });
   // ONLY THE OUTFITS WORN NOW ARE KEPT (Joshua, 2026-11-22): the game says which outfit folders are worn (main.ts
   // \`keepWornOutfits\`); every other outfit's files are let go (fetched again if that outfit is worn again)
   else if (event.data && event.data.type === 'gdm-keep-outfits' && Array.isArray(event.data.folders)) {
@@ -322,6 +350,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   const path = pathOf(url);
   if (path === null) return;
+  // THE PAGE KEEPING EVERYTHING (core/keepOnDevice.ts): it fetches each file itself, straight from the network, and
+  // puts it in gdm-files under the key below. Left alone here: never answered from a store (it must be the new
+  // contents) and never kept a second time.
+  if (url.searchParams.has('gdm_keep')) return;
 
   // A page: the network first (so a new version arrives), the stored page when there is no signal.
   // (ASKED PAST THE BROWSER'S OWN CACHE, 'no-store': GitHub Pages lets a browser keep a page 10 minutes, and Joshua's

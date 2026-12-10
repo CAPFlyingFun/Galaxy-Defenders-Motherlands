@@ -239,6 +239,12 @@
 .gd-hud > .gd-debug { pointer-events: none; }
 .gd-debug pre { margin: 0; font: inherit; white-space: pre-wrap; color: var(--teal); }
 .gd-debug-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+/* ON THIS DEVICE (core/keepOnDevice.ts): its line kept readable (not faded as the other notes) and a thin bar of how much is kept */
+.gd-settings .gd-keep-line { opacity: 0.9; }
+.gd-keep-bar { max-width: 250px; height: 4px; margin: 2px 0 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+.gd-keep-bar > div { height: 100%; width: 0; background: #00e5ff; transition: width 0.3s; }
+.gd-keep-bar.is-done > div { background: #39ff14; }
+.gd-keep-bar[hidden] { display: none; }
 .gd-debug-row button {
   padding: 2px 6px;
   border: 1px solid var(--line);

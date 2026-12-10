@@ -2394,6 +2394,34 @@ use the game's single copy of three.js.
   20 in about 0.7 MB), and a second each would add about 20 s. MEASURED (built game): stages and load time, Homestead 6
   (19.9 s), Fishers' home 3 (19.8), island 7 (23.7), town 4 (18.8), prologue 2 (10.4), no errors; the Homestead's
   graphics est. through the stages 20 -> 40 -> 49 -> 57 -> 60 -> 89 -> 94 MB (before, 20 -> 94 in its first frame).
+- v0.2.199: KEEP EVERYTHING ON THIS DEVICE (Joshua, 2026-12-10: "adding in settings to download all the resources if not
+  added already like PocketForge and then it can read locally and only update the files/models that changed"; "setup
+  the download option and save to device and it loads from local first if no changes. If there is a change to any of
+  the already downloaded files, it will automatically clear those files and redownload only the new ones").
+  `core/keepOnDevice.ts`, after the builder's "save ahead" (Char_B/src/pwa/onDevice.ts). ALREADY THERE: big files kept
+  in `gdm-files` on first use, each under its path and contents' fingerprint, read from the phone first; a new worker
+  lets go of every kept file whose fingerprint changed (v0.2.139). NEW: Settings -> ON THIS DEVICE -> KEEP EVERYTHING
+  ON THIS PHONE (`gdm.keepOnDevice` 'on'; off by default): (1) the build writes `device-files.json` (vite.config.ts
+  `pwa()`, after the app files are listed, so never kept at install): every big file, its fingerprint (the worker's)
+  and size, outfit WebP pictures used only when a packed one fails MARKED (77 MB a phone never reads), the island's
+  height tiles by folder with each tile's size; (2) once the game is up (main.ts `tellGameIsUp` -> `keepGameIsUp`, never
+  while it loads), the page reads it past the worker (`?gdm_keep`, which sw.js now lets straight through), keeps the
+  grid chosen only, and fetches each file not in `gdm-files`, ONE AT A TIME, smallest first, 150 ms apart, putting it
+  under the worker's own key (`?h=`): a big one poured straight into the store (its size checked), one under 2 MB read
+  and its fingerprint checked first (an old copy on the way is never kept as new); (3) the page asks the running worker
+  first ('gdm-keep-ping': one older than v0.2.199 does not answer and would serve its stored copy) and waits for one
+  that does (`controllerchange`); (4) no signal: waits, tries every 30 s (the last list kept in `gdm-keep`, so what is
+  kept is still counted offline); phone full: stops and says so; Pause / Resume; asks the phone to keep the store
+  (`navigator.storage.persist`). With it on, outfits not worn are NOT let go (`keepWornOutfits` skipped); FREE UP SPACE
+  (two taps) turns it off and lets them go again, as before. AFTER AN UPDATE the new worker lets the changed files go
+  and the next fill fetches just those. The section shows "Downloading: 312 MB of 741 MB (42%) · 5.2 MB/s · 412 of 893
+  files", a thin bar, "✓ Everything is on this phone: 741 MB". A PHONE'S ALL (16 x 16 grid): 893 files, 741 MB
+  (outfits 624, builder 68, island 46, the rest 3). MEASURED (built game, software test browser): from nothing kept
+  to done in 12 min (the small files slowest there: about 0.8 s each at the browser's 1-8 FPS; big ones at 5-14 MB/s),
+  893 kept, no errors; started again with nothing changed: 0 fetched, "✓" in 20 s; with NO SIGNAL the Homestead and an
+  outfit never worn (vanguard) played at 24 s, every big file from the phone; one file changed and rebuilt: exactly
+  that one fetched again; Free up space: 893 -> 617 files kept, 153 of 741 MB. (One no-signal start in the test stalled
+  before play; not seen again in two more runs, the difference was the test's own listener.)
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

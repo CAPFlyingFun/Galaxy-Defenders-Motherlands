@@ -81,7 +81,7 @@ export const SKY_EVENT_CHOICES: readonly (readonly [string, SkyEvent])[] = [
 export const GAME_SPEED_CHOICES: readonly (readonly [string, number])[] = CLOCK_SPEEDS.map((v) => [
   v === 0 ? 'Stopped' : v === NORMAL_SPEED ? `${v}x (normal: a day in ${24 / v} h)` : v === 600 ? `${v}x (test)` : `${v}x`, v,
 ] as const);
-function asIslandGrid(v: string | null): IslandGrid | null {
+export function asIslandGrid(v: string | null): IslandGrid | null {
   const n = Number(v);
   return n === 8 || n === 16 || n === 32 || n === 64 ? n : null;
 }

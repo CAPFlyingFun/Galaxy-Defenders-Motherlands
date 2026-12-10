@@ -21,6 +21,7 @@ import { connectSplash, showLastStart, showSplashError, showStartCount } from '.
 import { installGpuTally, type GpuTally } from './core/gpuTally';
 import { loadBreak } from './core/loadPace';
 import { drawInStages } from './core/stagedPicture';
+import { keepGameIsUp, keepingEverything, whenKeepingStops } from './core/keepOnDevice';
 import { START_SURVIVED, beginStartLog, lastStartClosed, lastStartSteps, markStart, startCountText } from './core/startupLog';
 import { restartGame, setRestart } from './core/restart';
 import { STANCE } from './heroine/fast/groundPose';
@@ -1709,6 +1710,8 @@ async function start(): Promise<void> {
    * developing.)
    */
   const keepWornOutfits = (): void => {
+    // (not while everything is kept on the phone: Settings -> ON THIS DEVICE, core/keepOnDevice.ts)
+    if (keepingEverything()) return;
     void Promise.all([import('./heroine/looks'), import('./heroine/looks/bakedAs')]).then(([{ lookKey }, { BAKED_AS }]) => {
       // (each outfit's files are in the folder it was BAKED as: a two-tone catsuit is drawn over another's bake)
       const hers = lookKey(outfitNow);
@@ -3868,12 +3871,16 @@ const tellWorkers = (registration: ServiceWorkerRegistration | undefined): void 
 };
 /** Which outfits are worn now, told to the offline copy (set by the game once it has made them: `keepWornOutfits`). */
 let wornOutfitsNow: (() => void) | null = null;
+// (keeping everything turned off: back to keeping only the outfits worn, as before)
+whenKeepingStops(() => wornOutfitsNow?.());
 /** A message for the game's RUNNING offline copy (the active service worker), if there is one. */
 function tellOfflineCopy(message: unknown): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   void navigator.serviceWorker.getRegistration().then((registration) => registration?.active?.postMessage(message)).catch(() => {});
 }
 function tellGameIsUp(): void {
+  // (KEEP EVERYTHING ON THIS DEVICE may begin now, never while the game loads: core/keepOnDevice.ts)
+  keepGameIsUp();
   if (gameIsUp || !import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   gameIsUp = true;
   void navigator.serviceWorker.getRegistration().then(tellWorkers).catch(() => {});

@@ -102,6 +102,12 @@ export interface FloorBox {
    * everything.) Not given: as anything else.
    */
   readonly low?: boolean;
+  /**
+   * A WALL OF THE THING, not where it is used (v0.2.202, the Homestead's shower glass): never let through, even for the
+   * one using the thing (homeBlocks.ts `layoutBlocks` gives it no thing of its own), so the walk grid takes them round it
+   * and in by its way in. Not given: the thing's own box, let through near its spot for whoever uses it.
+   */
+  readonly wall?: boolean;
 }
 
 /** The whole home. */

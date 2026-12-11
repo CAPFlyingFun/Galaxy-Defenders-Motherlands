@@ -36,7 +36,9 @@
 //                      sit on the bed's edge there. Mary's side (owner mary); John sleeps in the spare bed.
 //   nightstand         nightstand (Mary's: her belt and guns go on it at night, home life)
 //   wardrobe_primary, spare_storage, office_storage    wardrobe (tidied at)
-//   shower             shower;  toilet: toilet (GDM's own pop-up toilet model);  vanity: sink (wash up, drink)
+//   shower             shower: ITS GLASS IS ITS WALLS (v0.2.202, `shapes`: showerGlass.ts), all round but its way in,
+//                      which its curved sliding door closes (homesteadScene.ts);  toilet: toilet (GDM's own pop-up
+//                      toilet model);  vanity: sink (wash up, drink)
 //   bed_spare          bed (single, the guest's): from its east side
 //   utility_1..3       counter: a washer, a dryer and a supply locker (tidied at: laundry)
 //   desk               desk, the farm terminal;  office_chair: desk chair, pulled out as GDM's chairs are
@@ -65,6 +67,7 @@
 import type { ActorId, Motion, ObjectSlot, ObjectType, SmartObject, Vec2 } from '../../mind/types';
 import { START_STOCK } from '../../mind/food';
 import { CHAIR } from '../home/homeChairs';
+import { SHOWER_GLASS, glassChords } from './showerGlass';
 import { SEAT_BACK, type Doorway, type FloorBox, type HomeLayout, type Rect, type Room, type RoomKind, type WallPiece } from '../home/homeLayout';
 import revB from './data/homestead-revB.json';
 
@@ -416,6 +419,18 @@ export function homesteadLayout(): HomeLayout {
     // (stood in 5 cm in front of its middle, come at from just inside its front: the walk grid lets a body into it only
     //  within LET_IN of where it stands, and its 1.2 m depth is 0.1 m deeper than the Fishers' showers)
     put('shower', 'shower', 'Shower', 'bath', boxOf(s, SOUTH), [{ id: 'in', use: [sx, sz + 0.05], facing: SOUTH, approach: [sx, s.z1 + 0.25], motion: 'stand' }]);
+    // ITS GLASS IS ITS WALLS (v0.2.202; Joshua: "I can't walk into the shower... maybe we could add a curved or flat door
+    // in the front so it's 3 solid sides with a door that can open and close?"): it was one solid box, its whole
+    // footprint, so walked up to with the stick it stopped her 30 cm short of its front. Now a thin box along each
+    // stretch of its glass (its corners in chords), all round but its 0.80 m way in; the door across the way in is the
+    // scene's, solid only while shut (homesteadScene.ts). WALLS (`wall`): nobody is let through the glass, not even the
+    // one showering, so the walk grid takes them in by the way in (let through near its middle, as its one box was, a
+    // way from the toilet cut across the shower's corner and the household simulation found John 3.8 cm into the glass).
+    shapes.shower = glassChords(s.x1 - s.x0, s.z1 - s.z0).map(([x0, z0, x1, z1]) => {
+      const len = Math.hypot(x1 - x0, z1 - z0), c = at(sx + (x0 + x1) / 2, sz + (z0 + z1) / 2);
+      // (a box's own x along the chord: its facing turned so (cos, -sin) is the chord's way, as homeBlocks.ts wallBlock)
+      return { cx: c.x, cz: c.z, w: len, d: SHOWER_GLASS.collide, facing: Math.atan2(-(z1 - z0) / len, (x1 - x0) / len), name: 'shower glass', wall: true };
+    });
     const t = extentOf('toilet'), [tx, tz] = mid(t);
     // (the seat: the hips 6 cm in front of its middle (the pop-up toilet's own model), the body SEAT_BACK in front of
     //  them; come at from the south-west, clear of the shower and the vanity (straight in front is the shower))

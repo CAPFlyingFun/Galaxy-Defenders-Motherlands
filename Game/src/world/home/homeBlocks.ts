@@ -188,9 +188,10 @@ export function layoutBlocks(layout: HomeLayout, doorShut?: (dw: Doorway) => () 
   if (doorShut) for (const dw of layout.doors.filter((d) => d.kind === 'sliding')) blocks.push(doorBlock(dw, doorShut(dw)));
   for (const o of layout.objects) {
     if (!isSolid(o)) continue;
-    // (a thing of several boxes, the Homestead's curved sectional: each of them, all its own)
+    // (a thing of several boxes, the Homestead's curved sectional: each of them, all its own; the Homestead's shower: its
+    //  glass, walls of it that nobody is let through, `wall`)
     const shape = layout.shapes?.[o.id];
-    if (shape) for (const b of shape) blocks.push(floorBlock(b, o.id));
+    if (shape) for (const b of shape) blocks.push(floorBlock(b, b.wall ? null : o.id));
     else blocks.push(chairs?.get(o.id)?.block ?? objectBlock(o));
   }
   // (the props nobody uses: stopped by, never let through, as a wall is in the walk grid)

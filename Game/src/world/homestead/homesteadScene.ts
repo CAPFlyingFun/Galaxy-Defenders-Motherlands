@@ -66,9 +66,10 @@ import { PopUpToilet } from '../toilet';
 import { NIGHTSTAND, type Doorway } from '../home/homeLayout';
 import { HomeNav } from '../home/homeNav';
 import { HomeChairs } from '../home/homeChairs';
-import { BODY_RADIUS, DUVET_FROM_HEAD, DUVET_TOP, HomeWalls, MATTRESS_TOP, PILLOW_TOP, SEAT_TOP, layoutBlocks, type Block } from '../home/homeBlocks';
+import { BODY_RADIUS, DUVET_FROM_HEAD, DUVET_TOP, HomeWalls, MATTRESS_TOP, PILLOW_TOP, SEAT_TOP, block, layoutBlocks, type Block } from '../home/homeBlocks';
 import { SHOWER_HEAD_OUT, SHOWER_HEAD_Y, type HomeScene, type HomeStart } from '../home/homeScene';
 import { HOMESTEAD_ANCHORS, HOMESTEAD_ORIGIN, PLANTS, PLOT, REV_B, SECTIONAL, at, extentOf, homesteadLayout, type Extent } from './homesteadLayout';
+import { SHOWER_GLASS, doorSpan, doorwayChords, showerOutlines, wayInEdge, type Chord } from './showerGlass';
 import { makeHomesteadMaterials, type HomesteadMaterials, type MaterialName } from './homesteadMaterials';
 
 /** A blueprint point: x east, z south, metres from the house's north-west corner. */
@@ -97,6 +98,13 @@ const CHAIR_TOP = 0.465, CUSHION_TOP = 0.48, TABLE_TOP = 0.76;
 
 /** The sliding doors, as the Fishers' (homeScene.ts): open when anyone is this near, shut this long after. GAME TUNING. */
 const DOOR_NEAR = 1.8, DOOR_SHUT_AFTER = 1.0, DOOR_SECONDS = 0.45, DOOR_BLOCKS_UNDER = 0.55;
+/**
+ * THE SHOWER'S DOOR, GAME TUNING (v0.2.202): it opens for anyone walking faster than `walking` m/s within `across` of its
+ * middle sideways, from deep inside out to `ahead` in front of its way in, or standing from `inside` behind its line to
+ * `outside` in front of it; it takes `seconds` to open or shut and shuts `after` seconds once nobody wants it (it stops a
+ * body while more than half shut, DOOR_BLOCKS_UNDER).
+ */
+const SHOWER_DOOR = { walking: 0.25, across: 0.6, ahead: 0.85, inside: 0.36, outside: 0.5, seconds: 0.5, after: 0.6 } as const;
 /** The camera keeps this far off a wall, metres. */
 const CAMERA_OFF_WALL = 0.15;
 
@@ -812,6 +820,77 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
     doorOf.set(dw.id, slider);
   }
 
+  // ---- 7b. THE SHOWER'S DOOR (v0.2.202) ------------------------------------------------------------------------------
+  // A curved glass door, 2 cm outside the glass, that SLIDES ALONG THE SHOWER'S OWN ROUNDED OUTLINE (showerGlass.ts): shut
+  // it closes the 0.80 m way in, open it has slid round the east corner onto the shower's east side. Its glass is one
+  // bent sheet, made again (its 36 columns of points moved) only while it moves; its handle's edge, a champagne bar with a
+  // cyan light down it and a pull on the outside, rides its west end. It opens by itself (`update`) for anyone walking up
+  // to it outside or walking toward it inside, or standing in the way in; standing still under the water, it shuts.
+  const showerDoor = (() => {
+    const ext = extentOf('shower'), { w, d } = frameOf(ext, 0), c = at((ext.x0 + ext.x1) / 2, (ext.z0 + ext.z1) / 2);
+    const G = SHOWER_GLASS, { glass, door } = showerOutlines(w, d), span = doorSpan(glass, door);
+    const COLUMNS = 36;
+    // (a bent band of the door from y0 to y1: a column of two points every 1/COLUMNS of its length, moved as it slides)
+    const band = (y0: number, y1: number, material: THREE.Material): { mesh: THREE.Mesh; y0: number; y1: number } => {
+      const sheet = new THREE.BufferGeometry();
+      sheet.setAttribute('position', new THREE.BufferAttribute(new Float32Array((COLUMNS + 1) * 2 * 3), 3));
+      const index: number[] = [];
+      for (let k = 0; k < COLUMNS; k++) { const a = k * 2, b2 = a + 2; index.push(a, a + 1, b2, a + 1, b2 + 1, b2); }
+      sheet.setIndex(index);
+      const mesh = new THREE.Mesh(sheet, material);
+      mesh.frustumCulled = false;
+      return { mesh, y0, y1 };
+    };
+    // (each seen from both sides: one bent sheet each)
+    const twoSided = (name: MaterialName): THREE.Material => { const m = (M.get(name) as THREE.MeshStandardMaterial).clone(); m.side = THREE.DoubleSide; return m; };
+    const pane = band(G.doorFrom, G.doorTo, twoSided('glass'));
+    pane.mesh.name = 'homestead shower door';
+    pane.mesh.renderOrder = 10;
+    // (a slim champagne rail along its foot and its top, so it reads as a door over the glass behind it)
+    const metal = twoSided('champagne_brushed');
+    const bands = [pane, band(G.doorFrom, G.doorFrom + 0.025, metal), band(G.doorTo - 0.025, G.doorTo, metal)];
+    const edge = new THREE.Group();
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.024, G.doorTo - G.doorFrom, 0.03), M.get('champagne_brushed'));
+    bar.position.y = (G.doorFrom + G.doorTo) / 2;
+    const light = new THREE.Mesh(new THREE.BoxGeometry(0.008, G.doorTo - G.doorFrom - 0.3, 0.034), M.get('neon_cyan'));
+    light.position.y = (G.doorFrom + G.doorTo) / 2;
+    // (the pull: on the outside, a hand's width in from the edge)
+    const pull = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.42, 0.022), M.get('champagne_brushed'));
+    pull.position.set(0.07, 1.05, 0.05);
+    edge.add(bar, light, pull);
+    const root = new THREE.Group();
+    root.position.set(c.x, 0, c.z);
+    root.add(...bands.map((b) => b.mesh), edge);
+    group.add(root);
+    const pt = { x: 0, z: 0, tx: 1, tz: 0 };
+    /** Lay the door where `open` (0 shut .. 1 open, eased) has slid it. */
+    const lay = (open: number): void => {
+      const from = -span.half + open * span.travel, len = 2 * span.half;
+      for (const { mesh, y0, y1 } of bands) {
+        const g = mesh.geometry, position = g.attributes.position as THREE.BufferAttribute;
+        for (let k = 0; k <= COLUMNS; k++) {
+          // (the rails a hair outside the glass, so they never fight it for the same pixels)
+          door.at(from + (k / COLUMNS) * len, pt);
+          const out = mesh === pane.mesh ? 0 : 0.002;
+          const x = pt.x - pt.tz * out, z = pt.z + pt.tx * out;
+          position.setXYZ(k * 2, x, y0, z);
+          position.setXYZ(k * 2 + 1, x, y1, z);
+        }
+        position.needsUpdate = true;
+        g.computeVertexNormals();
+        g.computeBoundingSphere();
+      }
+      // (its handle's edge at its west end, turned along the door there: its own x along the way the door slides)
+      door.at(from, pt);
+      edge.position.set(pt.x, 0, pt.z);
+      edge.rotation.y = Math.atan2(-pt.tz, pt.tx);
+    };
+    lay(0);
+    return { open: 0, lonely: 99, lay, hz: glass.hz, mid: c, chords: doorwayChords(w, d) };
+  })();
+  /** Where everyone was last frame (to tell who is walking: the shower's door opens for them). */
+  const lastPlaces: Vec2[] = [];
+
   // ---- 8. MERGE, LIGHT, SKY --------------------------------------------------------------------------------------
   const receive = new Set<MaterialName>(['stone_tile', 'bath_tile', 'rug', 'porch_paver', 'grass', 'meadow', 'linen', 'orange_weave', 'cream_weave', 'green_weave', 'wood', 'counterTop', 'soil']);
   house.build(group, M, receive);
@@ -828,6 +907,15 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
 
   // ---- 9. WHAT STOPS A BODY AND THE CAMERA; THE WALK GRID ---------------------------------------------------------
   const blocks: Block[] = layoutBlocks(layout, (dw) => () => (doorOf.get(dw.id)?.open ?? 0) < DOOR_BLOCKS_UNDER, chairs);
+  // (the shower's door, across its way in: solid only while it is more than half shut; the shower's own boxes, so whoever
+  //  uses it is let through near its middle as before; a door, so the walk grid counts it open, as the house's doors)
+  {
+    const shut = (): boolean => showerDoor.open < DOOR_BLOCKS_UNDER;
+    for (const [x0, z0, x1, z1] of showerDoor.chords) {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      blocks.push(block(showerDoor.mid.x + (x0 + x1) / 2, showerDoor.mid.z + (z0 + z1) / 2, len, SHOWER_GLASS.collide, Math.atan2(-(z1 - z0) / len, (x1 - x0) / len), false, shut, 'shower'));
+    }
+  }
   const middle: Vec2 = at(8, 5);
   const walls = new HomeWalls(blocks, middle, layout.objects);
   const viewBlocks = blocks.filter((b) => b.view);
@@ -888,6 +976,30 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
           for (const l of door.leaves) l.obj.position.set(l.x + l.dx * e * l.travel, 0, l.z + l.dz * e * l.travel);
         }
       }
+      // THE SHOWER'S DOOR (v0.2.202): wanted open by anyone WALKING within reach of it (outside, up to SHOWER_DOOR.ahead
+      // in front of its way in; inside, anywhere), or STANDING in the way in (SHOWER_DOOR.inside behind its line to
+      // SHOWER_DOOR.outside in front); shut SHOWER_DOOR.after once nobody wants it. So it opens as she walks up, stays
+      // open while she stands in the doorway, and shuts behind her while she stands still under the water (her middle is
+      // 0.5 m behind its line there), opening again as she walks out.
+      {
+        const D = SHOWER_DOOR, front = showerDoor.hz;
+        let want = false;
+        for (let i = 0; i < people.length; i++) {
+          const p = people[i], was = lastPlaces[i];
+          const walking = !!was && dt > 0 && Math.hypot(p.x - was.x, p.z - was.z) / dt > D.walking;
+          const lx = p.x - showerDoor.mid.x, lz = p.z - showerDoor.mid.z - front;
+          if (Math.abs(lx) > D.across) continue;
+          if ((lz > -D.inside && lz < D.outside) || (walking && lz < D.ahead && lz > -2 * front)) want = true;
+        }
+        lastPlaces.length = people.length;
+        for (let i = 0; i < people.length; i++) lastPlaces[i] = { x: people[i].x, z: people[i].z };
+        showerDoor.lonely = want ? 0 : showerDoor.lonely + dt;
+        const target = want || showerDoor.lonely < D.after ? 1 : 0;
+        if (showerDoor.open !== target) {
+          showerDoor.open = target > showerDoor.open ? Math.min(1, showerDoor.open + dt / D.seconds) : Math.max(0, showerDoor.open - dt / D.seconds);
+          showerDoor.lay(1 - Math.pow(1 - showerDoor.open, 2));
+        }
+      }
       for (const t of toilets) t.update(dt);
       drawChairs();
     },
@@ -899,6 +1011,7 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
     doorStates() {
       const out: Record<string, number> = {};
       for (const d of doors) out[d.doorway.id] = +d.open.toFixed(2);
+      out.shower = +showerDoor.open.toFixed(2);
       return out;
     },
     ceilingAt(x, z) {
@@ -1063,21 +1176,30 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
       }
       b.box('neon_orange', 0.016, h - 0.5, 0.01, 0, h / 2, d / 2 + 0.02, frame);
     }
-    // THE SHOWER (rounded, its corners 0.35 m round): a sanitary tray, glass round it but for the way in at its front,
-    // a champagne rail and cyan rings at its top and foot; GDM's head, where home life's water falls from
+    // THE SHOWER (rounded, its corners 0.35 m round): a sanitary tray, glass round it but for its way in at its front
+    // (v0.2.202: 0.80 m, out onto its front corners; showerGlass.ts), a slim post at each side of the way in, a champagne
+    // rail and cyan rings at its top and foot (all the way round: the door hangs from the rail), GDM's head, where home
+    // life's water falls from. Its DOOR is drawn and moved below (`showerDoor`).
     {
-      const { frame, w, d } = frameOf(extentOf('shower'), 0);
+      const ext = extentOf('shower');
+      const { frame, w, d } = frameOf(ext, 0);
+      const G = SHOWER_GLASS, { glass } = showerOutlines(w, d), edge = wayInEdge(glass);
       b.box('sanitary', w, 0.06, d, 0, 0.03, 0, frame, 0.03);
-      const ring = roundRect(-w / 2 + 0.03, -d / 2 + 0.03, w / 2 - 0.03, d / 2 - 0.03, 0.35, 5);
-      for (let i = 0; i < ring.length; i++) {
-        const a = ring[i], c = ring[(i + 1) % ring.length], mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
-        const pa = { x: a[0], z: a[1] }, pc = { x: c[0], z: c[1] };
+      const p = (c: Chord): [Vec2, Vec2] => [{ x: c[0], z: c[1] }, { x: c[2], z: c[3] }];
+      for (const c of glass.chords(0, glass.perimeter, G.drawStep)) {
+        const [pa, pc] = p(c);
         b.along('champagne_brushed', pa, pc, 2.08, 2.11, 0.035, frame);
         b.along('neon_cyan', pa, pc, 2.11, 2.125, 0.02, frame);
         b.along('neon_cyan', pa, pc, 0.06, 0.08, 0.02, frame);
-        // (its way in: the middle of its front, open)
-        if (mz > d / 2 - 0.1 && Math.abs(mx) < 0.34) continue;
-        b.along('glass', pa, pc, 0.08, 2.08, 0.012, frame);
+      }
+      for (const c of glass.chords(edge, glass.perimeter - edge, G.drawStep)) {
+        const [pa, pc] = p(c);
+        b.along('glass', pa, pc, G.glassFrom, G.glassTo, G.thick, frame);
+      }
+      // (the posts the glass ends on at the way in)
+      for (const s of [edge, -edge]) {
+        const q = glass.at(s);
+        b.box('champagne_brushed', 0.022, G.glassTo - G.glassFrom, 0.022, q.x, (G.glassFrom + G.glassTo) / 2, q.z, frame);
       }
       b.box('champagne_brushed', 0.03, 0.03, SHOWER_HEAD_OUT, 0, SHOWER_HEAD_Y + 0.03, -d / 2 + SHOWER_HEAD_OUT / 2, frame);
       b.cylinder('champagne_brushed', 0.1, 0.1, 0.03, 0, SHOWER_HEAD_Y, -d / 2 + SHOWER_HEAD_OUT, frame, 20);

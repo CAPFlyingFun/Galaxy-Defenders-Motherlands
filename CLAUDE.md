@@ -2471,6 +2471,40 @@ use the game's single copy of three.js.
   `bodyShapes` (fastHeroine.ts; ShapedBody `builderPointMoves`). totlCharacters.ts `takeBodyShapes`: every target off
   her body before she is drawn, the shapes kept sparse in the page (7.8 MB, not ~30 MB on the graphics chip), `apply`
   1.6 ms. 3.03 MB against mary.glb's 1.91. README "The live version".
+- v0.2.202: THE HOMESTEAD SHOWER, THREE GLASS SIDES AND A CURVED SLIDING DOOR (Joshua, 2026-12-11: "I can't walk into the
+  shower as something is still preventing me from walking in the middle of it. Is there a collision box or is it the bottom
+  of the shower"; then "Yes… pressing shower and trying to walk into it doesn't work… maybe we could add a curved or flat
+  door in the front so it's 3 solid sides with a door that can open and close?"). WHY: the shower was ONE solid box, its
+  whole footprint (homeBlocks.ts `isSolid`, as a bed or a wardrobe), its glass only DRAWN open at the front; only the one
+  USING it (the SHOWER button or their mind) was let into it near its middle (LET_IN), so walked up to with the stick it
+  stopped her 30 cm short of its front (the 6 cm tray is not a step: nothing checks steps). The SHOWER button WORKED in the
+  built game (from the front, third and first person: in, 2-8 cm off its middle); pushing the stick after it lets go of
+  it, and then the box stopped her. NOW (`world/homestead/showerGlass.ts`, pure numbers, the one outline for the glass,
+  its boxes and the door): its rounded outline (corners 0.35 m round, 3 cm in from the footprint), walked round by `s`
+  from its front's middle (`Outline`); the GLASS all round but a 0.80 m WAY IN across its front and onto its front corners
+  (`wayIn` 0.40 each side: a body kept 0.30 m off has 0.10 m to spare each side; at the 0.68 m it was drawn with, 0.04),
+  a slim post at each side of it; its BOXES (homesteadLayout.ts `shapes.shower`: a 4 cm box along each stretch of glass,
+  corners in chords) are WALLS (homeLayout.ts FloorBox `wall`, homeBlocks.ts `layoutBlocks`: no thing of their own, so
+  NOBODY is let through them, not even the one showering, and the walk grid takes them in by the way in: let through near
+  its middle as its one box was, a way from the toilet cut its corner and the household simulation found John 3.8 cm into
+  the glass). THE DOOR (homesteadScene.ts 7b, `showerDoor`): a curved glass door 2 cm outside the glass that SLIDES ALONG
+  THE SHOWER'S OWN OUTLINE (a flat one cannot: the corners curve back), shut over the way in and 3 cm of glass each side,
+  open slid round the east corner onto the east side; one bent sheet of 36 columns moved only while it moves, champagne
+  rails at its foot and top, its west end a champagne edge with a cyan light and a pull outside. Its boxes across the way
+  in are solid while it is more than half shut (DOOR_BLOCKS_UNDER), the shower's own (its user let through near its middle)
+  and a door to the walk grid (always open there, as the house's). IT OPENS BY ITSELF (`SHOWER_DOOR`, GAME TUNING): for
+  anyone WALKING (over 0.25 m/s) within 0.6 m of its middle sideways, from inside out to 0.85 m in front of its way in, or
+  STANDING from 0.36 m behind its line to 0.5 m in front of it; 0.5 s to open or shut, shut 0.6 s once nobody wants it. So
+  it opens as she walks up, stays open while she stands in the doorway, SHUTS BEHIND HER while she stands under the water
+  (her middle 0.5 m behind its line) and opens as she walks out. `doorStates().shower` for tests. TESTED: the household
+  simulation (SIM_HOME=homestead) 38 of 38, its TASKS 576 asks from 8 rooms (the shower 16 of 16, flat and big belly, 3 cm
+  off its middle), its SPOTS all 35; the Fishers' home 39 of 39; on 16 SIM_SEEDs nobody in the shower's glass (one frame,
+  seed 8, 6 cm into the office chair pulled out with John beside it: not the shower, the dice ran differently); in the
+  BUILT game (pictures): walked in by hand in third and first person (the door opening as she came, stopped by the back
+  glass 0.32 m off it, 0.37 at a 200 % belly), the door shut while she stood, open as she walked out; the SHOWER button in,
+  the door shut while she showered, open as another ask (the toilet) took her out. The Fishers' home's showers are as they
+  were (one box each). TEST PAGES: in a slow software browser keep `?step_max=` at 0.1 or under for walking into thin glass
+  (at 0.25 a sprinting step is 1.5 m and goes through any wall).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

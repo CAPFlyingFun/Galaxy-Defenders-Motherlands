@@ -2534,6 +2534,27 @@ use the game's single copy of three.js.
   200 %). TOTL'S SIDE (its own agent; told to Joshua): follow by `sourceIndex` (x + 1024 y), drop `link` and the
   smoothing and v0.3.77's navel patch (liveBody.ts, liveSkin.ts), read the split in its copy of totlCharacters.ts, take
   the new mary-live.glb, mary.glb and mary.json.
+- v0.2.204 (the TOTL export's notes only; the game is unchanged): PREGNANT MARY'S NAVEL IN TOTL, HER NORMALS (Joshua,
+  2026-12-11: TOTL v0.3.79 followed her by point number as v0.2.203 said, and still "TOTL at 100: close, but a wider,
+  flatter disc. TOTL at 200: sticks out clearly less and softer; from the front it reads like a shallow dent"). MEASURED in
+  a TOTL page (scratch, not kept): every surface drawn with a probe projection in the builder's body-file units round her
+  navel, each pixel writing its point, final normal and colour into a float picture read back: the builder's live skin
+  WITH ITS OWN SHADER (morphs, navel push, womb push, soft belly, breath; checked: its CPU mirror `jiggleAt` gives it to
+  0.00), TOTL's Mary with TOTL's own material, and rebuilt copies. HER SHAPE WAS RIGHT: her navel stands out of her skin
+  as the builder's does to a fraction of a millimetre at 100 and 200 % (her belly as a whole about 5 mm forward, v0.2.203's
+  base). HER NORMALS WERE NOT: 20 degrees off her own shape over her belly at 100 % (0.9 at 0 %), 30 at her navel, 55 at
+  200 %, so the cone was lit as a disc (pictured). Why: `apply` adds each body shape's turn times its weight change to her
+  normal, but the turns are made for the builder's own normal, which its shader keeps unnormalized and laid at its own
+  base; hers is unit and laid at GDM's base. Adding the builder's normal-attribute change on top did not help (18.6
+  degrees); working her normals out from her triangles did (1.8) but loses the builder's own. THE CURE: her normal = the
+  normal the builder draws at her point's number (its normal attribute + its morph normals x their weights + its navel's
+  normal push `uNavelNrm` x out, unit), through mary.json's `normalToExport`: 2.3-5.3 degrees off her shape, the builder's
+  own 1.5-4.4. And her SOFT BELLY AT REST (softBody.ts `softAt`, on the point after its morphs and navel push): at 200 %
+  the front of her belly about 8 mm down, under 1 mm at 100 %. Both written as TOTL's change and tried through TOTL's own
+  LiveSkin in that page (patch `totl-v0.3.80-navel-normals.patch` sent to Joshua: liveBody.ts readShape gives `normals`
+  and the soft move, liveSkin.ts applyLive takes the normals by number and drops relight, shapeCache.ts shape-v4,
+  TotlLiveMeta `normalToExport`). Here: exports/totl-legacy/totlCharacters.ts types `normalToExport`; its README "Her
+  normals" and "Her soft belly at rest". No new export (mary.json already had `normalToExport`).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

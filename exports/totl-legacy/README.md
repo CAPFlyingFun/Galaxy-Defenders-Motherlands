@@ -1,6 +1,6 @@
 # Mary and John for TOTL: Legacy
 
-Light glTF characters made from Galaxy Defenders: Motherlands (GDM) v0.2.192 (Mary again with v0.2.201: her live version; and v0.2.203: the live version's point numbers made exact and her navel kept whole), for **Team Orange vs Team Lettuce:
+Light glTF characters made from Galaxy Defenders: Motherlands (GDM) v0.2.192 (Mary again with v0.2.201: her live version; v0.2.203: the live version's point numbers made exact and her navel kept whole; v0.2.204: how to take her normals and soft belly from the live body), for **Team Orange vs Team Lettuce:
 Legacy of the Harvest**. Plain GLB files and one small TypeScript file for three.js: nothing from GDM or the Character
 Builder (CCBS) is needed to use them.
 
@@ -180,6 +180,29 @@ out of the skin about 2 and 3 cm round it, mm, at 100 / 200 %): the builder's ow
 file followed by number **the same, to 0.1 mm**; TOTL v0.3.78 (v0.2.201's file, followed by place) 8.4 / 10.3 and
 10.2 / 12.7, and faceted. Her belly as a whole stands about 5 mm in front of the v0.9.93 builder's at the navel: she was
 baked on builder v0.9.79, whose base belly is that much rounder there; the change from her base is the builder's exactly.
+
+**Her normals: the builder's own, by number** (v0.2.204, after TOTL v0.3.79's navel still read as a flat disc, at 200 %
+as a dent). `apply`'s normals are her own plus each body shape's turn times its weight change. Those turns are made for
+the builder's OWN normal, which its shader keeps unnormalized until the end and which was laid at its own base; added to
+hers (unit, laid at GDM's base, builder v0.9.79) they point elsewhere, the more so the bigger the change. MEASURED (a TOTL
+page drawing the builder's live skin with its own shader beside her, every pixel's point and normal read back): her
+SHAPE matched the builder's at the navel to a fraction of a millimetre at 100 and 200 %, but her normals were 20 degrees off her own shape
+over her belly at 100 % and 30-55 degrees at her navel, so the cone was lit as a flat disc. Working her normals out from
+her triangles after the moves (as TOTL v0.3.79's relight did) kept that error. The cure: take the normals the builder
+draws, at each point's number:
+
+    builder normal = its normal attribute + sum of its morph normals x their weights + its navel's normal push x out   (then unit)
+    her normal     = normalToExport x builder normal[sourceIndex]   (then unit)
+
+(its navel's normal push is navelSoft.ts's `uNavelNrm` texture, one texel a point, as its shader reads it). Taken so,
+her normals are 2-5 degrees off her shape, as the builder's own are (1.5-4.4). Its womb push, soft belly and breath move
+points only: its shader turns no normals for them, so neither does this.
+
+**Her soft belly at rest** (v0.2.204): beside the womb's push, the builder's shader moves each point of her belly by how
+far it stands out, by its soft springs' hang, sag and depth (softBody.ts `softAt`, the soft part of `jiggleAt`), worked
+out on the point after its morphs and navel push. At 100 % under 1 mm; at 200 % it carries the front of her belly about
+8 mm down. A reader that wants her exactly where the builder draws her adds it to the points (TOTL's breath and kicks are
+its own, so only this resting part).
 
 **Memory.** On the graphics chip her 40 shapes would be about 30 MB more for one character. So `takeBodyShapes` takes
 every target OFF her body before she is first drawn, keeps each shape in the page with only the points it moves

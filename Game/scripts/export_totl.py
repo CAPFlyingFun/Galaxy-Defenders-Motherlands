@@ -28,7 +28,9 @@ FAR_LOD = {"body": 1.2, "sharp": 2.5, "head": 4, "hands": 2}
 CHARACTERS = {
     # Mary in M1, the A.R.C.H. Research suit (its teal the palette's accent; the key the far-off colour it is swapped for)
     "mary": {"look": "maryResearchSuit", "key": "#ff0000",
-             "spec": {"id": "mary", "lod": {"body": 12, "sharp": 35, "head": 40, "hands": 30},
+             # (her NAVEL kept whole, v0.2.203: TOTL's pregnant Mary pushes it out as the builder does, and at her belly's
+             # 35 % the outie kept a quarter of its points: a few flat facets. About 630 points, 1,200 triangles more.)
+             "spec": {"id": "mary", "lod": {"body": 12, "sharp": 35, "head": 40, "hands": 30, "navel": 100},
                       "bellies": [0, 25, 50, 75, 100, 125, 150, 175, 200], "clipBellies": [0, 100, 200], "live": True, "pregnancy": True, "bodyShapes": True, "textureSize": 1024, "renderSize": 2048, "paces": PACES, "hair": "light"}},
     # John in his black J1, the A.R.C.H. Engineer suit (his neon the accent)
     "john": {"look": "johnSuitBlack", "key": "#ff00ff",
@@ -45,6 +47,7 @@ parser.add_argument("--url", default="http://localhost:5173")
 parser.add_argument("--chrome", default="/usr/bin/google-chrome")
 args = parser.parse_args()
 
+here = os.path.dirname(os.path.abspath(__file__))   # (this folder: check_totl_live.mjs is beside it)
 out = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "exports", "totl-legacy")
 os.makedirs(out, exist_ok=True)
 unpacked = os.path.join(out, "unpacked")
@@ -95,6 +98,14 @@ with sync_playwright() as p:
                 # metres, add to them as they are: quantized, they would be in the packed file's own units)
                 subprocess.run(GLTFPACK + (["-kv"] if far else []) + (["-kv", "-vpf"] if name.endswith("-live.glb") else []) + ["-i", path, "-o", packed, "-r", report], check=True, capture_output=True)
                 print(f"packed {packed} ({os.path.getsize(packed) / 1048576:.2f} MB)")
+                if name.endswith("-live.glb"):
+                    # (v0.2.203: read the PACKED file as a game does and check every point is still tied to its own
+                    # builder point; v0.2.201's check ran before the packing and missed that 86 % were not)
+                    split = str(result["meta"]["live"]["sourceSplit"])
+                    check = subprocess.run(["node", os.path.join(here, "check_totl_live.mjs"), path, packed, split], capture_output=True, text=True)
+                    print("  " + (check.stdout.strip() or check.stderr.strip()))
+                    if check.returncode != 0:
+                        sys.exit(f"{packed}: its points' builder numbers did not survive the packing")
         meta = result["meta"]
         name = who + ("-far" if far else "")
         meta["files"] = {n: os.path.getsize(os.path.join(out, n)) for n in result["files"]}

@@ -30,6 +30,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import { DetailMaker } from '../heroine/fast/detailLevels';
+import { VERSION_NUMBER } from '../ui/versionTag';
 import type { FastHeroine, HeroineExportSource } from '../heroine/fast/fastHeroine';
 import { bakedLookFolder } from '../heroine/fast/bakedLook';
 import { bodyFileFor, loadBodyFile } from '../heroine/fast/bodyFile';
@@ -41,8 +42,13 @@ import { hairColourAt, hairRamp, hairTone } from '@charb/sarahlab/hairColours';
 /** One character's export (GAME TUNING for TOTL's phones: see exports/totl-legacy/README.md for the sizes it gives). */
 export interface TotlSpec {
   readonly id: 'mary' | 'john';
-  /** Her body's detail, percent of her full triangles: the rest of her, her bust and belly, her head, her hands. */
-  readonly lod: { readonly body: number; readonly sharp: number; readonly head: number; readonly hands: number };
+  /**
+   * Her body's detail, percent of her full triangles: the rest of her, her bust and belly, her head, her hands; and her
+   * NAVEL (optional, a woman's: her body file's navel and a ring round it, `NAVEL_RING`), which TOTL's pregnant Mary
+   * pushes out as the builder does (v0.2.203: at her belly's 35 % the outie kept a quarter of its points and came out a
+   * few flat facets).
+   */
+  readonly lod: { readonly body: number; readonly sharp: number; readonly head: number; readonly hands: number; readonly navel?: number };
   /** Belly keys, percent: the first is her base shape, each other one a morph target (none: no belly). */
   readonly bellies: readonly number[];
   /** Her pictures' size in the files, and the size they are drawn at first (then shrunk, for clean edges). */
@@ -76,7 +82,7 @@ export interface TotlSpec {
    * THE LIVE VERSION (v0.2.201; Joshua, 2026-12-10: TOTL runs "the real live model" for a woman with pregnancy on, the
    * light one with it off; "add all the points"): a second GLB, `<id>-live.glb`, the same character with EVERY ONE of
    * her body file's own body shapes as well (morph targets `body:<name>`, all at 0: not linked to anything) and each
-   * point's number in the builder's body file (TEXCOORD_1.x), so a game running the builder's live body beside her can
+   * point's number in the builder's body file (TEXCOORD_1, split: x + 1024 y), so a game running the builder's live body beside her can
    * shape her as GDM does (totlCharacters.ts `takeBodyShapes`, README "The live version").
    */
   readonly bodyShapes?: boolean;
@@ -264,7 +270,7 @@ export async function exportCharacter(lab: ExportLab, spec: TotlSpec, say: (text
   const meta: Record<string, unknown> = {
     id: spec.id,
     madeAt: new Date().toISOString(),
-    from: { game: 'Galaxy Defenders: Motherlands', version: __APP_VERSION__, look: src.look.manifest.look, builder: src.look.manifest.builderVersion },
+    from: { game: 'Galaxy Defenders: Motherlands', version: VERSION_NUMBER.slice(1), look: src.look.manifest.look, builder: src.look.manifest.builderVersion },
     units: 'metres, Y up, facing +Z',
     heightMetres: +rig.height.toFixed(3),
     triangles: { body: triangles(body), hair: triangles(hair), emblem: emblem.meshes.reduce((n, m) => n + triangles(m), 0), boots: boots.triangles },
@@ -289,7 +295,8 @@ export async function exportCharacter(lab: ExportLab, spec: TotlSpec, say: (text
       // (THE CHECK, mm: each key made from the body shapes and its weights alone against her shape as read; the rest is
       //  what the live body moves itself)
       checkMm: liveCheck,
-      sourceIndex: 'TEXCOORD_1.x: each point\'s number in the builder\'s body file (as its live body numbers them)',
+      sourceIndex: `TEXCOORD_1: each point's number in the builder's body file (as its live body numbers them) = x + ${SOURCE_SPLIT} y (split so packing keeps it exact; v0.2.201's files had it in x alone, rounded by the packing)`,
+      sourceSplit: SOURCE_SPLIT,
       // (the builder's own point moves, in its body file's space, into this file's: multiply by this 3x3, column-major)
       toExport: live.toExport,
       normalToExport: live.normalToExport,
@@ -413,6 +420,37 @@ async function buildSkeleton(src: HeroineExportSource, heroineRoot: THREE.Object
 
 // ------------------------------------------------------------------ 2. her body, lighter
 
+/** Her navel's part reaches this much further out than the points her body file's navel shape moves (a share of its reach). */
+const NAVEL_RING = 0.5;
+
+/**
+ * HER NAVEL'S POINTS (TotlSpec `lod.navel`): the points her body file's `navelFlat` shape moves (her full body's point
+ * numbers ARE the body file's), and every point within NAVEL_RING more of their reach from her navel's middle (the point
+ * it moves most), measured on her points as baked. MEASURED (v0.9.79's body file): 527 points move, 2.4 cm from the
+ * middle at most; the part is about 630.
+ */
+function navelPoints(src: HeroineExportSource): Uint8Array | null {
+  const moves = src.bodyShapes.moves('navelFlat');
+  if (!moves) return null;
+  const n = src.count, b = src.baked;
+  let middle = -1, most = 0;
+  for (let v = 0; v < n; v++) {
+    const m = Math.hypot(moves.getX(v), moves.getY(v), moves.getZ(v));
+    if (m > most) { most = m; middle = v; }
+  }
+  if (middle < 0) return null;
+  const mx = b[middle * 3], my = b[middle * 3 + 1], mz = b[middle * 3 + 2];
+  const far = (v: number): number => Math.hypot(b[v * 3] - mx, b[v * 3 + 1] - my, b[v * 3 + 2] - mz);
+  // (how far the moved points reach from the middle, as baked)
+  let reach = 0;
+  for (let v = 0; v < n; v++) if (Math.hypot(moves.getX(v), moves.getY(v), moves.getZ(v)) > most * 1e-4) reach = Math.max(reach, far(v));
+  const marks = new Uint8Array(n);
+  let count = 0;
+  for (let v = 0; v < n; v++) if (far(v) <= reach * (1 + NAVEL_RING)) { marks[v] = 1; count++; }
+  console.log(`[totl export] navel part: ${count} points, ${(reach * 100).toFixed(1)} cm moved + ${NAVEL_RING * 100} %`);
+  return marks;
+}
+
 interface BodyLevel {
   /** `order[k]`: the number in her full body of the light body's point k; and its triangles in the new numbers. */
   readonly order: Uint32Array;
@@ -421,11 +459,13 @@ interface BodyLevel {
 
 async function lightBody(src: HeroineExportSource, spec: TotlSpec): Promise<BodyLevel> {
   const n = src.count;
-  // her parts at their own detail (detailWorker.ts): her bust and belly (her sharp parts but her head and hands), her
-  // head, her hands; the rest of her at the body's
+  // her parts at their own detail (detailWorker.ts): her navel (if asked), her bust and belly (her sharp parts but her
+  // head, hands and navel), her head, her hands; the rest of her at the body's
+  const navel = spec.lod.navel !== undefined && !src.male ? navelPoints(src) : null;
   const bellyAndBust = new Uint8Array(n), head = src.head, hands = src.hands;
-  for (let v = 0; v < n; v++) bellyAndBust[v] = src.sharp[v] && !head[v] && !hands[v] ? 1 : 0;
+  for (let v = 0; v < n; v++) bellyAndBust[v] = src.sharp[v] && !head[v] && !hands[v] && !(navel && navel[v]) ? 1 : 0;
   const parts = [
+    ...(navel ? [{ points: navel, detail: spec.lod.navel! }] : []),
     ...(src.male ? [] : [{ points: bellyAndBust, detail: spec.lod.sharp }]),
     { points: head, detail: spec.lod.head },
     { points: hands, detail: spec.lod.hands },
@@ -769,10 +809,13 @@ const BODY_SHAPE_PREFIX = 'body:';
 /** A body shape that moves none of her kept points more than this (metres) is left out. */
 const BODY_SHAPE_LEAST = 0.00001;
 
+/** Each point's number in the body file is kept as TEXCOORD_1 = (number % SOURCE_SPLIT, floor(number / SOURCE_SPLIT)). */
+export const SOURCE_SPLIT = 1024;
+
 /**
  * THE LIVE VERSION (TotlSpec `bodyShapes`): onto her body mesh, after the plain GLB is written, EVERY body shape of her
  * body file as a morph target (relative, export space: her body file's own moves through her bind, as `shapeAt` reads her
- * points), at 0 and linked to nothing; and each point's number in the body file as TEXCOORD_1.x. Returns what was added.
+ * points), at 0 and linked to nothing; and each point's number in the body file as TEXCOORD_1 (split in two, `SOURCE_SPLIT`). Returns what was added.
  */
 function addBodyShapes(src: HeroineExportSource, body: THREE.SkinnedMesh, order: Uint32Array): { names: string[]; left: string[]; mostMm: Record<string, number>; toExport: number[]; normalToExport: number[] } {
   const geometry = body.geometry;
@@ -804,9 +847,12 @@ function addBodyShapes(src: HeroineExportSource, body: THREE.SkinnedMesh, order:
   const all = [...before, ...names.map((n) => `${BODY_SHAPE_PREFIX}${n}`)];
   body.morphTargetDictionary = Object.fromEntries(all.map((n, i) => [n, i]));
   body.morphTargetInfluences = all.map(() => 0);
-  // (each point's number in the body file, as plain numbers: the export script keeps texture layouts unquantized)
+  // (each point's number in the body file, SPLIT IN TWO: x the number's last ten bits (0-1023), y the rest (0-113), so
+  //  number = x + 1024 y. v0.2.201 wrote the whole number in x, and gltfpack, even with -vtf, keeps a texture layout's
+  //  floats to about 12 bits: numbers over 4096 came back rounded to steps, 86 % of her points the wrong builder point
+  //  (TOTL's flat navel). Both halves are small whole numbers, which it keeps exactly; export_totl.py checks every one.)
   const index = new Float32Array(order.length * 2);
-  order.forEach((v, k) => { index[k * 2] = v; });
+  order.forEach((v, k) => { index[k * 2] = v % SOURCE_SPLIT; index[k * 2 + 1] = Math.floor(v / SOURCE_SPLIT); });
   geometry.setAttribute('uv1', new THREE.BufferAttribute(index, 2));
   return { names, left, mostMm, toExport: linear.toArray().map((x) => +x.toFixed(7)), normalToExport: normalMatrix.toArray().map((x) => +x.toFixed(7)) };
 }

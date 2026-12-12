@@ -2505,6 +2505,35 @@ use the game's single copy of three.js.
   the door shut while she showered, open as another ask (the toilet) took her out. The Fishers' home's showers are as they
   were (one box each). TEST PAGES: in a slow software browser keep `?step_max=` at 0.1 or under for walking into thin glass
   (at 0.25 a sprinting step is 1.5 m and goes through any wall).
+- v0.2.203 (the TOTL export only; the game is unchanged): PREGNANT MARY'S NAVEL IN TOTL, THE LIVE VERSION'S POINT NUMBERS
+  MADE EXACT (Joshua, 2026-12-11, from TOTL v0.3.78: pregnant Mary's navel came out flat; TOTL links each of her points
+  to the nearest live triangle because "the newer builder numbers its points differently", and its live base stands
+  15 cm in front of her; "Make pregnant Mary's navel (and belly) in TOTL follow the live body exactly, like GDM does").
+  FOUND: (1) THE NUMBERING IS THE SAME: `sarah-v2-body-slim.glb` (and its light skin and data files) is byte for byte the
+  same in GDM's builder v0.9.79 and TOTL's v0.9.93 (115,710 points). (2) THE 15 CM: the live body's `position`
+  attribute is the builder's PREGNANT sculpt (its belly z 0.277 in body-file units); her base comes from the builder's
+  GPU morphs (v0.9.79) or CPU shape fields (v0.9.93) on it, so following by PLACE there finds other skin. (3) MY BUG:
+  v0.2.201 wrote each point's number as one float in TEXCOORD_1.x, and gltfpack 1.3, even with `-vtf`, keeps a texture
+  layout's floats to about 12 bits: every number over 4096 came back rounded to a step (up to 115,712), 86 % of her
+  points (27,597 of 31,959) the wrong builder point; its check ran before the packing ("whole, up to 115,712" in the
+  README was the sign). FIXED (export/totlExport.ts `SOURCE_SPLIT`, `addBodyShapes`): the number SPLIT IN TWO, TEXCOORD_1
+  = (number % 1024, floor(number / 1024)), exact after the usual packing (`-noq` is exact too, but 6.2 MB); mary.json
+  `live.sourceSplit` 1024; exports/totl-legacy/totlCharacters.ts reads x + 1024 y (a file without sourceSplit as
+  before). `scripts/check_totl_live.mjs` (new; export_totl.py runs it after packing the live GLB and stops on a failure):
+  every packed point's number must name a point of the plain file where it is (gltfpack moves points 0.063 mm at most;
+  matched by place it mistook two builder points 0.06 mm apart on her hand). (4) HER NAVEL KEPT WHOLE (TotlSpec
+  `lod.navel`, `navelPoints`, `NAVEL_RING` 0.5): at her belly's 35 % the export kept a quarter of the navel's points
+  and the outie came out a few facets; now the points her body file's `navelFlat` moves and a ring of half their reach
+  more are a part at 100 % (Mary 64,742 triangles, was 63,938; mary.glb 1.94 MB, mary-live.glb 3.15 MB). CHECKED in a
+  TOTL test page (TOTL's main, its builder copy v0.9.93, scratch files not kept): how far her navel stands out of her
+  skin about 2 / 3 cm round it, body-file thousandths (x 0.9 = mm), at 100 and 200 % pregnant: the builder's live skin
+  11.3 / 13.5 and 12.4 / 15.5; this file followed BY NUMBER the same to 0.1; TOTL v0.3.78 (old file, by place) 9.3 / 11.4
+  and 11.3 / 14.1, faceted. Her belly as a whole stands 5.8 thousandths (about 5 mm) in front of v0.9.93's at the navel:
+  she is baked on v0.9.79, whose base belly is that much rounder there; the CHANGE from her base is the builder's
+  exactly. Pictured side by side (CCBS, GDM's lab with her live body, the new file, TOTL today; front and side, 100 and
+  200 %). TOTL'S SIDE (its own agent; told to Joshua): follow by `sourceIndex` (x + 1024 y), drop `link` and the
+  smoothing and v0.3.77's navel patch (liveBody.ts, liveSkin.ts), read the split in its copy of totlCharacters.ts, take
+  the new mary-live.glb, mary.glb and mary.json.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

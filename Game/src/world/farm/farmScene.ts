@@ -1082,7 +1082,7 @@ export async function createFarmScene(M: HomesteadMaterials, faction: Faction, s
       //  smaller from very high up, where a hundred of them would cover the map; and faded out far off, toward the
       //  horizon, where they crowd)
       const aspect = (camera as THREE.PerspectiveCamera).aspect || 2;
-      const size = 0.13 * THREE.MathUtils.clamp(320 / Math.max(1, high), 0.55, 1);
+      const size = 0.1 * THREE.MathUtils.clamp(220 / Math.max(1, high), 0.5, 1);
       labelUniforms.labelSize.value.set(size * 2 / aspect, size);
       labelUniforms.labelFade.value.set(Math.max(300, high * 2.6), Math.max(450, high * 3.6));
       ground.uniforms.farmGrid.value = showOverhead ? Math.min(1, Math.max(0.35, (high - 20) / 120)) : 0;

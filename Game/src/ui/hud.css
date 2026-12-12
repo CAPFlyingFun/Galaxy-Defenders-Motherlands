@@ -156,7 +156,7 @@
 .gd-hud.is-editing .gd-strategy[hidden] { display: flex !important; }
 .gd-hud.is-strategy .gd-fire, .gd-hud.is-strategy .gd-rail, .gd-hud.is-strategy .gd-hands, .gd-hud.is-strategy .gd-ammo,
 .gd-hud.is-strategy .gd-crouch, .gd-hud.is-strategy .gd-prone, .gd-hud.is-strategy .gd-prompt,
-.gd-hud.is-strategy .gd-crosshair, .gd-hud.is-strategy .gd-bathroom { display: none !important; }
+.gd-hud.is-strategy .gd-crosshair, .gd-hud.is-strategy .gd-bathroom, .gd-hud.is-strategy .gd-view { display: none !important; }
 /* "Now playing: John": a short note at the top middle, never in the way of a touch */
 .gd-notice {
   position: absolute;

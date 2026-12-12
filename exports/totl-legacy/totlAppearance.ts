@@ -8,6 +8,8 @@
 //   const look = addAppearance(bodyMaterial, kit);                          // the GLB's 'body' material
 //   look.set({ eyesOuter: '#3f74b0', eyesInner: '#87acd6', brows: '#3a2a20', skin: '#9c6c48' });   // any time, live
 //   look.set(null);                                                         // back to as made
+//   const hair = addHairColour(hairMaterial, kit);                          // the GLB's 'hair' material (Mary's)
+//   hair.set(kit.hairColours.find((c) => c.key === 'chestnut') ?? null);    // any of appearance.json's colours, live
 //
 // HOW IT WORKS (in the fragment shader, right after the colour picture is read, in linear light):
 //   EYES AND BROWS  the FACE MASK says, for the few patches of the texture layout her eyes and brows lie on, how much of
@@ -30,6 +32,11 @@ export interface AppearanceColours {
   skin?: string | null;
 }
 
+/** A hair colour's ramp: four stops, LINEAR light (the builder's hairRamp, written into appearance.json). */
+export interface HairRamp { readonly dark: readonly number[]; readonly mid: readonly number[]; readonly light: readonly number[]; readonly glint: readonly number[] }
+/** One of appearance.json's hair colours. */
+export interface HairColourChoice { readonly key: string; readonly name: string; readonly colour: string; readonly brows: string; readonly ramp: HairRamp }
+
 /** One body's kit: its face mask and patches, its skin mask, and its colours as baked into the GLB. */
 export interface AppearanceKit {
   readonly faceMask: THREE.Texture;
@@ -37,6 +44,10 @@ export interface AppearanceKit {
   /** each patch: where it lies in the GLB's texture places (x, y, width, height; y from the picture's top) and where in the atlas */
   readonly patches: readonly { readonly rect: readonly number[]; readonly atlas: readonly number[] }[];
   readonly baked: { readonly eyesOuter: string; readonly eyesInner: string; readonly brows: string; readonly skin: string };
+  /** the ramp its hair picture was drawn in (null: no hair in its GLB, John's) */
+  readonly hairBaked: HairRamp | null;
+  /** every hair colour offered, with its ramp and the brows that go with it */
+  readonly hairColours: readonly HairColourChoice[];
 }
 
 /** The most patches a face mask may have (Mary's and John's have four). */
@@ -62,7 +73,58 @@ export async function loadAppearanceKit(base: string | ((file: string) => string
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     t.needsUpdate = true;
   }
-  return { faceMask, skinMask, patches: face.patches, baked: b.baked };
+  return { faceMask, skinMask, patches: face.patches, baked: b.baked, hairBaked: b.hairBaked?.ramp ?? null, hairColours: doc.hair.colours };
+}
+
+/** Where the ramp reaches its mid and light stops (the builder's HAIR_TONE: dark is 0, glint 1). */
+const HAIR_MID_AT = 0.35, HAIR_LIGHT_AT = 0.8;
+
+/**
+ * Recolours the GLB's 'hair' material, live, exactly as GDM does: each texel's place on the ramp its picture was drawn
+ * in is read back from its red (which rises along every ramp), and drawn at that place on the chosen colour's ramp.
+ * `set(null)` is the hair as made. A body with no hair in its GLB (`kit.hairBaked` null) is left alone.
+ */
+export function addHairColour(material: THREE.MeshStandardMaterial, kit: AppearanceKit): { set(colour: HairColourChoice | null): void } {
+  const baked = kit.hairBaked;
+  if (!baked) return { set: () => {} };
+  const v = (c: readonly number[]): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
+  const u = {
+    totlHairOn: { value: 0 },
+    totlHairFrom: { value: new THREE.Vector4(baked.dark[0], baked.mid[0], baked.light[0], baked.glint[0]) },
+    totlHairDark: { value: v(baked.dark) }, totlHairMid: { value: v(baked.mid) }, totlHairLight: { value: v(baked.light) }, totlHairGlint: { value: v(baked.glint) },
+  };
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before?.call(material, shader, renderer);
+    Object.assign(shader.uniforms, u);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float totlHairOn;
+uniform vec4 totlHairFrom;
+uniform vec3 totlHairDark, totlHairMid, totlHairLight, totlHairGlint;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  if (totlHairOn > 0.5) {
+    // (the texel's place on the baked ramp, from its linear red: the ramp's four stops' reds rise)
+    float r = diffuseColor.r;
+    float t = r < totlHairFrom.y ? ${HAIR_MID_AT.toFixed(2)} * clamp((r - totlHairFrom.x) / max(totlHairFrom.y - totlHairFrom.x, 1e-5), 0.0, 1.0)
+      : r < totlHairFrom.z ? ${HAIR_MID_AT.toFixed(2)} + ${(HAIR_LIGHT_AT - HAIR_MID_AT).toFixed(2)} * (r - totlHairFrom.y) / max(totlHairFrom.z - totlHairFrom.y, 1e-5)
+      : ${HAIR_LIGHT_AT.toFixed(2)} + ${(1 - HAIR_LIGHT_AT).toFixed(2)} * clamp((r - totlHairFrom.z) / max(totlHairFrom.w - totlHairFrom.z, 1e-5), 0.0, 1.0);
+    diffuseColor.rgb = t < ${HAIR_MID_AT.toFixed(2)} ? mix(totlHairDark, totlHairMid, t / ${HAIR_MID_AT.toFixed(2)})
+      : t < ${HAIR_LIGHT_AT.toFixed(2)} ? mix(totlHairMid, totlHairLight, (t - ${HAIR_MID_AT.toFixed(2)}) / ${(HAIR_LIGHT_AT - HAIR_MID_AT).toFixed(2)})
+      : mix(totlHairLight, totlHairGlint, (t - ${HAIR_LIGHT_AT.toFixed(2)}) / ${(1 - HAIR_LIGHT_AT).toFixed(2)});
+  }`);
+  };
+  const key = material.customProgramCacheKey?.bind(material);
+  material.customProgramCacheKey = () => `${key ? key() : ''}|totl-hair-colour-v1`;
+  material.needsUpdate = true;
+  return {
+    set(colour: HairColourChoice | null): void {
+      u.totlHairOn.value = colour ? 1 : 0;
+      if (!colour) return;
+      u.totlHairDark.value.copy(v(colour.ramp.dark)); u.totlHairMid.value.copy(v(colour.ramp.mid));
+      u.totlHairLight.value.copy(v(colour.ramp.light)); u.totlHairGlint.value.copy(v(colour.ramp.glint));
+    },
+  };
 }
 
 /** A colour in linear light. */

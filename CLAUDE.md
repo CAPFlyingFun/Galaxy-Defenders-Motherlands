@@ -2601,11 +2601,20 @@ use the game's single copy of three.js.
   in), scenic hills and trees, rocks, woods and hills beyond the fence to 1.5 km. In the Homestead's own materials (no
   new pictures; the panels' blue cells drawn in code). THE GROUND: one shader from where each pixel is (zones picture 10
   x 10 with each section's lettuce growth, roads and paths 1024 at 1 m, noise; mulch strips under the tree rows or the
-  lettuce rows, flowers, a sandy shore; smoothed to their average far off; the orchards darkened from high up so they
-  read on the map). ORCHARD: about 8,200 trees as one simple crown each (4 quarters, instanced; oranges are dots in
-  the shader), the ones within 70 m of the camera again as a round lumpy crown and a trunk (chosen again every 8 m);
-  their trunks are solid, and the camera is kept out of the crowns (`keepClear`). LETTUCE: rows in the ground; heads in
-  3D within 16 m. DEVIATIONS from the JSON (farmLayout.ts's header; for card 01.03): the plot's south gate open (the JSON's
+  lettuce rows, flowers, a sandy shore; smoothed to their average far off). THE ORCHARD IN RINGS ROUND THE CAMERA
+  (Joshua, same day, of the first pictures: "keep mobile performance in mind, especially when viewing the full property
+  from the strategy camera. Distant crops don't need detailed individual geometry"; farmScene.ts `NEAR`, `MID_RING`,
+  `FAR_RING`, `RING_FADE`, `chooseRings`): 8,232 trees, within 70 m of the camera's ground point a round lumpy crown and
+  a trunk, to 200 m a simple crown (20 triangles), to 420 m a plainer one (8), FLATTENING into the ground over its last
+  70 m (its height, then its width, by its distance, in the crown's vertex shader), and past 420 m NO TREES IN 3D: the
+  ground's shader draws each crown on the orchard's lattice from a small picture of which places have a tree
+  (`treesPicture`, 167 x 143, a texel a place, with its size), and far off their average, the more the flatter the view
+  (the crowns' sides hide the ground between them); the mulch strips fade with distance (they only joined the drawn
+  crowns into stripes). Only trees in or near the camera's view (its corner-to-corner angle and 17 degrees more, or
+  within 14 m) are chosen, again when the camera has moved 12 m or turned 10 degrees: every tree's matrix is worked out
+  once, a choice copies them. Oranges are dots in the crown's shader. Their trunks are solid, and the camera is kept out
+  of the crowns (`keepClear`). SCENERY the same way: in full within 350 m, a plain shape further off (an octahedron, a
+  five-sided spire; `sceneryTree(kind, plain)`). LETTUCE: rows in the ground; heads in 3D within 16 m. DEVIATIONS from the JSON (farmLayout.ts's header; for card 01.03): the plot's south gate open (the JSON's
   access path runs through it); trees and rows 6 m off every road's middle and 4 m inside the fence (the JSON gives
   zones, not planting); two silos, a solar array, a north service gate and the scenic land's gentle hills are ours. TEAM (Settings -> WORLD -> Homestead farm team,
   `gdm.farmTeam`, `?team=`, live): ORANGE orchards with the Homestead's orange neon; LETTUCE fields, its neon turned
@@ -2620,10 +2629,12 @@ use the game's single copy of three.js.
   first person goes to third while it is open and back after; the buttons that act on the character are put away. The
   sections' names (100, ONE draw: an atlas, instanced cards the same size on screen, smaller from very high and faded
   toward the horizon) and a faint 100 m grid show in it and from 45 m up.
-  MEASURED (dev server, software browser, 932 x 430, Mary and John at the house): the farm 26-28 draws and about
-  360,000 triangles (8,232 far crowns 165 K); the frame over the house 160 draws / 510 K, in an orchard row 86 draws /
-  630 K (214 near trees), the strategy view at 180 m 82 draws / 363 K, at 520 m 161 / 482 K. The household simulation
-  on the Homestead: 38 of 38.
+  MEASURED (dev server, software browser, 932 x 430, the farm's own draws and triangles at each view, the first
+  version with every tree always drawn -> the rings): Team Orange, at the house 26 / 358 K -> 26 / 131 K, in an orchard
+  row 26 / 358 K -> 28 / 171 K (145 trees in full, 907 simple, 2,941 plain), the strategy view at 180 m 26 / 358 K ->
+  26 / 113 K, at 420 m -> 23 / 102 K, from 900 m (all of it) -> 23 / 106 K; Team Lettuce 20 / 217 K -> 21-23 / 125-161 K.
+  What is left from high up is the ground (23 K), the buildings' brushed metal (18 K), the land beyond (10 K) and the
+  fence's posts and lights (16 K). The household simulation on the Homestead: 38 of 38.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

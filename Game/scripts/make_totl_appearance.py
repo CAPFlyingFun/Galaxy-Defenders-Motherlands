@@ -14,6 +14,8 @@
 #   john-skin.png         GLB's own roughness picture cannot tell: the exporter laid each outfit's cloth shine into it
 #                         (Mary's catsuit 0.30, her skin 0.42; John's knit 0.45, his skin 0.42-0.48), so it is made
 #                         from the bake's own surface picture, as the game tells it (faceColours.ts SKIN_BARE)
+# and every hair colour's RAMP (the builder's hairRamp: four stops, linear) with the ramp baked into the GLB's hair picture
+# (bodies.<id>.hairBaked), so totlAppearance.ts can recolour the hair exactly as GDM does
 # and the colours baked into the GLB's own colour picture there (its skin, measured from that picture, not the bake's).
 #
 # RUN IT (from Game/): python3 scripts/make_totl_appearance.py
@@ -21,6 +23,7 @@
 # =====================================================================================================================
 import io
 import json
+import os
 import shutil
 import struct
 import subprocess
@@ -69,14 +72,15 @@ def smoothstep(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
     return t * t * (3 - 2 * t)
 
 
-def choices_json() -> dict:
+def choices_json(baked_hair: list) -> dict:
     """Every choice and the TOTL defaults, read from the game's own code (looks/appearance.ts, looks/hairChoices.ts)."""
     entry = """
 import { EYE_COLOURS, BROW_COLOURS, BROWS_FROM_HAIR, SKIN_TONES, BODY_SHAPES, HEIGHT_RANGE, WIDTH_RANGE, WIDTH_PER_STEP, TOTL_DEFAULTS, OWN } from './src/heroine/looks/appearance';
 import { MARY_HAIR_STYLES, JOHN_HAIR_STYLES, HAIR_COLOUR_CHOICES } from './src/heroine/looks/hairChoices';
-import { browFromHair } from '@charb/sarahlab/hairColours';
+import { browFromHair, hairRamp } from '@charb/sarahlab/hairColours';
 console.log(JSON.stringify({ OWN, EYE_COLOURS, BROW_COLOURS, BROWS_FROM_HAIR, SKIN_TONES, BODY_SHAPES, HEIGHT_RANGE, WIDTH_RANGE, WIDTH_PER_STEP, TOTL_DEFAULTS,
-  HAIR: { women: MARY_HAIR_STYLES.map((s) => ({ key: s.key, name: s.name })), men: JOHN_HAIR_STYLES.map((s) => ({ key: s.key, name: s.name })), colours: HAIR_COLOUR_CHOICES.map((c) => ({ ...c, brows: browFromHair(c.colour) })) } }));
+  HAIR: { women: MARY_HAIR_STYLES.map((s) => ({ key: s.key, name: s.name })), men: JOHN_HAIR_STYLES.map((s) => ({ key: s.key, name: s.name })), colours: HAIR_COLOUR_CHOICES.map((c) => ({ ...c, brows: browFromHair(c.colour), ramp: hairRamp(c.colour) })) },
+  RAMP_OF: Object.fromEntries((process.env.BAKED_HAIR ?? '').split(',').filter(Boolean).map((h) => [h, hairRamp(h)])) }));
 """
     with tempfile.TemporaryDirectory() as tmp:
         src = GAME / '.totl-appearance-entry.ts'
@@ -85,7 +89,8 @@ console.log(JSON.stringify({ OWN, EYE_COLOURS, BROW_COLOURS, BROWS_FROM_HAIR, SK
             out = Path(tmp) / 'entry.mjs'
             subprocess.run([str(GAME / 'node_modules/.bin/esbuild'), str(src), '--bundle', '--platform=node', '--format=esm',
                             f'--alias:@charb={REPO / "Char_B" / "src"}', f'--outfile={out}', '--log-level=warning'], check=True, cwd=GAME)
-            text = subprocess.run(['node', str(out)], check=True, capture_output=True, text=True).stdout
+            env = dict(os.environ, BAKED_HAIR=','.join(baked_hair))
+            text = subprocess.run(['node', str(out)], check=True, capture_output=True, text=True, env=env).stdout
         finally:
             src.unlink(missing_ok=True)
     return json.loads(text)
@@ -93,7 +98,14 @@ console.log(JSON.stringify({ OWN, EYE_COLOURS, BROW_COLOURS, BROWS_FROM_HAIR, SK
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    choices = choices_json()
+    # (each exported body's hair colour as baked into its GLB's hair picture: the export's look's own, look.json `hair`)
+    baked_hair = {}
+    for name, b in BODIES.items():
+        look = json.loads((REPO / 'exports' / 'totl-legacy' / f"{b['glb']}.json").read_text())['from']['look']
+        hair = json.loads((GAME / 'public' / 'heroines' / look / 'look.json').read_text()).get('hair')
+        if hair and hair.get('colour'):
+            baked_hair[name] = hair['colour']
+    choices = choices_json(sorted(set(baked_hair.values())))
     bodies = {}
     for name, b in BODIES.items():
         meta = json.loads((REPO / 'exports' / 'totl-legacy' / f"{b['glb']}.json").read_text())
@@ -131,6 +143,10 @@ def main() -> None:
             'baked': {'eyesOuter': face['baked']['outer'], 'eyesInner': face['baked']['inner'], 'brows': face['baked']['brows'], 'skin': skin_hex},
             'skinTexels': int(keep.sum()),
         }
+        # (its hair, if it has any: the colour baked into its picture and that colour's ramp, LINEAR, so a shader can
+        #  read each texel's place on the ramp back from its red and draw it in another colour's ramp)
+        if name in baked_hair:
+            bodies[name]['hairBaked'] = {'colour': baked_hair[name], 'ramp': choices['RAMP_OF'][baked_hair[name]]}
         print(f'{name}: {look}, skin {skin_hex} from {int(keep.sum())} texels, skin mask {skin.mean() * 100:.1f}% of the layout')
     doc = {
         'what': 'The appearance kit for TOTL: Legacy, from Galaxy Defenders: Motherlands (README.md, "Appearance").',

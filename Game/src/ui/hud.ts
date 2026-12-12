@@ -389,7 +389,7 @@ export class Hud {
   private trainRows: Partial<Record<'fitness' | 'endurance' | 'recovery' | 'strength', { slider: HTMLInputElement; value: HTMLElement; show: (v: number) => string; held: boolean }>> = {};
   private trainWho: HTMLElement | null = null;
 
-  constructor(host: HTMLElement, private readonly controls: Controls, options: HudOptions) {
+  constructor(host: HTMLElement, private readonly controls: Controls, readonly options: HudOptions) {
     this.root = element('div', 'gd-hud', host);
 
     // ---- Top left: the readout and the dome test buttons ----------------------

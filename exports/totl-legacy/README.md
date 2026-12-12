@@ -22,7 +22,7 @@ organization behind the Harvest League. Both teams wear the same badge, each in 
 | `totlCharacters.ts` | 13 KB | load, copy, dress in a palette, set Mary's belly and pregnancy, play clips (three.js only) |
 | `mary.json`, `john.json` | 10 KB | what the export measured: bones, clips, sizes, belly keys |
 | `appearance/` | 0.1 MB | THE APPEARANCE KIT (v0.2.205): every eye, brow, skin, hair and build choice, Aurora's and Nathan's defaults, each body's face and skin masks (see "Appearance") |
-| `totlAppearance.ts` | 8 KB | eyes, brows and skin in any colour on `mary.glb` and `john.glb`, live (three.js only) |
+| `totlAppearance.ts` | 12 KB | eyes, brows, skin and Mary's hair in any colour on `mary.glb` and `john.glb`, live (three.js only) |
 
 The GLBs are packed with **meshopt** (gltfpack 1.3: positions, normals and keys quantized, then compressed). three.js reads
 them with its own `MeshoptDecoder` (set up in `totlCharacters.ts`). The plain, unpacked GLBs three.js wrote are 10.9 MB
@@ -287,10 +287,21 @@ whites) the colour is scaled channel by channel from the skin as baked (`baked.s
 picture) to the tone chosen, so lips, freckles and creases keep their shades. The GLB's own roughness picture could not
 tell skin from cloth (the exporter laid each outfit's shine into it), so the skin mask is made from GDM's bake.
 
+**Hair colour** (Mary's GLB; John's has no hair): her hair picture was baked from the builder's copper ramp in her
+own auburn, so its shade says how far along the ramp each texel is. `addHairColour` reads that back from its red
+(`bodies.mary.hairBaked.ramp`, the ramp's stops as baked) and redraws it on the ramp of the colour chosen
+(`hair.colours[].ramp`, the builder's own `hairRamp`), so her highlights and shadows stay where they are:
+
+```ts
+import { addHairColour } from './totlAppearance';
+const hair = addHairColour(hairMaterial, kit);   // the GLB's 'hair' material
+hair.set('#2a1a12');                             // or a key's colour from appearance.json; null for her own
+```
+
 Not in the kit yet (for the transfer, once TOTL's scene is ready):
-- **Hair styles.** The GLBs carry Mary's wavy ponytail (John: none) drawn into one picture. Another style needs that
-  style's hair file bound to the export's skeleton (the builder's hair files are bound to its own bone names); its
-  colour can then be a tint, as GDM's is. `appearance.json` lists the styles and colours to offer.
+- **Hair styles.** The GLBs carry Mary's wavy ponytail (John: none). Another style needs that style's hair file bound
+  to the export's skeleton (the builder's hair files are bound to its own bone names); its colour is then the same ramp.
+  `appearance.json` lists the styles and colours to offer.
 - **Height, width and build.** GDM lays the builder's own build fields on her before her skeleton is bound (the body and
   every bone moved together, her bones' rest places measured again). The GLBs have no builder in them; for TOTL the plan
   is a morph target per control and the bones' moves for each, exported from GDM. Until then height alone can be a
@@ -316,6 +327,7 @@ In a plain three.js page with `totlCharacters.ts` alone (`Game/totl-test.html`, 
   was the bug v0.2.203 fixed. See "Following the live body: by number".)
 - the appearance kit (2026-12-12, v0.2.205): as made, Aurora's colours and deep skin with blue eyes on `mary.glb`, close
   on her face: the irises, brows and skin changed, her eye whites, lips' shade, hair and suit untouched; no errors.
+  Her hair as made, chestnut, golden blonde and black: each the colour chosen, its shading kept; no errors.
 - `mary-live.glb` (2026-12-11, v0.2.203): every packed point's number names the builder point the plain file has there
   (`check_totl_live.mjs`); followed by number in a TOTL test page beside TOTL's own builder copy, her navel stands out
   of her belly as the builder's does at 100 and 200 %, pregnancy on, front and side (pictured side by side for Joshua: the builder, GDM, this file, TOTL v0.3.78).

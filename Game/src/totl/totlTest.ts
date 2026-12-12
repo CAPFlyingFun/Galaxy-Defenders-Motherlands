@@ -4,7 +4,7 @@
 // Loads exports/totl-legacy/mary.glb and john.glb through exports/totl-legacy/totlCharacters.ts ONLY: nothing of
 // Galaxy Defenders, as TOTL: Legacy will. For the export's tests and pictures (scripts in /tmp drive `window.totlTest`).
 //   ?palette=brightOrange   ?belly=100   ?clip=jog   ?who=mary,john
-//   ?appearance=aurora|nathan or ?eyes=#3f74b0&skin=#9c6c48&brows=#3a2a20 (exports/totl-legacy/totlAppearance.ts)
+//   ?appearance=aurora|nathan or ?eyes=#3f74b0&skin=#9c6c48&brows=#3a2a20&hair_colour=golden-blonde (totlAppearance.ts)
 // ============================================================================
 import * as THREE from 'three';
 import { loadTotlCharacter, type TotlInstance } from '../../../exports/totl-legacy/totlCharacters';
@@ -16,7 +16,7 @@ import johnGlb from '../../../exports/totl-legacy/john.glb?url';
 import johnMask from '../../../exports/totl-legacy/john-palette-mask.png?url';
 const FILES: Record<string, [string, string]> = { mary: [maryGlb, maryMask], john: [johnGlb, johnMask] };
 // (the appearance kit: exports/totl-legacy/appearance/, made by Game/scripts/make_totl_appearance.py)
-import { addAppearance, loadAppearanceKit } from '../../../exports/totl-legacy/totlAppearance';
+import { addAppearance, addHairColour, loadAppearanceKit } from '../../../exports/totl-legacy/totlAppearance';
 import kitJson from '../../../exports/totl-legacy/appearance/appearance.json?url';
 import maryFace from '../../../exports/totl-legacy/appearance/mary-face.png?url';
 import maryFaceJson from '../../../exports/totl-legacy/appearance/mary-face.json?url';
@@ -67,12 +67,19 @@ async function start(): Promise<void> {
   });
   // THE APPEARANCE (?appearance=aurora|nathan, or ?eyes= ?skin= ?brows=): the kit on each one's body material
   const looks: Record<string, ReturnType<typeof addAppearance>> = {};
-  if (asked.has('appearance') || asked.has('eyes') || asked.has('skin') || asked.has('brows')) {
+  if (asked.has('appearance') || asked.has('eyes') || asked.has('skin') || asked.has('brows') || asked.has('hair_colour')) {
     const doc = await (await fetch(kitJson)).json();
     for (const id of who) {
       const kit = await loadAppearanceKit((file) => KIT_FILES[file], id as 'mary' | 'john');
-      let body: THREE.MeshStandardMaterial | null = null;
-      instances[id].root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m && !Array.isArray(m) && m.name === 'body') body = m; });
+      let body: THREE.MeshStandardMaterial | null = null, hairMat: THREE.MeshStandardMaterial | null = null;
+      instances[id].root.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (m && !Array.isArray(m) && m.name === 'body') body = m;
+        if (m && !Array.isArray(m) && m.name === 'hair') hairMat = m;
+      });
+      // (her hair's colour: ?hair_colour=<key>, or the preset's)
+      const hairKey = asked.get('hair_colour') ?? (asked.get('appearance') ? doc.defaults[asked.get('appearance')!]?.appearance.hair.colour : null);
+      if (hairMat) addHairColour(hairMat, kit).set(kit.hairColours.find((c) => c.key === hairKey) ?? null);
       if (!body) continue;
       looks[id] = addAppearance(body, kit);
       const named = asked.get('appearance');

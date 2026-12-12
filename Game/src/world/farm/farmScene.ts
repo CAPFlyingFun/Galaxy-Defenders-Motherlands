@@ -16,12 +16,19 @@
 //              the orchard's mulch strips or the lettuce rows (drawn by the shader, smoothed to their average far off so
 //              they never shimmer), flowers in the scenic land, the reservoir's shore, and the 100 m grid lines in the
 //              strategy view. No ground pictures are downloaded.
-//   ORCHARD    every orange tree (about 7,500) as one simple crown, instanced, in four quarters (each culled on its own);
-//              the trees within NEAR of the camera drawn again in full (a rounder crown, a trunk), re-chosen as it moves.
-//              Oranges are dots the crown's shader draws (no fruit meshes).
+//   ORCHARD    IN RINGS ROUND THE CAMERA (Joshua, 2026-12-12: "keep mobile performance in mind, especially when viewing the
+//              full property from the strategy camera. Distant crops don't need detailed individual geometry"): the trees
+//              within NEAR drawn in full (a rounder crown, a trunk); then a simple crown (20 triangles) to MID_RING; then
+//              a plainer one (8 triangles) to FAR_RING, flattening into the ground over its last RING_FADE; past that NO
+//              TREES AT ALL: the ground's shader draws their canopy on the orchard's lattice (a dark round crown where
+//              each tree stands, from a small picture of which lattice places have one), and far off its average, the
+//              more the flatter the view (the crowns' sides hide the ground between them). Only trees in or near the
+//              camera's view are chosen, again as it moves or turns. Oranges are dots the crown's shader draws.
 //   LETTUCE    the rows are the ground's; within LETTUCE_NEAR of the camera, a head in 3D at every place (instanced,
 //              re-laid as the camera moves).
-//   SCENERY    a few hundred trees in the scenic land and some 900 beyond the fence (two instanced kinds), rocks.
+//   SCENERY    a few hundred trees in the scenic land and some 900 beyond the fence (two kinds), in full within
+//              SCENERY_NEAR of the camera and a plain shape (8 or 5 triangles) further off, only those in or near the
+//              camera's view; rocks.
 //   BUILDINGS  the three greenhouses, the workshop, the tractor garage, two silos, a solar array, the main gate and its
 //              sign, the north service gate, the boundary fence (instanced posts and lights): each material merged into
 //              one mesh, in the Homestead's own materials (homesteadMaterials.ts: the same textures, nothing new loaded).
@@ -34,13 +41,28 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { HomesteadMaterials, MaterialName } from '../homestead/homesteadMaterials';
 import {
-  FARM, GARAGE, GATE, GREENHOUSES, LETTUCE, PATHS, RESERVOIR, ROADS, SERVICE_GATE, SILOS, SOLAR, TRUNK_RADIUS, WADE, WALKER_RADIUS, WATER, WORKSHOP,
+  FARM, GARAGE, GATE, GREENHOUSES, LETTUCE, ORCHARD, PATHS, RESERVOIR, ROADS, SERVICE_GATE, SILOS, SOLAR, TRUNK_RADIUS, WADE, WALKER_RADIUS, WATER, WORKSHOP,
   KEEP_OFF, clearForPlanting, farmBlocks, heightAt, isField, lettuceRows, nearestOrchardTree, orchardTrees, reservoirDepth, sectionBox, sectionLabel,
   zoneOf, type Faction, type FarmBlock, type Feature, type XZ,
 } from './farmLayout';
 
-/** The trees drawn in full within this distance of the camera (metres, GAME TUNING). */
+/** The trees drawn in full within this distance of the camera's ground point (metres, GAME TUNING). */
 const NEAR = 70;
+/** The orchard's simple crown (20 triangles) within this distance of the camera; the plainer one (8) further off (metres, 3D). */
+const MID_RING = 200;
+/** No orchard tree in 3D past this distance of the camera: the ground draws their canopy (metres, 3D, GAME TUNING). */
+const FAR_RING = 420;
+/** Over this last stretch of FAR_RING the crowns flatten into the ground's canopy, so none pops out of sight (metres). */
+const RING_FADE = 70;
+/** The scenery's trees in full within this distance of the camera; a plain shape further off (metres, 3D). */
+const SCENERY_NEAR = 350;
+/** The camera must move this far (metres), or turn this much (radians), before the trees round it are chosen again. */
+const RECHOOSE_RING = 12;
+const RETURN_RING = 0.17;
+/** Trees this far outside the camera's view are chosen too (radians), so a turn of the view shows no gap before the
+ *  next choice; and every tree this near the camera (metres), whatever the way it looks. */
+const VIEW_MARGIN = 0.3;
+const ALWAYS_WITHIN = 14;
 /** The lettuce heads drawn in 3D within this square round the camera's ground point (half its side, metres). */
 const LETTUCE_NEAR = 16;
 /** The camera's ground point must move this far before the near trees or heads are chosen again (metres). */
@@ -247,10 +269,39 @@ function zonesPicture(): THREE.DataTexture {
 }
 
 /** The ground's material: its colour worked out per pixel from where it is (see the header). */
-function groundMaterial(ways: THREE.Texture, zones: THREE.Texture): { material: THREE.MeshStandardMaterial; uniforms: Record<string, THREE.IUniform> } {
+/** The orchard's lattice as a picture's size: one texel a place (a tree every ORCHARD.along along a row, rows ORCHARD.between apart). */
+const LATTICE = Object.freeze({
+  across: Math.floor((FARM.size - ORCHARD.xFrom) / ORCHARD.along) + 1,
+  down: Math.floor((FARM.size - ORCHARD.zFrom) / ORCHARD.between) + 1,
+});
+/** Each orchard tree's size (0.85 .. 1.15), from where it stands: the same tree the same size every time. */
+const scaleAt = (t: XZ): number => 0.85 + 0.3 * (((Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1 + 1) % 1);
+/**
+ * WHICH OF THE ORCHARD'S LATTICE PLACES HAVE A TREE, as a small picture (167 x 143, a texel a place, about 50 KB): red 1
+ * where one stands, green its size. The ground's shader reads it to draw the canopy of the trees past FAR_RING, exactly
+ * where the 3D ones would be (orchardTrees: none on the roads, paths or the boundary's margin).
+ */
+function treesPicture(trees: readonly XZ[]): THREE.DataTexture {
+  const data = new Uint8Array(LATTICE.across * LATTICE.down * 4);
+  for (const t of trees) {
+    const i = Math.round((t.x - FARM.x0 - ORCHARD.xFrom) / ORCHARD.along), j = Math.round((t.z - FARM.z0 - ORCHARD.zFrom) / ORCHARD.between);
+    if (i < 0 || j < 0 || i >= LATTICE.across || j >= LATTICE.down) continue;
+    const o = (j * LATTICE.across + i) * 4;
+    data[o] = 255;
+    data[o + 1] = Math.round(((scaleAt(t) - 0.85) / 0.3) * 255);
+    data[o + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, LATTICE.across, LATTICE.down, THREE.RGBAFormat);
+  t.magFilter = t.minFilter = THREE.NearestFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+function groundMaterial(ways: THREE.Texture, zones: THREE.Texture, trees: THREE.Texture): { material: THREE.MeshStandardMaterial; uniforms: Record<string, THREE.IUniform> } {
   const uniforms: Record<string, THREE.IUniform> = {
     farmWays: { value: ways },
     farmZones: { value: zones },
+    farmTrees: { value: trees },
     farmOrigin: { value: new THREE.Vector2(FARM.x0, FARM.z0) },
     farmLettuce: { value: 0 },
     farmGrid: { value: 0 },
@@ -267,7 +318,7 @@ function groundMaterial(ways: THREE.Texture, zones: THREE.Texture): { material: 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vFarmWorld;
-uniform sampler2D farmWays, farmZones;
+uniform sampler2D farmWays, farmZones, farmTrees;
 uniform vec2 farmOrigin;
 uniform float farmLettuce, farmGrid;
 uniform vec4 farmWater;
@@ -311,13 +362,37 @@ float fStripe(float t, float w) { float fw = fwidth(t); float d = abs(fract(t) -
         vec3 leaf = mix(farmColours[7], farmColours[8], head * (1.0 - far)) * (0.9 + 0.2 * n3) * mix(1.12, 0.88, growth);
         col = mix(soil, leaf, row);
       } else {
-        // TEAM ORANGE: mown grass, a mulch strip under every row of trees (rows 7 m apart, 5 m from the north fence)
+        // TEAM ORANGE: mown grass, a mulch strip under every row of trees (rows 7 m apart, 5 m from the north fence),
+        // THE TREES' CANOPY, DRAWN ON THE GROUND: past FAR_RING there are no trees in 3D, so the ground draws each one's
+        // crown seen from above, a dark round patch on the lattice where the trees picture says one stands (and, nearer,
+        // a shade under each 3D tree). Far off, where a crown is smaller than a pixel or two, its average instead: the
+        // share of the field the crowns cover seen from here, more the flatter the view (their sides hide the ground
+        // between them), so the orchard reads the same as the 3D trees did.
+        vec2 lattice = vec2(${ORCHARD.along.toFixed(1)}, ${ORCHARD.between.toFixed(1)}), first = vec2(${ORCHARD.xFrom.toFixed(1)}, ${ORCHARD.zFrom.toFixed(1)});
+        vec2 li = floor((fp - first) / lattice + 0.5);
+        vec4 tree = texture2D(farmTrees, (li + 0.5) / vec2(${LATTICE.across.toFixed(1)}, ${LATTICE.down.toFixed(1)}));
+        float r = 1.75 * (0.85 + 0.3 * tree.g);
+        float fwm = max(fwidth(fp.x), fwidth(fp.y));
+        float dd = length(fp - first - li * lattice), aa = fwidth(dd), rr = dd / r;
+        float disc = tree.r * (1.0 - smoothstep(r - aa, r + aa, dd));
+        vec3 toCam = cameraPosition - vFarmWorld;
+        float camD = length(toCam), sinE = clamp(abs(toCam.y) / max(camD, 1e-3), 0.05, 1.0);
+        float cotE = sqrt(1.0 - sinE * sinE) / sinE;
+        float cover = 1.0 - exp(-1.3 * (9.6 + 9.1 * cotE) / ${(ORCHARD.along * ORCHARD.between).toFixed(1)});
+        float pastRings = smoothstep(${(FAR_RING - RING_FADE).toFixed(1)}, ${FAR_RING.toFixed(1)}, camD);
+        // (the mulch strips, seen near: from further off the crowns hide their rows' strips, and the strips only joined
+        //  the crowns into stripes)
         float t = (fp.y - 5.0) / 7.0;
-        col = mix(grass, farmColours[4] * (0.9 + 0.2 * n3), fStripe(t + 0.5, 0.34) * free);
-        // (seen from high up the trees are smaller than a pixel: the field takes their canopy's dark green, so the
-        //  orchards still read as orchards on the strategy view)
-        float canopy = smoothstep(0.25, 1.2, fwidth(fp.x));
-        col = mix(col, vec3(0.15, 0.33, 0.12), canopy * 0.7 * free);
+        float mulch = fStripe(t + 0.5, 0.34) * free * (1.0 - 0.85 * max(pastRings, smoothstep(0.3, 1.1, fwm)));
+        col = mix(grass, farmColours[4] * (0.9 + 0.2 * n3), mulch);
+        // (within the rings the 3D trees are there: only a soft shade under each; past them, the crowns themselves,
+        //  lighter at their tops, then far off their average)
+        float crisp = 1.0 - smoothstep(1.3, 3.2, fwm);
+        col *= 1.0 - 0.3 * disc * crisp * (1.0 - pastRings) * (1.0 - rr * 0.5);
+        vec3 leafTop = mix(vec3(0.05, 0.18, 0.04), vec3(0.85, 0.42, 0.05), 0.08) * (0.9 + 0.2 * n2);
+        vec3 crownTop = mix(leafTop * (0.6 + 0.75 * (1.0 - min(rr * rr, 1.0))), leafTop, 1.0 - crisp);
+        float canopy = mix(disc, cover * free * 0.95, 1.0 - crisp) * pastRings;
+        col = mix(col, crownTop, canopy);
       }
     } else if (zone < 3.5) {
       // the scenic meadow, with flowers far apart (gone far off, where a flower is smaller than a pixel)
@@ -422,16 +497,27 @@ function beyondGeometry(): THREE.BufferGeometry {
 
 /**
  * The orange tree's crown material: leaf green with oranges drawn as dots (real fruit colour, whatever the team). Flat
- * shaded far off (`flat`), smooth near (round crowns).
+ * shaded far off (`flat`), smooth near (round crowns). Toward FAR_RING each crown FLATTENS into the ground (its height,
+ * then its width, by its distance from the camera, worked out per tree in its vertex shader), where the ground's own
+ * drawn canopy takes over: no tree pops out of sight.
  */
 function crownMaterial(flat: boolean): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0x3f7f35, roughness: 0.82, flatShading: flat });
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.crownFade = { value: new THREE.Vector2(FAR_RING - RING_FADE, FAR_RING) };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCrown;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCrown;\nuniform vec2 crownFade;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
 vCrown = position * 1.0 + instanceMatrix[3].xyz * 0.37;
+{
+  // (how far this tree is from the camera: 1 near, 0 at FAR_RING; its height goes first, then its width, so it
+  //  settles onto the ground's canopy disc and is gone)
+  vec3 treeAt = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  float keep = 1.0 - smoothstep(crownFade.x, crownFade.y, distance(treeAt, cameraPosition));
+  float wide = smoothstep(0.0, 0.35, keep);
+  transformed = vec3(transformed.x * wide, transformed.y * keep, transformed.z * wide);
+}
 #else
 vCrown = position;
 #endif`);
@@ -449,12 +535,16 @@ vCrown = position;
     diffuseColor.rgb = mix(diffuseColor.rgb * (0.9 + 0.18 * leaf), vec3(1.0, 0.52, 0.06), mix(fruit, 0.1, far));
   }`);
   };
-  m.customProgramCacheKey = () => `farm-crown-v2-${flat ? 'flat' : 'smooth'}`;
+  m.customProgramCacheKey = () => `farm-crown-v3-${flat ? 'flat' : 'smooth'}`;
   return m;
 }
 
-/** A scenic tree in one geometry, coloured by its points (trunk brown, leaves green): a round one or a conifer. */
-function sceneryTree(kind: 'round' | 'conifer'): THREE.BufferGeometry {
+/**
+ * A scenic tree in one geometry, coloured by its points (trunk brown, leaves green): a round one or a conifer; `plain`, its
+ * shape far off (past SCENERY_NEAR): one octahedron for a round crown (8 triangles), a five-sided spire for a conifer (5),
+ * no trunk (too thin to see there).
+ */
+function sceneryTree(kind: 'round' | 'conifer', plain = false): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const paint = (g: THREE.BufferGeometry, hex: number): THREE.BufferGeometry => {
     const n = g.index ? g.toNonIndexed() : g;
@@ -464,7 +554,11 @@ function sceneryTree(kind: 'round' | 'conifer'): THREE.BufferGeometry {
     if (n.attributes.uv) n.deleteAttribute('uv');
     return n;
   };
-  if (kind === 'round') {
+  if (plain && kind === 'round') {
+    const a = new THREE.OctahedronGeometry(2.6, 0); a.scale(1, 0.95, 1); a.translate(0.3, 4.5, 0.15); parts.push(paint(a, 0x4f8c3d));
+  } else if (plain) {
+    const c = new THREE.ConeGeometry(2.3, 6.6, 5, 1, true); c.translate(0, 4.4, 0); parts.push(paint(c, 0x2f6a3a));
+  } else if (kind === 'round') {
     const trunk = new THREE.CylinderGeometry(0.16, 0.24, 3, 6); trunk.translate(0, 1.5, 0); parts.push(paint(trunk, 0x6b4a32));
     const a = new THREE.IcosahedronGeometry(2.4, 0); a.scale(1, 0.85, 1); a.translate(0, 4.2, 0); parts.push(paint(a, 0x4d8a3c));
     const b = new THREE.IcosahedronGeometry(1.7, 0); b.translate(0.9, 5.4, 0.4); parts.push(paint(b, 0x5a9a43));
@@ -712,8 +806,9 @@ export async function createFarmScene(M: HomesteadMaterials, faction: Faction, s
 
   // ---- the ground and the land beyond ---------------------------------------------------------------------------------
   step?.('the land');
-  const ways = waysPicture(), zones = zonesPicture();
-  const ground = groundMaterial(ways, zones);
+  const trees = orchardTrees();
+  const ways = waysPicture(), zones = zonesPicture(), treeMap = treesPicture(trees);
+  const ground = groundMaterial(ways, zones, treeMap);
   const groundMesh = new THREE.Mesh(groundGeometry(), ground.material);
   groundMesh.name = 'farm ground';
   groundMesh.receiveShadow = true;
@@ -808,33 +903,25 @@ export async function createFarmScene(M: HomesteadMaterials, faction: Faction, s
 
   // ---- the orchard ----------------------------------------------------------------------------------------------------
   step?.('the orchards');
-  const trees = orchardTrees();
   const crown = crownMaterial(true), nearCrown = crownMaterial(false);
   const trunkMat = M.get('bark');
-  // (the simple crown, every tree, in four quarters so each is culled on its own)
-  const farCrown = new THREE.IcosahedronGeometry(1.55, 0);
-  farCrown.scale(1, 0.85, 1);
-  farCrown.translate(0, 2.55, 0);
-  const quarters: THREE.InstancedMesh[] = [];
-  const quarterOf = (t: XZ): number => (t.x < 0 ? 0 : 1) + (t.z < -300 ? 0 : 2);
-  const byQuarter: XZ[][] = [[], [], [], []];
-  for (const t of trees) byQuarter[quarterOf(t)].push(t);
-  // (each tree's size, 0.85 to 1.15, from where it stands: the same tree the same size every time, found from its place)
-  const scaleAt = (t: XZ): number => 0.85 + 0.3 * (((Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1 + 1) % 1);
+  // (every tree's place, turn and size as an instance's matrix, worked out once: choosing the rings only copies them)
+  const treeMatrices = new Float32Array(trees.length * 16);
   const q = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  for (const list of byQuarter) {
-    const im = new THREE.InstancedMesh(farCrown, crown, Math.max(1, list.length));
-    im.count = list.length;
-    list.forEach((t, i) => {
-      const k = scaleAt(t);
-      im.setMatrixAt(i, mtx.compose(p3.set(t.x, 0, t.z), q.setFromAxisAngle(up, (t.x * 0.37 + t.z) % 6.28), s3.set(k, k, k)));
-    });
-    im.computeBoundingSphere();
-    im.name = 'farm orchard (far)';
-    group.add(im);
-    quarters.push(im);
-  }
-  // (the full trees near the camera: a rounder crown and a trunk; re-chosen as the camera moves)
+  trees.forEach((t, i) => {
+    const k = scaleAt(t);
+    mtx.compose(p3.set(t.x, 0, t.z), q.setFromAxisAngle(up, (t.x * 0.37 + t.z) % 6.28), s3.set(k, k, k)).toArray(treeMatrices, i * 16);
+  });
+  // (the simple crown, to MID_RING: an icosahedron, 20 triangles)
+  const midCrownGeo = new THREE.IcosahedronGeometry(1.55, 0);
+  midCrownGeo.scale(1, 0.85, 1);
+  midCrownGeo.translate(0, 2.55, 0);
+  // (the plainer crown, to FAR_RING: an octahedron, 8 triangles, a little bigger so it fills the same outline)
+  const farCrownGeo = new THREE.OctahedronGeometry(1.7, 0);
+  farCrownGeo.scale(1, 0.8, 1);
+  farCrownGeo.rotateY(Math.PI / 4);
+  farCrownGeo.translate(0, 2.55, 0);
+  // (the full trees near the camera: a rounder crown and a trunk)
   // (a lumpy round crown: an icosahedron's points joined, pushed in and out by a little noise, then lit smooth)
   const nearCrownGeo: THREE.BufferGeometry = mergeVertices(new THREE.IcosahedronGeometry(1.62, 2));
   {
@@ -850,12 +937,21 @@ export async function createFarmScene(M: HomesteadMaterials, faction: Faction, s
   const trunkGeo = new THREE.CylinderGeometry(0.11, 0.16, 1.6, 7);
   trunkGeo.translate(0, 0.8, 0);
   const NEAR_MOST = 1400;
-  const nearCrowns = new THREE.InstancedMesh(nearCrownGeo, nearCrown, NEAR_MOST);
-  const nearTrunks = new THREE.InstancedMesh(trunkGeo, trunkMat, NEAR_MOST);
-  nearCrowns.count = nearTrunks.count = 0;
-  nearCrowns.frustumCulled = nearTrunks.frustumCulled = false;
-  nearCrowns.name = 'farm orchard (near)'; nearTrunks.name = 'farm orchard trunks';
-  group.add(nearCrowns, nearTrunks);
+  // (each ring one instanced draw, refilled with the trees in it as the camera moves; the camera's view decides what is
+  //  in them, so three.js need not cull them)
+  const ring = (geo: THREE.BufferGeometry, material: THREE.Material, most: number, name: string): THREE.InstancedMesh => {
+    const im = new THREE.InstancedMesh(geo, material, Math.max(1, most));
+    im.count = 0;
+    im.frustumCulled = false;
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    im.name = name;
+    group.add(im);
+    return im;
+  };
+  const nearCrowns = ring(nearCrownGeo, nearCrown, NEAR_MOST, 'farm orchard (near)');
+  const nearTrunks = ring(trunkGeo, trunkMat, NEAR_MOST, 'farm orchard trunks');
+  const midCrowns = ring(midCrownGeo, crown, trees.length, 'farm orchard (mid)');
+  const farCrowns = ring(farCrownGeo, crown, trees.length, 'farm orchard (far)');
   await breathe();
 
   // ---- the lettuce heads near the camera (Team Lettuce) ---------------------------------------------------------------
@@ -903,17 +999,18 @@ export async function createFarmScene(M: HomesteadMaterials, faction: Faction, s
     sceneryAt.push({ x, z, k: 0.9 + sr() * 0.8, kind: sr() < 0.45 ? 0 : 1 });
   }
   const sceneryMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true });
-  const sceneryMeshes: THREE.InstancedMesh[] = [];
-  for (const kind of [0, 1] as const) {
-    const list = sceneryAt.filter((t) => t.kind === kind);
-    const im = new THREE.InstancedMesh(sceneryTree(kind === 0 ? 'round' : 'conifer'), sceneryMat, Math.max(1, list.length));
-    im.count = list.length;
-    list.forEach((t, i) => im.setMatrixAt(i, mtx.compose(p3.set(t.x, heightAt(t.x, t.z) - 0.1, t.z), q.setFromAxisAngle(up, t.x), s3.set(t.k, t.k * (0.9 + (t.z % 1) * 0.2), t.k))));
-    im.computeBoundingSphere();
-    im.name = `farm scenery ${kind === 0 ? 'round trees' : 'conifers'}`;
-    group.add(im);
-    sceneryMeshes.push(im);
-  }
+  // (each scenic tree's matrix worked out once; in full near the camera, a plain shape further off: four draws, each
+  //  refilled with the trees in or near the camera's view, as the orchard's rings are)
+  const sceneryMatrices = new Float32Array(sceneryAt.length * 16);
+  const sceneryY = new Float32Array(sceneryAt.length);
+  sceneryAt.forEach((t, i) => {
+    sceneryY[i] = heightAt(t.x, t.z) + 4;
+    mtx.compose(p3.set(t.x, heightAt(t.x, t.z) - 0.1, t.z), q.setFromAxisAngle(up, t.x), s3.set(t.k, t.k * (0.9 + (t.z % 1) * 0.2), t.k)).toArray(sceneryMatrices, i * 16);
+  });
+  const sceneryMeshes = {
+    near: [0, 1].map((kind) => ring(sceneryTree(kind === 0 ? 'round' : 'conifer'), sceneryMat, sceneryAt.filter((t) => t.kind === kind).length, `farm scenery ${kind === 0 ? 'round trees' : 'conifers'}`)),
+    plain: [0, 1].map((kind) => ring(sceneryTree(kind === 0 ? 'round' : 'conifer', true), sceneryMat, sceneryAt.filter((t) => t.kind === kind).length, `farm scenery ${kind === 0 ? 'round trees' : 'conifers'} (far)`)),
+  };
   // rocks along the reservoir's shore and in the scenic land
   const rockGeo = new THREE.DodecahedronGeometry(0.9, 0);
   const rocks: XZ[] = [];
@@ -1011,8 +1108,7 @@ export async function createFarmScene(M: HomesteadMaterials, faction: Faction, s
     team = f;
     ground.uniforms.farmLettuce.value = f === 'lettuce' ? 1 : 0;
     (ground.uniforms.farmAccent.value as THREE.Color).set(TEAM_ACCENT[f]);
-    for (const qm of quarters) qm.visible = f === 'orange';
-    nearCrowns.visible = nearTrunks.visible = f === 'orange';
+    nearCrowns.visible = nearTrunks.visible = midCrowns.visible = farCrowns.visible = f === 'orange';
     heads.visible = f === 'lettuce';
     // (the accents: the Homestead's orange neon, the house's too, in the team's colour)
     if (f === 'orange') { neon.color.copy(neonOwn.color); neon.emissive.copy(neonOwn.emissive); }
@@ -1024,46 +1120,82 @@ export async function createFarmScene(M: HomesteadMaterials, faction: Faction, s
     signMaterial.needsUpdate = true;
     layLabels();
     chosenAt.set(Infinity, Infinity);
+    ringAt.set(Infinity, Infinity, Infinity);
   };
 
   // ---- choosing what is near the camera -------------------------------------------------------------------------------
   const chosenAt = new THREE.Vector2(Infinity, Infinity);
   const camAt = new THREE.Vector3();
-  const chooseNear = (cx: number, cz: number): void => {
-    if (team === 'orange') {
-      let n = 0;
-      // (the lattice's own trees in a square round the point, in reach)
-      for (const t of trees) {
-        if (n >= NEAR_MOST) break;
-        const dx = t.x - cx, dz = t.z - cz;
-        if (dx * dx + dz * dz > NEAR * NEAR) continue;
-        const k = scaleAt(t);
-        mtx.compose(p3.set(t.x, 0, t.z), q.setFromAxisAngle(up, (t.x * 0.37 + t.z) % 6.28), s3.set(k, k, k));
-        nearCrowns.setMatrixAt(n, mtx);
-        nearTrunks.setMatrixAt(n, mtx);
-        n++;
-      }
-      nearCrowns.count = nearTrunks.count = n;
-      nearCrowns.instanceMatrix.needsUpdate = nearTrunks.instanceMatrix.needsUpdate = true;
-    } else {
-      let n = 0;
-      const c0 = Math.floor((cx - LETTUCE_NEAR - FARM.x0) / FARM.cell), c1 = Math.floor((cx + LETTUCE_NEAR - FARM.x0) / FARM.cell);
-      const r0 = Math.floor((cz - LETTUCE_NEAR - FARM.z0) / FARM.cell), r1 = Math.floor((cz + LETTUCE_NEAR - FARM.z0) / FARM.cell);
-      for (let r = Math.max(0, r0); r <= Math.min(FARM.rows - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(FARM.columns - 1, c1); c++) {
-        for (const row of rowsOf(c, r)) {
-          if (Math.abs(row.z - cz) > LETTUCE_NEAR) continue;
-          const from = Math.max(row.x0, cx - LETTUCE_NEAR), to = Math.min(row.x1, cx + LETTUCE_NEAR);
-          // (the heads on the ground's own lattice: every LETTUCE.along from the farm's west edge)
-          const grown = 0.5 + 0.65 * growthOf(c, r);
-          for (let x = Math.ceil((from - FARM.x0) / LETTUCE.along) * LETTUCE.along + FARM.x0; x <= to && n < HEADS_MOST; x += LETTUCE.along) {
-            const k = grown * (0.85 + ((Math.sin(x * 12.9898 + row.z * 78.233) * 43758.5453) % 1 + 1) % 1 * 0.35);
-            heads.setMatrixAt(n++, mtx.compose(p3.set(x, 0, row.z), q.setFromAxisAngle(up, x * 3.1), s3.set(k, k, k)));
-          }
+  /** The lettuce heads round a point near the camera (Team Lettuce). */
+  const chooseHeads = (cx: number, cz: number): void => {
+    let n = 0;
+    const c0 = Math.floor((cx - LETTUCE_NEAR - FARM.x0) / FARM.cell), c1 = Math.floor((cx + LETTUCE_NEAR - FARM.x0) / FARM.cell);
+    const r0 = Math.floor((cz - LETTUCE_NEAR - FARM.z0) / FARM.cell), r1 = Math.floor((cz + LETTUCE_NEAR - FARM.z0) / FARM.cell);
+    for (let r = Math.max(0, r0); r <= Math.min(FARM.rows - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(FARM.columns - 1, c1); c++) {
+      for (const row of rowsOf(c, r)) {
+        if (Math.abs(row.z - cz) > LETTUCE_NEAR) continue;
+        const from = Math.max(row.x0, cx - LETTUCE_NEAR), to = Math.min(row.x1, cx + LETTUCE_NEAR);
+        // (the heads on the ground's own lattice: every LETTUCE.along from the farm's west edge)
+        const grown = 0.5 + 0.65 * growthOf(c, r);
+        for (let x = Math.ceil((from - FARM.x0) / LETTUCE.along) * LETTUCE.along + FARM.x0; x <= to && n < HEADS_MOST; x += LETTUCE.along) {
+          const k = grown * (0.85 + ((Math.sin(x * 12.9898 + row.z * 78.233) * 43758.5453) % 1 + 1) % 1 * 0.35);
+          heads.setMatrixAt(n++, mtx.compose(p3.set(x, 0, row.z), q.setFromAxisAngle(up, x * 3.1), s3.set(k, k, k)));
         }
       }
-      heads.count = n;
-      heads.instanceMatrix.needsUpdate = true;
     }
+    heads.count = n;
+    heads.instanceMatrix.needsUpdate = true;
+  };
+
+  // THE RINGS: which trees each draw holds, chosen again when the camera has moved RECHOOSE_RING or turned RETURN_RING
+  // (or the near point has moved RECHOOSE). Only trees in the camera's view, widened by VIEW_MARGIN, or within
+  // ALWAYS_WITHIN of it; the orchard's in full round the near point (NEAR), simple to MID_RING, plainer to FAR_RING
+  // (a little past it, as the camera moves between choices: the crowns are flat by FAR_RING anyway); the scenery's in
+  // full to SCENERY_NEAR, plain further off.
+  const ringAt = new THREE.Vector3(Infinity, Infinity, Infinity), ringLook = new THREE.Vector3(), look = new THREE.Vector3();
+  let nearOn = false;
+  /** One instance's matrix copied from the matrices worked out once. */
+  const put = (into: THREE.InstancedMesh, n: number, from: Float32Array, i: number): void => {
+    (into.instanceMatrix.array as Float32Array).set(from.subarray(i * 16, i * 16 + 16), n * 16);
+  };
+  const chooseRings = (camera: THREE.Camera, nearX: number, nearZ: number): void => {
+    const cam = camera as THREE.PerspectiveCamera;
+    // (how wide the view is, corner to corner, and the margin round it: a tree outside that cone is left out)
+    const half = Math.atan(Math.tan(THREE.MathUtils.degToRad((cam.fov ?? 60) / 2)) * Math.hypot(1, cam.aspect ?? 2));
+    const cosView = Math.cos(Math.min(Math.PI, half + VIEW_MARGIN));
+    const inView = (dx: number, dy: number, dz: number, d: number): boolean => d < ALWAYS_WITHIN || dx * look.x + dy * look.y + dz * look.z >= cosView * d;
+    if (team === 'orange') {
+      let n = 0, mid = 0, far = 0;
+      const reach = FAR_RING + RECHOOSE_RING;
+      for (let i = 0; i < trees.length; i++) {
+        const t = trees[i];
+        const dx = t.x - camAt.x, dy = 2.5 - camAt.y, dz = t.z - camAt.z;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > reach * reach) continue;
+        const d = Math.sqrt(d2);
+        if (!inView(dx, dy, dz, d)) continue;
+        const nx = t.x - nearX, nz = t.z - nearZ;
+        if (nearOn && nx * nx + nz * nz <= NEAR * NEAR && n < NEAR_MOST) {
+          put(nearCrowns, n, treeMatrices, i); put(nearTrunks, n, treeMatrices, i); n++;
+        } else if (d < MID_RING) put(midCrowns, mid++, treeMatrices, i);
+        else put(farCrowns, far++, treeMatrices, i);
+      }
+      nearCrowns.count = nearTrunks.count = n;
+      midCrowns.count = mid; farCrowns.count = far;
+      for (const im of [nearCrowns, nearTrunks, midCrowns, farCrowns]) im.instanceMatrix.needsUpdate = true;
+    }
+    const counts = [0, 0, 0, 0];
+    for (let i = 0; i < sceneryAt.length; i++) {
+      const t = sceneryAt[i];
+      const dx = t.x - camAt.x, dy = sceneryY[i] - camAt.y, dz = t.z - camAt.z;
+      const d = Math.hypot(dx, dy, dz);
+      if (!inView(dx, dy, dz, d)) continue;
+      const which = (d < SCENERY_NEAR ? 0 : 2) + t.kind;
+      put(which < 2 ? sceneryMeshes.near[t.kind] : sceneryMeshes.plain[t.kind], counts[which]++, sceneryMatrices, i);
+    }
+    sceneryMeshes.near[0].count = counts[0]; sceneryMeshes.near[1].count = counts[1];
+    sceneryMeshes.plain[0].count = counts[2]; sceneryMeshes.plain[1].count = counts[3];
+    for (const im of [...sceneryMeshes.near, ...sceneryMeshes.plain]) im.instanceMatrix.needsUpdate = true;
   };
 
   setFaction(team);
@@ -1086,17 +1218,24 @@ export async function createFarmScene(M: HomesteadMaterials, faction: Faction, s
       labelUniforms.labelSize.value.set(size * 2 / aspect, size);
       labelUniforms.labelFade.value.set(Math.max(300, high * 2.6), Math.max(450, high * 3.6));
       ground.uniforms.farmGrid.value = showOverhead ? Math.min(1, Math.max(0.35, (high - 20) / 120)) : 0;
-      // (looking from high up, the near trees and heads are left to the far ones: too small to matter there)
-      if (high > 160) {
-        if (nearCrowns.count || heads.count) { nearCrowns.count = nearTrunks.count = heads.count = 0; chosenAt.set(Infinity, Infinity); }
-        return;
-      }
-      // (the point the near things are chosen round: under the camera, a little ahead along its view)
-      const dir = new THREE.Vector3();
-      camera.getWorldDirection(dir);
+      // (the point the near things are chosen round: under the camera, a little ahead along its view; looking from high
+      //  up there are none, the rings' simpler trees and the ground's canopy are enough there)
+      camera.getWorldDirection(look);
+      const nowNear = high <= 160;
       const ahead = Math.min(40, high * 1.5);
-      const cx = camAt.x + dir.x * ahead, cz = camAt.z + dir.z * ahead;
-      if (Math.hypot(cx - chosenAt.x, cz - chosenAt.y) > RECHOOSE) { chosenAt.set(cx, cz); chooseNear(cx, cz); }
+      const cx = camAt.x + look.x * ahead, cz = camAt.z + look.z * ahead;
+      const nearMoved = nowNear && Math.hypot(cx - chosenAt.x, cz - chosenAt.y) > RECHOOSE;
+      if (nearMoved) chosenAt.set(cx, cz);
+      if (!nowNear) chosenAt.set(Infinity, Infinity);   // (so coming back down chooses them again at once)
+      if (nowNear !== nearOn || nearMoved || camAt.distanceTo(ringAt) > RECHOOSE_RING || look.dot(ringLook) < Math.cos(RETURN_RING)) {
+        nearOn = nowNear;
+        ringAt.copy(camAt); ringLook.copy(look);
+        chooseRings(camera, chosenAt.x, chosenAt.y);
+      }
+      if (team === 'lettuce') {
+        if (!nowNear) { if (heads.count) heads.count = 0; }
+        else if (nearMoved) chooseHeads(cx, cz);
+      }
     },
     constrain(fromX: number, fromZ: number, out: { x: number; z: number }): void {
       // 1. inside the boundary fence (its gates shut for now: the land beyond is scenery)
@@ -1166,11 +1305,15 @@ export async function createFarmScene(M: HomesteadMaterials, faction: Faction, s
         const g = m.geometry;
         triangles += ((g.index ? g.index.count : g.attributes.position.count) / 3) * count;
       });
-      return { trees: team === 'orange' ? trees.length : 0, nearTrees: nearCrowns.count, heads: heads.count, draws, triangles: Math.round(triangles) };
+      return {
+        trees: team === 'orange' ? trees.length : 0, nearTrees: nearCrowns.count, midTrees: midCrowns.count, farTrees: farCrowns.count,
+        scenery: sceneryMeshes.near[0].count + sceneryMeshes.near[1].count, sceneryPlain: sceneryMeshes.plain[0].count + sceneryMeshes.plain[1].count,
+        heads: heads.count, draws, triangles: Math.round(triangles),
+      };
     },
     dispose(): void {
       group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh || (o as THREE.Sprite).isSprite) m.geometry?.dispose(); });
-      for (const t of [ways, zones, sign, atlas]) t.dispose();
+      for (const t of [ways, zones, treeMap, sign, atlas]) t.dispose();
       labelMaterial.dispose(); solar.map?.dispose(); solar.dispose();
       ground.material.dispose(); crown.dispose(); nearCrown.dispose(); sceneryMat.dispose(); signMaterial.dispose(); (rockMesh.material as THREE.Material).dispose();
       (water.material as THREE.Material).dispose();

@@ -2635,6 +2635,21 @@ use the game's single copy of three.js.
   26 / 113 K, at 420 m -> 23 / 102 K, from 900 m (all of it) -> 23 / 106 K; Team Lettuce 20 / 217 K -> 21-23 / 125-161 K.
   What is left from high up is the ground (23 K), the buildings' brushed metal (18 K), the land beyond (10 K) and the
   fence's posts and lights (16 K). The household simulation on the Homestead: 38 of 38.
+  (4) CHECKED BEFORE PUSHING (Joshua, of the first pictures: "the hair appears to remain brown. Please verify that actual
+  hair color changes are working on both characters... check customized height and body shape with sitting, lying down,
+  walking, first-person camera positioning, outfit switching, and belly sizes of 0%, 100%, 150% and 200%"; his pictures
+  had shown Aurora and Nathan, both brown as he asked): HAIR, in the built game, Mary and John in eight colours each set
+  live through Settings' own handler (black to teal), and given at the start (`?hair_colour=`, `?john_hair_colour=`):
+  every one their colour; the TOTL kit recolours `mary.glb`'s baked hair too (`addHairColour`). BUILDS (the Fishers'
+  home, pregnancy on, Mary as made 1.70 m, tall 1.82 m pear width +8, short 1.58 m inverted triangle width -8; scripts in
+  /tmp, not kept): standing, her lowest point (shoes) -5 to +7 mm off the floor at 0, 100, 150 and 200 % for all three;
+  walking, -4 to +1 cm (as made the same, her toes); FIRST PERSON the camera exactly at her eyes, 11.8 cm under the top
+  of her head looking level and 16.3 cm looking down 34 degrees, in all three; an OUTFIT CHANGE keeps her build (1.82 m
+  before and after); SITTING at a dining chair and LYING on the main bed at 0 and 200 % pictured, as made's look in all
+  three; her skin's seat against the chair's top (0.465 m), once she had settled: as made 4.4 / 8.2 cm into it at 0 /
+  200 %, tall 3.9 cm over / 1.2 in, short 3.4 in / 3.4 over (the sit's flesh under her hips is the builder's fixed 0.1 m,
+  `SIT.pad`, not her build's: a wide, tall build sits a few cm higher; not seen from the usual views). John's builds
+  change with Mary's tests (1.80 m, 1.60 m).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

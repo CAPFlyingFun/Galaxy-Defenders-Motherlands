@@ -41,7 +41,7 @@
 //                 corners. Their HEIGHTS where a body meets them are GDM's measured ones (mattress, duvet, pillows,
 //                 seats, cushions, the table and desk at 0.76, the nightstand at 0.56), so lying, sitting and eating fit
 //                 as they do in the Fishers' home; the taps and shower head are GDM's, where home life pours from.
-//   OUTSIDE       the 40 x 40 m test plot: a lawn, a stone path from the porch to the shut south gate with glowing
+//   OUTSIDE       the 40 x 40 m test plot: a lawn, a stone path from the porch to the open south gate with glowing
 //                 bollards, a fence with orange post lights, three raised beds of lettuce and eleven orange trees, a
 //                 meadow round it and low hills under the haze; GDM's procedural sky with the game clock's time of day.
 //   LIGHT         the sky and sun as everywhere, a warm ambient fill and ONE point light under the ring (the only real
@@ -1042,19 +1042,8 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
     const P = PLOT;
     const plot: XZ[] = [[P.x0, P.z0], [P.x1, P.z0], [P.x1, P.z1], [P.x0, P.z1]];
     b.add('grass', flatGeo(plot, -0.03, true), undefined, 'keep');
-    // (the meadow out to the haze, with a hole where the lawn is, so the two never flicker)
-    const R = 320, mx = (P.x0 + P.x1) / 2, mz = (P.z0 + P.z1) / 2;
-    b.add('meadow', flatGeo([[mx - R, mz - R], [mx + R, mz - R], [mx + R, mz + R], [mx - R, mz + R]], -0.04, true, [plot]), undefined, 'keep');
-    // (low rounded hills under the haze: half domes, flattened)
-    const rnd = seeded(7);
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * Math.PI * 2 + rnd() * 0.2, dist = 200 + rnd() * 50, h = 10 + rnd() * 14, r = 45 + rnd() * 30;
-      const g = new THREE.SphereGeometry(1, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-      g.scale(r, h, r * (0.7 + rnd() * 0.5));
-      const c = at(mx + Math.sin(a) * dist, mz + Math.cos(a) * dist);
-      g.translate(c.x, -1, c.z);
-      b.add('hills', g, undefined, 'keep');
-    }
+    // (the meadow and the low hills round it are gone: the 1 km² farm is all round the plot now, its own ground and
+    //  hills beyond its fence: world/farm/farmScene.ts, TOTL card 02.02)
     // THE PATH from the porch to the south gate: paving stones, glowing bollards each side
     // (the first stone starts just past the porch's edge, 11.7: it overlapped the porch by 3 cm, 3 mm under its top)
     for (let z = 12.03, k = 0; z < P.z1 - 0.4; z += 0.68, k++) {
@@ -1078,8 +1067,9 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
       }
       for (const [y0, y1, m] of [[0.82, 0.88, 'champagne_brushed'], [0.4, 0.45, 'champagne_brushed'], [0.88, 0.9, 'neon_cyan']] as const) b.along(m, at(x0, z0), at(x1, z1), y0, y1, 0.05);
     };
-    fence(P.x0, P.z0, P.x1, P.z0); fence(P.x1, P.z0, P.x1, P.z1); fence(P.x1, P.z1, P.x0, P.z1); fence(P.x0, P.z1, P.x0, P.z0);
-    for (const x of [P.path[0] - 0.2, P.path[1] + 0.2]) { const c = at(x, P.z1); b.box('champagne_brushed', 0.14, 1.4, 0.14, c.x, 0.7, c.z, undefined, 0.03); b.box('neon_orange', 0.15, 0.06, 0.15, c.x, 1.42, c.z); }
+    // (the south side either side of its open gate: the house's path out to the farm road)
+    fence(P.x0, P.z0, P.x1, P.z0); fence(P.x1, P.z0, P.x1, P.z1); fence(P.x1, P.z1, P.gate[1], P.z1); fence(P.gate[0], P.z1, P.x0, P.z1); fence(P.x0, P.z1, P.x0, P.z0);
+    for (const x of [P.gate[0], P.gate[1]]) { const c = at(x, P.z1); b.box('champagne_brushed', 0.18, 1.6, 0.18, c.x, 0.8, c.z, undefined, 0.04); b.box('neon_orange', 0.19, 0.07, 0.19, c.x, 1.62, c.z); }
     // THE RAISED BEDS: graphite frames with an orange line, soil, rows of lettuce
     const leafy = seeded(11);
     for (const [x0, z0, x1, z1] of P.beds) {

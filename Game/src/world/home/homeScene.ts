@@ -105,6 +105,8 @@ export interface WalkerWalls extends Walls {
   escape: string | null;
   /** the chairs that pull out: one left out is bumped in when walked into (homeChairs.ts `bump`) */
   chairs: HomeChairs | null;
+  /** how far from the house a walker may go (homeBlocks.ts: the lawn's WALK_OUT; Infinity on the Homestead's farm) */
+  walkOut: number;
 }
 
 /** The drawn home: add `group` to the scene; `update` each frame; `setEnvironment` each frame with the sky's moment. */

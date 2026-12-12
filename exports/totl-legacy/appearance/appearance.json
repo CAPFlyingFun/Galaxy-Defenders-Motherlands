@@ -1,0 +1,390 @@
+{
+  "what": "The appearance kit for TOTL: Legacy, from Galaxy Defenders: Motherlands (README.md, \"Appearance\").",
+  "version": "0.2.204",
+  "own": "own",
+  "eyes": [
+    {
+      "key": "dark-brown",
+      "name": "Dark brown",
+      "outer": "#2e1c12",
+      "inner": "#1e120b"
+    },
+    {
+      "key": "brown",
+      "name": "Brown",
+      "outer": "#5a3820",
+      "inner": "#3a2412"
+    },
+    {
+      "key": "amber",
+      "name": "Amber",
+      "outer": "#9a6a28",
+      "inner": "#c79a4a"
+    },
+    {
+      "key": "hazel",
+      "name": "Hazel",
+      "outer": "#6c7a42",
+      "inner": "#bf8f45"
+    },
+    {
+      "key": "green",
+      "name": "Green",
+      "outer": "#4a7a46",
+      "inner": "#8fa25a"
+    },
+    {
+      "key": "blue",
+      "name": "Blue",
+      "outer": "#3f74b0",
+      "inner": "#87acd6"
+    },
+    {
+      "key": "blue-gray",
+      "name": "Blue-gray",
+      "outer": "#7f97a6",
+      "inner": "#8c9092"
+    },
+    {
+      "key": "gray",
+      "name": "Gray",
+      "outer": "#868c92",
+      "inner": "#a8adb2"
+    }
+  ],
+  "brows": [
+    {
+      "key": "black",
+      "name": "Black",
+      "colour": "#141214"
+    },
+    {
+      "key": "dark-brown",
+      "name": "Dark brown",
+      "colour": "#2e1d13"
+    },
+    {
+      "key": "brown",
+      "name": "Brown",
+      "colour": "#4a2f1f"
+    },
+    {
+      "key": "light-brown",
+      "name": "Light brown",
+      "colour": "#6e5038"
+    },
+    {
+      "key": "auburn",
+      "name": "Auburn",
+      "colour": "#5e2a17"
+    },
+    {
+      "key": "blonde",
+      "name": "Blonde",
+      "colour": "#8f7450"
+    },
+    {
+      "key": "gray",
+      "name": "Gray",
+      "colour": "#6f6f72"
+    }
+  ],
+  "browsFromHair": "hair",
+  "skin": [
+    {
+      "key": "porcelain",
+      "name": "Porcelain",
+      "colour": "#f2d3c4"
+    },
+    {
+      "key": "fair",
+      "name": "Fair",
+      "colour": "#e4b5a5"
+    },
+    {
+      "key": "light",
+      "name": "Light",
+      "colour": "#d9a988"
+    },
+    {
+      "key": "medium",
+      "name": "Medium",
+      "colour": "#c4906a"
+    },
+    {
+      "key": "olive",
+      "name": "Olive",
+      "colour": "#b08760"
+    },
+    {
+      "key": "tan",
+      "name": "Tan",
+      "colour": "#9c6c48"
+    },
+    {
+      "key": "brown",
+      "name": "Brown",
+      "colour": "#7a4f35"
+    },
+    {
+      "key": "deep",
+      "name": "Deep",
+      "colour": "#583626"
+    }
+  ],
+  "hair": {
+    "women": [
+      {
+        "key": "ponytail",
+        "name": "Ponytail"
+      },
+      {
+        "key": "wavy-ponytail",
+        "name": "Wavy low ponytail"
+      },
+      {
+        "key": "long-loose",
+        "name": "Long loose hair"
+      },
+      {
+        "key": "braid",
+        "name": "Braid"
+      },
+      {
+        "key": "high-bun",
+        "name": "High bun"
+      },
+      {
+        "key": "bob",
+        "name": "Bob"
+      }
+    ],
+    "men": [
+      {
+        "key": "crew",
+        "name": "Crew cut"
+      },
+      {
+        "key": "buzz",
+        "name": "Buzz cut"
+      },
+      {
+        "key": "side-part",
+        "name": "Side part"
+      },
+      {
+        "key": "slicked-back",
+        "name": "Slicked back"
+      },
+      {
+        "key": "curly-top",
+        "name": "Curly top"
+      },
+      {
+        "key": "man-bun",
+        "name": "Man bun"
+      }
+    ],
+    "colours": [
+      {
+        "key": "black",
+        "name": "Black",
+        "colour": "#1c1b1d",
+        "brows": "#121212"
+      },
+      {
+        "key": "dark-brown",
+        "name": "Dark brown",
+        "colour": "#4a2f1f",
+        "brows": "#281f19"
+      },
+      {
+        "key": "chestnut",
+        "name": "Chestnut",
+        "colour": "#6e4128",
+        "brows": "#3b2b23"
+      },
+      {
+        "key": "light-brown",
+        "name": "Light brown",
+        "colour": "#8b6342",
+        "brows": "#4d4034"
+      },
+      {
+        "key": "auburn",
+        "name": "Auburn",
+        "colour": "#8a3d22",
+        "brows": "#462b22"
+      },
+      {
+        "key": "ginger",
+        "name": "Ginger",
+        "colour": "#b5551f",
+        "brows": "#5c3b29"
+      },
+      {
+        "key": "strawberry-blonde",
+        "name": "Strawberry blonde",
+        "colour": "#c98b64",
+        "brows": "#6f5a4d"
+      },
+      {
+        "key": "golden-blonde",
+        "name": "Golden blonde",
+        "colour": "#d3a959",
+        "brows": "#73654b"
+      },
+      {
+        "key": "ash-blonde",
+        "name": "Ash blonde",
+        "colour": "#b9aa91",
+        "brows": "#6a655d"
+      },
+      {
+        "key": "platinum",
+        "name": "Platinum",
+        "colour": "#e6e0d0",
+        "brows": "#686662"
+      },
+      {
+        "key": "grey",
+        "name": "Grey",
+        "colour": "#8f9094",
+        "brows": "#59595b"
+      },
+      {
+        "key": "white",
+        "name": "White",
+        "colour": "#f1f1ee",
+        "brows": "#666665"
+      },
+      {
+        "key": "burgundy",
+        "name": "Burgundy",
+        "colour": "#6b1b2e",
+        "brows": "#33181e"
+      },
+      {
+        "key": "pink",
+        "name": "Pink",
+        "colour": "#e0709f",
+        "brows": "#765060"
+      },
+      {
+        "key": "teal",
+        "name": "Blue-teal",
+        "colour": "#1f8a99",
+        "brows": "#294d52"
+      },
+      {
+        "key": "purple",
+        "name": "Purple",
+        "colour": "#6f3fa3",
+        "brows": "#3f2e50"
+      }
+    ]
+  },
+  "build": {
+    "shapes": [
+      {
+        "key": "hourglass",
+        "name": "Hourglass"
+      },
+      {
+        "key": "pear",
+        "name": "Pear"
+      },
+      {
+        "key": "apple",
+        "name": "Apple"
+      },
+      {
+        "key": "rectangle",
+        "name": "Rectangle"
+      },
+      {
+        "key": "invertedTriangle",
+        "name": "Inverted triangle"
+      }
+    ],
+    "heightCm": {
+      "min": -12,
+      "max": 12,
+      "step": 1
+    },
+    "width": {
+      "min": -10,
+      "max": 10,
+      "step": 1
+    },
+    "widthPerStep": {
+      "shoulders": 0.3,
+      "waist": 1.2,
+      "hips": 1
+    }
+  },
+  "defaults": {
+    "aurora": {
+      "name": "Aurora Sterling",
+      "body": "female",
+      "appearance": {
+        "hair": {
+          "style": "long-loose",
+          "colour": "chestnut"
+        },
+        "eyes": "green",
+        "brows": "hair",
+        "skin": "light",
+        "height": 2,
+        "width": 0,
+        "shape": "own"
+      }
+    },
+    "nathan": {
+      "name": "Nathan Sterling",
+      "body": "male",
+      "appearance": {
+        "hair": {
+          "style": "side-part",
+          "colour": "dark-brown"
+        },
+        "eyes": "brown",
+        "brows": "hair",
+        "skin": "medium",
+        "height": 3,
+        "width": 1,
+        "shape": "own"
+      }
+    }
+  },
+  "bodies": {
+    "mary": {
+      "glb": "mary.glb",
+      "fromLook": "maryResearchSuit",
+      "faceMask": "appearance/mary-face.png",
+      "faceMaskJson": "appearance/mary-face.json",
+      "skinMask": "appearance/mary-skin.png",
+      "baked": {
+        "eyesOuter": "#6c7a42",
+        "eyesInner": "#bf8f45",
+        "brows": "#4a2b1d",
+        "skin": "#dfb1a1"
+      },
+      "skinTexels": 305859
+    },
+    "john": {
+      "glb": "john.glb",
+      "fromLook": "johnSuitBlack",
+      "faceMask": "appearance/john-face.png",
+      "faceMaskJson": "appearance/john-face.json",
+      "skinMask": "appearance/john-skin.png",
+      "baked": {
+        "eyesOuter": "#7f97a6",
+        "eyesInner": "#8c9092",
+        "brows": "#1e140d",
+        "skin": "#caa28e"
+      },
+      "skinTexels": 357374
+    }
+  }
+}

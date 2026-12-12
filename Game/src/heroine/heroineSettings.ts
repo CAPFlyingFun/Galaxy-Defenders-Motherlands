@@ -310,6 +310,12 @@ export interface HeroineSettings {
    * Live.
    */
   homesteadView: 'auto' | 'roof' | 'cutaway';
+  /**
+   * THE HOMESTEAD FARM'S TEAM (2026-12-12, TOTL card 02.02; world/farm/): Team ORANGE (orange orchards, orange and cyan
+   * accents) or Team LETTUCE (lettuce fields, green and cyan accents, the whole layout turned 180 degrees: the compass,
+   * the sun and the section names). The Homestead Lab only. Live.
+   */
+  farmTeam: 'orange' | 'lettuce';
 }
 
 
@@ -491,6 +497,7 @@ export const SETTING_KEYS = Object.freeze({
   npcThoughts: 'gdm.npcThoughts',
   kneePillow: 'gdm.kneePillow',
   homesteadView: 'gdm.homesteadView',
+  farmTeam: 'gdm.farmTeam',
 });
 
 /**
@@ -633,5 +640,6 @@ export function loadHeroineSettings(address: URLSearchParams = new URLSearchPara
     npcThoughts: ((v) => (v === 'off' || v === 'compact' ? v : 'on'))(address.get('thoughts') ?? read(SETTING_KEYS.npcThoughts)),
     kneePillow: ((v) => (v === 'always' || v === 'never' ? v : 'mixed'))(address.get('knee_pillow') ?? read(SETTING_KEYS.kneePillow)),
     homesteadView: ((v) => (v === 'roof' || v === 'cutaway' ? v : 'auto'))(address.get('hs_view') ?? read(SETTING_KEYS.homesteadView)),
+    farmTeam: (address.get('team') ?? read(SETTING_KEYS.farmTeam)) === 'lettuce' ? 'lettuce' : 'orange',
   };
 }

@@ -88,6 +88,7 @@ const CONTROLS: MovableControl[] = [
   { id: 'prone', selector: '.gd-prone', label: 'PRONE / ALL 4s' },
   { id: 'bathroom', selector: '.gd-bathroom', label: 'Bathroom (🚽)' },
   { id: 'swap', selector: '.gd-swap', label: 'Swap character (🔄)' },
+  { id: 'strategy', selector: '.gd-strategy', label: 'Strategy view (🗺️, the Homestead farm)' },
   { id: 'prompt', selector: '.gd-prompt', label: 'Prompt (grab, put down...)' },
   { id: 'ammo', selector: '.gd-ammo', label: 'Rounds' },
   { id: 'vitals', selector: '.gd-top-slot', label: 'Vitals card' },

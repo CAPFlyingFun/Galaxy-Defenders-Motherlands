@@ -2555,6 +2555,75 @@ use the game's single copy of three.js.
   and the soft move, liveSkin.ts applyLive takes the normals by number and drops relight, shapeCache.ts shape-v4,
   TotlLiveMeta `normalToExport`). Here: exports/totl-legacy/totlCharacters.ts types `normalToExport`; its README "Her
   normals" and "Her soft belly at rest". No new export (mary.json already had `normalToExport`).
+- v0.2.205: APPEARANCE FOR BOTH (EYES, BROWS, SKIN, HAIR, HEIGHT, WIDTH, BUILD) WITH NOTHING BAKED AGAIN, AND THE
+  STERLING HOMESTEAD'S 1 KM² FARM ROUND THE HOMESTEAD LAB, TEAM ORANGE OR TEAM LETTUCE, WITH A STRATEGY VIEW (Joshua,
+  2026-12-12, the shared TOTL Trello board https://trello.com/b/bTfjbrEe, his and ChatGPT's: card 02.01 "Simple character
+  customization", card 02.02 "Expand the existing Homestead Lab", Layout A approved, its JSON and blueprints in
+  `docs/reference/farm-layout-A/`; "keep Mary and John's existing GDM identities and defaults separate"; "For TOTL, our
+  main married couple will be Nathan and Aurora Sterling, both with medium-to-dark brown hair. Nathan should have hair by
+  default"; "Please expand the land around our existing farmhouse rather than rebuilding the house... 1,000 × 1,000
+  meters... 10 × 10 grid... Fully explorable using our existing character and camera systems... a high-altitude strategy
+  camera, similar to RCT3... Team Orange: orange orchards and orange/cyan architectural accents. Team Lettuce: lettuce
+  fields and green/cyan accents, with the entire layout rotated 180°... no farm economy, tractor gameplay or full
+  farming mechanics"). Coordinate on Trello; nothing in TOTL's repo touched.
+  (1) APPEARANCE (`heroine/looks/appearance.ts`, pure: the choices; `heroine/fast/faceColours.ts`, `bodyBuild.ts`):
+  Settings -> APPEARANCE: MARY and APPEARANCE: JOHN (after HEROINE's outfit rows): hair style and colour (v0.2.196's),
+  EYES (8: outer colour and inner ring), BROWS (Own, Follow hair ≈ the builder's `browFromHair`, 7), SKIN (8 tones),
+  HEIGHT ±12 cm, WIDTH ±10 steps (shoulders 0.3 cm, waist 1.2 %, hips 1.0 % a step), BODY SHAPE (the builder's five
+  BUILD_PROFILES), 🎲 Random appearance, ↺ As made, ⭐ Aurora / Nathan Sterling (TOTL; `TOTL_DEFAULTS`). Saved per
+  character as JSON (`gdm.maryAppearance`, `gdm.johnAppearance`; `?eyes= ?brows= ?skin= ?shape= ?height= ?width=`, `john_`
+  before each for him). Colours LIVE; a height, width or shape makes them again as an outfit change does (main.ts
+  `madeWithBuild`, `buildKeyOf`). EYES AND BROWS: one FACE MASK per head (`public/faces/mary.png/.json`, `john`), made by
+  `scripts/make_face_mask.py <head> <look>` (the bake page's `?face_mask=1`, bakeLook.ts `bakeFaceMask`: her picture
+  baked plain and with the outer iris, inner ring and brows each keyed to a far colour, the share of each texel worked
+  out in linear light, the four patches cut out and packed into a 256 atlas): every Mary look wears MARY_HEAD and every
+  John look JOHN_HEAD on one texture layout each, so one mask serves every outfit. SKIN: where the roughness picture
+  says bare skin (0.62-0.74), less the irises and brows and the nearly grey eye whites (saturation 0.12-0.25), scaled
+  channel by channel from her skin as baked (the mask json's `skin`) to the tone; brows are see-through, so the skin
+  under them is toned with their share taken off and put back. BUILD (`bodyBuild.ts` `layBuild`): the builder's own
+  build (Char_B actor/bodyBuild.ts `buildAmounts`, view/bodyBuild.ts) laid on her shape AND HER SKELETON once as she is
+  made, the skeleton then bound again, so everything after (her measures, gear, contact, sitting) sees the new body; the
+  fit scale times the height ratio, so she really is taller (Mary +12 cm 1.82 m, -12 cm 1.58 m, John +10 cm 1.80 m).
+  FOUND: the body file's positions are QUANTIZED: read them with getX/Y/Z, never the raw array (the first try's hips
+  burst into spikes). PICTURED: blue, brown and green eyes, tan and deep skin (no halo under black brows), the five
+  shapes; in the game (Homestead) the Settings rows, a live change of eyes and skin, sitting on the sectional 1.80 m tall
+  and wider. FOR TOTL: `exports/totl-legacy/appearance/` (`scripts/make_totl_appearance.py`: appearance.json with every
+  choice, the defaults and each body's colours as baked into its GLB; each body's face mask and a SKIN MASK, as the GLB's
+  own roughness picture holds each outfit's cloth shine) and `exports/totl-legacy/totlAppearance.ts` (the same recipe,
+  three.js only); tried on mary.glb in `totl-test.html?appearance=aurora`. Not in the kit yet (its README): hair style
+  files bound to the export's skeleton, and the build as morph targets.
+  (2) THE FARM (`world/farm/farmLayout.ts`, pure: Layout A as world metres, house middle at (0, 0), the JSON's metres less
+  500; `world/farm/farmScene.ts`; `data/layout-A.json` his JSON): the 100 sections A1-J10 by its rows (O primary and L
+  secondary orchards / fields, G greenhouses, H homestead, M service, W scenic and water, E expansion); its 8 m roads
+  and 4 m paths; three arched glass GREENHOUSES (12 x 40 m; saplings or lettuce trays inside by team), the WORKSHOP
+  (wrench emblem) and the TRACTOR GARAGE (24 x 36 m, solar roofs, roll-up doors), two SILOS, a SOLAR ARRAY, the MAIN GATE
+  with its STERLING HOMESTEAD sign, the north service gate, the boundary FENCE with lit posts, the RESERVOIR (her wade 6 %
+  in), scenic hills and trees, rocks, woods and hills beyond the fence to 1.5 km. In the Homestead's own materials (no
+  new pictures; the panels' blue cells drawn in code). THE GROUND: one shader from where each pixel is (zones picture 10
+  x 10 with each section's lettuce growth, roads and paths 1024 at 1 m, noise; mulch strips under the tree rows or the
+  lettuce rows, flowers, a sandy shore; smoothed to their average far off; the orchards darkened from high up so they
+  read on the map). ORCHARD: about 8,200 trees as one simple crown each (4 quarters, instanced; oranges are dots in
+  the shader), the ones within 70 m of the camera again as a round lumpy crown and a trunk (chosen again every 8 m);
+  their trunks are solid, and the camera is kept out of the crowns (`keepClear`). LETTUCE: rows in the ground; heads in
+  3D within 16 m. DEVIATIONS from the JSON (farmLayout.ts's header; for card 01.03): the plot's south gate open (the JSON's
+  access path runs through it); trees and rows 6 m off every road's middle and 4 m inside the fence (the JSON gives
+  zones, not planting); two silos, a solar array, a north service gate and the scenic land's gentle hills are ours. TEAM (Settings -> WORLD -> Homestead farm team,
+  `gdm.farmTeam`, `?team=`, live): ORANGE orchards with the Homestead's orange neon; LETTUCE fields, its neon turned
+  green (the house's too), and the compass turned half round (the sun, the strategy view's north and the section names:
+  A1 the other corner); the same world, nothing moved. THE HOMESTEAD: its meadow and backdrop hills gone (the farm is
+  round it), its plot's SOUTH GATE OPEN (`PLOT.gate`, 4 m), the farm's ground 6 cm under the plot; walkers at the house
+  may go past the lawn (`HomeWalls.walkOut`, Infinity there) and the farm keeps them in its fence (`constrain`); their
+  feet on its hills (`standOn`). Fog 180-2600 m, camera far 6 km.
+  (3) THE STRATEGY VIEW (`camera/strategyCamera.ts`; 🗺️ left of the 🚽's place, the Homestead only, in Edit controls): a
+  high camera over the farm, the one played left where they are: a drag pans, a pinch zooms (30-900 m), the MOVE stick
+  pans, the CAMERA stick turns and tilts (25-89 degrees); opens 180 m up at 55 degrees, north up (Lettuce: south);
+  first person goes to third while it is open and back after; the buttons that act on the character are put away. The
+  sections' names (100, ONE draw: an atlas, instanced cards the same size on screen, smaller from very high and faded
+  toward the horizon) and a faint 100 m grid show in it and from 45 m up.
+  MEASURED (dev server, software browser, 932 x 430, Mary and John at the house): the farm 26-28 draws and about
+  360,000 triangles (8,232 far crowns 165 K); the frame over the house 160 draws / 510 K, in an orchard row 86 draws /
+  630 K (214 near trees), the strategy view at 180 m 82 draws / 363 K, at 520 m 161 / 482 K. The household simulation
+  on the Homestead: 38 of 38.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

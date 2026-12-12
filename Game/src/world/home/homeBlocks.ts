@@ -231,6 +231,11 @@ export class HomeWalls implements Walls {
    * (homeChairs.ts `bump`) rather than stopping them. Null: none (and while probing a spot, `spotPush`).
    */
   chairs: HomeChairs | null = null;
+  /**
+   * How far from the house's middle a walker may go (metres): the lawn's WALK_OUT, or further where the home stands in
+   * more land (the Homestead's 1 km² farm, world/farm/: Infinity, the farm's own fence keeps them in).
+   */
+  walkOut = WALK_OUT;
   /** each thing's kin (a chair's table; a table's chairs) */
   private readonly kin = new Map<string, Set<string>>();
 
@@ -359,9 +364,9 @@ export class HomeWalls implements Walls {
     }
     // (out of the thing they were left standing in, and its kin: it holds them again from now on)
     if (this.escape !== null && !this.inThing(this.escape, nx, nz)) this.escape = null;
-    // (out on the lawn, no further than WALK_OUT from the house)
+    // (out on the lawn, no further than WALK_OUT from the house: `walkOut`)
     const ox = nx - this.middle.x, oz = nz - this.middle.z, far = Math.hypot(ox, oz);
-    if (far > WALK_OUT) { nx = this.middle.x + (ox / far) * WALK_OUT; nz = this.middle.z + (oz / far) * WALK_OUT; }
+    if (far > this.walkOut) { nx = this.middle.x + (ox / far) * this.walkOut; nz = this.middle.z + (oz / far) * this.walkOut; }
     out.x = nx; out.z = nz;
     return out;
   }

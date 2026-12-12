@@ -62,7 +62,8 @@
 //   south, the kitchen's south glazing at both ends, the utility room's east); the rest have a bed, a sofa, a counter
 //   or a frosted pane in front of them.
 //
-// THE PLOT round it: 40 x 40 m (test_scene.suggested_plot_m), its fence solid, a few raised beds and orange trees.
+// THE PLOT round it: 40 x 40 m (test_scene.suggested_plot_m), its fence solid but for its open south gate (out to the
+// farm, world/farm/), a few raised beds and orange trees.
 // ============================================================================
 import type { ActorId, Motion, ObjectSlot, ObjectType, SmartObject, Vec2 } from '../../mind/types';
 import { START_STOCK } from '../../mind/food';
@@ -281,6 +282,11 @@ export const PLOT = {
   trees: [[-8, -11, 4.2], [-3, -12.5, 3.8], [6, -12, 4.4], [15, -12.5, 4], [24, -11, 4.3], [-9.5, 2, 4], [25.5, 3, 4.1], [-9, 12, 3.9], [25, 13, 4.2], [-6, 21.5, 4.4], [22, 21.5, 3.9]] as readonly (readonly [number, number, number])[],
   /** the stone path from the porch south to the gate: x from, x to */
   path: [7.2, 8.8] as const,
+  /**
+   * THE SOUTH GATE, OPEN (2026-12-12, TOTL card 02.02: the 1 km² farm round the house, world/farm/): its opening from x to
+   * x, 4 m, the width of Layout A's access path from the porch south to the farm road.
+   */
+  gate: [6, 10] as const,
 } as const;
 
 /**
@@ -541,7 +547,8 @@ export function homesteadLayout(): HomeLayout {
 
   // ---- 5. THE PLOT: its fence, raised beds and the trees' trunks (props) -----------------------------------------------
   const P = PLOT;
-  for (const [x0, z0, x1, z1] of [[P.x0, P.z0, P.x1, P.z0], [P.x0, P.z1, P.x1, P.z1], [P.x0, P.z0, P.x0, P.z1], [P.x1, P.z0, P.x1, P.z1]] as const) {
+  // (the south side in two, either side of its OPEN gate: the house's path out to the farm, TOTL card 02.02)
+  for (const [x0, z0, x1, z1] of [[P.x0, P.z0, P.x1, P.z0], [P.x0, P.z1, P.gate[0], P.z1], [P.gate[1], P.z1, P.x1, P.z1], [P.x0, P.z0, P.x0, P.z1], [P.x1, P.z0, P.x1, P.z1]] as const) {
     const c = at((x0 + x1) / 2, (z0 + z1) / 2);
     props.push({ cx: c.x, cz: c.z, w: Math.max(0.12, Math.abs(x1 - x0)), d: Math.max(0.12, Math.abs(z1 - z0)), facing: SOUTH, name: 'fence' });
   }

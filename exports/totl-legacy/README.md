@@ -1,6 +1,6 @@
 # Mary and John for TOTL: Legacy
 
-Light glTF characters made from Galaxy Defenders: Motherlands (GDM) v0.2.192 (Mary again with v0.2.201: her live version; v0.2.203: the live version's point numbers made exact and her navel kept whole; v0.2.204: how to take her normals and soft belly from the live body), for **Team Orange vs Team Lettuce:
+Light glTF characters made from Galaxy Defenders: Motherlands (GDM) v0.2.192 (Mary again with v0.2.201: her live version; v0.2.203: the live version's point numbers made exact and her navel kept whole; v0.2.204: how to take her normals and soft belly from the live body; v0.2.205: the appearance kit), for **Team Orange vs Team Lettuce:
 Legacy of the Harvest**. Plain GLB files and one small TypeScript file for three.js: nothing from GDM or the Character
 Builder (CCBS) is needed to use them.
 
@@ -21,6 +21,8 @@ organization behind the Harvest League. Both teams wear the same badge, each in 
 | `palettes.json` | 1 KB | the nine shared palettes (the same as GDM's) and each suit's own accent |
 | `totlCharacters.ts` | 13 KB | load, copy, dress in a palette, set Mary's belly and pregnancy, play clips (three.js only) |
 | `mary.json`, `john.json` | 10 KB | what the export measured: bones, clips, sizes, belly keys |
+| `appearance/` | 0.1 MB | THE APPEARANCE KIT (v0.2.205): every eye, brow, skin, hair and build choice, Aurora's and Nathan's defaults, each body's face and skin masks (see "Appearance") |
+| `totlAppearance.ts` | 8 KB | eyes, brows and skin in any colour on `mary.glb` and `john.glb`, live (three.js only) |
 
 The GLBs are packed with **meshopt** (gltfpack 1.3: positions, normals and keys quantized, then compressed). three.js reads
 them with its own `MeshoptDecoder` (set up in `totlCharacters.ts`). The plain, unpacked GLBs three.js wrote are 10.9 MB
@@ -255,6 +257,47 @@ The mask was measured on the colour picture **as stored** (its JPEG), not on the
 the size, and a mask from the render left a thin red line along every stripe in Bright Orange (the shift took the green
 and blue out of texels the JPEG had already darkened). Re-encode the colour picture and the mask must be made again.
 
+## Appearance
+
+GDM v0.2.205 (TOTL card 02.01): each character's eyes, brows, skin, hair, height, width and build are chosen in GDM's
+Settings, saved per character, with a 🎲 random one and **Aurora and Nathan Sterling's** own defaults (Aurora: long loose
+chestnut hair, green eyes, light skin, 2 cm taller than Mary; Nathan: a side part in dark brown, brown eyes, medium skin,
+3 cm taller and a touch broader than John; both medium-to-dark brown hair, Nathan with hair). Nothing is baked again for
+it: the colours are moved in the shader, on any outfit.
+
+`appearance/appearance.json` has every choice and the defaults: `eyes` (each an outer colour and an inner ring), `brows`
+(and `browsFromHair`: brows the shade of the hair chosen, `hair.colours[].brows`), `skin` (eight tones), `hair` (the
+women's six styles, the men's six, sixteen colours), `build` (shapes, height in cm, width steps) and `defaults`. Its
+`bodies.mary` and `bodies.john` say which pictures go with each GLB and the colours baked into it.
+
+Live on the GLBs (`totlAppearance.ts`, three.js only; tried in `Game/totl-test.html?appearance=aurora`):
+
+```ts
+import { loadAppearanceKit, addAppearance } from './totlAppearance';
+const kit = await loadAppearanceKit('/characters/', 'mary');     // the folder this export is served from
+const look = addAppearance(bodyMaterial, kit);                   // the GLB's 'body' material (one per copy)
+look.set({ eyesOuter: '#4a7a46', eyesInner: '#8fa25a', brows: '#3d2a1e', skin: '#d9a988' });
+```
+
+How: the **face mask** (`<body>-face.png`, four patches in a 256 atlas; `patches[].rect` in the GLB's texture places,
+y from the picture's top) says how much of each texel is the iris's outer colour (red), its inner ring (green) and the
+brows (blue); each share is moved from the colour baked to the one chosen, in linear light. The **skin mask**
+(`<body>-skin.png`, 1024) says where the bare skin is; there (less the irises and brows, and less the nearly grey eye
+whites) the colour is scaled channel by channel from the skin as baked (`baked.skin`, measured from the GLB's own colour
+picture) to the tone chosen, so lips, freckles and creases keep their shades. The GLB's own roughness picture could not
+tell skin from cloth (the exporter laid each outfit's shine into it), so the skin mask is made from GDM's bake.
+
+Not in the kit yet (for the transfer, once TOTL's scene is ready):
+- **Hair styles.** The GLBs carry Mary's wavy ponytail (John: none) drawn into one picture. Another style needs that
+  style's hair file bound to the export's skeleton (the builder's hair files are bound to its own bone names); its
+  colour can then be a tint, as GDM's is. `appearance.json` lists the styles and colours to offer.
+- **Height, width and build.** GDM lays the builder's own build fields on her before her skeleton is bound (the body and
+  every bone moved together, her bones' rest places measured again). The GLBs have no builder in them; for TOTL the plan
+  is a morph target per control and the bones' moves for each, exported from GDM. Until then height alone can be a
+  uniform scale of the root (GDM: +10 cm on Mary is 1.80 m).
+
+Remade by `Game/scripts/make_totl_appearance.py` (after a new export or a new face mask).
+
 ## Tested
 
 In a plain three.js page with `totlCharacters.ts` alone (`Game/totl-test.html`, the dev server only):
@@ -271,6 +314,8 @@ In a plain three.js page with `totlCharacters.ts` alone (`Game/totl-test.html`, 
   `keyWeights` at 150 and 200 %: her belly where `mary.glb`'s is, the rest of the difference the live body's own point
   moves (see "The live version"). (Its points' numbers read "whole, up to 115,712": the packing had rounded them, which
   was the bug v0.2.203 fixed. See "Following the live body: by number".)
+- the appearance kit (2026-12-12, v0.2.205): as made, Aurora's colours and deep skin with blue eyes on `mary.glb`, close
+  on her face: the irises, brows and skin changed, her eye whites, lips' shade, hair and suit untouched; no errors.
 - `mary-live.glb` (2026-12-11, v0.2.203): every packed point's number names the builder point the plain file has there
   (`check_totl_live.mjs`); followed by number in a TOTL test page beside TOTL's own builder copy, her navel stands out
   of her belly as the builder's does at 100 and 200 %, pregnancy on, front and side (pictured side by side for Joshua: the builder, GDM, this file, TOTL v0.3.78).

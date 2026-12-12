@@ -141,7 +141,7 @@ export const bakedLookFolder = (look: string): string => `${import.meta.env.BASE
 /** Megabytes fetched so far for the look being loaded (added up by `fetchOk`'s callers). */
 let fetchedBytes = 0;
 
-async function fetchOk(url: string): Promise<Response> {
+export async function fetchOk(url: string): Promise<Response> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url} did not load (${response.status})`);
   return response;

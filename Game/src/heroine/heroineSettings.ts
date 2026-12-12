@@ -26,6 +26,7 @@ import { nearestDetail, type Detail } from './fast/detailLevels';
 import { asTextureSize, textureDefaults, type TextureSize } from '../core/textureSizes';
 import { isPaletteKey, PALETTES, type JohnPaletteKey, type PaletteKey } from './looks/palettes';
 import { asHairColourKey, asHairStyleKey } from './looks/hairChoices';
+import { cleanAppearance } from './looks/appearance';
 
 export type BodyMode = 'performance' | 'visual';
 export type DetailChoice = 'autoLive' | 'auto' | Detail;
@@ -176,6 +177,15 @@ export interface HeroineSettings {
   /** HIS (?john_hair=, ?john_hair_colour=): 'own' is bald, as his outfits were saved. Live. */
   johnHair: string;
   johnHairColour: string;
+  /**
+   * HER APPEARANCE BESIDE HER HAIR (Joshua, 2026-12-12, TOTL card 02.01; looks/appearance.ts): her eyes, brows, skin,
+   * height, width and shape, as one record (JSON: `{ eyes, brows, skin, height, width, shape }`, each 'own' or 0 as
+   * made). Her colours change live; her height, width and shape make her again (a few seconds). ?eyes= ?brows= ?skin=
+   * ?height= ?width= ?shape= win, for test pages.
+   */
+  maryAppearance: string;
+  /** HIS, kept apart from hers (?john_eyes= and so on). */
+  johnAppearance: string;
   /**
    * THE MAP (Joshua, 2026-11-19): the real island from Beyond Extinction (src/world/island/), or the domed town, kept as
    * a test map until its place on the island is chosen. The address's ?map= still wins. Changing it reloads the game.
@@ -445,6 +455,8 @@ export const SETTING_KEYS = Object.freeze({
   maryHairColour: 'gdm.maryHairColour',
   johnHair: 'gdm.johnHair',
   johnHairColour: 'gdm.johnHairColour',
+  maryAppearance: 'gdm.maryAppearance',
+  johnAppearance: 'gdm.johnAppearance',
   map: 'gdm.map',
   landscaping: 'gdm.landscaping',
   ground: 'gdm.ground',
@@ -480,6 +492,19 @@ export const SETTING_KEYS = Object.freeze({
   kneePillow: 'gdm.kneePillow',
   homesteadView: 'gdm.homesteadView',
 });
+
+/**
+ * An appearance as Settings keeps it (JSON, without the hair, which has its own keys), cleaned for a body, with the
+ * address's test words laid over it (`?eyes=blue&height=8`, or `?john_eyes=` for his).
+ */
+function appearanceSetting(saved: string | null, address: URLSearchParams, prefix: string, male: boolean): string {
+  let raw: Record<string, unknown> = {};
+  try { raw = saved ? JSON.parse(saved) as Record<string, unknown> : {}; } catch { raw = {}; }
+  for (const part of ['eyes', 'brows', 'skin', 'shape'] as const) { const v = address.get(prefix + part); if (v) raw[part] = v; }
+  for (const part of ['height', 'width'] as const) { const v = address.get(prefix + part); if (v !== null) raw[part] = Number(v); }
+  const a = cleanAppearance({ ...raw, hair: { style: 'own', colour: 'own' } }, male);
+  return JSON.stringify({ eyes: a.eyes, brows: a.brows, skin: a.skin, height: a.height, width: a.width, shape: a.shape });
+}
 
 function read(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; } // (private browsing may refuse: the default is used)
@@ -561,6 +586,9 @@ export function loadHeroineSettings(address: URLSearchParams = new URLSearchPara
     maryHairColour: asHairColourKey(address.get('hair_colour') ?? read(SETTING_KEYS.maryHairColour)),
     johnHair: asHairStyleKey(address.get('john_hair') ?? read(SETTING_KEYS.johnHair), true),
     johnHairColour: asHairColourKey(address.get('john_hair_colour') ?? read(SETTING_KEYS.johnHairColour)),
+    // (their eyes, brows, skin and build as made unless chosen: looks/appearance.ts)
+    maryAppearance: appearanceSetting(read(SETTING_KEYS.maryAppearance), address, '', false),
+    johnAppearance: appearanceSetting(read(SETTING_KEYS.johnAppearance), address, 'john_', true),
     // (the island unless the town or the prologue was chosen)
     map: ((v) => (v === 'town' || v === 'prologue' || v === 'home' || v === 'homestead' ? v : 'island'))(address.get('map') ?? read(SETTING_KEYS.map)),
     // (Hybrid unless another was chosen; v0.2.93's Trees off is kept as Off)

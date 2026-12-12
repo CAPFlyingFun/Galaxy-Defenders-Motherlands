@@ -30,6 +30,7 @@ import { GROUND_COLOURS, GROUND_KINDS, groundColoursNow, type GroundKind } from 
 import { EYE_HEIGHT_RANGE, EYE_RANGE, FOV_RANGE, SENSITIVITY_RANGE, OUTFIT_CHOICES, CATSUIT_NECKS, JOHN_OUTFIT_CHOICES, PALETTE_CHOICES, JOHN_PALETTE_CHOICES, LANDSCAPING_CHOICES, GROUND_CHOICES, ISLAND_GRID_CHOICES, LIDAR_CHOICES, BEACH_SAND_CHOICES, SKY_CHOICES, GAME_SPEED_CHOICES, SKY_EVENT_CHOICES, TABLE_RANGE, outfitLook, type HeroineSettings } from '../heroine/heroineSettings';
 import { paletteAccent } from '../heroine/looks/palettes';
 import { HAIR_COLOUR_CHOICES, HAIR_OWN, hairStylesOf, randomHair } from '../heroine/looks/hairChoices';
+import { APPEARANCE_OWN, BODY_SHAPES, BROW_COLOURS, BROWS_FROM_HAIR, EYE_COLOURS, HEIGHT_RANGE, OWN, SKIN_TONES, TOTL_DEFAULTS, WIDTH_RANGE, cleanAppearance, randomAppearance, type Appearance } from '../heroine/looks/appearance';
 import { BELLY_RANGE } from '../heroine/pregnancyPlan';
 import { ZOOM_MIN, thirdPersonDistance } from '../camera/cameraRig';
 import { TARGET_FPS } from '../heroine/fast/autoDetail';
@@ -746,12 +747,111 @@ export class Hud {
         for (const { swatch, value } of swatches) swatch.classList.toggle('is-on', value === options.graphics[colourKey]);
         name.textContent = HAIR_COLOUR_CHOICES.find((c) => c.key === options.graphics[colourKey])?.name ?? 'The outfit\'s own';
       };
+      hairRefresh.push(refresh);
       refresh();
     };
+    /** The hair rows redrawn (when a whole appearance is kept: 🎲, As made, TOTL's couple). */
+    const hairRefresh: (() => void)[] = [];
+    // APPEARANCE (Joshua, 2026-12-12, TOTL card 02.01: "Eye colors. Eyebrow and skin colors... Basic height, body width and
+    // general body build controls. Independent saved appearances for each character. A simple random appearance option";
+    // looks/appearance.ts): for each of them, after their hair, their eyes, brows and skin (round swatches, the one chosen
+    // ringed; the first their own as made), height and width (sliders, taken when let go), body shape (the builder's five
+    // profiles), 🎲 Random appearance (hair too), As made, and TOTL's couple as a preview (Aurora on Mary, Nathan on John).
+    // Colours change at once; height, width and shape make them again (a few seconds, as an outfit change does).
+    const appearanceRows = (who: string, key: 'maryAppearance' | 'johnAppearance', styleKey: 'maryHair' | 'johnHair', colourKey: 'maryHairColour' | 'johnHairColour', male: boolean): void => {
+      const now = (): Appearance => {
+        let rest: Record<string, unknown> = {};
+        try { rest = JSON.parse(options.graphics[key]) as Record<string, unknown>; } catch { rest = {}; }
+        return cleanAppearance({ ...rest, hair: { style: options.graphics[styleKey], colour: options.graphics[colourKey] } }, male);
+      };
+      /** Keep a whole appearance: its hair in their hair keys, the rest in their appearance key. */
+      const keep = (a: Appearance): void => {
+        // (the appearance first: a new build makes them again with the hair chosen, so the hair is not hung on the old body)
+        options.onGraphicsChange(key, JSON.stringify({ eyes: a.eyes, brows: a.brows, skin: a.skin, height: a.height, width: a.width, shape: a.shape }));
+        if (a.hair.style !== options.graphics[styleKey]) options.onGraphicsChange(styleKey, a.hair.style);
+        if (a.hair.colour !== options.graphics[colourKey]) options.onGraphicsChange(colourKey, a.hair.colour);
+        refreshAll();
+      };
+      const set = (part: Partial<Appearance>): void => keep({ ...now(), ...part });
+      /** A row of round swatches: [name, key, background]. */
+      const swatchRow = (title: string, choices: readonly (readonly [string, string, string])[], part: 'eyes' | 'brows' | 'skin'): (() => void) => {
+        const block = element('div', 'gd-palettes', settings);
+        element('span', 'gd-outfits-title', block, `${who}'s ${title}`);
+        const row = element('div', 'gd-palette-row', block);
+        const swatches = choices.map(([text, value, background]) => {
+          const swatch = element('button', 'gd-palette', row);
+          swatch.type = 'button';
+          swatch.title = text;
+          swatch.setAttribute('aria-label', text);
+          swatch.style.background = background;
+          if (value === OWN) element('span', '', swatch, '•');
+          if (value === BROWS_FROM_HAIR) element('span', '', swatch, '≈');
+          swatch.addEventListener('click', () => set({ [part]: value }));
+          return { swatch, value };
+        });
+        const name = element('small', 'gd-palette-name', block);
+        return () => {
+          const v = now()[part];
+          for (const { swatch, value } of swatches) swatch.classList.toggle('is-on', value === v);
+          name.textContent = choices.find(([, value]) => value === v)?.[0] ?? '';
+        };
+      };
+      const ownEyes = male ? 'radial-gradient(#8c9092 0 30%, #7f97a6 34%)' : 'radial-gradient(#bf8f45 0 30%, #6c7a42 34%)';
+      const ownSkin = male ? '#cca48f' : '#e3b4a4';
+      const refreshers: (() => void)[] = [];
+      refreshers.push(swatchRow('eyes', [[`Own (${male ? 'blue-gray' : 'hazel'})`, OWN, ownEyes] as const, ...EYE_COLOURS.map((c) => [c.name, c.key, `radial-gradient(${c.inner} 0 30%, ${c.outer} 34%)`] as const)], 'eyes'));
+      refreshers.push(swatchRow('brows', [['Own (as made)', OWN, male ? '#1e140d' : '#4a2b1d'] as const, ['Follow the hair', BROWS_FROM_HAIR, 'linear-gradient(135deg, #8b6342 0 48%, #2e1d13 52%)'] as const, ...BROW_COLOURS.map((c) => [c.name, c.key, c.colour] as const)], 'brows'));
+      refreshers.push(swatchRow('skin', [['Own (as made)', OWN, ownSkin] as const, ...SKIN_TONES.map((c) => [c.name, c.key, c.colour] as const)], 'skin'));
+      // height and width: sliders, taken only when let go (each change of either makes them again)
+      const buildSlider = (label: string, part: 'height' | 'width', range: { min: number; max: number; step: number }, show: (v: number) => string): (() => void) => {
+        const line = element('label', 'gd-choice gd-slider', settings);
+        element('span', '', line, `${who}'s ${label}`);
+        const value = element('b', '', line);
+        const slider = element('input', '', line);
+        slider.type = 'range';
+        slider.min = String(range.min); slider.max = String(range.max); slider.step = String(range.step);
+        slider.addEventListener('input', () => { value.textContent = show(Number(slider.value)); });
+        slider.addEventListener('change', () => set({ [part]: Number(slider.value) }));
+        return () => { const v = now()[part]; slider.value = String(v); value.textContent = show(v); };
+      };
+      const signed = (v: number, unit: string): string => (v === 0 ? 'as made' : `${v > 0 ? '+' : ''}${v}${unit}`);
+      refreshers.push(buildSlider('height', 'height', HEIGHT_RANGE, (v) => signed(v, ' cm')));
+      refreshers.push(buildSlider('width', 'width', WIDTH_RANGE, (v) => (v === 0 ? 'as made' : v > 0 ? `broader ${v}` : `narrower ${-v}`)));
+      {
+        const line = element('label', 'gd-choice', settings);
+        element('span', '', line, `${who}'s body shape`);
+        const list = element('select', '', line);
+        [['As made', OWN] as const, ...BODY_SHAPES.map((s) => [s.name, s.key] as const)].forEach(([text, value]) => { const option = element('option', '', list, text); option.value = value; });
+        list.addEventListener('change', () => set({ shape: list.value }));
+        refreshers.push(() => { list.value = now().shape; });
+      }
+      const buttons = element('div', 'gd-palettes', settings);
+      const dice = element('button', 'gd-hair-random', buttons, '🎲 Random appearance');
+      dice.type = 'button';
+      dice.addEventListener('click', () => keep(randomAppearance(male)));
+      const own = element('button', 'gd-hair-random', buttons, '↺ As made');
+      own.type = 'button';
+      own.addEventListener('click', () => keep(APPEARANCE_OWN));
+      const totl = male ? TOTL_DEFAULTS.nathan : TOTL_DEFAULTS.aurora;
+      const preset = element('button', 'gd-hair-random', buttons, `⭐ ${totl.name} (TOTL)`);
+      preset.type = 'button';
+      preset.addEventListener('click', () => keep(totl.appearance));
+      element('small', 'gd-note', settings, `${who}'s own: kept on this phone apart from ${male ? 'Mary\'s' : 'John\'s'}. Eyes, brows and skin change at once; height, width and body shape make ${male ? 'him' : 'her'} again (a few seconds). ${totl.name} is TOTL's default, shown on ${who} to preview.`);
+      appearanceRefresh.push(() => { for (const r of refreshers) r(); });
+      for (const r of refreshers) r();
+    };
+    /** Every appearance row redrawn (after a whole appearance is kept, its hair rows too). */
+    const appearanceRefresh: (() => void)[] = [];
+    const refreshAll = (): void => { for (const r of appearanceRefresh) r(); for (const r of hairRefresh) r(); };
+    element('h2', 'gd-settings-part', settings, 'APPEARANCE: MARY');
     hairRows('Mary', 'maryHair', 'maryHairColour', false, 'Her own (wavy low ponytail)');
     element('small', 'gd-note', settings, 'Her hairstyle and its colour, on every outfit. It changes while you play (a moment).');
+    appearanceRows('Mary', 'maryAppearance', 'maryHair', 'maryHairColour', false);
+    element('h2', 'gd-settings-part', settings, 'APPEARANCE: JOHN');
     hairRows('John', 'johnHair', 'johnHairColour', true, 'His own (bald)');
     element('small', 'gd-note', settings, 'His haircut and its colour, on every outfit. It changes while you play (a moment).');
+    appearanceRows('John', 'johnAppearance', 'johnHair', 'johnHairColour', true);
+    element('h2', 'gd-settings-part', settings, 'HEROINE');
     choiceRow('Body', 'body', [['Performance', 'performance'], ['Visual', 'visual']], 'Performance: the fast body, on the DEV Room\'s settings. Visual: the Character Builder\'s own room. Changing it reloads the game.');
     const fast = options.graphics.body === 'performance';
     // (the rows that belong to the other body are shown greyed out, so it is plain what each body offers)

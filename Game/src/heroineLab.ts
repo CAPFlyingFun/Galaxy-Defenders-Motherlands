@@ -26,6 +26,9 @@ import { BLAZE_LOOK } from './heroine/looks/blaze';
 import { BLAZE_SUIT_LOOK } from './heroine/looks/blazeSuit';
 import { LOOKS } from './heroine/looks';
 import { paletteAccent } from './heroine/looks/palettes';
+import { appearanceBuild, appearanceColours, cleanAppearance } from './heroine/looks/appearance';
+import { browFromHair } from '@charb/sarahlab/hairColours';
+import { BUILD_PROFILES } from '@charb/actor/bodyBuild';
 import { DEFAULT_BELLY, type HeroineLook } from './heroine/heroineLook';
 import * as THREE from 'three';
 import { WeaponTable } from './world/weaponTable';
@@ -119,6 +122,19 @@ async function start(): Promise<void> {
       // (?hair=bob&hair_colour=platinum: another hairstyle and colour, looks/hairChoices.ts; 'his-bob' his file of hers)
       hair: { style: asked.get('hair') ?? 'own', colour: asked.get('hair_colour') ?? 'own' },
       hairStrands: asked.get('strands') !== 'off',
+      // (?eyes=blue&brows=hair&skin=tan&height=8&width=4&shape=pear: an appearance, looks/appearance.ts)
+      ...((): { appearance: ReturnType<typeof appearanceColours>; build: ReturnType<typeof appearanceBuild> } => {
+        const male = LOOKS[lookKey(asked.get('look'))]?.body.model === 'male-base';
+        const a = cleanAppearance({
+          hair: { style: asked.get('hair') ?? 'own', colour: asked.get('hair_colour') ?? 'own' },
+          eyes: asked.get('eyes'), brows: asked.get('brows'), skin: asked.get('skin'), shape: asked.get('shape'),
+          height: Number(asked.get('height') ?? 0), width: Number(asked.get('width') ?? 0),
+        }, male);
+        // (?build=shoulders:2,waist:10: the builder's build controls given straight, to test one at a time)
+        const raw = asked.get('build');
+        const build = raw ? Object.fromEntries(raw.split(',').map((kv) => { const [k, v] = kv.split(':'); return [k, Number(v)]; })) : appearanceBuild(a, BUILD_PROFILES);
+        return { appearance: appearanceColours(a, browFromHair), build };
+      })(),
       onProgress: (stage) => { status.textContent = `Loading the fast heroine: ${stage}…`; },
     });
     scene.add(heroine.root);

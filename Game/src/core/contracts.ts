@@ -224,6 +224,13 @@ export interface HeroineBody {
    * is made again.
    */
   setHair?(keys: { readonly style: string; readonly colour: string } | null): Promise<void>;
+  /**
+   * Her eyes, brows and skin in other colours while playing (Settings -> HEROINE -> APPEARANCE; heroine/looks/
+   * appearance.ts): each '#rrggbb', or null for as baked. Only her shader's colours change.
+   */
+  setAppearance?(colours: { readonly eyesOuter: string | null; readonly eyesInner: string | null; readonly brows: string | null; readonly skin: string | null } | null): void;
+  /** Her standing height as her build made her, metres (null or absent: as made). */
+  readonly builtHeight?: number | null;
   /** Squat down for this many seconds, then stand up (the bathroom, where there is no room for a toilet). */
   squatFor?(seconds: number): void;
   /**

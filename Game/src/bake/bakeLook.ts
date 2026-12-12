@@ -300,6 +300,112 @@ async function bakePaletteMask(key: string, look: (typeof LOOKS)[string]): Promi
 }
 
 // ============================================================================
+// THE FACE MASK (?face_mask=1; scripts/make_face_mask.py; looks/appearance.ts; Joshua, 2026-12-12: "Expand our existing
+// in-game character customization... Eye colors. Eyebrow and skin colors... without needing to rebake every outfit").
+//
+// Her irises and brows are drawn by the builder's face layer onto her skin, so every outfit's colour picture has her
+// eyes and brows baked in. They are in the SAME texels in every outfit on one body with one head: the pictures' layout is
+// made from the body file alone (repackUv.ts), and every look of Mary's wears MARY_HEAD (maryHead.ts `asMary`), every look
+// of John's JOHN_HEAD. So ONE mask a head says where they are for all her outfits, as the palette mask does for an accent:
+// her colour picture is baked as it is, then with her irises' OUTER colour swapped for a far-off key, then their INNER
+// ring's, then her brows'; where each differs from the first, and by how much, is how much of each texel that part is.
+// Written as one picture (red the iris's outer colour, green its inner ring, blue her brows), cropped to the box round
+// her face where any of them are, with that box's place in her layout (`rect`). The game's shader moves each share of a
+// texel's colour from the colour baked to the one chosen (faceColours.ts), so an eye or brow colour is chosen live.
+// ============================================================================
+
+/** A look with one part of its head in another colour (a head the builder reads: headLook.ts `HeadLook`). */
+function headKeyed(look: (typeof LOOKS)[string], part: 'outer' | 'inner' | 'brows', keyHex: string): (typeof LOOKS)[string] {
+  const head = (look.body.head ?? {}) as { eyes?: Record<string, unknown>; brows?: Record<string, unknown> };
+  const next = part === 'brows'
+    ? { ...head, brows: { ...(head.brows ?? {}), colour: keyHex } }
+    : { ...head, eyes: { ...(head.eyes ?? {}), [part === 'outer' ? 'colour' : 'inner']: keyHex } };
+  return { ...look, body: { ...look.body, head: next } };
+}
+
+async function bakeFaceMask(key: string, look: (typeof LOOKS)[string]): Promise<void> {
+  const head = (look.body.head ?? {}) as { eyes?: { colour?: string | null; inner?: string | null }; brows?: { colour?: string | null } };
+  // (the colours as baked: each must be a colour of its own to be swapped and measured)
+  const baked = { outer: head.eyes?.colour ?? null, inner: head.eyes?.inner ?? null, brows: head.brows?.colour ?? null };
+  if (!baked.outer || !baked.inner || !baked.brows) throw new Error(`"${key}"'s head has no eye colour, inner ring or brow colour of its own to measure (looks/maryHead.ts, johnHead.ts)`);
+  const renderer = new THREE.WebGLRenderer({ antialias: false });
+  renderer.setPixelRatio(1);
+  renderer.setSize(16, 16, false);
+  document.getElementById('app')!.appendChild(renderer.domElement);
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const file = await loader.loadAsync(`${import.meta.env.BASE_URL}${bodyFileFor(look.body.model)}`);
+  const fileSkin = findBodySkin(file.scene);
+  const fileTriangles = fileSkin?.geometry.index?.array;
+  if (!fileSkin || !fileTriangles) throw new Error('the body file has no skin or no triangle list');
+  const fileLayout = fileSkin.geometry.getAttribute('uv');
+  const layout = repackUv(Float32Array.from({ length: fileLayout.count * 2 }, (_, k) => fileLayout.getComponent(k >> 1, k & 1)), fileTriangles, ISLAND_GAP_TEXELS / ALBEDO_SIZE);
+  const camera = new THREE.PerspectiveCamera(40, 1, 1, 2000);
+  camera.position.set(0, 1.0 * ROOM_UNITS, 3.2 * ROOM_UNITS);
+  camera.lookAt(0, 1.0 * ROOM_UNITS, 0);
+  camera.updateMatrixWorld(true);
+  const albedoOf = async (dressed: (typeof LOOKS)[string], what: string): Promise<Uint8Array> => {
+    say(`Face mask for "${key}": ${what}: opening the Character Builder's room…`);
+    const room = await openBuilderRoom({ renderer, look: dressed, lightSkin: false, leaveOutLiveBand: true, onProgress: (stage) => say(`Face mask for "${key}": ${what}: ${stage}…`) });
+    for (let k = 0; k < 30; k++) room.step(1 / 30);
+    const skin = findPaintedSkin(room.model);
+    if (!skin) throw new Error('the room has no painted skin to bake');
+    room.scene.updateMatrixWorld(true);
+    const picture = bakeSkinnedUV(renderer, skin, ALBEDO_SIZE, camera, 'albedo', fileTriangles, layout.uv, look.skinMarks, look.bakedFace?.upperLids ?? 0);
+    room.dispose();
+    return picture.rgba;
+  };
+  const plain = await albedoOf(look, 'as it is');
+  const parts = ['outer', 'inner', 'brows'] as const;
+  const keys = { outer: farCorner(baked.outer), inner: farCorner(baked.inner), brows: farCorner(baked.brows) };
+  const keyed: Record<(typeof parts)[number], Uint8Array> = {} as never;
+  for (const part of parts) keyed[part] = await albedoOf(headKeyed(look, part, keys[part]), `its ${part === 'brows' ? 'brows' : `iris ${part === 'outer' ? 'colour' : 'inner ring'}`} as ${keys[part]}`);
+  say(`Face mask for "${key}": where they differ…`);
+  const linear = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  // each part's share of every texel, in linear light (as the palette mask's: the difference over (key - as baked))
+  const N = ALBEDO_SIZE, share = new Uint8Array(N * N * 3);
+  let x0 = N, y0 = N, x1 = -1, y1 = -1;
+  parts.forEach((part, c) => {
+    const a = new THREE.Color(baked[part]!), k = new THREE.Color(keys[part]);
+    const dr = k.r - a.r, dg = k.g - a.g, db = k.b - a.b, dd = dr * dr + dg * dg + db * db;
+    const next = keyed[part];
+    for (let i = 0; i < N * N; i++) {
+      const o = i * 4;
+      const s = ((linear[next[o]] - linear[plain[o]]) * dr + (linear[next[o + 1]] - linear[plain[o + 1]]) * dg + (linear[next[o + 2]] - linear[plain[o + 2]]) * db) / dd;
+      // (a few hundredths of none is the picture's own rounding)
+      const v = s < 0.03 ? 0 : Math.round(Math.min(1, s) * 255);
+      share[i * 3 + c] = v;
+      if (v) { const x = i % N, y = (i / N) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+  });
+  if (x1 < 0) throw new Error('nothing differed: the face layer drew no iris or brow');
+  // the box round them, with a margin of 4 texels (so a blurred read at its edge still reads none outside)
+  x0 = Math.max(0, x0 - 4); y0 = Math.max(0, y0 - 4); x1 = Math.min(N - 1, x1 + 4); y1 = Math.min(N - 1, y1 + 4);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const context = canvas.getContext('2d')!;
+  const image = context.createImageData(w, h);
+  const counts = { outer: 0, inner: 0, brows: 0 };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const from = ((y + y0) * N + (x + x0)) * 3, to = (y * w + x) * 4;
+    image.data[to] = share[from]; image.data[to + 1] = share[from + 1]; image.data[to + 2] = share[from + 2]; image.data[to + 3] = 255;
+    if (share[from]) counts.outer++; if (share[from + 1]) counts.inner++; if (share[from + 2]) counts.brows++;
+  }
+  context.putImageData(image, 0, 0);
+  const blob = await new Promise<Blob>((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error('no PNG'))), 'image/png'));
+  // (its place in her layout, 0-1: u from the left, v from the picture's first row, as her baked pictures are read --
+  //  never flipped: bakedLook.ts `flipY = false`)
+  const rect = [x0 / N, y0 / N, w / N, h / N];
+  say(`Face mask for "${key}": ${w} x ${h} texels (${(blob.size / 1024).toFixed(0)} KB): iris ${counts.outer.toLocaleString()}, inner ring ${counts.inner.toLocaleString()}, brows ${counts.brows.toLocaleString()} texels.`);
+  (window as unknown as Record<string, unknown>).gdmBake = {
+    done: true, look: key,
+    face: { body: look.body.model, baked, keys, rect, size: [w, h], counts, picture: N },
+    files: { 'face.png': toBase64(new Uint8Array(await blob.arrayBuffer())) },
+  };
+}
+
+// ============================================================================
 // WHAT A RE-BAKE WOULD CHANGE (?paint_diff=1; scripts/paint_diff.py; Joshua, 2026-12-09: "document which older outfit
 // recipes could be affected when they are re-baked"). Since v0.2.189 a code-painted look is measured on her skin where
 // the room draws her, her body shapes laid on (paintMask.ts `drawnPoints`); a look baked before it was measured on her
@@ -350,6 +456,8 @@ async function start(): Promise<void> {
   const look = LOOKS[key];
   // (only its palette mask: see above)
   if (asked.get('palette_mask') === '1') { await bakePaletteMask(key, look); return; }
+  // (only its head's face mask: see above)
+  if (asked.get('face_mask') === '1') { await bakeFaceMask(key, look); return; }
   // (only what a re-bake would change in its paint: see above)
   if (asked.get('paint_diff') === '1') { await paintDiff(key, look); return; }
   say(`Baking "${key}": opening the Character Builder's room…`);

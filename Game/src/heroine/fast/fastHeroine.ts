@@ -86,6 +86,9 @@ import { MALE_BREATH_MARKS, SkinBreath } from './skinBreath';
 import { WALK_WEIGHT } from '@charb/actor/walkWeight';
 import type { LiveBody } from './liveBody';
 import { PosePlayer } from './posePlayer';
+import { layBuild, type BuildControls, type LaidBuild } from './bodyBuild';
+import { addFaceColours, faceUniforms, loadFaceMask, setFaceColours } from './faceColours';
+import type { AppearanceColours } from '../looks/appearance';
 import { weekForBump } from '@charb/sarahlab/baby';
 
 /**
@@ -341,6 +344,17 @@ export interface FastHeroineOptions {
    * colour's, each 'own' for her look's own. Unset: her look's own.
    */
   readonly hair?: HairKeys | null;
+  /**
+   * HER EYES, BROWS AND SKIN in colours chosen (looks/appearance.ts; faceColours.ts): drawn over her baked look by her
+   * head's face mask, live (`setAppearance`). Null or absent: as baked.
+   */
+  readonly appearance?: AppearanceColours | null;
+  /**
+   * HER BUILD (height, width, shape; looks/appearance.ts `appearanceBuild`): the builder's own build controls, laid on her
+   * body as it is made and her skeleton bound to it (bodyBuild.ts). Null or absent: the body as made. A change makes her
+   * again (main.ts).
+   */
+  readonly build?: BuildControls | null;
   /** Her hair drawn as strands and locks (hairStrands.ts). Default true. */
   readonly hairStrands?: boolean;
   /** Leave the small loose locks by her face where the file has them, on her cheeks (fastHair.ts liftFaceLocks). Default false: lifted out of her cheeks. */
@@ -613,6 +627,32 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
   }
   say('dressing her');
 
+  // ---- 1b. HER BUILD (height, width, shape; bodyBuild.ts): the builder's own, laid on her points, her bones and her
+  //          outfit's pieces before anything measures her, and her skeleton bound to it ---------------------------
+  /** How much taller (or shorter) the build made her, model to model (1: as made): her size in the world keeps to it. */
+  let buildRatio = 1;
+  let laid: LaidBuild | null = null;
+  if (options.build && !painted) {
+    const tallBefore = new THREE.Box3().setFromArray(look.shape.position);
+    try {
+      laid = layBuild(skin, file.scene, options.build, {
+        position: look.shape.position, normal: look.shape.normal,
+        skinIndex: look.shape.skinIndex ?? floats(fileGeometry.getAttribute('skinIndex'), 4),
+        skinWeight: look.shape.skinWeight ?? floats(fileGeometry.getAttribute('skinWeight'), 4),
+      }, male);
+    } catch (error) {
+      console.error('[appearance] her build could not be laid; she is as made', error);
+      laid = null;
+    }
+    if (laid) {
+      const tallAfter = new THREE.Box3().setFromArray(look.shape.position);
+      buildRatio = (tallAfter.max.y - tallAfter.min.y) / Math.max(1e-6, tallBefore.max.y - tallBefore.min.y);
+      // (her outfit's extra pieces are bound to her old bind: moved by the same rule)
+      for (const piece of look.pieces) laid.moveOther(piece.position, piece.normal, piece.skinIndex, piece.skinWeight, new THREE.Matrix4().fromArray(piece.bindMatrix));
+      console.info(`[appearance] build laid: ${laid.height.toFixed(3)} m standing (x${laid.heightRatio.toFixed(3)}; her model x${buildRatio.toFixed(3)})`);
+    }
+  }
+
   // ---- 2. her shape, baked ---------------------------------------------------------------------------------------
   // The file's own body shapes, by name. Only the few a change of belly needs are ever read again; the rest are let go.
   const dictionary = skin.morphTargetDictionary ?? {};
@@ -883,6 +923,11 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
     }
   };
   if (!painted) for (const m of [materials.fine, materials.plain]) addSkinShine(m as THREE.MeshStandardMaterial, shine);
+  // HER EYES, BROWS AND SKIN in the colours chosen (faceColours.ts): her head's face mask, the same for all her outfits
+  const faceMask = painted ? null : await loadFaceMask(male ? 'john' : 'mary');
+  const face = faceUniforms(faceMask);
+  if (faceMask) for (const m of [materials.fine, materials.plain]) addFaceColours(m as THREE.MeshStandardMaterial, face);
+  setFaceColours(face, faceMask, options.appearance ?? null);
   skin.material = materials.fine;
   // HER LIVE WAISTBAND (liveWaist.ts): its top drawn for her belly as made, and again whenever her belly changes below
   const setWaistBelly = (belly: number) => (materials as Partial<SkinMaterials>).setWaistBelly?.(belly);
@@ -938,7 +983,8 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
       if (Math.abs(point.y - pelvis.y) < 0.12 * (top - bottom || 1)) { front = Math.max(front, point.z - pelvis.z); back = Math.max(back, pelvis.z - point.z); }
     }
     // The size she is in the builder's room, sole to crown, barefoot (the bake measured it the same way).
-    const scale = look.manifest.barefootHeightMetres / Math.max(1e-6, top - bottom);
+    // (a build made her taller or shorter in her model: her size keeps to her model's own units, so she IS taller)
+    const scale = look.manifest.barefootHeightMetres * buildRatio / Math.max(1e-6, top - bottom);
     fit.scale.setScalar(scale);
     // What she stands on: her own soles, or her sneakers' if she wears them.
     let lowest = bottom;
@@ -2497,6 +2543,10 @@ if (uHideHead > 0.5) {
     lieInfo: () => lieW,
     lieSideNow: () => lieSide.now,
     setSkinShine(oily: number): void { shine.skinOily.value = Math.max(-1, Math.min(1, oily)); },
+    // HER EYES, BROWS AND SKIN (looks/appearance.ts; faceColours.ts): live, only her shader's colours change
+    setAppearance(colours: AppearanceColours | null): void { setFaceColours(face, faceMask, colours); },
+    /** Her standing height as built, metres (null: as made); for the readout and tests. */
+    builtHeight: laid?.height ?? null,
     /**
      * ANOTHER HAIRSTYLE OR COLOUR WHILE SHE PLAYS (Settings -> HEROINE -> Hair, Hair colour; looks/hairChoices.ts; null:
      * her look's own). The new style's files are loaded (about 1-1.5 MB, kept on the phone after) and hung on her
@@ -3312,6 +3362,7 @@ if (uHideHead > 0.5) {
       body.dispose();
       materials.dispose();
       skinPictures?.release();   // (her own height map; the shared pore tile once nobody uses it: skinTexture.ts)
+      faceMask?.texture.dispose();   // (her head's face mask: hers alone, loaded for her)
       look.dispose();
       maker.dispose();
       motion.dispose();

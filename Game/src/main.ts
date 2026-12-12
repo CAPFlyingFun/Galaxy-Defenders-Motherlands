@@ -38,6 +38,9 @@ import { HeroineVitals, VITALS_TUNING, lungsOfSave, type HeroineBody as VitalsBo
 import { VitalsPanel } from './vitals/vitalsPanel';
 import { loadHeroineSettings, outfitLook, saveSetting, skinOilyOf, type HeroineSettings } from './heroine/heroineSettings';
 import { paletteAccent } from './heroine/looks/palettes';
+import { appearanceBuild, appearanceColours, buildKeyOf, cleanAppearance, type Appearance } from './heroine/looks/appearance';
+import { browFromHair } from '@charb/sarahlab/hairColours';
+import { BUILD_PROFILES } from '@charb/actor/bodyBuild';
 import type { IntakeAction } from './ui/hud';
 import { Controls } from './input/controls';
 import { preventPageZoom } from './input/noZoom';
@@ -184,6 +187,22 @@ function hairKeysOf(settings: HeroineSettings, male: boolean): { style: string; 
   return male ? { style: settings.johnHair, colour: settings.johnHairColour } : { style: settings.maryHair, colour: settings.maryHairColour };
 }
 
+/**
+ * A CHARACTER'S APPEARANCE (Settings -> HEROINE -> APPEARANCE; looks/appearance.ts): their hair keys and their own
+ * record (eyes, brows, skin, height, width, shape), hers or his. Mary's and John's are each their own.
+ */
+function appearanceOf(settings: HeroineSettings, male: boolean): Appearance {
+  let rest: Record<string, unknown> = {};
+  try { rest = JSON.parse(male ? settings.johnAppearance : settings.maryAppearance) as Record<string, unknown>; } catch { rest = {}; }
+  return cleanAppearance({ ...rest, hair: hairKeysOf(settings, male) }, male);
+}
+/** The colours their shader is told (eyes, brows -- from the hair, by the builder's rule, when they follow it -- skin). */
+const appearanceColoursOf = (settings: HeroineSettings, male: boolean) => appearanceColours(appearanceOf(settings, male), browFromHair);
+/** The builder's build controls their height, width and shape ask for (null: as made). */
+const appearanceBuildOf = (settings: HeroineSettings, male: boolean) => appearanceBuild(appearanceOf(settings, male), BUILD_PROFILES);
+/** The build each was last made with (her, him), to tell whether a change of appearance needs a new body. */
+const madeWithBuild = ['', ''];
+
 async function createHeroine(renderer: THREE.WebGLRenderer, scene: THREE.Scene, settings: HeroineSettings, say: (text: string) => void, outfit: string | null, onlyFast = false, parts: { headDetail?: number; handsDetail?: number; oneLevel?: boolean } = {}): Promise<GameHeroine> {
   const asked = new URLSearchParams(location.search);
   if (asked.get('heroine') === 'standin' && !onlyFast) return createStandInHeroine();
@@ -220,6 +239,9 @@ async function createHeroine(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
         palette: paletteOf(settings, male),
         // (her hairstyle and its colour, or his, on any outfit: looks/hairChoices.ts)
         hair: hairKeysOf(settings, male),
+        // (her eyes, brows and skin in the colours chosen, and her height, width and shape: looks/appearance.ts)
+        appearance: appearanceColoursOf(settings, male),
+        build: ((b) => { madeWithBuild[male ? 1 : 0] = buildKeyOf(b); return b; })(appearanceBuildOf(settings, male)),
         // (the head and hands at their own detail when the level is lighter: John's, JOHN_HEAD_DETAIL and
         //  JOHN_HANDS_DETAIL; unset for Blaze)
         headDetail: parts.headDetail,
@@ -1815,7 +1837,7 @@ async function start(): Promise<void> {
     try {
       // (one change at a time: Blaze's, if one is under way, first)
       while (outfitChanging) await new Promise((done) => setTimeout(done, 100));
-      do { johnAgain = false; if (graphics.johnOutfit !== johnOutfitNow || paletteOf(graphics, true) !== johnPaletteNow) await swapJohnBody(); } while (johnAgain);
+      do { johnAgain = false; if (graphics.johnOutfit !== johnOutfitNow || paletteOf(graphics, true) !== johnPaletteNow || buildKeyOf(appearanceBuildOf(graphics, true)) !== madeWithBuild[1]) await swapJohnBody(); } while (johnAgain);
       // (only the outfits worn now are kept on the phone: `keepWornOutfits`)
       keepWornOutfits();
     } catch (error) {
@@ -2192,9 +2214,21 @@ async function start(): Promise<void> {
           hairPending[male ? 1 : 0] = true;
           queueMicrotask(() => {
             hairPending[male ? 1 : 0] = false;
+            // (a new body is being made for them -- a new height, width or shape chosen with it, 🎲 Random -- and it is
+            //  made with the hair chosen: nothing to do to the one going)
+            if (male ? johnChanging : outfitChanging) return;
             void (male ? john : blaze)?.body.setHair?.(hairKeysOf(graphics, male));
+            // (brows that follow the hair take its new colour)
+            (male ? john : blaze)?.body.setAppearance?.(appearanceColoursOf(graphics, male));
           });
         }
+      }
+      // (THEIR APPEARANCE, looks/appearance.ts: eyes, brows and skin live; a new height, width or shape makes them again,
+      //  as an outfit change does)
+      else if (key === 'maryAppearance' || key === 'johnAppearance') {
+        const male = key === 'johnAppearance';
+        if (buildKeyOf(appearanceBuildOf(graphics, male)) !== madeWithBuild[male ? 1 : 0]) void (male ? changeJohnOutfit() : changeOutfit());
+        else (male ? john : blaze)?.body.setAppearance?.(appearanceColoursOf(graphics, male));
       }
       // (an OUTFIT COLOUR, looks/palettes.ts: live, for an outfit that takes one; John's when he matches her too)
       else if (key === 'palette' || key === 'johnPalette') {

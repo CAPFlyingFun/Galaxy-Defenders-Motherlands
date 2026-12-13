@@ -39,9 +39,7 @@
   margin-top: -6px;
 }
 .gd-thought.is-compact::after { bottom: -4px; width: 6px; height: 6px; margin-left: -3px; }
-/* DOCKED at the top middle (they are out of view): no tail, a little fainter, so it reads as "over there" */
-.gd-thought.is-docked { opacity: 0.85; }
-.gd-thought.is-docked::after { display: none; }
+/* (no DOCKED look any more: out of view the bubble is hidden, v0.2.207) */
 .gd-thought pre {
   margin: 0;
   font: inherit;

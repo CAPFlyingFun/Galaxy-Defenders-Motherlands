@@ -2740,7 +2740,12 @@ use the game's single copy of three.js.
   Flips are kept by name for this game only (`thoughtFlips`); choosing in Settings -> AI thoughts puts everyone back to
   it; on Hide a tap shows the full bubble. TESTED (dev server, 932 x 430, touch): the Homestead in third person, the town
   in first person, Settings on Hide, and a swap: every tap, T and drag as described, no errors; the built game compiles.
-  Not yet: with two docked bubbles (both out of view) they would sit on each other at the top.
+  AND ALWAYS OVER THEM, HIDDEN OUT OF VIEW (Joshua, same day: "do that always float over the character and if out of
+  camera view, not show?"; ui/thoughtBubble.ts): while their head is on the screen the bubble sits over it, kept just
+  inside the screen's sides and top so it can be read; off the screen, behind the camera or past 80 m it is HIDDEN (no
+  more docking at the top middle with ◀ ▶, and no longer held above 55 % of the screen: near the bottom the sticks and
+  buttons are drawn over it). PICTURED (Homestead, 932 x 430): over John, tapped off, following a turned camera, none
+  with John behind the camera.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

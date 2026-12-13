@@ -2726,6 +2726,21 @@ use the game's single copy of three.js.
   level and tilted 26 degrees down as his): the camera still while she stands (moved 0.000 m), walking never more than
   0.33 m past her own step (was 2.66), the roof at 0.22 from above, no errors. Pictured before and after. Known: in a
   desktop test picture (one pixel a point) the dither's edge shows as dots; his phone draws at two (Settings' sharpness).
+  ALSO IN v0.2.207, THOUGHTS SHOWN OR HIDDEN BY A TAP OR T (Joshua, 2026-12-13: "if you tap on the other character on
+  mobile or a key on PC like ('T' + mouse over / 'T' with no mouse over would do all) that will toggle on/off the other
+  person's thoughts 💭 and if playing neither character (will come later even for GDM), you can still tap on each one").
+  EACH PERSON HAS THEIR OWN BUBBLE (main.ts `thoughtBubbles`, `bubbleOf`), drawn over EVERYONE NOT BEING PLAYED (today the
+  one standing by; with nobody played, both). A TAP (input/controls.ts `takeTaps`: a finger or pen alone on the view,
+  moved under 12 px, lifted within 0.35 s; a drag or pinch never is) ON SOMEONE shows or hides theirs; a tap on nobody
+  does nothing. ON A COMPUTER, T with the mouse over someone (controls.ts `hover`) does the same, and T anywhere else does
+  EVERYONE: all hidden if any bubble is showing, else all shown, the one played included, so a 🔄 swap keeps them so.
+  WHO IS UNDER A POINT (main.ts `characterAt`): each body a line from their feet to their eyes, projected (a part behind
+  the camera cut at it), within 0.3 m of it at their distance and never under 28 px (`TAP_BODY_HALF`, `TAP_REACH_PX`);
+  two under it, the nearer. A notice says what happened ("💭 John's thoughts hidden", "💭 Thoughts shown for everyone").
+  Flips are kept by name for this game only (`thoughtFlips`); choosing in Settings -> AI thoughts puts everyone back to
+  it; on Hide a tap shows the full bubble. TESTED (dev server, 932 x 430, touch): the Homestead in third person, the town
+  in first person, Settings on Hide, and a swap: every tap, T and drag as described, no errors; the built game compiles.
+  Not yet: with two docked bubbles (both out of view) they would sit on each other at the top.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

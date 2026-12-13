@@ -8,7 +8,8 @@
 //   lookStickX / Y  the CAMERA stick (first person), each -1..1 (right and up are +)
 //
 // The canvas itself is the "look" surface: one finger (or the mouse) drags the
-// view, two fingers pinch to zoom, the wheel zooms. The on-screen buttons and
+// view, two fingers pinch to zoom, the wheel zooms; a quick TAP is kept for the
+// game to read (`takeTaps`), and where the mouse is (`hover`). The on-screen buttons and
 // the sticks live in ui/hud.ts and write their state into the public fields
 // here (stickX, stickY, lookStickX, lookStickY, buttonFire).
 //
@@ -19,6 +20,17 @@ import { toGameX, toGameY } from '../core/orientation';
 
 /** A drag shorter than this many pixels counts as a click. */
 const CLICK_SLOP = 6;
+
+/**
+ * A TAP (v0.2.207; Joshua, 2026-12-13: "if you tap on the other character on mobile... that will toggle on/off the other
+ * person's thoughts"): a finger put down alone on the view, moved less than TAP_SLOP pixels from where it landed and
+ * lifted within TAP_SECONDS. A drag to look round or a pinch is never a tap. GAME TUNING.
+ */
+const TAP_SLOP = 12;
+const TAP_SECONDS = 0.35;
+
+/** A point on the view, in the view's own pixels (0, 0 its top-left corner). */
+export interface ViewPoint { x: number; y: number }
 
 /** What kind of view the game is in, which changes what a mouse click means. */
 export type ClickMode = 'look-only' | 'click-fires';
@@ -59,6 +71,16 @@ export class Controls {
   /** Called when the player presses a key that is not movement or fire (lower-case, e.g. "v"). */
   onKey: ((key: string) => void) | null = null;
 
+  /**
+   * WHERE THE MOUSE IS over the view, in the view's own pixels, or null while it is off it (or there is no mouse): what
+   * T points at on a computer (main.ts: T over someone shows or hides their thoughts, T anywhere else everyone's).
+   */
+  hover: ViewPoint | null = null;
+  /** Taps on the view not yet read by the game (`takeTaps`). */
+  private readonly taps: ViewPoint[] = [];
+  /** The finger that may still become a tap: where and when it landed. */
+  private tapFrom: { id: number; x: number; y: number; at: number } | null = null;
+
   private readonly keys = new Set<string>();
   /** Fingers (or the mouse) currently down on the view: id -> last position. */
   private readonly pointers = new Map<number, { x: number; y: number }>();
@@ -80,6 +102,8 @@ export class Controls {
     surface.addEventListener('lostpointercapture', this.onPointerUp);
     window.addEventListener('pointerup', this.onPointerUp, true);
     window.addEventListener('pointercancel', this.onPointerUp, true);
+    // (the mouse leaving the view: T no longer points at anything on it)
+    surface.addEventListener('pointerleave', this.onPointerLeave);
     surface.addEventListener('wheel', this.onWheel, { passive: false });
     // Stop the long-press / right-click menu from covering the game.
     surface.addEventListener('contextmenu', this.onContextMenu);
@@ -141,6 +165,11 @@ export class Controls {
     return value;
   }
 
+  /** The taps on the view since the last call, oldest first, in the view's own pixels (a touch screen's or a pen's). */
+  takeTaps(): ViewPoint[] {
+    return this.taps.length === 0 ? [] : this.taps.splice(0);
+  }
+
   dispose(): void {
     this.surface.removeEventListener('pointerdown', this.onPointerDown);
     this.surface.removeEventListener('pointermove', this.onPointerMove);
@@ -149,6 +178,7 @@ export class Controls {
     this.surface.removeEventListener('lostpointercapture', this.onPointerUp);
     window.removeEventListener('pointerup', this.onPointerUp, true);
     window.removeEventListener('pointercancel', this.onPointerUp, true);
+    this.surface.removeEventListener('pointerleave', this.onPointerLeave);
     this.surface.removeEventListener('wheel', this.onWheel);
     this.surface.removeEventListener('contextmenu', this.onContextMenu);
     window.removeEventListener('keydown', this.onKeyDown);
@@ -166,6 +196,11 @@ export class Controls {
     // left zoomed. The first finger of a new touch (`isPrimary`: no other finger is on the screen ANYWHERE, the sticks
     // and buttons too) means any finger still in the list is a lost one: they are let go first.
     if (event.isPrimary && this.pointers.size > 0) { this.pointers.clear(); this.pinchDistance = 0; }
+    // (A TAP, `TAP_SLOP`: a finger or pen put down ALONE on the view may be one; a second finger makes it a pinch. The
+    //  mouse has T instead: its clicks fire in first person.)
+    this.tapFrom = event.pointerType !== 'mouse' && this.pointers.size === 0
+      ? { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now() }
+      : null;
     // "Capture" keeps the drag coming to us even if the finger slides over a button.
     this.surface.setPointerCapture(event.pointerId);
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -174,6 +209,11 @@ export class Controls {
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
+    // (where the mouse is, pressed or not: for T)
+    if (event.pointerType === 'mouse') this.hover = this.viewPoint(event);
+    // (a finger that has moved too far from where it landed is a drag, not a tap)
+    if (this.tapFrom && this.tapFrom.id === event.pointerId
+      && Math.hypot(event.clientX - this.tapFrom.x, event.clientY - this.tapFrom.y) > TAP_SLOP) this.tapFrom = null;
     const pointer = this.pointers.get(event.pointerId);
     if (!pointer) return;
     // How far the finger moved on the SCREEN, turned into how far it moved in the GAME (the game may be
@@ -190,6 +230,7 @@ export class Controls {
       this.lookY += dy;
       this.dragTravel += Math.abs(dx) + Math.abs(dy);
     } else if (this.pointers.size === 2) {
+      this.tapFrom = null;   // (a pinch is never a tap)
       // Two fingers: compare how far apart they are now with a moment ago.
       const distance = this.distanceBetweenPointers();
       if (this.pinchDistance > 0 && distance > 0) this.zoom += Math.log(this.pinchDistance / distance);
@@ -203,8 +244,24 @@ export class Controls {
     if (event.type === 'pointerup' && event.pointerType === 'mouse' && this.dragTravel < CLICK_SLOP && this.clickMode === 'click-fires') {
       this.clicks++;
     }
+    // A FINGER LIFTED SOON, WHERE IT LANDED: a tap (a cancelled touch, or one the view lost, is not)
+    const from = this.tapFrom;
+    if (from && from.id === event.pointerId) {
+      this.tapFrom = null;
+      if (event.type === 'pointerup' && performance.now() - from.at <= TAP_SECONDS * 1000) this.taps.push(this.viewPoint(event));
+    }
     this.pinchDistance = 0;
   };
+
+  private readonly onPointerLeave = (event: PointerEvent): void => {
+    if (event.pointerType === 'mouse') this.hover = null;
+  };
+
+  /** A pointer's place in the view's own pixels (the view may not start at the page's corner). */
+  private viewPoint(event: PointerEvent): ViewPoint {
+    const box = this.surface.getBoundingClientRect();
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
+  }
 
   private readonly onWheel = (event: WheelEvent): void => {
     event.preventDefault();
@@ -242,5 +299,6 @@ export class Controls {
   private readonly onBlur = (): void => {
     this.keys.clear();
     this.pointers.clear();
+    this.tapFrom = null;
   };
 }

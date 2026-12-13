@@ -5,6 +5,8 @@
 // working." A small dark card with a tail, drawn over the head of whoever is NOT being played (npc/thoughts.ts writes
 // its lines). Settings -> TEST TOOLS -> AI thoughts: Show, COMPACT (v0.2.184, Joshua 2026-11-28: "a smaller/compressed
 // chat/thought bubble": smaller letters, two lines, `setCompact`) or Hide (`gdm.npcThoughts`, `?thoughts=compact|off`).
+// EACH PERSON HAS THEIR OWN BUBBLE (v0.2.207; Joshua, 2026-12-13): a TAP on someone, or T with the mouse over them on a
+// computer, shows or hides theirs, and T anywhere else everyone's (main.ts `characterAt`, `flipThoughts`).
 //
 // How it is drawn: it is a plain page element (not part of the 3D scene, so it costs nearly nothing), moved every
 // frame to where their head is on screen. Each frame main.ts gives it a point in the world (just above their head);

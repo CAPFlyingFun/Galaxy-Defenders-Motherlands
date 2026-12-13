@@ -902,10 +902,39 @@ async function start(): Promise<void> {
   /** The detail of the one standing by: the player's within 20 m on a phone (always on a computer), then down to 1 %
    *  over 10 m (heroine/fast/otherDetail.ts). */
   const otherDetail = new OtherDetail();
-  /** THE THOUGHT BUBBLE over the one standing by: what their brain is thinking (ui/thoughtBubble.ts; Settings -> TEST
-   *  TOOLS -> AI thoughts). Put into the UI layer first, so every control is drawn over it. */
-  const thoughtBubble = new ThoughtBubble(uiHost);
+  /**
+   * THE THOUGHT BUBBLES: what each one's brain is thinking (ui/thoughtBubble.ts; Settings -> TEST TOOLS -> AI thoughts),
+   * ONE EACH (v0.2.207), made the first time it is wanted and put at the bottom of the UI layer, so every control is
+   * drawn over it. Drawn over everyone who is NOT being played: today that is the one standing by; once there is a way to
+   * play neither of them (Joshua: "will come later even for GDM"), both, each shown or hidden on its own.
+   */
+  const thoughtBubbles = new Map<string, ThoughtBubble>();
+  const bubbleOf = (c: Character): ThoughtBubble => {
+    let bubble = thoughtBubbles.get(c.name);
+    if (!bubble) { bubble = new ThoughtBubble(uiHost); thoughtBubbles.set(c.name, bubble); }
+    return bubble;
+  };
+  /**
+   * EACH ONE'S THOUGHTS SHOWN OR HIDDEN ON THEIR OWN (v0.2.207; Joshua, 2026-12-13: "if you tap on the other character on
+   * mobile or a key on PC like ('T' + mouse over / 'T' with no mouse over would do all) that will toggle on/off the other
+   * person's thoughts 💭 and if playing neither character... you can still tap on each one"). Who has been flipped away
+   * from Settings' choice (true shown, false hidden); everyone else follows it (Show and Compact shown, Hide hidden).
+   * For this game only: choosing again in Settings puts everyone back to it, and a restart starts from it.
+   */
+  const thoughtFlips = new Map<string, boolean>();
+  let thoughtSetting = '';
+  /** T was pressed (read in the frame, at the mouse's place then). */
+  let thoughtKey = false;
+  const thoughtsShown = (c: Character): boolean => thoughtFlips.get(c.name) ?? graphics.npcThoughts !== 'off';
+  /** Everyone who may have a bubble: whoever is not being played. */
+  const thinkers = (): Character[] => [blaze, john].filter((c): c is Character => !!c && c !== playing);
   const thoughtAt = new THREE.Vector3();
+  // (scratch for finding who is under a tap: their feet and eyes in the camera's space)
+  const tapFeet = new THREE.Vector3(), tapEyes = new THREE.Vector3();
+  /** How far out from the line of their body a tap still counts, metres (their shoulders and a little more), and never
+   *  less than TAP_REACH_PX pixels (a fingertip). GAME TUNING. */
+  const TAP_BODY_HALF = 0.3;
+  const TAP_REACH_PX = 28;
   // (scratch for the bubble's distances: the one standing by's middle and the camera's place)
   const otherMiddle = new THREE.Vector3(), cameraAt = new THREE.Vector3();
   /** How far above their eyes the bubble's tail points, metres (clear of the top of the head). */
@@ -2585,11 +2614,130 @@ async function start(): Promise<void> {
 
   controls.onKey = (key) => {
     if (key === 'v') toggleView();
+    // (T: over someone, their thoughts shown or hidden; anywhere else, everyone's. Read in the frame: `thoughtKey`)
+    if (key === 't') thoughtKey = true;
     if (!debug) return;
     if (key === 'k') domeDebug('hit');
     if (key === 'j') domeDebug('shatter');
     if (key === 'l') domeDebug('repair-all');
   };
+
+  /**
+   * WHAT SOMEONE'S BUBBLE SAYS (the lines asked for only when they are about to be written), or null if they have no
+   * brain to show. AT HOME their MIND (v0.2.179): the clock, what they are doing and why, where they are going, the next
+   * best choices with their scores, and their needs as the mind reads them. ELSEWHERE their fighting BRAIN (v0.2.137).
+   */
+  function thoughtWords(other: Character, compact: boolean): (() => readonly string[]) | null {
+    const mind = other.mind;
+    if (mind) {
+      return () => {
+        const d = mind.debug(), n = d.needs, pc = (v: number): string => `${Math.round(v * 100)}%`;
+        if (compact) {
+          // (who and what they are doing, without the why; their needs; a ✗ when something has just failed)
+          const doing = mind.doing.charAt(0).toUpperCase() + mind.doing.slice(1);
+          const line = `${other.name} · ${doing}`;
+          const n0 = (v: number): number => Math.round(v * 100);
+          return [
+            line.length > 32 ? `${line.slice(0, 31)}…` : line,
+            `🍽️${n0(n.food)} 💧${n0(n.water)} 🚽${n0(n.bathroom)} 🔋${n0(n.energy)}${n.asleep ? ' 💤' : ''}${d.failed ? ' ✗' : ''}`,
+          ];
+        }
+        return [
+          `🧠 ${other.name} · ${clock.text}`,
+          `▶ ${mind.thought}`,
+          // (in bed: which way they lie, on their back or a side, turning over between)
+          (other.body.lieInfo?.() ?? 0) > 0
+            ? `🛌 ${((s: number): string => Math.abs(s) < 0.05 ? 'on the back' : Math.abs(s) > 0.95 ? `on the ${s > 0 ? 'left' : 'right'} side` : 'turning over')(other.body.lieSideNow?.() ?? 0)}`
+            : `🚶 ${d.nav}${d.destination ? ` → ${d.destination}` : ''}`,
+          `⚖️ ${d.scores.slice(0, 3).map((x) => `${x.short} ${Math.round(x.score)}`).join(' · ')}`,
+          `🍽️ ${pc(n.food)} 💧 ${pc(n.water)} 🚽 ${pc(n.bathroom)} 🔋 ${pc(n.energy)}${n.asleep ? ' 💤' : ''}`,
+          // (what last went wrong, for 10 game minutes: Joshua could not tell that a meal kept failing)
+          ...(d.failed ? [`✗ ${d.failed.text} (${d.failed.when})`] : []),
+        ];
+      };
+    }
+    const brain = other.brain, port = other.port;
+    if (!brain || !port) return null;
+    const h = other.body.hands, k = other.kit;
+    return () => {
+      // HOW FAR, AND HOW THEY ARE DRAWN (Joshua, 2026-11-22: "distance to other character so I can get where I want the
+      // better quality to be so I can test pregnant and not"): metres from the one played and from the camera, their
+      // detail now, their sharp set (face, bust, belly, hands within 12 m of the camera), Blaze's live body awake
+      // or asleep (within 12 m of the one played: `wakeBlazesLiveBody`)
+      const cost = other.body.stats?.();
+      const live = other.body.liveInfo?.();
+      const apart = playing ? Math.hypot(playing.kit.motion.x - k.motion.x, playing.kit.motion.z - k.motion.z) : null;
+      // (the camera to their middle, worked out here every frame: their body only measures it while it is drawn, so
+      //  out of view it would read the last time they were seen)
+      otherMiddle.setFromMatrixPosition(other.body.root.matrixWorld);
+      otherMiddle.y += other.body.height * 0.5;
+      const camera = rig.camera.getWorldPosition(cameraAt).distanceTo(otherMiddle);
+      return (compact ? compactThoughtLines : thoughtLines)({
+        name: other.name, brain, port, combat: other.combat, needs: other.needs,
+        auto: other.autoFire === 'on',
+        rounds: { left: h?.hasGun('left') ? k.tableUse.rounds.left : null, right: h?.hasGun('right') ? k.tableUse.rounds.right : null },
+        view: {
+          apart, from: playing?.name ?? '', camera, detail: cost?.detail ?? null,
+          // (John's detail is fixed, JOHN_DETAIL: no sharp or plain set to tell)
+          sharp: other === john && JOHN_DETAIL !== null ? null : cost?.sharp ?? null, live: live ? live.awake : null,
+        },
+      });
+    };
+  }
+
+  /**
+   * WHO IS UNDER THIS POINT OF THE VIEW (a tap, or the mouse when T is pressed), of everyone not being played, or null.
+   * Each body is a line from their feet to their eyes, put on the screen as the camera sees it (a part behind the camera
+   * cut off at it), and a point within TAP_BODY_HALF of that line (as wide on screen as it is at their distance, and
+   * never less than TAP_REACH_PX, a fingertip) is on them. Lying in bed the line lies along the bed. Two under it: the
+   * nearer one. A wall in front of them does not stop it (the Homestead's walls are see-through anyway).
+   */
+  function characterAt(x: number, y: number): Character | null {
+    const camera = rig.camera;
+    const width = renderer.domElement.clientWidth, height = renderer.domElement.clientHeight;
+    // (pixels on screen for a metre one metre ahead: the projection's own up-down scale over half the screen's height)
+    const pixelsPerMetre = camera.projectionMatrix.elements[5] * height / 2;
+    const NEAR = -0.1;   // (just in front of the camera, in its own space: it looks down -z)
+    let best: Character | null = null, bestDepth = Infinity;
+    for (const c of thinkers()) {
+      // 1. their feet and eyes in the camera's space
+      c.body.root.getWorldPosition(tapFeet).applyMatrix4(camera.matrixWorldInverse);
+      c.body.eye(tapEyes);
+      tapEyes.applyMatrix4(camera.matrixWorldInverse);
+      // 2. a part behind the camera brought up to just in front of it, along the line (all of it behind: not here)
+      if (tapFeet.z > NEAR && tapEyes.z > NEAR) continue;
+      if (tapFeet.z > NEAR) tapFeet.lerp(tapEyes, (tapFeet.z - NEAR) / (tapFeet.z - tapEyes.z));
+      else if (tapEyes.z > NEAR) tapEyes.lerp(tapFeet, (tapEyes.z - NEAR) / (tapEyes.z - tapFeet.z));
+      const depth = -(tapFeet.z + tapEyes.z) / 2;
+      // 3. onto the screen (-1..1, then pixels, y down)
+      tapFeet.applyMatrix4(camera.projectionMatrix);
+      tapEyes.applyMatrix4(camera.projectionMatrix);
+      const ax = (tapFeet.x + 1) / 2 * width, ay = (1 - tapFeet.y) / 2 * height;
+      const bx = (tapEyes.x + 1) / 2 * width, by = (1 - tapEyes.y) / 2 * height;
+      // 4. how far the point is from that line on screen, against how wide they are there
+      const lx = bx - ax, ly = by - ay, length2 = lx * lx + ly * ly;
+      const t = length2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * lx + (y - ay) * ly) / length2)) : 0;
+      const off = Math.hypot(x - (ax + lx * t), y - (ay + ly * t));
+      const reach = Math.max(TAP_REACH_PX, TAP_BODY_HALF * pixelsPerMetre / Math.max(depth, 0.1));
+      if (off <= reach && depth < bestDepth) { best = c; bestDepth = depth; }
+    }
+    return best;
+  }
+
+  /**
+   * SHOW OR HIDE THESE PEOPLE'S THOUGHTS. One person: theirs turned over. EVERYONE (T over nobody): all hidden if any
+   * bubble is showing, else all shown, the one being played included, so a 🔄 swap keeps them as they were set.
+   * A short notice says what happened (a bubble that goes is easy to miss).
+   */
+  function flipThoughts(who: readonly Character[], everyone: boolean): void {
+    if (who.length === 0) return;
+    const show = everyone ? !who.some(thoughtsShown) : !thoughtsShown(who[0]);
+    const all = everyone ? [blaze, john].filter((c): c is Character => !!c) : who;
+    for (const c of all) thoughtFlips.set(c.name, show);
+    hud.showNotice(everyone
+      ? `💭 Thoughts ${show ? 'shown' : 'hidden'} for everyone`
+      : `💭 ${who[0].name}'s thoughts ${show ? 'shown' : 'hidden'}`, 1.6);
+  }
 
   // ---- Fit the canvas to the screen ----------------------------------------------
   let fitted = false;
@@ -3837,73 +3985,36 @@ async function start(): Promise<void> {
     hud.setBathroom(bathroomLeft > 0 ? null : reading.bathroomUrge);
     hud.setPace(pace.name, pace.ring);
 
-    // THE THOUGHT BUBBLE over the one standing by (Settings -> TEST TOOLS -> AI thoughts): just above their head, now
-    // that the camera has moved for this frame; their brain's lines (npc/thoughts.ts), written 10 times a second
+    // THE THOUGHT BUBBLES over everyone not being played (Settings -> TEST TOOLS -> AI thoughts): just above their head,
+    // now that the camera has moved for this frame; their brain's lines (npc/thoughts.ts), written 10 times a second
     {
-      const other = bystander();
-      // (Show, or COMPACT: two small lines, who and what they are doing, and their needs: v0.2.184)
+      // (Settings' choice changed: everyone back to it)
+      if (graphics.npcThoughts !== thoughtSetting) { thoughtSetting = graphics.npcThoughts; thoughtFlips.clear(); }
+      // A TAP ON SOMEONE shows or hides their thoughts (a tap on nobody does nothing); T OVER SOMEONE the same, and T
+      // anywhere else everyone's: hidden if any are shown, else all shown
+      for (const tap of controls.takeTaps()) {
+        const who = characterAt(tap.x, tap.y);
+        if (who) flipThoughts([who], false);
+      }
+      if (thoughtKey) {
+        thoughtKey = false;
+        const at = controls.hover;
+        const who = at ? characterAt(at.x, at.y) : null;
+        flipThoughts(who ? [who] : thinkers(), !who);
+      }
+      // (Show, or COMPACT: two small lines, who and what they are doing, and their needs: v0.2.184. Shown by a tap
+      //  while Settings says Hide, a bubble is the full one.)
       const compact = graphics.npcThoughts === 'compact';
-      thoughtBubble.setCompact(compact);
-      if (other && other.mind && graphics.npcThoughts !== 'off') {
-        // AT HOME, THEIR MIND (v0.2.179): the clock, what they are doing and why, where they are going, the next best
-        // choices with their scores, and their needs as the mind reads them
-        other.body.eye(thoughtAt);
+      for (const c of [blaze, john]) {
+        if (!c) continue;
+        const bubble = bubbleOf(c);
+        const words = c !== playing && thoughtsShown(c) ? thoughtWords(c, compact) : null;
+        if (!words) { bubble.hide(); continue; }
+        bubble.setCompact(compact);
+        c.body.eye(thoughtAt);
         thoughtAt.y += THOUGHT_ABOVE;
-        const mind = other.mind;
-        thoughtBubble.update(realDt, rig.camera, thoughtAt, () => {
-          const d = mind.debug(), n = d.needs, pc = (v: number): string => `${Math.round(v * 100)}%`;
-          if (compact) {
-            // (who and what they are doing, without the why; their needs; a ✗ when something has just failed)
-            const doing = mind.doing.charAt(0).toUpperCase() + mind.doing.slice(1);
-            const line = `${other.name} · ${doing}`;
-            const n0 = (v: number): number => Math.round(v * 100);
-            return [
-              line.length > 32 ? `${line.slice(0, 31)}…` : line,
-              `🍽️${n0(n.food)} 💧${n0(n.water)} 🚽${n0(n.bathroom)} 🔋${n0(n.energy)}${n.asleep ? ' 💤' : ''}${d.failed ? ' ✗' : ''}`,
-            ];
-          }
-          return [
-            `🧠 ${other.name} · ${clock.text}`,
-            `▶ ${mind.thought}`,
-            // (in bed: which way they lie, on their back or a side, turning over between)
-            (other.body.lieInfo?.() ?? 0) > 0
-              ? `🛌 ${((s: number): string => Math.abs(s) < 0.05 ? 'on the back' : Math.abs(s) > 0.95 ? `on the ${s > 0 ? 'left' : 'right'} side` : 'turning over')(other.body.lieSideNow?.() ?? 0)}`
-              : `🚶 ${d.nav}${d.destination ? ` → ${d.destination}` : ''}`,
-            `⚖️ ${d.scores.slice(0, 3).map((x) => `${x.short} ${Math.round(x.score)}`).join(' · ')}`,
-            `🍽️ ${pc(n.food)} 💧 ${pc(n.water)} 🚽 ${pc(n.bathroom)} 🔋 ${pc(n.energy)}${n.asleep ? ' 💤' : ''}`,
-            // (what last went wrong, for 10 game minutes: Joshua could not tell that a meal kept failing)
-            ...(d.failed ? [`✗ ${d.failed.text} (${d.failed.when})`] : []),
-          ];
-        });
-      } else if (other && other.brain && other.port && graphics.npcThoughts !== 'off') {
-        other.body.eye(thoughtAt);
-        thoughtAt.y += THOUGHT_ABOVE;
-        const h = other.body.hands, k = other.kit;
-        thoughtBubble.update(realDt, rig.camera, thoughtAt, () => {
-          // HOW FAR, AND HOW THEY ARE DRAWN (Joshua, 2026-11-22: "distance to other character so I can get where I want the
-          // better quality to be so I can test pregnant and not"): metres from the one played and from the camera, their
-          // detail now, their sharp set (face, bust, belly, hands within 12 m of the camera), Blaze's live body awake
-          // or asleep (within 12 m of the one played: `wakeBlazesLiveBody`)
-          const cost = other.body.stats?.();
-          const live = other.body.liveInfo?.();
-          const apart = playing ? Math.hypot(playing.kit.motion.x - k.motion.x, playing.kit.motion.z - k.motion.z) : null;
-          // (the camera to their middle, worked out here every frame: their body only measures it while it is drawn, so
-          //  out of view it would read the last time they were seen)
-          otherMiddle.setFromMatrixPosition(other.body.root.matrixWorld);
-          otherMiddle.y += other.body.height * 0.5;
-          const camera = rig.camera.getWorldPosition(cameraAt).distanceTo(otherMiddle);
-          return (compact ? compactThoughtLines : thoughtLines)({
-            name: other.name, brain: other.brain!, port: other.port!, combat: other.combat, needs: other.needs,
-            auto: other.autoFire === 'on',
-            rounds: { left: h?.hasGun('left') ? k.tableUse.rounds.left : null, right: h?.hasGun('right') ? k.tableUse.rounds.right : null },
-            view: {
-              apart, from: playing?.name ?? '', camera, detail: cost?.detail ?? null,
-              // (John's detail is fixed, JOHN_DETAIL: no sharp or plain set to tell)
-              sharp: other === john && JOHN_DETAIL !== null ? null : cost?.sharp ?? null, live: live ? live.awake : null,
-            },
-          });
-        });
-      } else thoughtBubble.hide();
+        bubble.update(realDt, rig.camera, thoughtAt, words);
+      }
     }
     // THEIR BREATHING, now that their vitals have moved on and the camera is where it is this frame
     playBreaths();

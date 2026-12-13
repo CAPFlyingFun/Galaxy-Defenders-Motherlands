@@ -3,8 +3,8 @@
 // alive"; v0.2.179 left them lying on top of the duvet). A COVER over a sleeper: a soft sheet laid over the bed on their
 // half (a double bed's, or all of a single), from its foot up to their shoulders, LIFTED OVER THEIR BODY AS IT LIES: its
 // height at each place is the highest point of their skin under it there and a little more, smoothed as cloth falls,
-// never under their skin. Its top edge is turned down (a band of its lining showing), and its open side hangs down the
-// bed's side.
+// never under their skin. Its top edge is turned down (a band of its lining showing, lying on it and rolling only a few
+// cm over the bed's edge), and its open side hangs down the bed's side.
 //
 //   LYING DOWN  as they sit on the bed's edge it is shown TURNED BACK to their thighs; once they lie, it is DRAWN UP to
 //               their shoulders (EASED: COVER.drawSeconds).
@@ -46,8 +46,10 @@ export const COVER = {
   drape: 2,
   /** turned back, its top edge this far toward the foot from their hips; drawn up, this far toward the foot from their neck */
   backFromHips: 0.28, upFromNeck: 0.14,
-  /** its turned-down band: this deep */
-  band: 0.22,
+  /** its turned-down band: this deep; at the open side it rolls only this far down over the edge, hugging the sheet's
+   *  side (Joshua, 2026-12-12: hung half way down the side with the sheet, over a big belly near the edge it stood as a
+   *  white board 30 cm tall beside her shoulder) */
+  band: 0.22, bandRoll: 0.04,
   /** drawn up or turned back over this long */
   drawSeconds: 1.6, throwSeconds: 0.7,
   /** their skin sampled again every so often: lying still, and while they turn over or lie down */
@@ -73,6 +75,10 @@ export interface CoverBody {
 
 const smooth = (t: number): number => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 
+/** The band's rows from its top edge toward the foot (8: about 3 cm apart, as close as the sheet's own rows, so the
+ *  sheet never bulges up through the band between two of them). */
+const BAND_ROWS = 8;
+
 export class Cover {
   readonly group = new THREE.Group();
   private readonly sheet: THREE.Mesh;
@@ -96,6 +102,9 @@ export class Cover {
   private readonly nz: number;
   /** each sheet point's height now (eased) */
   private readonly heights: Float32Array;
+  /** each sheet point as laid this frame, across the bed (its frame) and its height: the band lies on them */
+  private readonly sheetX: Float32Array;
+  private readonly sheetY: Float32Array;
   private points = new Float32Array(3 * 12000);
   private sampleIn = 0;
   /** 0 turned back .. 1 drawn up to their shoulders */
@@ -130,10 +139,12 @@ export class Cover {
     this.draped = new Float32Array(this.nx * this.nz);
     const cols = COVER.across + (side === 0 ? 4 : 2), rows = COVER.along;
     this.heights = new Float32Array(cols * rows).fill(DUVET_TOP + COVER.over);
+    this.sheetX = new Float32Array(cols * rows);
+    this.sheetY = new Float32Array(cols * rows);
     this.material = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.85, side: THREE.DoubleSide });
     this.lining = new THREE.MeshStandardMaterial({ color: 0xeef1f4, roughness: 0.9, side: THREE.DoubleSide });
     this.sheet = new THREE.Mesh(grid(cols, rows), this.material);
-    this.band = new THREE.Mesh(grid(cols, 4), this.lining);
+    this.band = new THREE.Mesh(grid(cols, BAND_ROWS), this.lining);
     for (const m of [this.sheet, this.band]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); }
     this.group.name = `cover ${bed.id}`;
     this.group.visible = false;
@@ -327,39 +338,61 @@ export class Cover {
       const hang = base - COVER.footDrop;
       if (nearEnd + COVER.clear > base) footPush = Math.max(footPush, (nearEnd + COVER.clear - hang) / COVER.drape);
     }
-    // THE SHEET'S POINTS: across the bed at their heights; the hanging side down the bed's side; its foot down the end
+    // THE SHEET'S POINTS: across the bed at their heights; the hanging side down the bed's side; its foot down the end.
+    // Each point's place across the bed (`sx`) and height (`sy`) is kept for the band, which lies on them.
     const pos = this.sheet.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const sx = this.sheetX, sy = this.sheetY;
     for (let j = 0; j < rows; j++) {
       const z = zTop + ((this.zFoot - zTop) * j) / (rows - 1);
       const foot = j === rows - 1;
       for (let i = 0; i < cols; i++) {
         const k = j * cols + i, { x, drop } = xs(i);
-        // (a hanging point: the side falls from the sheet beside it down the bed's side, to COVER.sideDrop under the
-        //  duvet's top however high the sheet beside it is)
-        const edgeH = this.heights[j * cols + (this.open < 0 ? Math.min(cols - 1, i + 2) : Math.max(0, i - 2))];
+        // (a hanging point: the side falls from the sheet at the bed's edge beside it down the bed's side, to
+        //  COVER.sideDrop under the duvet's top however high the sheet at the edge is)
+        const edgeH = this.heights[j * cols + edgeCol(i, cols)];
         const top = Math.max(base, edgeH > 0 ? edgeH : base);
         let y = drop > 0 ? top - drop * (top - (base - COVER.sideDrop)) : this.heights[k];
         let zz = z;
         // (its foot hangs down the end: past it, as far as `footPush`, where their feet stand near or past the end)
         if (foot) { zz = this.zFoot + 0.02 + footPush; y = Math.min(y, base) - COVER.footDrop; }
+        sx[k] = x; sy[k] = y;
         this.world(x, zz, this.v, y);
         pos.setXYZ(k, this.v.x, this.v.y, this.v.z);
       }
     }
     pos.needsUpdate = true;
     this.sheet.geometry.computeVertexNormals();
-    // THE TURNED-DOWN BAND: its lining, lying on the sheet from its top edge toward the foot
+    // THE TURNED-DOWN BAND: its lining, lying ON the sheet from its top edge toward the foot (its rows read the sheet's
+    // height between the sheet's own rows, as its triangles lie), and at the open side ROLLING OVER THE EDGE only
+    // COVER.bandRoll down the sheet's side, hugging it (it hung half way down with the sheet: a white board beside her
+    // shoulder where she lies near the edge)
     const bpos = this.band.geometry.getAttribute('position') as THREE.BufferAttribute;
-    for (let j = 0; j < 4; j++) {
-      const z = zTop + (COVER.band * j) / 3;
-      const row = Math.min(rows - 1, Math.round(((z - zTop) / (this.zFoot - zTop)) * (rows - 1)));
+    const lastRow = rows - 2;   // (the foot row hangs down the end: the band never reaches it)
+    for (let jb = 0; jb < BAND_ROWS; jb++) {
+      const z = zTop + (COVER.band * jb) / (BAND_ROWS - 1);
+      const fr = Math.min(lastRow, ((z - zTop) / (this.zFoot - zTop)) * (rows - 1));
+      const r0 = Math.min(lastRow - 1, Math.floor(fr)), t = fr - r0;
+      const at = (i: number): { x: number; y: number } => {
+        const a = r0 * cols + i, b = (r0 + 1) * cols + i;
+        return { x: sx[a] + (sx[b] - sx[a]) * t, y: sy[a] + (sy[b] - sy[a]) * t };
+      };
       for (let i = 0; i < cols; i++) {
-        const { x, drop } = xs(i);
-        const h = this.heights[row * cols + i];
-        const top = Math.max(base, this.heights[row * cols + (this.open < 0 ? Math.min(cols - 1, i + 2) : Math.max(0, i - 2))]);
-        const y = drop > 0 ? top - drop * (top - (base - COVER.sideDrop)) * 0.5 + 0.008 : h + 0.008;
-        this.world(x + (drop > 0 ? Math.sign(x) * 0.006 : 0), z, this.v, y);
-        bpos.setXYZ(j * cols + i, this.v.x, this.v.y, this.v.z);
+        const { drop } = xs(i);
+        let x: number, y: number;
+        if (drop <= 0) {
+          ({ x, y } = at(i));
+          y += 0.008;
+        } else {
+          // (down the sheet's side from the bed's edge: its edge point, then the hanging point near it, then the one
+          //  furthest out; the band's two hanging points half and all of COVER.bandRoll down it, 6 mm outside it)
+          const e = edgeCol(i, cols), out = i < e ? -1 : 1;
+          const p0 = at(e), p1 = at(e + out), p2 = at(e + 2 * out);
+          const depth = COVER.bandRoll * (drop < 1 ? 0.5 : 1);
+          ({ x, y } = downSide(p0, p1, p2, depth));
+          x += out * 0.006; y += 0.008 * (1 - depth / COVER.bandRoll);
+        }
+        this.world(x, z, this.v, y);
+        bpos.setXYZ(jb * cols + i, this.v.x, this.v.y, this.v.z);
       }
     }
     bpos.needsUpdate = true;
@@ -416,6 +449,31 @@ export class Cover {
     this.sheet.geometry.dispose(); this.band.geometry.dispose();
     this.material.dispose(); this.lining.dispose();
   }
+}
+
+/**
+ * The column at the bed's edge beside a hanging column: the sheet's columns are its hanging ones (two at each open
+ * side: on the low side columns 0 and 1, on the high side the last two) and the ones over the bed between them, so the
+ * edge is column 2 on the low side and the third from the end on the high side (an open side has both of its hanging
+ * columns on one end only: the other end is the bed's middle).
+ */
+function edgeCol(i: number, cols: number): number {
+  return i < cols / 2 ? 2 : cols - 3;
+}
+
+/**
+ * The point `depth` metres down the sheet's side, from the bed's edge (p0) through its two hanging points (p1, p2; in the
+ * bed's frame: x across it, y up), as the sheet's own triangles lie; at p2 if the side is shorter.
+ */
+function downSide(p0: { x: number; y: number }, p1: { x: number; y: number }, p2: { x: number; y: number }, depth: number): { x: number; y: number } {
+  const want = p0.y - depth;
+  const on = (a: { x: number; y: number }, b: { x: number; y: number }): { x: number; y: number } => {
+    const f = a.y - b.y > 1e-6 ? (a.y - want) / (a.y - b.y) : 1;
+    return { x: a.x + (b.x - a.x) * f, y: want };
+  };
+  if (p1.y <= want) return on(p0, p1);
+  if (p2.y <= want) return on(p1, p2);
+  return { x: p2.x, y: p2.y };
 }
 
 /** A grid of `cols` x `rows` points, two triangles a square (its points placed each frame). */

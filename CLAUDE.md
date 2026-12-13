@@ -2683,8 +2683,22 @@ use the game's single copy of three.js.
   it; (d) her SHOES a chain of lumps along each foot, heel to just past her toes (homeLife.ts `COVER_SHOE`); (e) its
   FOOT falls past the end of the bed (`footPush`) where her feet stand near it. MEASURED (dev and built game, settled):
   Mary at 200 % on her left, right and back and at 0 %, John on his side and back: nothing through, its nearest 1.8-2.0 cm
-  over her skin (its COVER.clear), none of her meshes within 5 mm of it. The white band still hangs a little way down
-  the open side with the sheet at her shoulder (the turned-down top's corner).
+  over her skin (its COVER.clear), none of her meshes within 5 mm of it. (Its white band still hung down the open side:
+  v0.2.206.)
+- v0.2.206: THE DUVET'S TURNED-DOWN BAND ROLLS ONLY OVER THE EDGE (Joshua, 2026-12-12, of v0.2.205's last note, "the
+  white turned-down band still hangs a little way down the open side at her shoulder": "Can you fix and push once
+  totally fixed?"). homeCover.ts: the band hung half way down the bed's side with the sheet, so where she lies near the
+  open edge (on her side at 200 %, her shoulder 0.95 m up) it stood beside her shoulder as a white board 22 cm wide and
+  about 30 cm tall. Now it lies on the sheet across the top and ROLLS ONLY COVER.bandRoll (4 cm) down the sheet's side,
+  hugging it 6 mm out (`downSide`: down the sheet's own side, from the bed's edge through its hanging points), and its
+  rows (BAND_ROWS 8, were 4) read the sheet's height between the sheet's own rows as its triangles lie (with 4 rows 7 cm
+  apart, the nearest sheet row's height, the sheet could bulge up between them). The sheet's hanging side now falls from
+  the sheet AT THE BED'S EDGE beside it (`edgeCol`; the hanging point nearer the bed read the column one further in, and on
+  a single bed's low side its own height, so it started at the duvet's top whatever was beside it). PICTURED (dev server,
+  from her open side, close and wide, and from above her head): Mary at 200 % on her left side and on her back and at
+  0 %, John on his side: the band a fold over the top, a 4 cm lip over the edge; nothing through (her nearest 1.8-1.9 cm
+  under it, his 2 cm). On her back at 200 % the band lies on the duvet where it rises from her chest over her bump (it is
+  on the cover, as a turned-down duvet would be).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

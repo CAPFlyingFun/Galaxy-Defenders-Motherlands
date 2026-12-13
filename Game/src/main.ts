@@ -1461,6 +1461,10 @@ async function start(): Promise<void> {
   const homeKeepClear = home ? rig.keepClear : null;
   // (on the farm: the house's walls, then the orange trees' crowns: farmScene.ts `keepClear`)
   const farmKeepClear: typeof homeKeepClear = farm && homeKeepClear ? (from, to) => { homeKeepClear(from, to); farm?.keepClear(from, to); } : homeKeepClear;
+  // (the Homestead seen through, v0.2.207: the house's walls no longer stop the camera, only the orange trees' crowns)
+  const farmOnlyKeepClear: typeof homeKeepClear = farm ? (from, to) => { farm?.keepClear(from, to); } : null;
+  /** where the one played's eyes are, for the Homestead's see-through (one vector kept for it) */
+  const seeEye = new THREE.Vector3();
   /**
    * AIMED BY HAND: always in first person; in third person when auto-fire is off (Joshua, 2026-11-18: "so you could
    * also shoot in 3rd person... over the shoulder view and a simple cross hair"). Then the camera is over her
@@ -3582,8 +3586,20 @@ async function start(): Promise<void> {
     // A VIEW FROM ABOVE (Settings -> WORLD -> Homestead view from above, Auto or Cutaway): the top and drone cameras are
     // let up over the walls and the roof (no ceiling, no walls in their way), and the roof lifts while they look at
     // someone inside (`home.view`, below); with Roof on they stay under the ceilings, as in the Fishers' home
-    if (home?.ceilingAt) {
-      const fromAbove = rig.mode === 'third' && (rig.style === 'top' || rig.style === 'drone') && graphics.homesteadView !== 'roof';
+    // SEEN THROUGH, EVERY THIRD-PERSON CAMERA (v0.2.207; Joshua, 2026-12-13: the follow camera "was fighting with the
+    // roof... make them transparent but still see-though so there is no issues and acts like the roof doesn't exist"):
+    // with Auto or Cutaway the camera goes where it would on open ground (no ceilings over it, no house walls in its way:
+    // held under two ceilings of different heights where the living room's vault meets the 2.8 m ceilings, it was pulled
+    // down and out again every frame), and what stands between it and the one played is drawn see-through instead, the
+    // roof faded while they are inside (world/homestead/seeThrough.ts, after TOTL's). Roof on keeps the old way to compare.
+    const homeSeen = !!home?.ceilingAt && rig.mode === 'third' && graphics.homesteadView !== 'roof';
+    const homeFromAbove = rig.mode === 'third' && (rig.style === 'top' || rig.style === 'drone') && graphics.homesteadView !== 'roof';
+    if (home?.ceilingAt && homeSeen) {
+      rig.keepClear = homeFromAbove ? null : farmOnlyKeepClear;
+      rig.pivotCeiling = null;
+      rig.cameraCeiling = null;
+    } else if (home?.ceilingAt) {
+      const fromAbove = homeFromAbove;
       rig.keepClear = fromAbove ? null : farmKeepClear;
       const over = home.ceilingAt(motion.x, motion.z), overCam = home.ceilingAt(rig.camera.position.x, rig.camera.position.z);
       rig.pivotCeiling = fromAbove || over === null ? null : over - 0.5;
@@ -3598,7 +3614,8 @@ async function start(): Promise<void> {
     // (and its roof, lifted for a view from above: Settings -> WORLD -> Homestead view from above)
     if (home?.view) {
       (home as import('./world/homestead/homesteadScene').HomesteadScene).setOverhead(graphics.homesteadView);
-      home.view(rig.camera, motion);
+      heroine.eye(seeEye);
+      home.view(rig.camera, motion, { on: homeSeen, fromAbove: homeFromAbove, eye: seeEye, feetY: heroine.root.position.y, dt });
     }
     // THE PROLOGUE, once the camera is placed: the flashlight IN HIS RIGHT HAND (Joshua's handoff, 2026-11-23), its beam
     // from its lens to the spot his eyes look at (first person his eyes are the camera), his arm pointing it there; the

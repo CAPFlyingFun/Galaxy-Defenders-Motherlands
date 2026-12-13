@@ -67,7 +67,8 @@ import { NIGHTSTAND, type Doorway } from '../home/homeLayout';
 import { HomeNav } from '../home/homeNav';
 import { HomeChairs } from '../home/homeChairs';
 import { BODY_RADIUS, DUVET_FROM_HEAD, DUVET_TOP, HomeWalls, MATTRESS_TOP, PILLOW_TOP, SEAT_TOP, block, layoutBlocks, type Block } from '../home/homeBlocks';
-import { SHOWER_HEAD_OUT, SHOWER_HEAD_Y, type HomeScene, type HomeStart } from '../home/homeScene';
+import { SHOWER_HEAD_OUT, SHOWER_HEAD_Y, type HomeScene, type HomeStart, type HomeViewLook } from '../home/homeScene';
+import { SEE, makeSeeUniforms, placeSeeThrough, seeThroughMaterial } from './seeThrough';
 import { HOMESTEAD_ANCHORS, HOMESTEAD_ORIGIN, PLANTS, PLOT, REV_B, SECTIONAL, at, extentOf, homesteadLayout, type Extent } from './homesteadLayout';
 import { SHOWER_GLASS, doorSpan, doorwayChords, showerOutlines, wayInEdge, type Chord } from './showerGlass';
 import { makeHomesteadMaterials, type HomesteadMaterials, type MaterialName } from './homesteadMaterials';
@@ -114,7 +115,7 @@ export type OverheadMode = 'auto' | 'roof' | 'cutaway';
 /** The drawn Homestead Lab: a home (main.ts runs it as the Fishers'), and what only it has. */
 export interface HomesteadScene extends HomeScene {
   ceilingAt(x: number, z: number): number | null;
-  view(camera: THREE.Camera, focus: Vec2): void;
+  view(camera: THREE.Camera, focus: Vec2, look?: HomeViewLook): void;
   /** how the roof shows from above */
   setOverhead(mode: OverheadMode): void;
   /** its entry, return and spawn points (homesteadLayout.ts) */
@@ -537,24 +538,26 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
     }
   }
   // THE GABLE over the entry (the front wall carried up to the raised roof) and THE HEADER at the vault's back (from the
-  // ceiling up to the roof): both pearl, standing in their walls
+  // ceiling up to the roof): both pearl, standing in their walls. PART OF THE ROOF (v0.2.207): above the ceilings, they
+  // fade with it for a camera above the house (seeThrough.ts); in the house's walls, seen from above at a slant they
+  // hid most of the living room.
   const gableShape = (foot: number): THREE.Shape => shapeOf([[0, foot], ...ROOF_PROFILE.map(([x, y]) => [x - RAISED.x0, y] as [number, number]), [RAISED.x1 - RAISED.x0, foot]]);
-  house.add('pearl_panel', plateGeo(gableShape(WALL_TOP), at(RAISED.x0, 9.9), { x: 1, z: 0 }, GABLE_T), undefined, 'keep');
-  house.add('pearl_panel', plateGeo(gableShape(CEILING), at(RAISED.x0, VAULT.z0), { x: 1, z: 0 }, HEADER_T), undefined, 'keep');
+  top.add('pearl_panel', plateGeo(gableShape(WALL_TOP), at(RAISED.x0, 9.9), { x: 1, z: 0 }, GABLE_T), undefined, 'keep');
+  top.add('pearl_panel', plateGeo(gableShape(CEILING), at(RAISED.x0, VAULT.z0), { x: 1, z: 0 }, HEADER_T), undefined, 'keep');
   // (an orange line following the gable's edge, outside)
   for (let i = 0; i + 1 < ROOF_PROFILE.length; i++) {
     const a = ROOF_PROFILE[i], b = ROOF_PROFILE[i + 1];
     const g = new THREE.BoxGeometry(Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.01, 0.035, 0.012);
     const w = at((a[0] + b[0]) / 2, 10.007);
     g.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.atan2(b[1] - a[1], b[0] - a[0])).setPosition(w.x, (a[1] + b[1]) / 2 - 0.14, w.z));
-    house.add('neon_orange', g);
+    top.add('neon_orange', g);
   }
   // (Concept B's harvest heart over the entry: half an orange, half a leaf, drawn in code)
   const heart = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.7), new THREE.MeshBasicMaterial({ map: heartPicture(), transparent: true, alphaTest: 0.05, toneMapped: false }));
   const heartAt = at(8.0, 10.012);
   heart.position.set(heartAt.x, 3.42, heartAt.z);
   heart.name = 'homestead heart';
-  group.add(heart);
+  roof.add(heart);
   // (solar panels over the bedrooms, tilted to the sun's side, the south)
   const tilt = new THREE.Matrix4();
   for (const [x0, x1] of [[1.2, 4.6], [8.6, 14.6]] as const) {
@@ -895,6 +898,30 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
   const receive = new Set<MaterialName>(['stone_tile', 'bath_tile', 'rug', 'porch_paver', 'grass', 'meadow', 'linen', 'orange_weave', 'cream_weave', 'green_weave', 'wood', 'counterTop', 'soil']);
   house.build(group, M, receive);
   top.build(roof, M, new Set());
+  // SEE-THROUGH (v0.2.207, seeThrough.ts): THE ROOF wears its OWN copies of its materials (the walls share them, and only
+  // the roof fades whole), always drawn see-through-capable at full strength, so fading it never makes the phone build a
+  // new shader; and every material but the floors' is given the CONE (what stands between the camera and the one played
+  // drawn at 22 %). The floors' materials are left plain: nothing under her feet is cut, and a shader that may leave
+  // pixels out costs the iPhone's graphics chip its quickest way of drawing, which the biggest surfaces keep.
+  const roofMaterials: THREE.Material[] = [];
+  roof.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const own = (mesh.material as THREE.Material).clone();
+    own.transparent = true;
+    own.opacity = 1;
+    own.depthWrite = true;
+    mesh.material = own;
+    mesh.renderOrder = 0;
+    roofMaterials.push(own);
+  });
+  const see = makeSeeUniforms();
+  const floors = new Set<THREE.Material>((['stone_tile', 'rug', 'grass', 'meadow', 'porch_paver'] as MaterialName[]).map((n) => M.get(n)));
+  for (const m of M.all) if (!floors.has(m)) seeThroughMaterial(m, see);
+  for (const m of roofMaterials) seeThroughMaterial(m, see);
+  /** how much of the roof is drawn now (TOTL's `op`: 1 solid, SEE.keep faded) */
+  let roofShown = 1;
+  const seeMiddle = new THREE.Vector3(), seeCamera = new THREE.Vector3();
   const sky: ProceduralSky = createProceduralSky();
   group.add(sky.mesh);
   // (a warm fill everywhere, stronger at night; and ONE real light, warm, under the ring: the house's only lamp)
@@ -927,6 +954,19 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
 
   let overhead: OverheadMode = 'auto';
   const foot = OUT.map((p) => p as XZ);
+  /** The clear height over a spot (world metres): inside the shell, the 2.8 m ceiling or the vault's along its profile;
+   *  null outside. */
+  const ceilingOver = (x: number, z: number): number | null => {
+    // (in blueprint metres)
+    const bx = x - O.x, bz = z - O.z;
+    if (!insidePoly(IN, bx, bz)) return null;
+    if (bx < VAULT.x0 || bx > VAULT.x1 || bz < VAULT.z0 || bz > VAULT.z1) return CEILING;
+    for (let i = 0; i + 1 < VAULT_PROFILE.length; i++) {
+      const a = VAULT_PROFILE[i], b = VAULT_PROFILE[i + 1];
+      if (bx >= a[0] && bx <= b[0]) return a[1] + ((b[1] - a[1]) * (bx - a[0])) / (b[0] - a[0] || 1);
+    }
+    return CEILING;
+  };
 
   return {
     group,
@@ -1014,23 +1054,27 @@ export async function createHomesteadScene(renderer: THREE.WebGLRenderer, base: 
       out.shower = +showerDoor.open.toFixed(2);
       return out;
     },
-    ceilingAt(x, z) {
-      // (in blueprint metres: inside the shell, the 2.8 m ceiling, or the vault's height along its profile)
-      const bx = x - O.x, bz = z - O.z;
-      if (!insidePoly(IN, bx, bz)) return null;
-      if (bx < VAULT.x0 || bx > VAULT.x1 || bz < VAULT.z0 || bz > VAULT.z1) return CEILING;
-      for (let i = 0; i + 1 < VAULT_PROFILE.length; i++) {
-        const a = VAULT_PROFILE[i], b = VAULT_PROFILE[i + 1];
-        if (bx >= a[0] && bx <= b[0]) return a[1] + ((b[1] - a[1]) * (bx - a[0])) / (b[0] - a[0] || 1);
-      }
-      return CEILING;
-    },
-    view(camera, focus) {
-      // AUTO: the roof goes while the camera is above it looking at someone inside (the top and drone cameras), and
-      // comes back otherwise; ROOF: always there; CUTAWAY: never
-      const above = camera.position.y > ROOF_TOP + 0.1;
+    ceilingAt(x, z) { return ceilingOver(x, z); },
+    view(camera, focus, look) {
+      // AUTO: the roof goes while the top or drone camera is above it looking at someone inside, and comes back
+      // otherwise; ROOF: always there; CUTAWAY: never
+      camera.getWorldPosition(seeCamera);
+      const above = seeCamera.y > ROOF_TOP + 0.1;
       const inside = insidePoly(foot, focus.x - O.x, focus.z - O.z);
-      roof.visible = overhead === 'roof' || (overhead === 'auto' && !(above && inside));
+      const fromAbove = look ? look.fromAbove : true;
+      roof.visible = overhead === 'roof' || (overhead === 'auto' && !(fromAbove && above && inside));
+      if (!look) return;
+      // SEE-THROUGH (v0.2.207, seeThrough.ts): the cone from the camera to their middle (halfway from their feet to their
+      // eyes); and the roof faded as TOTL's (`fadeRoofs`): while they are inside and the camera is above the ceilings
+      // (the ceiling over the camera itself: under the living room's 3.6 m vault the camera may be at 3.2 m and still
+      // in the room, the roof over it; outside the house, above the 2.8 m ceilings)
+      seeMiddle.set((focus.x + look.eye.x) / 2, (look.feetY + look.eye.y) / 2, (focus.z + look.eye.z) / 2);
+      placeSeeThrough(see, seeCamera, seeMiddle, look.feetY, look.on, look.dt);
+      const overCamera = ceilingOver(seeCamera.x, seeCamera.z) ?? CEILING;
+      const want = look.on && inside && seeCamera.y > overCamera - 0.05 ? SEE.keep : 1;
+      roofShown += (want - roofShown) * Math.min(1, look.dt * SEE.speed);
+      if (want === 1 && roofShown > 0.995) roofShown = 1;
+      for (const m of roofMaterials) { m.opacity = roofShown; m.depthWrite = roofShown > 0.99; }
     },
     setOverhead(mode) { overhead = mode; },
   };

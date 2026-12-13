@@ -2699,6 +2699,33 @@ use the game's single copy of three.js.
   0 %, John on his side: the band a fold over the top, a 4 cm lip over the edge; nothing through (her nearest 1.8-1.9 cm
   under it, his 2 cm). On her back at 200 % the band lies on the duvet where it rises from her chest over her bump (it is
   on the cover, as a turned-down duvet would be).
+- v0.2.207: THE HOMESTEAD SEEN THROUGH, THE CAMERA NO LONGER FIGHTS THE ROOF (Joshua, 2026-12-13, four screenshots of the
+  follow camera in the living room and kitchen: "Only issue before I'd say need to be fixed before we add in TOTL is the
+  camera… it was fighting with the roof, so, we can even limit the height/angle of the camera, or use what TOTL has for
+  their objects and roof and make them transparent but still see-though so there is no issues and acts like the roof
+  doesn't exist"). WHY IT FOUGHT (measured, scripts in /tmp, not kept): the third-person camera was kept under the ceiling
+  over her AND the ceiling over itself, and the living room's vault (3.6 m) meets the 2.8 m ceilings there: crossing that
+  line the camera was pulled down along its line of sight, back under the vault, and out again; the walls pulled it in on
+  top of that. Walking through the living room it jumped up to 2.66 m more than she moved between polls, and tilted down
+  as in his pictures it was pressed against the ceiling 0.8 m from her (she was out of the picture). NOW, AS TOTL DOES
+  (its src/render/seeThrough.ts and battlefield.ts `fadeRoofs`; `world/homestead/seeThrough.ts`, homesteadScene.ts
+  `view(camera, focus, look)`, main.ts `homeSeen`): in third person with Settings -> WORLD -> Homestead view from above on
+  Auto or Cutaway, the camera goes where it would on open ground (no ceilings, no house walls: `pivotCeiling` and
+  `cameraCeiling` null, `keepClear` only the orange trees' crowns, `farmOnlyKeepClear`); (1) whatever stands between it
+  and the one played is drawn at TOTL's 22 % (SEE.keep), in a CONE from the camera (0.4 m round) to their middle (halfway
+  from feet to eyes, 1.05 m round), stopping 0.45 m short of them, soft-edged: PER PIXEL in the shader (`SEE_TEST`, every
+  Homestead material but the floors', which keep the iPhone's quickest way of drawing), as a fixed 4 x 4 DITHER (the house
+  merges every piece of one material into one mesh, so TOTL's whole-mesh fade would fade every wall of a colour; a dither
+  needs no sorting and does not crawl); (2) the ROOF fades whole to 22 % (eased, TOTL's 8 a second) while they are inside
+  and the camera is above the ceiling over the camera itself (under the vault at 3.2 m it is still in the room): its slab,
+  the raised roof, the solar panels, and now the GABLE, the HEADER, the gable's orange line and the heart (moved into the
+  roof group: above the ceilings, seen from above at a slant they hid most of the living room), in its own copies of its
+  materials, always see-through-capable so fading never builds a new shader. The top and drone cameras still lift it
+  (Auto). ROOF ON keeps the old way (the camera under the ceilings and off the walls) to compare. First person unchanged.
+  The Fishers' home unchanged. MEASURED (dev and built game, 932 x 430, Mary in the living room, kitchen, office, hall;
+  level and tilted 26 degrees down as his): the camera still while she stands (moved 0.000 m), walking never more than
+  0.33 m past her own step (was 2.66), the roof at 0.22 from above, no errors. Pictured before and after. Known: in a
+  desktop test picture (one pixel a point) the dither's edge shows as dots; his phone draws at two (Settings' sharpness).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

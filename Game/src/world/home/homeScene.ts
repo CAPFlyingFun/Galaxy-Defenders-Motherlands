@@ -133,8 +133,25 @@ export interface HomeScene {
   doorStates(): Record<string, number>;
   /** (the Homestead Lab, world/homestead/: ceilings of more than one height) the clear height over this spot, or null outside */
   ceilingAt?(x: number, z: number): number | null;
-  /** (the Homestead Lab) once a frame, the camera placed: its roof lifted for a view from above at someone inside */
-  view?(camera: THREE.Camera, focus: Vec2): void;
+  /**
+   * (the Homestead Lab) once a frame, the camera placed: its roof lifted for a view from above at someone inside, and
+   * (v0.2.207, `look`) what stands between the camera and the one played drawn see-through, its roof faded while they
+   * are inside and the camera is above the ceilings (world/homestead/seeThrough.ts)
+   */
+  view?(camera: THREE.Camera, focus: Vec2, look?: HomeViewLook): void;
+}
+
+/** What the Homestead's view is told each frame about the one played and the camera (v0.2.207). */
+export interface HomeViewLook {
+  /** see-through on (third person, the view from above not Roof on) */
+  readonly on: boolean;
+  /** the top or drone camera (the roof lifted, not faded) */
+  readonly fromAbove: boolean;
+  /** their eyes, and their feet's height (the cone aims at their middle) */
+  readonly eye: THREE.Vector3;
+  readonly feetY: number;
+  /** seconds since the last frame (for easing) */
+  readonly dt: number;
 }
 
 // ---- THE PALETTE (a blockout's: light walls, graphite furniture, cyan accents) -----------------------------------------

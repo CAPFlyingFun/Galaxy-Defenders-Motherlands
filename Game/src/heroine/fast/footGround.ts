@@ -303,6 +303,9 @@ export class FootGround {
   seat = 0;
   /** How far back she is moved this frame for sitting, metres (see `seat`). For a readout and the tests. */
   seatBack = 0;
+  /** WHAT LOWERS HER WHILE SHE SITS, this frame (metres; for the tests): as far as her pose lifts her higher ankle, and
+   *  how much more for a leg to reach its foot's spot. */
+  readonly seatDrop = { lift: 0, reach: 0, before: 0, ground: 0, twist: 0, crouch: 0, walk: 0, speed: 0 };
   /**
    * HER FEET WHILE SHE SITS (sitPose.ts `sitPhase`; Joshua's reference diagram and "make sure the feet are 0.6m
    * apart"), set each frame with `seat`: each foot's share of its step out (left, right) to `seatWidth` apart, middle to
@@ -494,7 +497,10 @@ export class FootGround {
     // (squaring up between moves: no walk, no crab, no other step: see 11 above)
     const squaring = this.squareClock >= 0;
     if (squaring) crab = null;
-    const walking = !squaring && walk > 0 && strides !== null && strides !== undefined && !(crab && crab.speed >= tuning.crabFrom) && !this.crabbing;
+    // (never while she sits: her walk's weight can linger a hair over 0 as it fades, 0.001 measured at a 200 % belly,
+    //  and its step-down reads her ankles' lift, which her SEATED pose makes about 27 cm: that set her 11.7 cm down
+    //  into the chair. Sitting, `seat` below lowers her by her pose's lift alone.)
+    const walking = this.seat <= 0 && !squaring && walk > 0 && strides !== null && strides !== undefined && !(crab && crab.speed >= tuning.crabFrom) && !this.crabbing;
     if (walking && strides) {
       this.stepFoot = -1;                                          // (walking has steps of its own)
       this.crabbing = false;
@@ -579,17 +585,23 @@ export class FootGround {
     }
     // UNEVEN GROUND: down as far as her lower planted foot's ground is below her root (up, if both are higher), so that
     // foot reaches its ground just as it would a flat floor; the higher foot's knee bends for the rest (below)
+    this.seatDrop.before = drop; this.seatDrop.walk = walk; this.seatDrop.speed = motion.speed;
+    this.seatDrop.ground = 0; this.seatDrop.twist = 0;
     if (this.groundAt) {
       const g = this.groundUnder;
       const lowest = this.planted[0] && this.planted[1] ? Math.min(g[0], g[1]) : this.planted[0] ? g[0] : this.planted[1] ? g[1] : Math.min(g[0], g[1]);
       drop -= lowest;
+      this.seatDrop.ground = -lowest;
     }
     // (her hips turned: her hip joints are no longer over her feet, so she comes down a little for her legs to reach)
     const turned = twist !== null && Math.abs(twist.hips) > 1e-4;
-    if (turned) drop += (tuning.twistDropStanding + tuning.twistDropWalking * walk) * Math.min(1, Math.abs(twist.hips) / tuning.twistFull);
+    if (turned) { this.seatDrop.twist = (tuning.twistDropStanding + tuning.twistDropWalking * walk) * Math.min(1, Math.abs(twist.hips) / tuning.twistFull); drop += this.seatDrop.twist; }
     drop += this.crouchDrop;
+    this.seatDrop.crouch = this.crouchDrop;
     // (sitting: down as far as her pose lifts her higher ankle, so both feet reach the floor; the other knee bends)
     if (this.seat > 0) drop += Math.max(0, lift[0], lift[1]);
+    this.seatDrop.lift = this.seat > 0 ? Math.max(0, lift[0], lift[1]) : 0;
+    const dropBeforeReach = drop;
     // SITTING, WHERE HER FEET GO (see `seatSpread`): from the spots they stood on as she began, stepped out across her
     // to her seated width (half each side) and slid forward as she settles. And her hips come down a little more if a
     // leg could not reach its spot straight (her feet stepped wide while she still stands tall: 2-3 cm, or they hung)
@@ -614,6 +626,7 @@ export class FootGround {
         if (across2 < reach * reach) drop = Math.max(drop, h[13] - root.position.y - this.standY[side] - this.groundUnder[side] - Math.sqrt(reach * reach - across2));
       }
     }
+    this.seatDrop.reach = drop - dropBeforeReach;
     this.drop = drop;
 
     // ---- each foot: held to its spot and on the floor if it is planted, clear of the floor if it swings ----

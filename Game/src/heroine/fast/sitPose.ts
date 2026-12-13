@@ -192,6 +192,23 @@ export function seatShape(measure: HumanMeasure, bind: readonly BindJoint[], bel
 export const LIE = Object.freeze({
   /** lying back (or sitting up again), seconds */
   seconds: 2.5,
+  /**
+   * HER KNEES STRAIGHTEN FIRST (Joshua, 2026-12-12, of her lying down at a 200 % belly: "her leg is in the bed"): her
+   * knees, ankles and toes leave the sit for her lying pose by this share of the way (0..1 of `seconds`), her body (and
+   * her hip joints with it, which keeps her thighs level as she tips back) over all of it, so her legs come up straight
+   * over the mattress as she lies back, and bend down again only once she is nearly up sitting. (With her knees going as
+   * her body did, half way her shins still hung bent from her knees and swept through the side of the mattress, 20 cm
+   * into it at 200 %. Her hip joints going first too pointed her straight legs down at the floor.)
+   */
+  legsBy: 0.4,
+  /**
+   * HER LEGS NEVER REACH DOWN while she lies down or gets up: a thigh or a shin that points below level is turned up
+   * about its own joint to `legsUp` degrees above it, fully from `legsUpFrom` of the way to `legsUpTill`, eased in and
+   * out (her sit holds her feet on the floor before it, her lying pose has her legs along the bed after it). Her sit
+   * bends her at her hips partly by tipping her whole body, so no mix of her poses keeps her legs level: half way, her
+   * straight legs pointed down through the side of the mattress to under the bed.
+   */
+  legsUp: 6, legsUpFrom: 0.25, legsUpTill: 0.8,
   /** flat on her back: a quarter turn back about her left */
   tip: Math.PI / 2,
   /** while lying, she is kept seated at least this long ahead (over SIT_LOOK.bowBefore: no bow while she lies) */

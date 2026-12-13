@@ -813,7 +813,9 @@ export class HomeLife {
     const on = this.hooks.mb.lyingOn;
     // (on the sofa for any belly: lying raised on its arm tips her feet down into its cushions)
     const big = on?.object.type === 'sofa' ? 1 : Math.max(0, Math.min(1, (hands.bellyAhead() - LIE_LIFT.from) / (LIE_LIFT.full - LIE_LIFT.from)));
-    if (lie < 0.5 || !on || big <= 0 || !this.body.skinPoints || !this.body.setLieLift) {
+    // (only once she is nearly laid out: on the way down her legs swing over the bed's edge, and measured then they
+    //  asked for the most lift, floating her for a while once she lay)
+    if (lie < LIE_LIFT.fromLying || !on || big <= 0 || !this.body.skinPoints || !this.body.setLieLift) {
       if (this.liftNow !== 0) { this.liftNow = 0; this.body.setLieLift?.(0); }
       this.liftIn = 0;
       return;
@@ -836,7 +838,9 @@ export class HomeLife {
       lowest = Math.min(lowest, p[i * 3 + 1]);
     }
     if (!Number.isFinite(lowest)) return;
-    const want = Math.max(0, this.liftNow + (on.under - LIE_LIFT.sink) - lowest) * big;
+    // (held to the most her body is lifted, fastHeroine.ts LIE_LIFT_MOST: asked past it, it kept adding up, 59 cm at a
+    //  200 % belly, and took seconds to come back down once she lay, floating her 20 cm over the bed meanwhile)
+    const want = Math.min(LIE_LIFT.most, Math.max(0, this.liftNow + (on.under - LIE_LIFT.sink) - lowest) * big);
     this.liftNow = want;
     this.body.setLieLift(want);
     this.liftInfo = { lowestMm: +((on.under - lowest) * 1000).toFixed(1), liftMm: +(want * 1000).toFixed(1) };
@@ -1551,7 +1555,7 @@ export class HomeLife {
  * GAME TUNING: a big belly lying on its side. Measured every `every` seconds from every `sampleEvery`th point of her skin;
  * it may sink `sink` into what she lies on (metres); her belly's reach ahead (metres) from `from`, fully from `full`.
  */
-export const LIE_LIFT = { every: 0.4, sampleEvery: 5, sink: 0.025, from: 0.2, full: 0.28 } as const;
+export const LIE_LIFT = { every: 0.4, sampleEvery: 5, sink: 0.025, from: 0.2, full: 0.28, most: 0.25, fromLying: 0.85 } as const;
 
 /** GAME TUNING: their belt and guns off and on, seconds (real). */
 export const GEAR = {

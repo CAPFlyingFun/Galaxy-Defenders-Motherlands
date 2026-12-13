@@ -254,6 +254,10 @@ export interface HeroineBody {
   lieOn?(spot: { x: number; y: number; z: number; yaw: number; side?: number; pillow?: boolean; incline?: number } | null): void;
   /** How far lying down she is: 0 not at all (standing or sitting) .. 1 lying. */
   lieInfo?(): number;
+  /** For the tests: what lowers her while she sits (metres): her pose lifting her ankles, her legs reaching their feet's spots, the whole drop, and how far back she went. */
+  /** For the tests: each leg's joints as drawn now (world: hip joint, knee, ankle, left then right). */
+  legJoints?(): number[][];
+  seatDrop?(): { lift: number; reach: number; drop: number; back: number; before: number; ground: number; twist: number; crouch: number; walk: number; speed: number };
   /** Lying, where she is between her sides: +1 on her left, -1 on her right, 0 on her back (turning over, between). */
   lieSideNow?(): number;
   /** How far through sitting she is: 0 standing .. 1 seated. */

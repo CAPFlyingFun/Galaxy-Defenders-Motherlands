@@ -858,6 +858,33 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
   /** Her legs' bones, and their turns as her pose leaves them before her feet are set on the floor (see LIE, feet). */
   const lieLegBones: THREE.Bone[] = [];
   const lieLegKeep: THREE.Quaternion[] = [];
+  /** (her knees, ankles and toes posed by their own, quicker share while she lies down or gets up, LIE.legsBy: every
+   *  bone's turn before the first pass, and her legs' after it; her two hip joints, which go with her body) */
+  let lieAllBones = new Float32Array(0);
+  const lieLegsFirst: THREE.Quaternion[] = [];
+  const lieHipJoints = new Set<THREE.Bone>();
+  /** (her legs kept from reaching down while she lies down or gets up, LIE.legsUp: scratch) */
+  const legUpA = new THREE.Vector3(), legUpB = new THREE.Vector3(), legUpT = new THREE.Vector3(), legUpQ = new THREE.Quaternion(), legUpP = new THREE.Quaternion(), legUpR = new THREE.Quaternion();
+  /** Turn `bone` up about its joint, in the world, so the line from it to `child` is no lower than `least` (sine of its
+   *  angle above level), by `w` of the way; the same way round the compass. */
+  const liftLimb = (bone: THREE.Bone, child: THREE.Bone, least: number, w: number): void => {
+    bone.getWorldPosition(legUpA); child.getWorldPosition(legUpB);
+    const d = legUpB.sub(legUpA).normalize();
+    if (d.y >= least) return;
+    const flat = Math.hypot(d.x, d.z);
+    if (flat < 1e-4) return;   // (straight down: no way round the compass to lift it toward)
+    const across = Math.sqrt(1 - least * least);
+    legUpT.set((d.x / flat) * across, least, (d.z / flat) * across);
+    legUpQ.setFromUnitVectors(d, legUpT);
+    legUpQ.slerp(legUpP.identity(), 1 - w);
+    // (a turn in the world, into the bone's own: its parent's turn undone, this turn, its parent's again: P⁻¹·Q·P)
+    if (bone.parent) bone.parent.getWorldQuaternion(legUpP); else legUpP.identity();
+    bone.quaternion.premultiply(legUpR.copy(legUpP).invert().multiply(legUpQ).multiply(legUpP).normalize());
+    bone.updateMatrixWorld(true);
+  };
+  /** (where her hip joints were as she last sat before lying, her root's frame: their path to the bed starts there) */
+  const lieSatHips = new THREE.Vector3(), lieHipsNow = new THREE.Vector3();
+  let lieSatKnown = false;
   const lieShift = new THREE.Vector3(), lieHips = new THREE.Vector3(), lieQ = new THREE.Quaternion(), lieTurnQ = new THREE.Quaternion(), lieTipQ = new THREE.Quaternion(), lieFlipQ = new THREE.Quaternion(), lieAt = new THREE.Vector3();
   const Y_UP = new THREE.Vector3(0, 1, 0);
   const sitOut: MutableJointTurn[] = [];
@@ -1117,6 +1144,7 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
   /** Her toes: the bone past each ankle (the ball of her foot), found from her bind; kept above the ground too. */
   const toeBones = [joints.ankleL, joints.ankleR].map((ankle) => motion.bind.findIndex((b) => b.parent === ankle)).filter((k) => k >= 0);
   for (const k of [joints.hipL, joints.kneeL, joints.ankleL, joints.hipR, joints.kneeR, joints.ankleR, ...toeBones]) { lieLegBones.push(bones[k]); lieLegKeep.push(new THREE.Quaternion()); }
+  lieHipJoints.add(bones[joints.hipL]); lieHipJoints.add(bones[joints.hipR]);
 /** The body file's own facing in her fit (a half turn if it was made facing -Z): lying keeps it. */
 const fitFlip = fit.rotation.y;
 const hipsInFit = fit.worldToLocal(bones[joints.hipL].getWorldPosition(new THREE.Vector3()).add(bones[joints.hipR].getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5));
@@ -2541,6 +2569,10 @@ if (uHideHead > 0.5) {
       lieSpot = spot ? { ...spot } : null;
     },
     lieInfo: () => lieW,
+    // (for the tests: what lowers her while she sits, footGround.ts `seatDrop`)
+    seatDrop: () => ({ ...ground.seatDrop, drop: ground.drop, back: ground.seatBack }),
+    // (for the tests: each leg's joints as drawn now, world: hip joint, knee, ankle, left then right)
+    legJoints: () => { root.updateMatrixWorld(true); return [joints.hipL, joints.kneeL, joints.ankleL, joints.hipR, joints.kneeR, joints.ankleR].map((k) => bones[k].getWorldPosition(new THREE.Vector3()).toArray()); },
     lieSideNow: () => lieSide.now,
     setSkinShine(oily: number): void { shine.skinOily.value = Math.max(-1, Math.min(1, oily)); },
     // HER EYES, BROWS AND SKIN (looks/appearance.ts; faceColours.ts): live, only her shader's colours change
@@ -2788,12 +2820,30 @@ if (uHideHead > 0.5) {
       }
       // (lying, her legs straighten out of the sit as she swings them up onto the bed)
       const lieS = smooth(lieW);
-      if (sitS > 0) motion.overlay(seatedTurns(motion.measure, motion.bind, male ? 0 : body.belly, sitOut), sitS * (1 - lieS));
-      // (lying: her own lying pose, groundPose.ts LIE_POSE, laid over the sit as she lies back)
-      if (lieS > 0) motion.overlay(lieTurns(liePoseFor(lieLast?.incline ?? 0), motion.measure, motion.bind, lieOut), lieS);
-      // (on her side: her side pose over that, by how far over she is; mirrored for her right side)
       const sideShare = Math.abs(lieSide.now);
-      if (lieS > 0 && sideShare > 0) motion.overlay(sideTurns(male ? SIDE_POSE.male : SIDE_POSE.female, lieSide.now > 0, lieSide.pillow, motion.measure, motion.bind, sideOut), lieS * sideShare);
+      // HER POSES WHILE SHE SITS OR LIES, `w` how far she lies: her sit, her own lying pose (groundPose.ts LIE_POSE) laid
+      // over it as she lies back, and on her side her side pose over that, by how far over she is (mirrored for her right)
+      // (her lying pose mixed from her SIT, not from her sit faded toward standing: by `sitS * (1 - w)` half way her hips
+      //  were bent a quarter as much as sitting, not half, and as her body tipped back her thighs pointed down)
+      const sitAndLie = (w: number): void => {
+        if (sitS > 0) motion.overlay(seatedTurns(motion.measure, motion.bind, male ? 0 : body.belly, sitOut), sitS);
+        if (w > 0) motion.overlay(lieTurns(liePoseFor(lieLast?.incline ?? 0), motion.measure, motion.bind, lieOut), w);
+        if (w > 0 && sideShare > 0) motion.overlay(sideTurns(male ? SIDE_POSE.male : SIDE_POSE.female, lieSide.now > 0, lieSide.pillow, motion.measure, motion.bind, sideOut), w * sideShare);
+      };
+      // HER KNEES STRAIGHTEN FIRST (LIE.legsBy): while she lies down or gets up, her poses are laid once by her knees'
+      // own share, their turns kept, everything put back, then laid by her body's, and her knees, ankles and toes given
+      // the kept turns (her hip joints go with her body: so her thighs stay level as she tips back)
+      const legS = lieW > 0 && lieW < 1 ? smooth(Math.min(1, lieW / LIE.legsBy)) : lieS;
+      const legsFirst = legS > lieS + 1e-4;
+      if (legsFirst) {
+        if (lieAllBones.length !== bones.length * 4) lieAllBones = new Float32Array(bones.length * 4);
+        for (let i = 0; i < bones.length; i++) bones[i].quaternion.toArray(lieAllBones, i * 4);
+        sitAndLie(legS);
+        for (let i = 0; i < lieLegBones.length; i++) (lieLegsFirst[i] ??= new THREE.Quaternion()).copy(lieLegBones[i].quaternion);
+        for (let i = 0; i < bones.length; i++) bones[i].quaternion.fromArray(lieAllBones, i * 4);
+      }
+      sitAndLie(lieS);
+      if (legsFirst) for (let i = 0; i < lieLegBones.length; i++) if (!lieHipJoints.has(lieLegBones[i])) lieLegBones[i].quaternion.copy(lieLegsFirst[i]);
       // EXERCISE ON THE MAT (home life: exercisePose.ts): the routine's pose now, in the builder's own angles, laid over
       // her (standing only); her hips lowered for a squat, her legs kept as it has them (a knee up, a jack), a hop
       let exLegs = 0, exHop = 0, exDrop = 0;
@@ -2830,10 +2880,24 @@ if (uHideHead > 0.5) {
       // (lying back on a bed her feet leave the floor: they are held to their spots less and less as she lies, her legs
       //  laid back to her pose's own, so the spots are still there when she sits up again. Held lying, they pulled her
       //  feet down off the bed toward the floor and crossed her legs.)
-      if (lieS > 0) for (let i = 0; i < lieLegBones.length; i++) lieLegKeep[i].copy(lieLegBones[i].quaternion);
+      if (legS > 0) for (let i = 0; i < lieLegBones.length; i++) lieLegKeep[i].copy(lieLegBones[i].quaternion);
       if (downW < 1) ground.update(frame.dt, motion, Math.min(1, WALK_WEIGHT.bob * (motion.walkBob / 100) * walkEase(motion.speed)), moving, facing && downS < 0.5 && sitS <= 0 ? legTwist : null, crab);
       else ground.letGo();
-      if (lieS > 0) for (let i = 0; i < lieLegBones.length; i++) lieLegBones[i].quaternion.slerp(lieLegKeep[i], lieS);
+      // (her legs let go of the floor by her knees' share, hips too: held to the floor by half as she tipped back, her
+      //  thighs were pulled down after her feet and her straight legs reached for the floor in front of the bed)
+      if (legS > 0) for (let i = 0; i < lieLegBones.length; i++) lieLegBones[i].quaternion.slerp(lieLegKeep[i], legS);
+      // HER LEGS NEVER REACH DOWN while she lies down or gets up (LIE.legsUp): each thigh, then each shin, turned up to a
+      // little over level where it points below it
+      if (lieW > 0 && lieW < 1) {
+        // (`smooth` here takes 0..1 only: held to it)
+        const upW = smooth(Math.min(1, lieW / LIE.legsUpFrom)) * (1 - smooth(Math.max(0, Math.min(1, (lieW - LIE.legsUpTill) / (1 - LIE.legsUpTill)))));
+        if (upW > 0) {
+          root.updateMatrixWorld(true);
+          const least = Math.sin(LIE.legsUp * DEG);
+          liftLimb(bones[joints.hipL], bones[joints.kneeL], least, upW); liftLimb(bones[joints.kneeL], bones[joints.ankleL], least, upW);
+          liftLimb(bones[joints.hipR], bones[joints.kneeR], least, upW); liftLimb(bones[joints.kneeR], bones[joints.ankleR], least, upW);
+        }
+      }
       // (exercising: her legs back to the routine's own, and her body set so her lower foot is on the floor, or off it by
       //  the hop: her feet no longer hold her where they stood)
       if (exLegs > 0) {
@@ -2939,6 +3003,11 @@ if (uHideHead > 0.5) {
       // upright, then the tip back about her left, then the body file's own facing (`fitFlip`); the place, the spot
       // less where her hips stand in the fit (as she stands: by the end her legs are straight again), eased in from
       // where her feet and her sit had the fit.
+      // (sitting, not yet lying: where her hip joints are, kept for their path to the bed)
+      if (lieW <= 0 && sitS > 0) {
+        lieSatHips.copy(hipsInFit).multiply(fit.scale).applyQuaternion(lieFlipQ.setFromAxisAngle(Y_UP, fitFlip)).add(fit.position);
+        lieSatKnown = true;
+      } else if (sitS <= 0) lieSatKnown = false;
       if (lieS > 0 && lieLast) {
         root.updateMatrixWorld(true);
         // (the spot is on the top of what she lies on: her hip joints lie her own flesh over it, LIE_POSE)
@@ -2964,9 +3033,13 @@ if (uHideHead > 0.5) {
         //  her left faces down once she is tipped, for +1; her right for -1)
         lieRollQ.setFromAxisAngle(Y_UP, (Math.PI / 2) * lieSide.now * lieS);
         lieQ.copy(lieTurnQ).multiply(lieTipQ).multiply(lieRollQ).multiply(lieFlipQ);
+        // HER HIP JOINTS GO STRAIGHT from where she sat to the spot, and her body is placed round them (Joshua,
+        // 2026-12-12: "her leg is in the bed"): before, her body's own place was eased there while it turned about a
+        // point under her feet, and half way her hips dipped 17 cm into the bed
+        if (!lieSatKnown) lieSatHips.copy(hipsInFit).multiply(fit.scale).applyQuaternion(lieFlipQ).add(fit.position);
+        lieHipsNow.lerpVectors(lieSatHips, lieAt, lieS);
         lieHips.copy(hipsInFit).multiply(fit.scale).applyQuaternion(lieQ);
-        lieAt.sub(lieHips);
-        fit.position.lerp(lieAt, lieS);
+        fit.position.copy(lieHipsNow).sub(lieHips);
         fit.quaternion.copy(lieQ);
         fit.updateMatrixWorld(true);
       } else if (lieW <= 0 && lieLast) {

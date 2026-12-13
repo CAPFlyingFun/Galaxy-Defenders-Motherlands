@@ -2650,6 +2650,28 @@ use the game's single copy of three.js.
   200 %, tall 3.9 cm over / 1.2 in, short 3.4 in / 3.4 over (the sit's flesh under her hips is the builder's fixed 0.1 m,
   `SIT.pad`, not her build's: a wide, tall build sits a few cm higher; not seen from the usual views). John's builds
   change with Mary's tests (1.80 m, 1.60 m).
+  (5) SITTING AND LYING AT A 200 % BELLY (Joshua, of that sheet, its sit and lie 200 % columns circled: "He isn't
+  sitting on it but in it, haha, and sleeping, her leg is in the bed"). Both were there before v0.2.205, in every build.
+  SITTING: seated, her walk's weight lingers a hair over 0 as it fades (0.001 at 200 %, exactly 0 at 0 %), and the
+  walk's own step-down read her ankles' lift, which her SEATED pose makes about 27 cm: she was set 11.7 cm down into
+  the chair (footGround.ts `walking`: never while she sits; `seatDrop` readout for the tests). Now her hips sit 3 cm
+  higher at 200 % than at 0 % (her own seated pose with the bump), on the chair, all three builds. LYING DOWN (all of
+  it during the lie, LIE.seconds; lying itself was nearly right): (a) half way her shins hung bent from her knees and
+  her hips sat 17 cm low (her body's place was eased while it turned about a point under her feet), so her legs swept
+  through the side of the mattress, 20-35 cm in, to under the bed; (b) her belly lift (homeLife.ts `stepLieLift`)
+  measured those legs from lie 0.5 and asked for up to 59 cm, past its 25 cm cap, so once she lay she floated 20 cm
+  over the bed for a few seconds. NOW: her hip joints go STRAIGHT from where she sat to the spot, her body placed
+  round them (fastHeroine.ts `lieSatHips`); her knees, ankles and toes leave the sit by `LIE.legsBy` 0.4 of the way
+  (her hip joints with her body), and let go of the floor at that pace; a thigh or shin pointing below level is turned
+  up about its own joint to 6 degrees above it (`LIE.legsUp`, `legsUpFrom` 0.25 .. `legsUpTill` 0.8, `liftLimb`: a
+  turn in the world, P⁻¹·Q·P); the belly lift is measured only from lie 0.85 (`LIE_LIFT.fromLying`) and held to its
+  cap (`LIE_LIFT.most`). So her legs come up off the floor and swing round over the bed, and getting up is the same
+  backwards. MEASURED (dev server and built game; her body's skin against the duvet's top, 0.555 m, at lie 0.3, 0.5,
+  0.7, 0.85, 1, and once the duvet is drawn up): at 200 % her deepest 0.5-3 cm into the soft duvet at every stage
+  (was 20-74 cm), at 0 % 0.7-3.6 cm, John 2 cm (5 cm at the bed's edge as he swings round), the tall and short builds
+  3-6 cm; her hip joints 0.63-0.74 m all the way down and up. SEEN, NOT CHANGED (the cover's own shape, homeCover.ts):
+  at 200 % on her side the drawn-up duvet tents over her, its open side a short straight drop with its white band
+  standing at her shoulder, and her top knee comes through it by 4-6 cm.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

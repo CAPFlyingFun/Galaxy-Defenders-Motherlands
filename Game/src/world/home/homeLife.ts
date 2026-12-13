@@ -51,6 +51,8 @@ export interface LifeBody {
   lieInfo?(): number;
   lieSideNow?(): number;
   skinPoints?(out: Float32Array, every: number, noHands?: boolean): number;
+  /** her skin at points spread evenly over her (fastHeroine.ts `skinSample`), for the duvet */
+  skinSample?(out: Float32Array | null): number;
   neck?(out: THREE.Vector3): THREE.Vector3;
   /** her pelvis's place now (world) */
   hipsAt?(out: THREE.Vector3): THREE.Vector3;
@@ -1442,14 +1444,26 @@ export class HomeLife {
   private coverBody(): CoverBody {
     return {
       skinPoints: this.body.skinPoints?.bind(this.body),
+      skinSample: this.body.skinSample?.bind(this.body),
       neck: (o) => this.body.neck!(o),
+      // HER SHOES ALONG HER FEET (Joshua, 2026-12-12, of her lying under the duvet at 200 %: her sneakers' toes stood
+      // up through it, lying on her back): a chain of round lumps from her heel to just past the ball of her foot
+      // (COVER_SHOE), each as high over its middle as a sneaker stands round its foot, so a foot pointing up lifts the
+      // duvet over its toe. (They were two lumps straight up from her ankle and toe bones, as for a foot standing flat.)
       shoes: () => {
         const j = this.body.jointsNow?.();
         if (!j) return [];
         const out: [number, number, number, number][] = [];
-        for (const [name, up, r] of [['ankleL', 0.07, 0.07], ['ankleR', 0.07, 0.07], ['toeL', 0.06, 0.08], ['toeR', 0.06, 0.08]] as const) {
-          const p = j[name];
-          if (p) out.push([p[0], p[1] + up, p[2], r]);
+        for (const [ankle, toe] of [['ankleL', 'toeL'], ['ankleR', 'toeR']] as const) {
+          const a = j[ankle], t = j[toe];
+          if (!a || !t) continue;
+          const dx = t[0] - a[0], dy = t[1] - a[1], dz = t[2] - a[2], len = Math.hypot(dx, dy, dz) || 1;
+          for (const share of COVER_SHOE.along) {
+            // (share of the way from her ankle to the ball of her foot: under 0 behind her ankle, over 1 past it)
+            const x = a[0] + dx * share, y = a[1] + dy * share, z = a[2] + dz * share;
+            const r = COVER_SHOE.radius + (share > 1 ? (share - 1) * len * -0.25 : 0);
+            out.push([x, y + r, z, r]);
+          }
         }
         return out;
       },
@@ -1457,10 +1471,10 @@ export class HomeLife {
   }
 
   /** MEASURED, for the tests: their skin under the duvet against it (homeCover.ts `measureAll`). */
-  private coverGaps(): { gapMm: number | null; through: number; under: number } {
-    if (!this.cover || !this.body.skinPoints || !this.body.neck) return { gapMm: null, through: 0, under: 0 };
+  private coverGaps(): { gapMm: number | null; through: number; under: number; at: { across: number; fromHead: number; y: number } | null } {
+    if (!this.cover || !this.body.skinPoints || !this.body.neck) return { gapMm: null, through: 0, under: 0, at: null };
     const m = this.cover.measureAll(this.coverBody());
-    return { gapMm: Number.isFinite(m.least) ? +(m.least * 1000).toFixed(1) : null, through: m.through, under: m.under };
+    return { gapMm: Number.isFinite(m.least) ? +(m.least * 1000).toFixed(1) : null, through: m.through, under: m.under, at: m.at };
   }
 
   /**
@@ -1555,6 +1569,13 @@ export class HomeLife {
  * GAME TUNING: a big belly lying on its side. Measured every `every` seconds from every `sampleEvery`th point of her skin;
  * it may sink `sink` into what she lies on (metres); her belly's reach ahead (metres) from `from`, fully from `full`.
  */
+/**
+ * HER SHOES UNDER THE DUVET (GAME TUNING; homeCover.ts lays the duvet over them): lumps along each foot at these shares
+ * of the way from her ankle to the ball of her foot (her heel behind it; a sneaker's toe past it), each this round, in
+ * metres (smaller toward the toe's tip).
+ */
+export const COVER_SHOE = { along: [-0.35, 0, 0.5, 1, 1.45], radius: 0.065 } as const;
+
 export const LIE_LIFT = { every: 0.4, sampleEvery: 5, sink: 0.025, from: 0.2, full: 0.28, most: 0.25, fromLying: 0.85 } as const;
 
 /** GAME TUNING: their belt and guns off and on, seconds (real). */

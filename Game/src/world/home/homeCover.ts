@@ -12,10 +12,14 @@
 //               sheet rises AT ONCE where they rise under it (never through them) and settles slowly.
 //   GETTING UP  it is thrown back first, then gone as they stand (the bed's own duvet is under it all along).
 //
-// THEIR SKIN, SAMPLED: every Nth point of their drawn skin, posed as it is now (the body's `skinPoints`), into a fine
-// grid over the bed in the bed's own frame (x across, z toward its foot), each cell its highest point; each sheet point
-// then stands over the highest of the cells round it (so no point of their skin is above the sheet between its points),
-// plus COVER.clear.
+// THEIR SKIN, SAMPLED: points spread evenly over their drawn skin, posed as it is now (the body's `skinSample`, one in
+// each 1.5 cm cube of them; every Nth point by number, `skinPoints`, when a body has no even sample: it left gaps of
+// several cm along her shins and over her bump, and the duvet came through her there), into a fine grid over the bed in
+// the bed's own frame (x across, z toward its foot), each cell its highest point. DRAPED (`drape`): each cell at least
+// as high as any cell near it less COVER.drape times the way between, so the duvet falls off their body at a slope as
+// cloth does, not down the steep side of her back to the bed (the turned-down band stood up beside her shoulder like a
+// wall). Each sheet point then stands over the highest of the draped cells round it (so no point of their skin is above
+// the sheet between its points), plus COVER.clear.
 // ============================================================================
 import * as THREE from 'three';
 import type { SmartObject } from '../../mind/types';
@@ -34,8 +38,12 @@ export const COVER = {
   cell: 0.03, across: 20, along: 44, reach: 2,
   /** their skin is sampled this far past the bed's foot too (feet that reach past it lift the hanging end) */
   pastFoot: 0.3,
-  /** its open side hangs this far down the bed's side; its foot this far down the foot end */
+  /** its open side hangs to this far under the duvet's top, down the bed's side (from however high the sheet is beside
+   *  it: it hung only this far below the sheet, and over a big belly near the edge its hem floated 20 cm over the bed);
+   *  its foot this far down the foot end */
   sideDrop: 0.24, footDrop: 0.16,
+  /** how steeply it falls off their body: metres down for each metre out (2: about 63 degrees from level) */
+  drape: 2,
   /** turned back, its top edge this far toward the foot from their hips; drawn up, this far toward the foot from their neck */
   backFromHips: 0.28, upFromNeck: 0.14,
   /** its turned-down band: this deep */
@@ -52,6 +60,8 @@ export const COVER = {
 export interface CoverBody {
   /** every `every`th point of their drawn skin, posed as now, world metres (x, y, z), into `out`; how many */
   skinPoints?(out: Float32Array, every: number): number;
+  /** their drawn skin at points spread evenly over them, world (x, y, z), into `out`; with `out` null, how many */
+  skinSample?(out: Float32Array | null): number;
   /** their neck's place now, world */
   neck(out: THREE.Vector3): THREE.Vector3;
   /**
@@ -80,6 +90,8 @@ export class Cover {
   private readonly zFoot: number;
   /** the sampled skin's highest point in each cell (bed frame), -Infinity where none */
   private readonly field: Float32Array;
+  /** the same, DRAPED: no cell lower than a cell near it less COVER.drape times the way between (`drape`) */
+  private readonly draped: Float32Array;
   private readonly nx: number;
   private readonly nz: number;
   /** each sheet point's height now (eased) */
@@ -115,6 +127,7 @@ export class Cover {
     this.nx = Math.ceil((this.x1 - this.x0) / COVER.cell) + 1;
     this.nz = Math.ceil((this.zFoot + COVER.pastFoot - this.zHead) / COVER.cell) + 1;
     this.field = new Float32Array(this.nx * this.nz);
+    this.draped = new Float32Array(this.nx * this.nz);
     const cols = COVER.across + (side === 0 ? 4 : 2), rows = COVER.along;
     this.heights = new Float32Array(cols * rows).fill(DUVET_TOP + COVER.over);
     this.material = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.85, side: THREE.DoubleSide });
@@ -161,13 +174,20 @@ export class Cover {
     return out.set(this.bed.at.x + lx * this.c + lz * this.s, y, this.bed.at.z - lx * this.s + lz * this.c);
   }
 
-  /** Their skin into the field: each cell its highest point. */
+  /** Their skin into the field: each cell its highest point; then draped. */
   private sample(body: CoverBody): void {
     this.field.fill(-Infinity);
-    if (!body.skinPoints) return;
-    const n = body.skinPoints(this.points, 0);
-    const every = Math.max(1, Math.ceil(n / (this.points.length / 3)));
-    const count = every > 1 ? body.skinPoints(this.points, every) : n;
+    let count = 0;
+    if (body.skinSample) {
+      // (spread evenly over them: as many as there are, the buffer grown to fit once)
+      const n = body.skinSample(null);
+      if (this.points.length < n * 3) this.points = new Float32Array(n * 3);
+      count = body.skinSample(this.points);
+    } else if (body.skinPoints) {
+      const n = body.skinPoints(this.points, 0);
+      const every = Math.max(1, Math.ceil(n / (this.points.length / 3)));
+      count = every > 1 ? body.skinPoints(this.points, every) : n;
+    }
     const p = this.points;
     for (let i = 0; i < count; i++) {
       const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
@@ -189,14 +209,46 @@ export class Cover {
         if (y > this.field[k]) this.field[k] = y;
       }
     }
+    this.drape();
   }
 
-  /** The highest of their skin within `r` cells of a place on the bed (bed frame), -Infinity where none. */
+  /**
+   * THE FIELD DRAPED: each cell at least as high as any cell near it less COVER.drape times the way between them, so
+   * the duvet falls off their body at a slope as cloth does (a cone round every high point). Two sweeps over the grid,
+   * forward and back, each cell taking the best of the neighbours already swept (a chamfer: the way between cells
+   * counted a cell or the diagonal of one at a time).
+   */
+  private drape(): void {
+    const d = this.draped, nx = this.nx, nz = this.nz;
+    d.set(this.field);
+    const step = COVER.drape * COVER.cell, diag = step * Math.SQRT2;
+    const take = (k: number, from: number, by: number): void => { const v = d[from] - by; if (v > d[k]) d[k] = v; };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const k = j * nx + i;
+      if (i > 0) take(k, k - 1, step);
+      if (j > 0) {
+        take(k, k - nx, step);
+        if (i > 0) take(k, k - nx - 1, diag);
+        if (i < nx - 1) take(k, k - nx + 1, diag);
+      }
+    }
+    for (let j = nz - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) {
+      const k = j * nx + i;
+      if (i < nx - 1) take(k, k + 1, step);
+      if (j < nz - 1) {
+        take(k, k + nx, step);
+        if (i < nx - 1) take(k, k + nx + 1, diag);
+        if (i > 0) take(k, k + nx - 1, diag);
+      }
+    }
+  }
+
+  /** The highest of their skin, draped, within `r` cells of a place on the bed (bed frame), -Infinity where none. */
   private under(lx: number, lz: number, r = 2): number {
     const ix = Math.round((lx - this.x0) / COVER.cell), iz = Math.round((lz - this.zHead) / COVER.cell);
     let most = -Infinity;
     for (let j = Math.max(0, iz - r); j <= Math.min(this.nz - 1, iz + r); j++) {
-      for (let i = Math.max(0, ix - r); i <= Math.min(this.nx - 1, ix + r); i++) most = Math.max(most, this.field[j * this.nx + i]);
+      for (let i = Math.max(0, ix - r); i <= Math.min(this.nx - 1, ix + r); i++) most = Math.max(most, this.draped[j * this.nx + i]);
     }
     return most;
   }
@@ -264,6 +316,17 @@ export class Cover {
       const h = this.heights[k] < 0 ? base : this.heights[k];
       this.heights[k] = target[k] >= h ? target[k] : Math.max(target[k], h - COVER.settle * dt);
     }
+    // ITS FOOT OVER THEIR FEET (Joshua, 2026-12-12: her sneakers showed at the foot of it, lying on her back with her
+    // toes up 8-10 cm from the end): where their feet (or shoes) stand near the end of the bed, its foot falls PAST the
+    // end, from over them at its drape slope down to where it hangs, instead of straight down in front of their soles
+    let footPush = 0;
+    for (let i = 0; i < cols; i++) {
+      const { x, drop } = xs(i);
+      if (drop > 0) continue;
+      const nearEnd = Math.max(this.under(x, this.zFoot, 3), this.under(x, this.zFoot + COVER.pastFoot / 2, Math.ceil(COVER.pastFoot / 2 / COVER.cell)));
+      const hang = base - COVER.footDrop;
+      if (nearEnd + COVER.clear > base) footPush = Math.max(footPush, (nearEnd + COVER.clear - hang) / COVER.drape);
+    }
     // THE SHEET'S POINTS: across the bed at their heights; the hanging side down the bed's side; its foot down the end
     const pos = this.sheet.geometry.getAttribute('position') as THREE.BufferAttribute;
     for (let j = 0; j < rows; j++) {
@@ -271,12 +334,14 @@ export class Cover {
       const foot = j === rows - 1;
       for (let i = 0; i < cols; i++) {
         const k = j * cols + i, { x, drop } = xs(i);
-        // (a hanging point under the edge's own height: the side falls from the sheet beside it)
+        // (a hanging point: the side falls from the sheet beside it down the bed's side, to COVER.sideDrop under the
+        //  duvet's top however high the sheet beside it is)
         const edgeH = this.heights[j * cols + (this.open < 0 ? Math.min(cols - 1, i + 2) : Math.max(0, i - 2))];
-        let y = drop > 0 ? Math.max(base, edgeH > 0 ? edgeH : base) - drop * COVER.sideDrop : this.heights[k];
+        const top = Math.max(base, edgeH > 0 ? edgeH : base);
+        let y = drop > 0 ? top - drop * (top - (base - COVER.sideDrop)) : this.heights[k];
         let zz = z;
-        // (its foot hangs down the end, unless their feet reach past the end: then it stays over them)
-        if (foot) { zz = this.zFoot + 0.02; y = Math.max(Math.min(y, base) - COVER.footDrop, drop > 0 ? -Infinity : this.under(x, this.zFoot + COVER.pastFoot / 2, Math.ceil(COVER.pastFoot / 2 / COVER.cell)) + COVER.clear); }
+        // (its foot hangs down the end: past it, as far as `footPush`, where their feet stand near or past the end)
+        if (foot) { zz = this.zFoot + 0.02 + footPush; y = Math.min(y, base) - COVER.footDrop; }
         this.world(x, zz, this.v, y);
         pos.setXYZ(k, this.v.x, this.v.y, this.v.z);
       }
@@ -291,7 +356,8 @@ export class Cover {
       for (let i = 0; i < cols; i++) {
         const { x, drop } = xs(i);
         const h = this.heights[row * cols + i];
-        const y = drop > 0 ? Math.max(base, this.heights[row * cols + (this.open < 0 ? Math.min(cols - 1, i + 2) : Math.max(0, i - 2))]) - drop * COVER.sideDrop * 0.5 + 0.008 : h + 0.008;
+        const top = Math.max(base, this.heights[row * cols + (this.open < 0 ? Math.min(cols - 1, i + 2) : Math.max(0, i - 2))]);
+        const y = drop > 0 ? top - drop * (top - (base - COVER.sideDrop)) * 0.5 + 0.008 : h + 0.008;
         this.world(x + (drop > 0 ? Math.sign(x) * 0.006 : 0), z, this.v, y);
         bpos.setXYZ(j * cols + i, this.v.x, this.v.y, this.v.z);
       }
@@ -310,8 +376,8 @@ export class Cover {
     return this.measureAll(body).least;
   }
 
-  measureAll(body: CoverBody): { least: number; through: number; under: number } {
-    if (!body.skinPoints || !this.group.visible) return { least: NaN, through: 0, under: 0 };
+  measureAll(body: CoverBody): { least: number; through: number; under: number; at: { across: number; fromHead: number; y: number } | null } {
+    if (!body.skinPoints || !this.group.visible) return { least: NaN, through: 0, under: 0, at: null };
     const all = new Float32Array(body.skinPoints(this.points, 0) * 3);
     const n = body.skinPoints(all, 1);
     const pos = this.sheet.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -325,6 +391,7 @@ export class Cover {
     if (this.open < 0) inner.sort((a, b) => lx[a] - lx[b]);
     const xLo = lx[inner[0]], xHi = lx[inner[inner.length - 1]], zLo = lz[inner[0]], zHi = lz[(rows - 2) * cols + inner[0]];
     let least = Infinity, through = 0, under = 0;
+    let at: { across: number; fromHead: number; y: number } | null = null;
     for (let p = 0; p < n; p++) {
       const l = this.local(all[p * 3], all[p * 3 + 2]);
       if (l.x < xLo || l.x > xHi || l.z < zLo || l.z > zHi) continue;
@@ -338,10 +405,10 @@ export class Cover {
       const gap = sheetY - all[p * 3 + 1];
       under++;
       if (gap < 0) through++;
-      least = Math.min(least, gap);
+      if (gap < least) { least = gap; at = { across: +l.x.toFixed(3), fromHead: +(l.z - this.zHead).toFixed(3), y: +all[p * 3 + 1].toFixed(3) }; }
     }
     this.lastGap = least;
-    return { least, through, under };
+    return { least, through, under, at };
   }
 
   dispose(): void {

@@ -489,6 +489,12 @@ export interface FastHeroine extends HeroineBody {
   bellyGap(point: THREE.Vector3): number;
   /** HOME LIFE, THE DUVET (homeCover.ts): every `every`th point of her drawn skin, world, into `out`; `every` 0: how many. */
   skinPoints(out: Float32Array, every: number, noHands?: boolean): number;
+  /**
+   * HOME LIFE, THE DUVET (homeCover.ts): her drawn skin, world, at points spread EVENLY over her (one in each
+   * `SKIN_SAMPLE_CELL` cube of her rest shape), into `out`; with `out` null, how many there are. (Every Nth point by
+   * number left gaps of several cm along her shins and her bump, so the duvet came through her there.)
+   */
+  skinSample(out: Float32Array | null): number;
   /** Her neck's place now, and her pelvis's, world. */
   neck(out: THREE.Vector3): THREE.Vector3;
   hipsAt(out: THREE.Vector3): THREE.Vector3;
@@ -815,6 +821,35 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
   let exOut: JointTurn[] = [];
   const exAnkle = new THREE.Vector3();
   const skinPointScratch = new THREE.Vector3();
+  // (her skin's points spread evenly over her, for the duvet: one in each SKIN_SAMPLE_CELL cube of her rest shape,
+  //  worked out once for each detail level's skin as it is asked for; a cube's point the one nearest its middle)
+  const SKIN_SAMPLE_CELL = 0.015;
+  const evenPoints = new WeakMap<THREE.BufferGeometry, Uint32Array>();
+  const evenPointsOf = (mesh: THREE.SkinnedMesh): Uint32Array => {
+    const known = evenPoints.get(mesh.geometry);
+    if (known) return known;
+    const pos = mesh.geometry.getAttribute('position');
+    // (her rest shape in metres: the skin's own units times its scale in the world, which the fit sets)
+    mesh.updateMatrixWorld(true);
+    const unit = new THREE.Vector3().setFromMatrixScale(mesh.matrixWorld).x || 1;
+    const cell = SKIN_SAMPLE_CELL / unit;
+    // (each cube by a number: her rest shape is well inside 1024 cubes each way of its middle)
+    const best = new Map<number, number>(), bestD = new Map<number, number>();
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) / cell, y = pos.getY(i) / cell, z = pos.getZ(i) / cell;   // (getX: the file's positions may be packed)
+      const cx = Math.floor(x), cy = Math.floor(y), cz = Math.floor(z);
+      const d = (x - cx - 0.5) ** 2 + (y - cy - 0.5) ** 2 + (z - cz - 0.5) ** 2;
+      const key = (cx + 512) + 1024 * ((cy + 512) + 1024 * (cz + 512));
+      const had = bestD.get(key);
+      if (had === undefined || d < had) { best.set(key, i); bestD.set(key, d); }
+    }
+    const list = new Uint32Array(best.size);
+    let n = 0;
+    for (const i of best.values()) list[n++] = i;
+    list.sort();
+    evenPoints.set(mesh.geometry, list);
+    return list;
+  };
   // (which of her skin's points are her hands': most of their weight on a hand bone or a finger's; worked out once for
   //  each detail level's skin as it is asked for)
   const handPoints = new WeakMap<THREE.BufferGeometry, Uint8Array>();
@@ -2483,6 +2518,19 @@ if (uHideHead > 0.5) {
       for (let i = 0; i < count && n * 3 + 2 < out.length; i += every) {
         if (skip && skip[i]) continue;
         skin.localToWorld(skin.getVertexPosition(i, v));
+        out[n * 3] = v.x; out[n * 3 + 1] = v.y; out[n * 3 + 2] = v.z;
+        n++;
+      }
+      return n;
+    },
+    skinSample(out: Float32Array | null): number {
+      const list = evenPointsOf(skin);
+      if (!out) return list.length;
+      skin.updateMatrixWorld(true);
+      const v = skinPointScratch;
+      let n = 0;
+      for (let k = 0; k < list.length && n * 3 + 2 < out.length; k++) {
+        skin.localToWorld(skin.getVertexPosition(list[k], v));
         out[n * 3] = v.x; out[n * 3 + 1] = v.y; out[n * 3 + 2] = v.z;
         n++;
       }

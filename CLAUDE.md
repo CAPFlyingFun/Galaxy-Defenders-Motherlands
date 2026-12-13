@@ -2669,9 +2669,22 @@ use the game's single copy of three.js.
   backwards. MEASURED (dev server and built game; her body's skin against the duvet's top, 0.555 m, at lie 0.3, 0.5,
   0.7, 0.85, 1, and once the duvet is drawn up): at 200 % her deepest 0.5-3 cm into the soft duvet at every stage
   (was 20-74 cm), at 0 % 0.7-3.6 cm, John 2 cm (5 cm at the bed's edge as he swings round), the tall and short builds
-  3-6 cm; her hip joints 0.63-0.74 m all the way down and up. SEEN, NOT CHANGED (the cover's own shape, homeCover.ts):
-  at 200 % on her side the drawn-up duvet tents over her, its open side a short straight drop with its white band
-  standing at her shoulder, and her top knee comes through it by 4-6 cm.
+  3-6 cm; her hip joints 0.63-0.74 m all the way down and up.
+  (6) THE DUVET OVER A 200 % BELLY (Joshua: "fix that issues first then push"; homeCover.ts): measured with its own
+  `measureAll` (every point of her skin against the sheet, now saying where the worst is: `at`) and every mesh of hers:
+  her bump came 3.4-6 cm through it on her right side, her knee 1.3 cm on her left, her sneakers' toes stood up through
+  its foot on her back, its open side hung only 24 cm below the sheet beside it (a hem floating 20 cm over the bed, a
+  box), and its white band stood up her back beside her shoulder. FOUND: the cover read every 5th point of her skin by
+  NUMBER, which left gaps (at the knee the nearest point read was 2.9 cm under her skin). NOW: (a) her skin SPREAD
+  EVENLY (fastHeroine.ts `skinSample`, one point in each 1.5 cm cube of her rest shape: 5,919 points, 9 ms a read on
+  the build machine against 15 for the old 12,000); (b) DRAPED (`drape`, COVER.drape 2: each cell of its height field at
+  least any cell near it less 2 m a metre, two chamfer sweeps), so it falls off her at a slope instead of down her
+  back; (c) its open side hangs down the bed's side, to COVER.sideDrop under the duvet's top whatever the sheet beside
+  it; (d) her SHOES a chain of lumps along each foot, heel to just past her toes (homeLife.ts `COVER_SHOE`); (e) its
+  FOOT falls past the end of the bed (`footPush`) where her feet stand near it. MEASURED (dev and built game, settled):
+  Mary at 200 % on her left, right and back and at 0 %, John on his side and back: nothing through, its nearest 1.8-2.0 cm
+  over her skin (its COVER.clear), none of her meshes within 5 mm of it. The white band still hangs a little way down
+  the open side with the sheet at her shoulder (the turned-down top's corner).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

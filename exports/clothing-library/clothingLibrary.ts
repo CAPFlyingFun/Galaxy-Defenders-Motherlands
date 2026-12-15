@@ -59,12 +59,16 @@ export interface OutfitInfo {
  * `frame`: a point's place there is its bone's inverse bind matrix times the mesh's bind matrix times the point, the same
  * in every copy of her body whatever space it keeps its points in (a gltfpack copy's are quantized). The point is her
  * shape AS IT IS NOW (after her belly's targets, before her bones turn it), so the line is straight at any belly.
+ * `lineByBelly` ([belly %, d], straight between): the plane's `d` at each of the body's belly keys. The line RISES a
+ * little as her belly grows (1.6 cm from 100 %), so the band of `top` under her bust keeps its width along her skin as the
+ * top of her bump fills in under it; `setBelly` follows it.
  */
 export interface TwoTone {
   readonly on: string;
   readonly top: string;
   readonly frame: string;
   readonly plane: readonly [number, number, number, number];
+  readonly lineByBelly?: readonly (readonly [number, number])[];
   readonly arms: readonly string[];
 }
 
@@ -280,6 +284,8 @@ export function wearOutfit(character: THREE.Object3D, outfit: LibraryOutfit, opt
       for (const m of glowMaterials) m.emissive.set(want);
     },
     setBelly(percent) {
+      // (the two tones' line for this belly: its height read between the keys either side)
+      if (toneUniforms && tone?.lineByBelly?.length) toneUniforms.tonePlane.value.w = readTable(tone.lineByBelly, percent);
       // (the two belly keys either side, as the body's own targets: each target is the whole change at its key)
       for (const mesh of bellyMeshes) {
         const dictionary = mesh.morphTargetDictionary!, influences = mesh.morphTargetInfluences!;
@@ -304,6 +310,16 @@ export function wearOutfit(character: THREE.Object3D, outfit: LibraryOutfit, opt
     },
   };
   return worn;
+}
+
+/** A table of [belly %, value] read at a belly: straight between its rows, held past its ends. */
+function readTable(table: readonly (readonly [number, number])[], belly: number): number {
+  if (belly <= table[0][0]) return table[0][1];
+  for (let i = 1; i < table.length; i++) {
+    const [b0, v0] = table[i - 1], [b1, v1] = table[i];
+    if (belly <= b1) return v0 + (v1 - v0) * (belly - b0) / (b1 - b0 || 1);
+  }
+  return table[table.length - 1][1];
 }
 
 /**

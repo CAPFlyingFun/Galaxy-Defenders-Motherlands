@@ -685,7 +685,7 @@ export class Hud {
       element('small', 'gd-note', settings, 'Her outfit, to try each as it is made; each picture at the belly nearest hers. It changes while you play (a few seconds).');
     }
     // (every catsuit colour in the same three styles: Joshua, 2026-11-20)
-    choiceRow('Catsuit style', 'catsuitNeck', CATSUIT_NECKS, 'The style every catsuit is worn in: a keyhole under a turtleneck, a low neck, or a high neck. It changes while you play.');
+    choiceRow('Catsuit style', 'catsuitNeck', CATSUIT_NECKS, 'The style every catsuit is worn in: an oval under a turtleneck, a low neck, or a high neck. It changes while you play.');
     // THE OUTFIT COLOURS (Joshua, 2026-12-09: matching colour options for Mary and John; looks/palettes.ts): a row of
     // round swatches each, the one chosen ringed. Only the outfits that take a palette change: her catsuits M1-M3 and
     // John's black suit.

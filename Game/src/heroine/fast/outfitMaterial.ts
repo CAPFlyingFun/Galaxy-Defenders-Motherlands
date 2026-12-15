@@ -41,7 +41,10 @@ export interface SkinMaterials {
    * once her skeleton is measured; until then the top colour is only above the line on her trunk.
    */
   setToneArms(armBones: readonly number[], floorY: number): void;
-  /** Her belly now (0-200 %): where her live waistband's top is drawn (liveWaist.ts); nothing when the look has none. */
+  /**
+   * Her belly now (0-200 %): where her live waistband's top is drawn (liveWaist.ts) and how high her two tones' line is
+   * (ClothShine `twoTone.lift`); nothing when the look has neither.
+   */
   setWaistBelly(belly: number): void;
   /**
    * THE EMBLEM (ClothShine `emblem`, emblem.ts): where it lies on her skin as baked, found once her skeleton is measured
@@ -61,7 +64,7 @@ export interface SkinMaterials {
    * line's height in her model's own units (level on her shape as it is now) and her arms' bones (by their number in her
    * skeleton). For the clothing library's export (export/clothingExport.ts), which carries the line as a rule.
    */
-  toneNow(): { readonly on: THREE.Color; readonly top: THREE.Color; readonly lineY: number; readonly armBones: readonly number[] } | null;
+  toneNow(): { readonly on: THREE.Color; readonly top: THREE.Color; readonly lineY: number; readonly armBones: readonly number[]; readonly lineAt: (belly: number) => number } | null;
   /** Her two tones drawn or left off (the clothing library's export draws her colour without them); drawn by default. */
   setToneShown(shown: boolean): void;
   dispose(): void;
@@ -104,9 +107,11 @@ export interface ClothShine {
    * TWO TONES (Joshua, 2026-11-20: "top half above belly/at bottom of breasts one tone, and below another, but still
    * the same outfit"): wherever her cloth was baked in `on`, the cloth above `line` metres up her (as baked, from her
    * feet: the bottom of her bust is about 1.19) and all down her arms is drawn in `top` instead, keeping its shading.
-   * Worked out for every pixel from where her skin was as baked, so the line is clean and stays put on her as she moves.
+   * Worked out for every pixel on her shape as it is now, so the line is clean, level and stays put on her as she moves.
+   * `lift` ([belly %, metres], straight between, held past the ends): how far the line rises as her belly grows, so the
+   * band under her bust keeps its width along her skin as the top of her bump fills in under it (gear.ts TWO_TONE_LIFT).
    */
-  readonly twoTone?: { readonly on: string; readonly top: string; readonly line: number };
+  readonly twoTone?: { readonly on: string; readonly top: string; readonly line: number; readonly lift?: readonly (readonly [number, number])[] };
   /**
    * Darken the knit's GRAYS by this much (0.5 halves their light): the knit keeps its stitches, only darker (Joshua,
    * 2026-11-19: "manually darkening the image about 50%"). Coloured knit -- a red stripe -- and the smooth trim are
@@ -278,6 +283,17 @@ export interface PaletteShift {
  * @param unitsPerMetre  how many of her skin model's own units make a metre (the live knit's size is in metres)
  * @param palette        her look's accent worn in another colour (looks/palettes.ts), or none: its own colours
  */
+/** A table of [belly %, value] read at a belly: straight between its rows, held past its ends; 0 with no table. */
+export function liftAt(table: readonly (readonly [number, number])[] | undefined, belly: number): number {
+  if (!table || !table.length) return 0;
+  if (belly <= table[0][0]) return table[0][1];
+  for (let i = 1; i < table.length; i++) {
+    const [b0, v0] = table[i - 1], [b1, v1] = table[i];
+    if (belly <= b1) return v0 + (v1 - v0) * (belly - b0) / (b1 - b0 || 1);
+  }
+  return table[table.length - 1][1];
+}
+
 export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook, renderer: THREE.WebGLRenderer, shine?: ClothShine, unitsPerMetre = 1, palette?: PaletteShift): SkinMaterials {
   // THE LIVE KNIT's swatch and its numbers, shared by both materials (so the slider moves them together)
   const knitColour = shine?.knitOn ? new THREE.Color(shine.knitOn) : null;   // (in the working colours: as her colour is read)
@@ -326,6 +342,16 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
   const armUniforms = tone || shine?.frontPanels ? { toneArm: { value: new Array<number>(TONE_BONES).fill(0) } } : null;
   // (her two tones while left off: their line and arms as they were, `setToneShown`)
   let toneHidden: { lineY: number; arms: number[] } | null = null;
+  // (her feet's height as baked, told with her arms (until then no line: none is drawn), and her belly now: where the
+  //  line is drawn, `toneLineAt`)
+  let toneFloorY: number | null = null, toneBelly = 10;
+  /** The two tones' line in her model's own units at a belly: `line` metres up her, risen by `lift` at that belly. */
+  const toneLineAt = (belly: number): number => (toneFloorY ?? 1e9) + ((tone?.line ?? 0) + liftAt(tone?.lift, belly)) * unitsPerMetre;
+  /** Sets the line's uniform for her belly now (kept aside while the tones are left off). */
+  const layToneLine = (): void => {
+    if (!toneUniforms || !tone || toneFloorY === null) return;
+    if (toneHidden) toneHidden.lineY = toneLineAt(toneBelly); else toneUniforms.toneLineY.value = toneLineAt(toneBelly);
+  };
   // THE EMBLEM (emblem.ts): its picture (two masks: the mark in red, the letters in green), its colours, and where it lies
   // on her (told once her skeleton is measured: `setEmblem`; until then it is put far away, so none shows)
   const emblem = shine?.emblem;
@@ -649,6 +675,8 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
   return {
     fine, plain,
     setWaistBelly(belly: number): void {
+      toneBelly = belly;
+      layToneLine();
       if (!waistUniforms || !waistAs) return;
       const w = waistWeights(belly, waistAs.bellies);
       waistUniforms.waistWeights.value.set(w[0], w[1], w[2], w[3]);
@@ -677,7 +705,7 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
       if (!toneUniforms || !armUniforms) return null;
       const armBones: number[] = [];
       armUniforms.toneArm.value.forEach((v, i) => { if (v > 0) armBones.push(i); });
-      return { on: toneUniforms.toneOn.value.clone(), top: toneUniforms.toneTop.value.clone(), lineY: toneUniforms.toneLineY.value, armBones };
+      return { on: toneUniforms.toneOn.value.clone(), top: toneUniforms.toneTop.value.clone(), lineY: toneHidden ? toneHidden.lineY : toneUniforms.toneLineY.value, armBones, lineAt: toneLineAt };
     },
     setToneShown(shown: boolean): void {
       if (!toneUniforms || !armUniforms) return;
@@ -696,7 +724,8 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
         armUniforms.toneArm.value.fill(0);
         for (const b of armBones) if (b >= 0 && b < TONE_BONES) armUniforms.toneArm.value[b] = 1;
       }
-      if (toneUniforms && tone) toneUniforms.toneLineY.value = floorY + tone.line * unitsPerMetre;
+      toneFloorY = floorY;
+      layToneLine();
     },
     setKnitStitch(stitch: number): void {
       if (!knitUniforms) return;

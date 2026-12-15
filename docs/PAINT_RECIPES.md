@@ -45,7 +45,7 @@ painted layer differs between the two measures (and, for a look with a live side
 | `johnSuit`, `johnSuitCamo`, `johnSuitBlack` | | 0 / 10,697 | - | safe: `paintWithoutShapes` |
 | `blazeSuit` (pink and black two-piece) | | 0 / 4,582 | - | safe: nothing moves |
 | `john` (his black and neon) | | 0 / 4,034 | - | safe: nothing moves |
-| the catsuits, keyhole and Low (gold, black, silver, bronze) | | 0 / 0 | - | safe: nothing painted by code |
+| the catsuits, oval (a keyhole until v0.2.208) and Low (gold, black, silver, bronze) | | 0 / 0 | - | safe: nothing painted by code |
 | `breezy`, `cropJacket`, `starKnight`, `vanguard`, `greenGoldSuit`, the High catsuits | v0.2.189 on | (2,783 / 28,243 Breezy) | - | safe: made and approved on the new measure |
 
 A point that "changes" moves to the next layer over (a stripe's edge one point further in or out). Most are along

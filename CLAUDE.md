@@ -190,7 +190,7 @@ use the game's single copy of three.js.
   and gold armoured one and a glossy bronze/brown one): each built on his catsuit export, colours, painted panels,
   his texture pictures and a few 3D pieces. THE BRONZE CATSUIT (`looks/bronzeSuit.ts`), since 2026-11-20 ALL ON THE BUILDER'S
   OWN DRAWN CATSUIT (v0.9.60: smooth edges; `BRONZE_NECKLINES`): `bronzeSuit` a turtleneck (1.06) with a KEYHOLE cutout
-  over the top of her cleavage; `bronzeSuitLow` a low wide U (0.7); `bronzeSuitHigh` his high crew (0.94). Nothing
+  over the top of her cleavage (AN OVAL SINCE v0.2.208, as every catsuit's first style: see below); `bronzeSuitLow` a low wide U (0.7); `bronzeSuitHigh` his high crew (0.94). Nothing
   painted by code any more: the painted keyhole, sweetheart, seams, cups and trim strips had rough, wandering edges (a
   painted shape is only as fine as her skin's points). Very glossy (cloth 0.3, trim 0.16), flat KNEE-HIGH bronze boots
   (`bootTop` 0.03; his ask), his pebble picture's GRAIN only over the bronze (12 cm, 0.3 mm; "looks more muddy then
@@ -201,9 +201,14 @@ use the game's single copy of three.js.
   and gold.
   MORE COLOURS OF THE SAME CATSUIT (Joshua, 2026-11-20: "a shiny gold, black, sliver, etc, maybe even top half above
   belly/at bottom of breasts one tone, and below another"): every catsuit style is made by ONE recipe, `looks/catsuit.ts`
-  (`catsuitLook({ colour, neck })`, `NECKLINES` keyhole/lowU/high/diamond, the high-neck gap filled), the bronze ones
-  too. EVERY COLOUR IN THE SAME THREE STYLES (Joshua: "Make sure all outfits have the same style per color"): keyhole
-  (the name as it is), `Low`, `High`; Settings -> Outfit picks the colour, Settings -> Catsuit style the style
+  (`catsuitLook({ colour, neck })`, `NECKLINES` oval/keyhole/lowU/high/diamond, the high-neck gap filled), the bronze ones
+  too. EVERY COLOUR IN THE SAME THREE STYLES (Joshua: "Make sure all outfits have the same style per color"): THE OVAL
+  (the name as it is; a KEYHOLE until v0.2.208, Joshua, 2026-12-15: "instead of keyholes, can you do oval instead?":
+  `NECKLINES.oval`, 7 x 8.5 cm, 12 cm under her neck joint, its rim ending 3 cm higher than the keyhole's ring did:
+  MEASURED, her front skin as baked against 200 %, it moves as one from 1.23 m up her, but from 1.22 m down the top of
+  her bump pushes it 2-8 cm forward and stretches it two to three times, and the keyhole's ring and a first, lower
+  oval ran into a blob of trim there from 100 %; Settings says "Oval & turtleneck", a saved 'keyhole' reads as the
+  oval; gold, black, silver and bronze re-baked), `Low`, `High`; Settings -> Outfit picks the colour, Settings -> Catsuit style the style
   (`gdm.catsuitNeck`, `?neck=`; heroineSettings.ts `outfitLook`; changes while playing). `looks/catsuitStyles.ts`:
   GOLD, BLACK, SILVER, each baked in the three; and TWO TONES drawn by the game over one of those bakes (`looks/bakedAs.ts` `BAKED_AS`, gear's `clothShine.twoTone`,
   outfitMaterial.ts): the top colour wherever the suit's own colour is, above `TWO_TONE_LINE` (1.19 m up her as
@@ -211,7 +216,12 @@ use the game's single copy of three.js.
   clean: black & gold, gold & black, black & silver. SINCE v0.2.208 THE LINE IS LEVEL ON HER SHAPE AS IT IS NOW
   (`vKnitPos`, her points after her body shapes; Joshua, 2026-12-15, of them at 200 %: "the top comes into the bottom
   color and not a straight line"): laid on her skin as baked (`vKnitRest`) it rode skin the builder pulls down unevenly
-  over a big belly and dripped onto her bump; straight now at any belly, the same at her baked belly. (Tried first: a long-sleeved top cut at her bust over the
+  over a big belly and dripped onto her bump; straight now at any belly, the same at her baked belly. AND IT RISES WITH
+  HER BELLY (gear.ts `TWO_TONE_LIFT`, outfitMaterial.ts `liftAt`, told her belly by `setWaistBelly`; Joshua, same day:
+  "the bottom trim is bigger... make sure it's the same size"): MEASURED, her front's profile through each breast, the
+  band of the top colour from the crease under her bust to 1.19 m is 3.8 cm along her skin at 0-50 %, 7.5-8.7 cm from
+  100 % (the top of her bump fills in under her bust and the same height lies along its upper slope); the line comes
+  up 0.8 cm at 75 % and 1.6 cm from 100 %, and the band is 3.8 cm again, still a level line. (Tried first: a long-sleeved top cut at her bust over the
   suit; the builder's shirt keeps its own hem and hangs a drape between her legs.) `clothShine.metal` gives gold and
   silver a metal sheen (about a third: the game has no sky reflections for a full metal). Gear by the look ASKED FOR,
   not the folder it was baked in (fastHeroine.ts `lookGear`).
@@ -2791,6 +2801,15 @@ use the game's single copy of three.js.
   is the bone's inverse bind matrix times the mesh's bind matrix times the point, the same in every copy of her body:
   TOTL's mary.glb keeps its points quantized by gltfpack), and her arms' bones by name; clothingLibrary.ts draws it in
   the body's shader as GDM does. Pictured at 10 and 200 % pregnant, GDM and the library: straight.
+  THEN THE BAND UNDER HER BUST, THE OVAL, THE TRIMS (Joshua, same day, of the library's 200 % close-ups: "for the gold and
+  black at larger belly, it looks like the bottom trim is bigger… can you make sure it's the same size and check the
+  edges for smoothing?"; "also, instead of keyholes, can you do oval instead?"): (1) the two tones' line RISES with her
+  belly so the band under her bust keeps its width along her skin (see the catsuits' TWO TONES above), and outfit.json
+  `twoTone.lineByBelly` carries the plane's `d` at every belly key, read by clothingLibrary.ts `setBelly`; (2) THE OVAL in
+  place of the keyhole, every catsuit's first style (see above): gold, black, silver and bronze re-baked, skin heights,
+  packed pictures (49-65 dB) and their thumbnails, the two-tone ones' thumbnails too; the keyhole's own rim and slit had
+  the roughest edges, and the keyhole's and a first oval's ring bottom had run into a blob of trim from 100 %. In the
+  library the seven keyhole folders became `...-Oval-And-Turtleneck`; the 13 oval and two-tone catsuits drawn again.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

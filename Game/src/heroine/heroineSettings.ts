@@ -150,7 +150,8 @@ export interface HeroineSettings {
   outfit: string;
   /**
    * THE CATSUIT'S STYLE (Joshua, 2026-11-20: "Make sure all outfits have the same style per color"): every catsuit
-   * colour comes in the same three, and this picks which: the keyhole, the low neck or the high neck (`outfitLook`).
+   * colour comes in the same three, and this picks which: the oval, the low neck or the high neck (`outfitLook`).
+   * (The oval was a keyhole until 2026-12-15; a saved 'keyhole' reads as the oval.)
    */
   catsuitNeck: CatsuitNeck;
   /**
@@ -407,12 +408,12 @@ export const JOHN_PALETTE_CHOICES: readonly (readonly [string, JohnPaletteKey])[
 export const asJohnOutfit = (text: string | null): string => (JOHN_OUTFIT_CHOICES.some(([, v]) => v === text) ? text! : JOHN_OUTFIT_CHOICES[0][1]);
 
 /** THE CATSUIT STYLES (Settings -> HEROINE -> Catsuit style): what is shown, and the style's name. */
-export type CatsuitNeck = 'keyhole' | 'low' | 'high';
+export type CatsuitNeck = 'oval' | 'low' | 'high';
 export const CATSUIT_NECKS: readonly (readonly [string, CatsuitNeck])[] = Object.freeze([
-  ['Keyhole & turtleneck', 'keyhole'], ['Low neck', 'low'], ['High neck', 'high'],
+  ['Oval & turtleneck', 'oval'], ['Low neck', 'low'], ['High neck', 'high'],
 ] as const);
-const asCatsuitNeck = (text: string | null): CatsuitNeck => (text === 'low' || text === 'high' ? text : 'keyhole');
-/** The catsuit outfits that come in the three styles (each a look of that name, the keyhole, plus `Low` and `High`). */
+const asCatsuitNeck = (text: string | null): CatsuitNeck => (text === 'low' || text === 'high' ? text : 'oval');
+/** The catsuit outfits that come in the three styles (each a look of that name, the oval, plus `Low` and `High`). */
 export const CATSUIT_FAMILIES = ['bronzeSuit', 'catsuitGold', 'catsuitBlack', 'catsuitSilver', 'catsuitBlackGold', 'catsuitGoldBlack', 'catsuitBlackSilver'];
 /**
  * THE LOOK TO WEAR for an outfit and the catsuit style: a catsuit's look in that style (bronzeSuit + low ->

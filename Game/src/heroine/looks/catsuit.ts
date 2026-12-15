@@ -46,7 +46,19 @@ export interface CatsuitNeckline {
 
 /** THE NECKLINES the styles use (GAME TUNING). */
 export const NECKLINES = Object.freeze({
-  /** a turtleneck up her neck and a keyhole over the top of her cleavage, its slit up through the collar */
+  /**
+   * a turtleneck up her neck and an OVAL over the top of her cleavage, a little taller than wide (Joshua, 2026-12-15:
+   * "instead of keyholes, can you do oval instead?"; the styles' first): 7 x 8.5 cm, its middle 12 cm under her neck
+   * joint, so its rim ends about 3 cm HIGHER than the keyhole's ring did, out of the skin her bump moves: MEASURED (her
+   * front skin as baked against 200 %, 1 cm cells), from 1.23 m up her it moves as one, about 1 cm forward and under
+   * 0.5 cm up or down, but from 1.22 m down the top of her bump pushes it 2-8 cm forward and stretches it two to three
+   * times: the keyhole's ring and a first oval (7.5 x 9.5 cm, 14.5 cm under her neck joint) reached down into it and
+   * their bottoms ran into a blob of trim from 100 %; at 13 cm under it the bottom still thickened a little. At 12 its
+   * ring is even at 10 % and only a little fuller at the very bottom, in the groove between her breasts, at 200 %.
+   */
+  oval: { neckFront: 1.06, neckShape: 'crew', neckWide: 1, cutout: { shape: 'oval', width: 0.07, height: 0.085, drop: 0.12 } },
+  /** a turtleneck up her neck and a keyhole over the top of her cleavage, its slit up through the collar (the first
+   *  style until 2026-12-15; kept to compare) */
   keyhole: { neckFront: 1.06, neckShape: 'crew', neckWide: 1, cutout: { shape: 'keyhole', width: 0.085, height: 0.085, drop: 0.15 } },
   /** a low, slightly wide U: her neck and upper chest bare */
   lowU: { neckFront: 0.7, neckShape: 'u', neckWide: 1.2, cutout: null },

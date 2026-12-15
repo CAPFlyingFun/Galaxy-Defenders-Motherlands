@@ -73,9 +73,10 @@ export interface ClothingResult {
   readonly parts: ClothingPart[];
   readonly bones: string[];
   /** Her two tones (null: none): colours as '#rrggbb', the line as a plane [nx, ny, nz, d] in the export's space (above
-   *  it, nx x + ny y + nz z > d, the top colour) in the bind space of the bone `frame`, and her arms' bones by name (the top
-   *  colour all down them). */
-  readonly tone: { readonly on: string; readonly top: string; readonly frame: string; readonly plane: readonly number[]; readonly arms: readonly string[] } | null;
+   *  it, nx x + ny y + nz z > d, the top colour) in the bind space of the bone `frame`, at her belly as baked, and its `d`
+   *  at each belly key ([belly %, d]: the line rises as her bump fills in under her bust, gear.ts TWO_TONE_LIFT), and her
+   *  arms' bones by name (the top colour all down them). */
+  readonly tone: { readonly on: string; readonly top: string; readonly frame: string; readonly plane: readonly number[]; readonly arms: readonly string[]; readonly lineByBelly: readonly (readonly [number, number])[] } | null;
 }
 
 /** The bone whose bind space the two tones' line is written in (any bone would do; her hips are nearest it). */
@@ -235,19 +236,25 @@ export async function exportClothing(lab: ExportLab, spec: ClothingSpec, say: (t
   if (toneNow) {
     const toExport = src.skin.bindMatrix;
     const up = new THREE.Vector3(0, 1, 0).applyMatrix3(new THREE.Matrix3().getNormalMatrix(toExport)).normalize();
-    const onLine = new THREE.Vector3(0, toneNow.lineY, 0).applyMatrix4(toExport);
     const hips = rig.bones.findIndex((b) => b.name === TONE_FRAME);
     if (hips < 0) throw new Error(`no ${TONE_FRAME} bone for the two tones' line`);
     // (a plane n . e = d, with e = B l for a point l in the bone's bind space B: (Bᵀ n) . l = d - n . t)
     const frame = rig.bind[hips];
     const normal = up.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(frame).transpose());
-    const d = up.dot(onLine) - up.dot(new THREE.Vector3().setFromMatrixPosition(frame));
     const length = normal.length();
+    const round = (v: number) => Math.round(v * 1e6) / 1e6;
+    /** The plane's `d` (in the frame's bind space) for the line at a height in her model's own units. */
+    const dOf = (lineY: number): number => {
+      const onLine = new THREE.Vector3(0, lineY, 0).applyMatrix4(toExport);
+      return round((up.dot(onLine) - up.dot(new THREE.Vector3().setFromMatrixPosition(frame))) / length);
+    };
     tone = {
       on: `#${toneNow.on.getHexString()}`, top: `#${toneNow.top.getHexString()}`,
       frame: TONE_FRAME,
-      plane: [normal.x / length, normal.y / length, normal.z / length, d / length].map((v) => Math.round(v * 1e6) / 1e6),
+      plane: [round(normal.x / length), round(normal.y / length), round(normal.z / length), dOf(toneNow.lineAt(belly))],
       arms: toneNow.armBones.map((i) => rig.bones[i].name),
+      // (every belly key the body's own targets have, and her belly as baked's 0)
+      lineByBelly: [0, ...spec.bellies.filter((b) => b > 0)].map((b) => [b, dOf(toneNow.lineAt(b))] as const),
     };
   }
   return { colour, keyed, surface, size: spec.size, surfaceSize: spec.surfaceSize, belly, accent, glb, parts, bones: rig.bones.map((b) => b.name), tone };

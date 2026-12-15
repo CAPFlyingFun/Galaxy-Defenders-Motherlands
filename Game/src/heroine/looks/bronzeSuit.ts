@@ -14,9 +14,10 @@
 // the game (looks/gear.ts).
 //
 // THREE VERSIONS (his three: "we have 3 now"):
-//   `bronzeSuit`      THE KEYHOLE: a turtleneck up her neck and a keyhole
-//                     cutout over the top of her cleavage, its slit running
-//                     up through the collar (his favourite, the cutout);
+//   `bronzeSuit`      THE OVAL: a turtleneck up her neck and an oval cutout
+//                     over the top of her cleavage (a keyhole, its slit up
+//                     through the collar, until 2026-12-15: Joshua, "instead
+//                     of keyholes, can you do oval instead?");
 //   `bronzeSuitLow`   THE LOW NECK: a low, slightly wide U, her neck and upper
 //                     chest bare, as his picture has her;
 //   `bronzeSuitHigh`  HIS HIGH NECK ("Blaze - copper HN"): a crew high on her
@@ -32,8 +33,8 @@ export const BRONZE_SUIT_COLOURS = Object.freeze({
   bronze: '#84461f',
 });
 
-/** THE KEYHOLE: a turtleneck and a keyhole over the top of her cleavage. */
-export const BRONZE_SUIT_LOOK: HeroineLook = catsuitLook({ colour: BRONZE_SUIT_COLOURS.bronze, neck: NECKLINES.keyhole });
+/** THE OVAL: a turtleneck and an oval over the top of her cleavage. */
+export const BRONZE_SUIT_LOOK: HeroineLook = catsuitLook({ colour: BRONZE_SUIT_COLOURS.bronze, neck: NECKLINES.oval });
 /** THE LOW NECK: a low, slightly wide U. */
 export const BRONZE_SUIT_LOW_LOOK: HeroineLook = catsuitLook({ colour: BRONZE_SUIT_COLOURS.bronze, neck: NECKLINES.lowU });
 /** HIS HIGH NECK: a crew high on her chest. */

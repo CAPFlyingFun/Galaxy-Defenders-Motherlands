@@ -42,6 +42,44 @@
    0.5547,
    0.164493
   ],
+  "lineByBelly": [
+   [
+    0,
+    0.164493
+   ],
+   [
+    25,
+    0.164493
+   ],
+   [
+    50,
+    0.164493
+   ],
+   [
+    75,
+    0.172921
+   ],
+   [
+    100,
+    0.181348
+   ],
+   [
+    125,
+    0.181348
+   ],
+   [
+    150,
+    0.181348
+   ],
+   [
+    175,
+    0.181348
+   ],
+   [
+    200,
+    0.181348
+   ]
+  ],
   "arms": [
    "upperArm_R",
    "lowerArm_R",
@@ -92,7 +130,7 @@
    "middle3_L",
    "middleTip_L"
   ],
-  "rule": "where the colour picture is within 0.03-0.07 (linear light) of `on`, and the point (her shape now, in the bind space of the bone `frame`) is above the `plane` (nx x + ny y + nz z > d) or on an `arms` bone: the colour becomes `top` x (its luminance / `on`'s luminance); the line eased over about a pixel"
+  "rule": "where the colour picture is within 0.03-0.07 (linear light) of `on`, and the point (her shape now, in the bind space of the bone `frame`) is above the `plane` (nx x + ny y + nz z > d) or on an `arms` bone: the colour becomes `top` x (its luminance / `on`'s luminance); the line eased over about a pixel; `d` from `lineByBelly` at her belly ([belly %, d], straight between): the line rises as her bump fills in under her bust"
  },
  "appearance": {
   "skinMask": "skin-mask.png",

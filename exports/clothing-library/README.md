@@ -39,7 +39,10 @@ the heroine lab and reads the pieces off it:
   line rode her skin, which the builder pulls down unevenly over a big belly, and the top colour dripped onto her bump
   (Joshua, 2026-12-15: *"the top comes into the bottom color and not a straight line"*). They go as a rule
   (`outfit.json` `twoTone`), drawn live by `clothingLibrary.ts` as GDM draws them: level on her shape as it is now,
-  straight at any belly. Their colour picture is their one-colour bake's own (gold, black, silver).
+  straight at any belly, and RISING a little with her belly (`lineByBelly`: 1.6 cm from 100 %), so the band of the top
+  colour under her bust keeps its width (3.8 cm along her skin) as her bump fills in under it (Joshua: *"it looks like
+  the bottom trim is bigger… can you make sure it's the same size"*). Their colour picture is their one-colour bake's
+  own (gold, black, silver).
 - A picture GDM's material does not change is **not copied**: its `outfit.json` points at it in the GDM repo
   (`"gdm": "Game/public/heroines/.../normal.webp"`). No second copy of the outfits' 700 MB. `copy_outfit.py` brings
   them in when an outfit is copied into a game.
@@ -55,37 +58,37 @@ is about 87 MB: 21 outfits carry their own drawn colour picture, 24 point at GDM
 | `Female/All-Pink-Joshuas-Export` | All pink (Joshua's export) |  |  | pouches, holsters, sneakers, belt |
 | `Female/Anime-Space-Heroine` | Anime Space Heroine |  | prints | hip panels, collar, shoulder plates, bracers, gloves, holsters, boots, knee guards, belt |
 | `Female/Black-And-Gold-Catsuit-High-Neck` | Black & gold catsuit (high neck) |  | twoTone, metalSheen | pouches, holsters, boots, belt |
-| `Female/Black-And-Gold-Catsuit-Keyhole-And-Turtleneck` | Black & gold catsuit (keyhole & turtleneck) |  | twoTone, metalSheen | pouches, holsters, boots, belt |
 | `Female/Black-And-Gold-Catsuit-Low-Neck` | Black & gold catsuit (low neck) |  | twoTone, metalSheen | pouches, holsters, boots, belt |
+| `Female/Black-And-Gold-Catsuit-Oval-And-Turtleneck` | Black & gold catsuit (oval & turtleneck) |  | twoTone, metalSheen | pouches, holsters, boots, belt |
 | `Female/Black-And-Silver-Catsuit-High-Neck` | Black & silver catsuit (high neck) |  | twoTone, metalSheen | pouches, holsters, boots, belt |
-| `Female/Black-And-Silver-Catsuit-Keyhole-And-Turtleneck` | Black & silver catsuit (keyhole & turtleneck) |  | twoTone, metalSheen | pouches, holsters, boots, belt |
 | `Female/Black-And-Silver-Catsuit-Low-Neck` | Black & silver catsuit (low neck) |  | twoTone, metalSheen | pouches, holsters, boots, belt |
+| `Female/Black-And-Silver-Catsuit-Oval-And-Turtleneck` | Black & silver catsuit (oval & turtleneck) |  | twoTone, metalSheen | pouches, holsters, boots, belt |
 | `Female/Black-Catsuit-High-Neck` | Black catsuit (high neck) |  |  | pouches, holsters, boots, belt |
-| `Female/Black-Catsuit-Keyhole-And-Turtleneck` | Black catsuit (keyhole & turtleneck) |  |  | pouches, holsters, boots, belt |
 | `Female/Black-Catsuit-Low-Neck` | Black catsuit (low neck) |  |  | pouches, holsters, boots, belt |
+| `Female/Black-Catsuit-Oval-And-Turtleneck` | Black catsuit (oval & turtleneck) |  |  | pouches, holsters, boots, belt |
 | `Female/Breezy-Harness-And-Boots` | Breezy harness & boots |  |  | shoulder plates, bracers, holsters, boots, belt |
 | `Female/Bronze-Catsuit-High-Neck` | Bronze catsuit (high neck) |  | prints | pouches, holsters, boots, belt |
-| `Female/Bronze-Catsuit-Keyhole-And-Turtleneck` | Bronze catsuit (keyhole & turtleneck) |  | prints | pouches, holsters, boots, belt |
 | `Female/Bronze-Catsuit-Low-Neck` | Bronze catsuit (low neck) |  | prints | pouches, holsters, boots, belt |
+| `Female/Bronze-Catsuit-Oval-And-Turtleneck` | Bronze catsuit (oval & turtleneck) |  | prints | pouches, holsters, boots, belt |
 | `Female/Casual-Jacket-Set-Casual-M5` | Casual Jacket Set (casual M5) |  | underBellyWaistband | pouches, holsters, sneakers, belt |
 | `Female/Crimson-Crop-Jacket` | Crimson crop jacket |  | underBellyWaistband, frontPanels | shoulder plates, bracers, gloves, holsters, boots, belt |
 | `Female/Explorer-Tank-Set-Casual-M2` | Explorer Tank Set (casual M2) |  | sideBand | pouches, holsters, sneakers, belt |
 | `Female/Fantasy-Star-Knight` | Fantasy Star Knight |  | frontPanels, prints | hip panels, collar, shoulder plates, bracers, gloves, holsters, boots, knee guards, belt |
 | `Female/Field-Casual-Casual-M6` | Field Casual (casual M6) |  | underBellyWaistband | pouches, holsters, sneakers, belt |
 | `Female/Gold-And-Black-Catsuit-High-Neck` | Gold & black catsuit (high neck) |  | twoTone, metalSheen | pouches, holsters, boots, belt |
-| `Female/Gold-And-Black-Catsuit-Keyhole-And-Turtleneck` | Gold & black catsuit (keyhole & turtleneck) |  | twoTone, metalSheen | pouches, holsters, boots, belt |
 | `Female/Gold-And-Black-Catsuit-Low-Neck` | Gold & black catsuit (low neck) |  | twoTone, metalSheen | pouches, holsters, boots, belt |
+| `Female/Gold-And-Black-Catsuit-Oval-And-Turtleneck` | Gold & black catsuit (oval & turtleneck) |  | twoTone, metalSheen | pouches, holsters, boots, belt |
 | `Female/Gold-Catsuit-High-Neck` | Gold catsuit (high neck) |  | metalSheen | pouches, holsters, boots, belt |
-| `Female/Gold-Catsuit-Keyhole-And-Turtleneck` | Gold catsuit (keyhole & turtleneck) |  | metalSheen | pouches, holsters, boots, belt |
 | `Female/Gold-Catsuit-Low-Neck` | Gold catsuit (low neck) |  | metalSheen | pouches, holsters, boots, belt |
+| `Female/Gold-Catsuit-Oval-And-Turtleneck` | Gold catsuit (oval & turtleneck) |  | metalSheen | pouches, holsters, boots, belt |
 | `Female/Gray-And-Red-Suit` | Gray & red suit |  |  | pouches, shoulder plates, bracers, holsters, boots, belt |
 | `Female/Green-And-Gold-Armoured-Catsuit` | Green & gold armoured catsuit |  | frontPanels, prints | pouches, shoulder plates, holsters, boots, knee guards, belt |
 | `Female/Pink-And-Black-Twopiece` | Pink & black two-piece |  |  | pouches, holsters, sneakers, belt |
 | `Female/Plain-Black-Catsuit-Joshuas-Export` | Plain black catsuit (Joshua's export) |  |  | pouches, holsters, cleavageBridge, sneakers, belt |
 | `Female/Shadow-Operative-Catsuit` | Shadow Operative catsuit |  | knit, darkened | pouches, bracers, holsters, boots, belt |
 | `Female/Silver-Catsuit-High-Neck` | Silver catsuit (high neck) |  | metalSheen | pouches, holsters, boots, belt |
-| `Female/Silver-Catsuit-Keyhole-And-Turtleneck` | Silver catsuit (keyhole & turtleneck) |  | metalSheen | pouches, holsters, boots, belt |
 | `Female/Silver-Catsuit-Low-Neck` | Silver catsuit (low neck) |  | metalSheen | pouches, holsters, boots, belt |
+| `Female/Silver-Catsuit-Oval-And-Turtleneck` | Silver catsuit (oval & turtleneck) |  | metalSheen | pouches, holsters, boots, belt |
 | `Female/Stealth-Operative-M3` | Stealth Operative (M3) | yes | sideBand, emblem | pouches, holsters, boots, belt |
 | `Female/Subterranean-Explorer-M2` | Subterranean Explorer (M2) | yes | sideBand, emblem | pouches, holsters, boots, belt |
 | `Female/Superhero-Vanguard` | Superhero Vanguard |  | frontPanels | pouches, collar, shoulder plates, bracers, gloves, holsters, boots, knee guards, belt |
@@ -125,13 +128,13 @@ exports/clothing-library/
 |---|---|
 | `name`, `id` | Its name in GDM's Settings, and its GDM look (`src/heroine/looks`). |
 | `body` | `female` or `male`. |
-| `family`, `neck` | A catsuit: its colour family and neckline style (`keyhole`, `low`, `high`). |
+| `family`, `neck` | A catsuit: its colour family and neckline style (`oval`, `low`, `high`; the oval was a keyhole until 2026-12-15). |
 | `pictures.colour` / `.surface` / `.normal` | `file` (in this folder) or `gdm` (a path in the GDM repo), its `size`; the normal's `scale`. `drawnLikeStored`: the share of texels the same as GDM's stored picture. |
 | `pictures.skinHeight` | GDM's skin depth picture (optional: GDM's own shader reads it). |
 | `palette` | `accent` (its own accent), `mask`, `choices` (the shared palettes: Electric Blue, Bright Orange, Red, Neon Green, Hunter Green, Purple, Gold, White / Silver, Black / Stealth) and the `rule`. Null: fixed colours. |
 | `appearance` | `skinMask`, `skinAsBaked` (her skin's colour in this picture), and the body's face mask (`faceMask`, `faceMaskJson`: eyes and brows). |
 | `gear.parts` | Each 3D piece: `name`, `kind` (`outfit`, `belt`, `holster`, `pouches`), `bone` (a rigid piece) or null (on her skin), `bellyTargets`, `accent`. |
-| `twoTone` | The two-tone catsuits (null for the rest): `on` (the suit's own colour), `top` (the top colour), `frame` (a bone: `hips`), `plane` [nx, ny, nz, d] (the line, in that bone's bind space: above it, nx x + ny y + nz z > d), `arms` (her arms' bones by name: the top colour all down them) and the `rule`. |
+| `twoTone` | The two-tone catsuits (null for the rest): `on` (the suit's own colour), `top` (the top colour), `frame` (a bone: `hips`), `plane` [nx, ny, nz, d] (the line, in that bone's bind space: above it, nx x + ny y + nz z > d), `arms` (her arms' bones by name: the top colour all down them), `lineByBelly` ([belly %, d] at every belly key: the plane's `d` as her belly grows, read straight between them; `setBelly` does it) and the `rule`. |
 | `drawnLive` | What GDM draws live (all but `twoTone` flattened into the colour). |
 | `gdm` | Its GDM look, the look whose bake it is drawn from, the builder version and date of the bake, her belly as baked. |
 | `hairAsDesigned` | The hair GDM shows it with (hair is the character's, not the outfit's). |

@@ -26,11 +26,12 @@ const C = CATSUIT_COLOURS;
 
 /**
  * EVERY COLOUR IN THE SAME THREE STYLES as the bronze (Joshua, 2026-11-20: "Make sure all outfits have the same style per
- * color"): the KEYHOLE (a turtleneck and a keyhole), the LOW neck (a low wide U) and the HIGH neck (his crew). Named
- * `catsuit<Colour>` (the keyhole), `catsuit<Colour>Low` and `catsuit<Colour>High`; Settings picks the colour under
+ * color"): the OVAL (a turtleneck and an oval; a keyhole until 2026-12-15, Joshua: "instead of keyholes, can you do
+ * oval instead?"), the LOW neck (a low wide U) and the HIGH neck (his crew). Named
+ * `catsuit<Colour>` (the oval), `catsuit<Colour>Low` and `catsuit<Colour>High`; Settings picks the colour under
  * Outfit and the style under Catsuit neckline (heroineSettings.ts `outfitLook`).
  */
-const STYLE_NECKS = { '': NECKLINES.keyhole, Low: NECKLINES.lowU, High: NECKLINES.high } as const;
+const STYLE_NECKS = { '': NECKLINES.oval, Low: NECKLINES.lowU, High: NECKLINES.high } as const;
 const inEveryStyle = (name: string, colour: string): Record<string, HeroineLook> =>
   Object.fromEntries(Object.entries(STYLE_NECKS).map(([suffix, neck]) => [`${name}${suffix}`, catsuitLook({ colour, neck })]));
 

@@ -36,12 +36,21 @@ export interface LookGear {
   readonly sideStraps?: BeltGearSource['sideStraps'];
 }
 
-/** The same gear for a catsuit's three styles: its keyhole (the name as it is), `Low` and `High` (catsuitStyles.ts). */
+/** The same gear for a catsuit's three styles: its oval (the name as it is), `Low` and `High` (catsuitStyles.ts). */
 const inThreeStyles = (gear: Record<string, LookGear>): Record<string, LookGear> =>
   Object.fromEntries(Object.entries(gear).flatMap(([name, g]) => ['', 'Low', 'High'].map((style) => [name + style, g])));
 
 /** TWO TONES: where the top colour ends, metres up her from her feet as baked (the bottom of her bust; GAME TUNING). */
 const TWO_TONE_LINE = 1.19;
+/**
+ * TWO TONES: how far the line RISES as her belly grows ([belly %, metres], straight between, held past the ends; GAME
+ * TUNING from a measure). Joshua, 2026-12-15, of them at 200 %: "the bottom trim is bigger... make sure it's the same
+ * size". MEASURED (her front's profile through each breast, as she is now, pregnant): the band of the top colour from the
+ * crease under her bust down to 1.19 m is 3.8 cm along her skin at 0-50 %, but from 100 % the top of her bump fills in
+ * under her bust and the same 4.6 cm of height lies along its upper slope: 7.5-8.7 cm of band. For 3.8 cm again the line
+ * comes up 0.8 cm at 75 % and 1.4-1.8 cm from 100 % (the crease itself moves under 1 cm). Still a level line.
+ */
+const TWO_TONE_LIFT: readonly (readonly [number, number])[] = [[0, 0], [50, 0], [75, 0.008], [100, 0.016]];
 
 /**
  * A CATSUIT STYLE's gear (catsuitStyles.ts; Joshua, 2026-11-20: more colours of the same catsuit): flat knee-high boots
@@ -56,7 +65,7 @@ function catsuitGear(o: { boot: string; trim: string; accent: string; sole: stri
     clothShine: {
       cloth: o.cloth ?? 0.28, trim: 0.16, ...(o.metal !== undefined ? { metal: o.metal } : {}),
       // (two tones: the top colour above the bottom of her bust, `TWO_TONE_LINE` metres up her, and down her arms)
-      ...(o.twoTone ? { twoTone: { ...o.twoTone, line: TWO_TONE_LINE } } : {}),
+      ...(o.twoTone ? { twoTone: { ...o.twoTone, line: TWO_TONE_LINE, lift: TWO_TONE_LIFT } } : {}),
     },
     gun: { metal: o.gun, glow: accent },
     pieces: { plate: o.boot, trim: o.trim, accent: o.accent, sole: o.sole, glow: '', boots: true, cuffs: false, shoulders: false, bootTop: 0.03 },

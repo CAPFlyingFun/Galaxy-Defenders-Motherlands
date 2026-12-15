@@ -44,17 +44,7 @@
    "family": "catsuitBlackGold",
    "neck": "high",
    "palette": false,
-   "bytes": 824977
-  },
-  {
-   "name": "Black & gold catsuit (keyhole & turtleneck)",
-   "id": "catsuitBlackGold",
-   "body": "female",
-   "folder": "Female/Black-And-Gold-Catsuit-Keyhole-And-Turtleneck",
-   "family": "catsuitBlackGold",
-   "neck": "keyhole",
-   "palette": false,
-   "bytes": 828546
+   "bytes": 825222
   },
   {
    "name": "Black & gold catsuit (low neck)",
@@ -64,7 +54,17 @@
    "family": "catsuitBlackGold",
    "neck": "low",
    "palette": false,
-   "bytes": 826307
+   "bytes": 826748
+  },
+  {
+   "name": "Black & gold catsuit (oval & turtleneck)",
+   "id": "catsuitBlackGold",
+   "body": "female",
+   "folder": "Female/Black-And-Gold-Catsuit-Oval-And-Turtleneck",
+   "family": "catsuitBlackGold",
+   "neck": "oval",
+   "palette": false,
+   "bytes": 826028
   },
   {
    "name": "Black & silver catsuit (high neck)",
@@ -74,17 +74,7 @@
    "family": "catsuitBlackSilver",
    "neck": "high",
    "palette": false,
-   "bytes": 823747
-  },
-  {
-   "name": "Black & silver catsuit (keyhole & turtleneck)",
-   "id": "catsuitBlackSilver",
-   "body": "female",
-   "folder": "Female/Black-And-Silver-Catsuit-Keyhole-And-Turtleneck",
-   "family": "catsuitBlackSilver",
-   "neck": "keyhole",
-   "palette": false,
-   "bytes": 827332
+   "bytes": 823984
   },
   {
    "name": "Black & silver catsuit (low neck)",
@@ -94,7 +84,17 @@
    "family": "catsuitBlackSilver",
    "neck": "low",
    "palette": false,
-   "bytes": 825287
+   "bytes": 825790
+  },
+  {
+   "name": "Black & silver catsuit (oval & turtleneck)",
+   "id": "catsuitBlackSilver",
+   "body": "female",
+   "folder": "Female/Black-And-Silver-Catsuit-Oval-And-Turtleneck",
+   "family": "catsuitBlackSilver",
+   "neck": "oval",
+   "palette": false,
+   "bytes": 824896
   },
   {
    "name": "Black catsuit (high neck)",
@@ -107,16 +107,6 @@
    "bytes": 840312
   },
   {
-   "name": "Black catsuit (keyhole & turtleneck)",
-   "id": "catsuitBlack",
-   "body": "female",
-   "folder": "Female/Black-Catsuit-Keyhole-And-Turtleneck",
-   "family": "catsuitBlack",
-   "neck": "keyhole",
-   "palette": false,
-   "bytes": 844367
-  },
-  {
    "name": "Black catsuit (low neck)",
    "id": "catsuitBlackLow",
    "body": "female",
@@ -125,6 +115,16 @@
    "neck": "low",
    "palette": false,
    "bytes": 842453
+  },
+  {
+   "name": "Black catsuit (oval & turtleneck)",
+   "id": "catsuitBlack",
+   "body": "female",
+   "folder": "Female/Black-Catsuit-Oval-And-Turtleneck",
+   "family": "catsuitBlack",
+   "neck": "oval",
+   "palette": false,
+   "bytes": 818270
   },
   {
    "name": "Breezy harness & boots",
@@ -147,16 +147,6 @@
    "bytes": 2466377
   },
   {
-   "name": "Bronze catsuit (keyhole & turtleneck)",
-   "id": "bronzeSuit",
-   "body": "female",
-   "folder": "Female/Bronze-Catsuit-Keyhole-And-Turtleneck",
-   "family": "bronzeSuit",
-   "neck": "keyhole",
-   "palette": false,
-   "bytes": 2477674
-  },
-  {
    "name": "Bronze catsuit (low neck)",
    "id": "bronzeSuitLow",
    "body": "female",
@@ -165,6 +155,16 @@
    "neck": "low",
    "palette": false,
    "bytes": 2452552
+  },
+  {
+   "name": "Bronze catsuit (oval & turtleneck)",
+   "id": "bronzeSuit",
+   "body": "female",
+   "folder": "Female/Bronze-Catsuit-Oval-And-Turtleneck",
+   "family": "bronzeSuit",
+   "neck": "oval",
+   "palette": false,
+   "bytes": 2444446
   },
   {
    "name": "Casual Jacket Set (casual M5)",
@@ -224,17 +224,7 @@
    "family": "catsuitGoldBlack",
    "neck": "high",
    "palette": false,
-   "bytes": 825364
-  },
-  {
-   "name": "Gold & black catsuit (keyhole & turtleneck)",
-   "id": "catsuitGoldBlack",
-   "body": "female",
-   "folder": "Female/Gold-And-Black-Catsuit-Keyhole-And-Turtleneck",
-   "family": "catsuitGoldBlack",
-   "neck": "keyhole",
-   "palette": false,
-   "bytes": 828719
+   "bytes": 825433
   },
   {
    "name": "Gold & black catsuit (low neck)",
@@ -244,7 +234,17 @@
    "family": "catsuitGoldBlack",
    "neck": "low",
    "palette": false,
-   "bytes": 826666
+   "bytes": 827075
+  },
+  {
+   "name": "Gold & black catsuit (oval & turtleneck)",
+   "id": "catsuitGoldBlack",
+   "body": "female",
+   "folder": "Female/Gold-And-Black-Catsuit-Oval-And-Turtleneck",
+   "family": "catsuitGoldBlack",
+   "neck": "oval",
+   "palette": false,
+   "bytes": 826327
   },
   {
    "name": "Gold catsuit (high neck)",
@@ -257,16 +257,6 @@
    "bytes": 854243
   },
   {
-   "name": "Gold catsuit (keyhole & turtleneck)",
-   "id": "catsuitGold",
-   "body": "female",
-   "folder": "Female/Gold-Catsuit-Keyhole-And-Turtleneck",
-   "family": "catsuitGold",
-   "neck": "keyhole",
-   "palette": false,
-   "bytes": 858280
-  },
-  {
    "name": "Gold catsuit (low neck)",
    "id": "catsuitGoldLow",
    "body": "female",
@@ -275,6 +265,16 @@
    "neck": "low",
    "palette": false,
    "bytes": 855673
+  },
+  {
+   "name": "Gold catsuit (oval & turtleneck)",
+   "id": "catsuitGold",
+   "body": "female",
+   "folder": "Female/Gold-Catsuit-Oval-And-Turtleneck",
+   "family": "catsuitGold",
+   "neck": "oval",
+   "palette": false,
+   "bytes": 825140
   },
   {
    "name": "Gray & red suit",
@@ -337,16 +337,6 @@
    "bytes": 850789
   },
   {
-   "name": "Silver catsuit (keyhole & turtleneck)",
-   "id": "catsuitSilver",
-   "body": "female",
-   "folder": "Female/Silver-Catsuit-Keyhole-And-Turtleneck",
-   "family": "catsuitSilver",
-   "neck": "keyhole",
-   "palette": false,
-   "bytes": 854700
-  },
-  {
    "name": "Silver catsuit (low neck)",
    "id": "catsuitSilverLow",
    "body": "female",
@@ -355,6 +345,16 @@
    "neck": "low",
    "palette": false,
    "bytes": 852434
+  },
+  {
+   "name": "Silver catsuit (oval & turtleneck)",
+   "id": "catsuitSilver",
+   "body": "female",
+   "folder": "Female/Silver-Catsuit-Oval-And-Turtleneck",
+   "family": "catsuitSilver",
+   "neck": "oval",
+   "palette": false,
+   "bytes": 823648
   },
   {
    "name": "Stealth Operative (M3)",

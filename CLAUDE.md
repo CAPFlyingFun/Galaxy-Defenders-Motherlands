@@ -208,7 +208,10 @@ use the game's single copy of three.js.
   GOLD, BLACK, SILVER, each baked in the three; and TWO TONES drawn by the game over one of those bakes (`looks/bakedAs.ts` `BAKED_AS`, gear's `clothShine.twoTone`,
   outfitMaterial.ts): the top colour wherever the suit's own colour is, above `TWO_TONE_LINE` (1.19 m up her as
   baked, the bottom of her bust) and all down her arms (her arms' bones, `setToneArms`), per pixel so the line is
-  clean: black & gold, gold & black, black & silver. (Tried first: a long-sleeved top cut at her bust over the
+  clean: black & gold, gold & black, black & silver. SINCE v0.2.208 THE LINE IS LEVEL ON HER SHAPE AS IT IS NOW
+  (`vKnitPos`, her points after her body shapes; Joshua, 2026-12-15, of them at 200 %: "the top comes into the bottom
+  color and not a straight line"): laid on her skin as baked (`vKnitRest`) it rode skin the builder pulls down unevenly
+  over a big belly and dripped onto her bump; straight now at any belly, the same at her baked belly. (Tried first: a long-sleeved top cut at her bust over the
   suit; the builder's shirt keeps its own hem and hangs a drape between her legs.) `clothShine.metal` gives gold and
   silver a metal sheen (about a third: the game has no sky reflections for a full metal). Gear by the look ASKED FOR,
   not the folder it was baked in (fastHeroine.ts `lookGear`).
@@ -2762,11 +2765,11 @@ use the game's single copy of three.js.
   3D pieces in gear.glb. MADE BY `Game/scripts/make_clothing_library.py` (list, draw, write; about an hour; kept in
   Game/clothing-tmp/, ignored): each look drawn in the heroine lab by GDM'S OWN MATERIAL (export/clothingExport.ts,
   heroineLab `exportClothing`, totlExport.ts `renderUv`), so what GDM draws live (side bands, the under-belly waistband,
-  front panels, the emblem, two tones, prints, knit tints) is flattened into the colour as at her baked belly; drawn again
+  front panels, the emblem, prints, knit tints) is flattened into the colour as at her baked belly; drawn again
   with her accent as a far key for the palette mask (GDM's rule, linear light); the drawn islands GROWN into their gaps
   (gaps taken from the stored picture left a light line along every seam, pictured). A colour or surface GDM's material
-  does not change is NOT COPIED: outfit.json points at it in the repo (`"gdm": "Game/public/heroines/..."`): 15 colours
-  and every normal; the library is about 95 MB. Any live part that changes her colour always gets the drawn picture (John's
+  does not change is NOT COPIED: outfit.json points at it in the repo (`"gdm": "Game/public/heroines/..."`): 24 colours
+  and every normal; the library is about 87 MB. Any live part that changes her colour always gets the drawn picture (John's
   badge, under a thousandth of his picture, first came out red with no letters on the stored one: Joshua caught it).
   THE PIECES (gear.glb, on the TOTL export's skeleton, `buildSkeleton`): rigid pieces on the bone they hang from (boots,
   gloves, collars, shoulder plates, bracers, knee guards, hip panels and capes, holsters, pouches; hair, guns and clips
@@ -2779,6 +2782,15 @@ use the game's single copy of three.js.
   stretch with her belly (GDM keeps their width); the under-belly waistband stays as at 10 % (GDM moves it under her bump);
   knit and print depth not carried; capes hang at rest. NOT MADE (his call first): his J2, J3 and casual J1-J6. The one
   model with runtime detail for TOTL is the TOTL agent's task (Trello 02.05-B).
+  THE TWO TONES, LEVEL AT ANY BELLY (Joshua, 2026-12-15, of the 200 % sheet: "double check these at max belly as the two
+  color where they meet, it appears the top comes into the bottom color and not a straight line"; then "Yeah, fix that
+  two tone… it appears some aren't straight lines"): GDM had it too (the line rode her skin as baked). FIXED IN GDM
+  (outfitMaterial.ts, see the catsuits' TWO TONES above) and NOT FLATTENED in the library: the nine two-tone catsuits'
+  colour is their one-colour bake's own (drawn with the tones off: SkinMaterials `setToneShown`, `toneNow`), and
+  outfit.json `twoTone` carries the rule: `on`, `top`, the line as a plane in her HIPS' BIND SPACE (a point's place there
+  is the bone's inverse bind matrix times the mesh's bind matrix times the point, the same in every copy of her body:
+  TOTL's mary.glb keeps its points quantized by gltfpack), and her arms' bones by name; clothingLibrary.ts draws it in
+  the body's shader as GDM does. Pictured at 10 and 200 % pregnant, GDM and the library: straight.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

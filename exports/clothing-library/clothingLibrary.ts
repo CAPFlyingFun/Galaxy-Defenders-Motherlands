@@ -9,6 +9,8 @@
 //     (roughness green, metal blue: glTF's order) and NORMAL;
 //   - a PALETTE MASK where the outfit has an accent colour that can change (M1-M3, John's black suit);
 //   - a SKIN MASK (where her skin is bare in this outfit: the game's skin tone is laid there);
+//   - TWO TONES as a rule (the two-tone catsuits): the top colour drawn live above a level line on her shape as it is
+//     now and down her arms, so the line stays straight at any belly (drawn into a picture it rode her skin and dripped);
 //   - GEAR: its 3D pieces (boots, gloves, plates, capes, the belt and its holsters and pouches) on the same skeleton,
 //     rigid pieces on their bone and pieces on her skin skinned to her bones, the belt with her belly's morph targets.
 // Wearing one puts the pictures on the body, hangs the pieces on the character's own bones (by name) and hides the
@@ -44,8 +46,26 @@ export interface OutfitInfo {
   readonly body: 'female' | 'male';
   readonly pictures: { readonly colour: PictureRef; readonly surface: PictureRef; readonly normal: PictureRef };
   readonly palette: { readonly accent: string; readonly mask: string; readonly choices: Record<string, { readonly name: string; readonly accent: string }> } | null;
+  /** Two tones (null: none): see `TwoTone`. */
+  readonly twoTone?: TwoTone | null;
   readonly appearance: { readonly skinMask: string; readonly skinAsBaked: string | null };
   readonly gear: { readonly file: string; readonly parts: readonly GearPart[] } | null;
+}
+
+/**
+ * TWO TONES (outfit.json `twoTone`; GDM's outfitMaterial.ts): where the colour picture is the suit's own colour (`on`,
+ * within 0.03-0.07 in linear light), above a level line on her trunk or anywhere on her arms, it is drawn in `top`, as
+ * light or dark as the suit is there. The line is a plane (nx x + ny y + nz z > d: above it) in the BIND SPACE of the bone
+ * `frame`: a point's place there is its bone's inverse bind matrix times the mesh's bind matrix times the point, the same
+ * in every copy of her body whatever space it keeps its points in (a gltfpack copy's are quantized). The point is her
+ * shape AS IT IS NOW (after her belly's targets, before her bones turn it), so the line is straight at any belly.
+ */
+export interface TwoTone {
+  readonly on: string;
+  readonly top: string;
+  readonly frame: string;
+  readonly plane: readonly [number, number, number, number];
+  readonly arms: readonly string[];
 }
 
 export interface LibraryOutfit {
@@ -147,16 +167,42 @@ export function wearOutfit(character: THREE.Object3D, outfit: LibraryOutfit, opt
   const scale = outfit.info.pictures.normal.scale ?? [1, -1];
   material.normalScale.set(scale[0], scale[1]);
   const shift = new THREE.Vector3();
-  if (outfit.paletteMask) {
+  const tone = outfit.info.twoTone ?? null;
+  const toneUniforms = tone ? twoToneUniforms(skin, tone) : null;
+  if (outfit.paletteMask || toneUniforms) {
     const mask = outfit.paletteMask;
     material.onBeforeCompile = (shader) => {
-      shader.uniforms.paletteMask = { value: mask };
-      shader.uniforms.paletteShift = { value: shift };
+      let pars = '', after = '';
+      if (mask) {
+        shader.uniforms.paletteMask = { value: mask };
+        shader.uniforms.paletteShift = { value: shift };
+        pars += '\nuniform sampler2D paletteMask;\nuniform vec3 paletteShift;';
+        after += '\ndiffuseColor.rgb = max(diffuseColor.rgb + texture2D(paletteMask, vMapUv).r * paletteShift, vec3(0.0));';
+      }
+      if (toneUniforms) {
+        Object.assign(shader.uniforms, toneUniforms);
+        // (the vertex: her point now, in the frame bone's bind space, and how much of it her arms' bones carry)
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', `#include <common>\nuniform mat4 toneFrame;\nuniform float toneArm[${toneUniforms.toneArm.value.length}];\nvarying vec3 vTonePos;\nvarying float vToneArm;`)
+          .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvTonePos = (toneFrame * bindMatrix * vec4(transformed, 1.0)).xyz;')
+          .replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvToneArm = toneArm[int(skinIndex.x)] * skinWeight.x + toneArm[int(skinIndex.y)] * skinWeight.y + toneArm[int(skinIndex.z)] * skinWeight.z + toneArm[int(skinIndex.w)] * skinWeight.w;');
+        pars += '\nuniform vec3 toneOn;\nuniform vec3 toneTop;\nuniform vec4 tonePlane;\nvarying vec3 vTonePos;\nvarying float vToneArm;';
+        // (GDM's own lines: the suit's colour here, above the line or on an arm, its brightness kept)
+        after += [
+          '',
+          'float toneHere = 1.0 - smoothstep(0.03, 0.07, distance(diffuseColor.rgb, toneOn));',
+          'float toneHeight = dot(tonePlane.xyz, vTonePos) - tonePlane.w;',
+          'float toneEase = max(fwidth(toneHeight) * 0.75, 1e-6);',
+          'float toneUp = max(clamp(vToneArm * 1.6 - 0.3, 0.0, 1.0), clamp(toneHeight / toneEase + 0.5, 0.0, 1.0));',
+          'float toneLight = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(dot(toneOn, vec3(0.2126, 0.7152, 0.0722)), 1e-4);',
+          'diffuseColor.rgb = mix(diffuseColor.rgb, toneTop * toneLight, toneHere * toneUp);',
+        ].join('\n');
+      }
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D paletteMask;\nuniform vec3 paletteShift;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = max(diffuseColor.rgb + texture2D(paletteMask, vMapUv).r * paletteShift, vec3(0.0));');
+        .replace('#include <common>', `#include <common>${pars}`)
+        .replace('#include <map_fragment>', `#include <map_fragment>${after}`);
     };
-    material.customProgramCacheKey = () => 'clothing-palette-swap';
+    material.customProgramCacheKey = () => `clothing${mask ? '-palette-swap' : ''}${toneUniforms ? `-two-tone-${toneUniforms.toneArm.value.length}` : ''}`;
   }
   skin.material = material;
 
@@ -258,6 +304,25 @@ export function wearOutfit(character: THREE.Object3D, outfit: LibraryOutfit, opt
     },
   };
   return worn;
+}
+
+/**
+ * TWO TONES' UNIFORMS for a body (see `TwoTone`): the colours in linear light, the line, the frame bone's inverse bind
+ * matrix (with the mesh's bind matrix, a point's place in that bone's bind space) and 1 for each of her arms' bones, by
+ * their number in the body's own skeleton.
+ */
+function twoToneUniforms(skin: THREE.SkinnedMesh, tone: TwoTone) {
+  const bones = skin.skeleton.bones;
+  const frame = bones.findIndex((b) => b.name === tone.frame);
+  if (frame < 0) throw new Error(`no "${tone.frame}" bone in the body for the outfit's two tones`);
+  const arms = new Set(tone.arms);
+  return {
+    toneOn: { value: new THREE.Color(tone.on) },
+    toneTop: { value: new THREE.Color(tone.top) },
+    tonePlane: { value: new THREE.Vector4(...tone.plane) },
+    toneFrame: { value: skin.skeleton.boneInverses[frame].clone() },
+    toneArm: { value: bones.map((b) => (arms.has(b.name) ? 1 : 0)) },
+  };
 }
 
 /**

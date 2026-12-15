@@ -25,6 +25,11 @@
 //      WITH A PALETTE each piece's points carry `accent` (1 where GDM paints her accent) and `accentSole` (1 where it
 //      paints a dark shade of it, John's soles): a game recolours a piece by moving those points' colours by the change
 //      of accent, which is exactly what GDM does when it makes its gear again in a new colour.
+//   4. TWO TONES (the two-tone catsuits) are NOT flattened: drawn into a picture, the line rides her skin, which the
+//      builder pulls down unevenly over a big belly (Joshua, 2026-12-15: "the top comes into the bottom color and not a
+//      straight line"). So their colour is their one-colour bake, and the rule goes with it (`tone`): the suit's own
+//      colour, the top colour, the LINE as a plane in her hips' bind space (level on her shape as it is now) and her arms'
+//      bones by name, for a game to draw as GDM does (clothingLibrary.ts).
 // ============================================================================
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
@@ -67,7 +72,14 @@ export interface ClothingResult {
   readonly glb: ArrayBuffer | null;
   readonly parts: ClothingPart[];
   readonly bones: string[];
+  /** Her two tones (null: none): colours as '#rrggbb', the line as a plane [nx, ny, nz, d] in the export's space (above
+   *  it, nx x + ny y + nz z > d, the top colour) in the bind space of the bone `frame`, and her arms' bones by name (the top
+   *  colour all down them). */
+  readonly tone: { readonly on: string; readonly top: string; readonly frame: string; readonly plane: readonly number[]; readonly arms: readonly string[] } | null;
 }
+
+/** The bone whose bind space the two tones' line is written in (any bone would do; her hips are nearest it). */
+const TONE_FRAME = 'hips';
 
 /** Rigid pieces left out: her guns and their clips (the game's), the clips in her pouches. */
 const NOT_CLOTHES = /gun|^clip$|pouch-clips/i;
@@ -94,9 +106,12 @@ export async function exportClothing(lab: ExportLab, spec: ClothingSpec, say: (t
   lab.step(120, 1 / 30);
   await lab.settle?.();
 
-  // 1-2. THE PICTURES, drawn by GDM's own material: as she is, with her accent as the key, her roughness and metal
+  // 1-2. THE PICTURES, drawn by GDM's own material: as she is, with her accent as the key, her roughness and metal (her
+  //      two tones left off: they go as a rule, 4 below)
   say('drawing her colour');
   materials.setPaletteNow(null);
+  const toneNow = materials.toneNow();
+  materials.setToneShown(false);
   const colour = renderUv(renderer, src.skin, materials.fine, 'albedo', spec.size);
   let keyed: Uint8Array | null = null;
   if (accent) {
@@ -107,6 +122,7 @@ export async function exportClothing(lab: ExportLab, spec: ClothingSpec, say: (t
   }
   say('drawing her roughness and metal');
   const surface = renderUv(renderer, src.skin, materials.fine, 'orm', spec.surfaceSize);
+  materials.setToneShown(true);
 
   // 3. THE 3D PIECES on her skeleton
   say('her outfit\'s 3D pieces');
@@ -210,7 +226,31 @@ export async function exportClothing(lab: ExportLab, spec: ClothingSpec, say: (t
 
   root.updateMatrixWorld(true);
   const glb = parts.length ? await new GLTFExporter().parseAsync(root, { binary: true, onlyVisible: false }) as ArrayBuffer : null;
-  return { colour, keyed, surface, size: spec.size, surfaceSize: spec.surfaceSize, belly, accent, glb, parts, bones: rig.bones.map((b) => b.name) };
+
+  // 4. TWO TONES as a rule: her line (a level plane in her model's own units) carried into the export's space, as her
+  //    points are (through her skin's bind matrix: shapeAt in totlExport.ts), then into her HIPS' bind space: a game's
+  //    copy of her body may keep its points in a space of its own (gltfpack's quantized points), but a point's place in a
+  //    bone's bind space is the same in every copy (its inverse bind matrix times its bind matrix: clothingLibrary.ts)
+  let tone: ClothingResult['tone'] = null;
+  if (toneNow) {
+    const toExport = src.skin.bindMatrix;
+    const up = new THREE.Vector3(0, 1, 0).applyMatrix3(new THREE.Matrix3().getNormalMatrix(toExport)).normalize();
+    const onLine = new THREE.Vector3(0, toneNow.lineY, 0).applyMatrix4(toExport);
+    const hips = rig.bones.findIndex((b) => b.name === TONE_FRAME);
+    if (hips < 0) throw new Error(`no ${TONE_FRAME} bone for the two tones' line`);
+    // (a plane n . e = d, with e = B l for a point l in the bone's bind space B: (Bᵀ n) . l = d - n . t)
+    const frame = rig.bind[hips];
+    const normal = up.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(frame).transpose());
+    const d = up.dot(onLine) - up.dot(new THREE.Vector3().setFromMatrixPosition(frame));
+    const length = normal.length();
+    tone = {
+      on: `#${toneNow.on.getHexString()}`, top: `#${toneNow.top.getHexString()}`,
+      frame: TONE_FRAME,
+      plane: [normal.x / length, normal.y / length, normal.z / length, d / length].map((v) => Math.round(v * 1e6) / 1e6),
+      arms: toneNow.armBones.map((i) => rig.bones[i].name),
+    };
+  }
+  return { colour, keyed, surface, size: spec.size, surfaceSize: spec.surfaceSize, belly, accent, glb, parts, bones: rig.bones.map((b) => b.name), tone };
 }
 
 /** Whether a piece is drawn: it and everything it hangs from shown (a look with one holster hides the other). */

@@ -17,6 +17,7 @@ Every CCBS body of one kind has **one texture layout and one skeleton**: hers (t
 | **normal** | GDM's baked normal map for the outfit (2048; read with `scale` [1, -1]). |
 | **palette mask** | Outfits whose accent colour can change only (M1-M3, John's black suit): how much of each texel is the accent. |
 | **skin mask** | Where her skin is bare in this outfit (white). A game's skin tone is laid there. |
+| **two tones** | The two-tone catsuits only: a rule in `outfit.json`, drawn live (the top colour above a level line). |
 | **gear.glb** | Its 3D pieces on the same skeleton: boots, gloves, collars, plates, capes, sneakers, the belt and what hangs on it. |
 | **outfit.json** | All of the above by name, and the facts below. |
 
@@ -32,8 +33,13 @@ made from them by `Game/scripts/make_clothing_library.py`, which only **draws ea
 the heroine lab and reads the pieces off it:
 
 - What GDM draws **live** over the baked picture is flattened into the library's colour, as it looks at her belly as
-  baked (10 %): her side bands, the under-belly waistband, front panels, the A.R.C.H. emblem, two-tone catsuits, printed
-  textures (glitter, camouflage), knit tints. So another game shows the outfit as GDM does without GDM's shader.
+  baked (10 %): her side bands, the under-belly waistband, front panels, the A.R.C.H. emblem, printed textures (glitter,
+  camouflage), knit tints. So another game shows the outfit as GDM does without GDM's shader.
+- **Except the two tones** of the black & gold, gold & black and black & silver catsuits: flattened into a picture, their
+  line rode her skin, which the builder pulls down unevenly over a big belly, and the top colour dripped onto her bump
+  (Joshua, 2026-12-15: *"the top comes into the bottom color and not a straight line"*). They go as a rule
+  (`outfit.json` `twoTone`), drawn live by `clothingLibrary.ts` as GDM draws them: level on her shape as it is now,
+  straight at any belly. Their colour picture is their one-colour bake's own (gold, black, silver).
 - A picture GDM's material does not change is **not copied**: its `outfit.json` points at it in the GDM repo
   (`"gdm": "Game/public/heroines/.../normal.webp"`). No second copy of the outfits' 700 MB. `copy_outfit.py` brings
   them in when an outfit is copied into a game.
@@ -41,7 +47,7 @@ the heroine lab and reads the pieces off it:
 ## What is in it
 
 **45 outfits: 41 hers, 4 his** (every one GDM's Settings offers; each catsuit in its three necklines). The library
-is about 95 MB: 30 outfits carry their own drawn colour picture, 15 point at GDM's.
+is about 87 MB: 21 outfits carry their own drawn colour picture, 24 point at GDM's.
 
 | Folder | Name | Palette | Live parts flattened | 3D pieces |
 |---|---|---|---|---|
@@ -125,7 +131,8 @@ exports/clothing-library/
 | `palette` | `accent` (its own accent), `mask`, `choices` (the shared palettes: Electric Blue, Bright Orange, Red, Neon Green, Hunter Green, Purple, Gold, White / Silver, Black / Stealth) and the `rule`. Null: fixed colours. |
 | `appearance` | `skinMask`, `skinAsBaked` (her skin's colour in this picture), and the body's face mask (`faceMask`, `faceMaskJson`: eyes and brows). |
 | `gear.parts` | Each 3D piece: `name`, `kind` (`outfit`, `belt`, `holster`, `pouches`), `bone` (a rigid piece) or null (on her skin), `bellyTargets`, `accent`. |
-| `drawnLive` | What GDM draws live that is flattened into the colour. |
+| `twoTone` | The two-tone catsuits (null for the rest): `on` (the suit's own colour), `top` (the top colour), `frame` (a bone: `hips`), `plane` [nx, ny, nz, d] (the line, in that bone's bind space: above it, nx x + ny y + nz z > d), `arms` (her arms' bones by name: the top colour all down them) and the `rule`. |
+| `drawnLive` | What GDM draws live (all but `twoTone` flattened into the colour). |
 | `gdm` | Its GDM look, the look whose bake it is drawn from, the builder version and date of the bake, her belly as baked. |
 | `hairAsDesigned` | The hair GDM shows it with (hair is the character's, not the outfit's). |
 | `previews` | GDM's own outfit pictures at bellies 10, 50, 80, 120 and 150 % (hers: GDM has none of his), and `worn-front.jpg`, `worn-back.jpg`: the outfit worn by the TOTL exports' Mary or John through `clothingLibrary.ts`. |
@@ -158,6 +165,13 @@ its skin's joint names with its own inverse bind matrices.
 rule). Pieces carry `_accent` (and `_accentsole`, John's soles) a point: their colours move the same way, and a
 material marked `accentColour` / `accentGlow` in its extras takes the new accent.
 
+**Two tones.** Where the colour picture is the suit's own colour (`on`, within 0.03-0.07 in linear light), above the line
+or on an arm bone, it becomes `top` times its own brightness over `on`'s, the line eased over about a pixel (GDM's own
+lines). The line is level on her shape AS IT IS NOW: the point after the belly's morph targets and before skinning, in
+the `frame` bone's bind space, which is the bone's inverse bind matrix times the mesh's bind matrix times the point:
+the same in every copy of her body, whatever space its points are kept in (gltfpack's quantized ones too). An arm's share
+is its skin weights on the `arms` bones (x 1.6 − 0.3, clamped). `clothingLibrary.ts` does it in the body's shader.
+
 **Belly.** A piece on her skin (the belt and its straps) has morph targets `belly_25` ... `belly_200`, the body's own
 names and keys: set the two either side of her belly, as the body's (each target is the whole change at its key). The
 belt was read at every key with her live body, as TOTL's body's targets were, so it rides her bump as it does in GDM.
@@ -171,7 +185,7 @@ body wears the same head (Mary's, John's).
 - **Skeleton, height, width, build.** Rigid pieces hang on bones, the belt is skinned to them: they move with any
   body adjustment the skeleton carries. The pictures are in the texture layout, so they stretch with her shape.
 - **Belly and pregnancy.** The pictures stretch with her belly as paint does; the belt has belly targets; her navel
-  (pregnancy) is the body's own target.
+  (pregnancy) is the body's own target; the two tones' line stays level at any belly.
 - **Breathing.** The body's: nothing of the outfit is in the way (the belt is skinned to her bones).
 
 ## One model, its detail lowered at runtime

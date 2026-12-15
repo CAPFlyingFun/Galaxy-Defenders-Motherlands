@@ -6,7 +6,7 @@
 // exports/clothing-library/clothingLibrary.ts ONLY: nothing of Galaxy Defenders, as another game would. For the
 // library's tests and pictures (scripts in /tmp drive `window.clothingTest`).
 //   ?mary=Female/ARCH-Research-Suit-M1   ?john=Male/Black-Suit-Any-Colour   ?palette=brightOrange   ?belly=100
-//   ?clip=idle   ?view=front|back|side|three
+//   ?pregnant=1 (Pregnancy on: her navel out, the body's own pregnant_N targets)   ?clip=idle   ?view=front|back|side|three
 // ============================================================================
 import * as THREE from 'three';
 import { loadTotlCharacter, TOTL_PALETTES, type TotlInstance } from '../../../exports/totl-legacy/totlCharacters';
@@ -55,6 +55,8 @@ async function start(): Promise<void> {
     const palette = asked.get('palette');
     if (palette) worn[id].setPalette(palette in TOTL_PALETTES ? TOTL_PALETTES[palette as keyof typeof TOTL_PALETTES].accent : palette);
     const belly = Number(asked.get('belly') ?? 0);
+    // (Pregnancy is its own setting beside the belly, as in GDM and the builder: on, her navel stands out)
+    one.setPregnant(asked.get('pregnant') === '1');
     one.setBelly(belly);
     worn[id].setBelly(belly);
     one.play(asked.get('clip') ?? 'idle', 0);

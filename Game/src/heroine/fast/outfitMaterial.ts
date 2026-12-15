@@ -56,6 +56,14 @@ export interface SkinMaterials {
    * the colour it was made in. For the TOTL export's renders (export/totlExport.ts).
    */
   setPaletteNow(to: string | null): void;
+  /**
+   * HER TWO TONES AS DRAWN (ClothShine `twoTone`; null: none): the suit's own colour, the top colour (both linear), the
+   * line's height in her model's own units (level on her shape as it is now) and her arms' bones (by their number in her
+   * skeleton). For the clothing library's export (export/clothingExport.ts), which carries the line as a rule.
+   */
+  toneNow(): { readonly on: THREE.Color; readonly top: THREE.Color; readonly lineY: number; readonly armBones: readonly number[] } | null;
+  /** Her two tones drawn or left off (the clothing library's export draws her colour without them); drawn by default. */
+  setToneShown(shown: boolean): void;
   dispose(): void;
 }
 
@@ -316,6 +324,8 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
   // HER ARMS' BONES (1 each, told later: `setToneArms`): for two tones (her arms wear the top colour) and the front
   // panels (never laid on an arm hanging in front of her suit)
   const armUniforms = tone || shine?.frontPanels ? { toneArm: { value: new Array<number>(TONE_BONES).fill(0) } } : null;
+  // (her two tones while left off: their line and arms as they were, `setToneShown`)
+  let toneHidden: { lineY: number; arms: number[] } | null = null;
   // THE EMBLEM (emblem.ts): its picture (two masks: the mark in red, the letters in green), its colours, and where it lies
   // on her (told once her skeleton is measured: `setEmblem`; until then it is put far away, so none shows)
   const emblem = shine?.emblem;
@@ -454,11 +464,15 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
       // (the gold glitter) then covers them as it covers baked cloth of that colour
       if (panelUniforms) knitSuit.push(FRONT_PANELS_GLSL);
       // TWO TONES: where her cloth is the suit's own colour, above the line on her trunk or anywhere on her arms, the
-      // top colour, as light or dark as the suit's is there (its brightness kept); the line eased over about a pixel
+      // top colour, as light or dark as the suit's is there (its brightness kept); the line eased over about a pixel.
+      // THE LINE IS LEVEL ON HER SHAPE AS IT IS NOW (vKnitPos: her points after her body shapes, before her bones turn
+      // them; v0.2.208, Joshua, of the two-tone catsuits at a 200 % belly: "the top comes into the bottom color and not
+      // a straight line"): laid on her skin as baked (vKnitRest), it rode skin the builder pulls down unevenly over a big
+      // belly, and the top colour dripped onto her bump; at her baked belly the two are the same line.
       if (toneUniforms) knitSuit.push(
         'float toneHere = 1.0 - smoothstep(0.03, 0.07, distance(diffuseColor.rgb, toneOn));',
-        'float toneEase = max(fwidth(vKnitRest.y) * 0.75, 1e-6);',
-        'float toneUp = max(clamp(vToneArm * 1.6 - 0.3, 0.0, 1.0), clamp((vKnitRest.y - toneLineY) / toneEase + 0.5, 0.0, 1.0));',
+        'float toneEase = max(fwidth(vKnitPos.y) * 0.75, 1e-6);',
+        'float toneUp = max(clamp(vToneArm * 1.6 - 0.3, 0.0, 1.0), clamp((vKnitPos.y - toneLineY) / toneEase + 0.5, 0.0, 1.0));',
         'float toneLight = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(dot(toneOn, vec3(0.2126, 0.7152, 0.0722)), 1e-4);',
         'diffuseColor.rgb = mix(diffuseColor.rgb, toneTop * toneLight, toneHere * toneUp);',
       );
@@ -658,6 +672,24 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
       panelUniforms.panelsForward.value.copy(frame.forward);
       panelUniforms.panelsUnits.value = frame.unitsPerMetre;
       panelUniforms.panelsTrunk.value = frame.trunk;
+    },
+    toneNow() {
+      if (!toneUniforms || !armUniforms) return null;
+      const armBones: number[] = [];
+      armUniforms.toneArm.value.forEach((v, i) => { if (v > 0) armBones.push(i); });
+      return { on: toneUniforms.toneOn.value.clone(), top: toneUniforms.toneTop.value.clone(), lineY: toneUniforms.toneLineY.value, armBones };
+    },
+    setToneShown(shown: boolean): void {
+      if (!toneUniforms || !armUniforms) return;
+      if (!shown && !toneHidden) {
+        toneHidden = { lineY: toneUniforms.toneLineY.value, arms: armUniforms.toneArm.value.slice() };
+        toneUniforms.toneLineY.value = 1e9;
+        armUniforms.toneArm.value.fill(0);
+      } else if (shown && toneHidden) {
+        toneUniforms.toneLineY.value = toneHidden.lineY;
+        armUniforms.toneArm.value.splice(0, toneHidden.arms.length, ...toneHidden.arms);
+        toneHidden = null;
+      }
     },
     setToneArms(armBones: readonly number[], floorY: number): void {
       if (armUniforms) {

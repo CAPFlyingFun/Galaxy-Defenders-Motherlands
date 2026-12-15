@@ -389,7 +389,7 @@ async function start(): Promise<void> {
       const files: Record<string, string> = { 'colour.png': await png(result.colour, result.size), 'surface.png': await png(result.surface, result.surfaceSize) };
       if (result.keyed) files['keyed.png'] = await png(result.keyed, result.size);
       if (result.glb) files['gear.glb'] = await b64(new Blob([result.glb]));
-      return { files, parts: result.parts, bones: result.bones, belly: result.belly, accent: result.accent };
+      return { files, parts: result.parts, bones: result.bones, belly: result.belly, accent: result.accent, tone: result.tone };
     },
     freeTarget: () => { heldTarget = null; },
     fire,

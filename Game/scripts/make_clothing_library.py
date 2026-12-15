@@ -45,7 +45,13 @@ BELLIES = [0, 25, 50, 75, 100, 125, 150, 175, 200]
 SAME_SHARE, SAME_LEVELS = 0.999, 6
 # What GDM draws live that changes her COLOUR (a metal sheen changes only her surface): an outfit with any of these
 # always gets its drawn colour, however few texels it is (John's emblem is under a thousandth of the picture).
-COLOUR_LIVE = {"sideBand", "underBellyWaistband", "hemBand", "frontPanels", "twoTone", "knit", "prints", "darkened", "emblem"}
+# (TWO TONES are not in it: they are left off the drawing and go as a rule, outfit.json `twoTone`, so a two-tone catsuit's
+# colour is its one-colour bake's own picture.)
+COLOUR_LIVE = {"sideBand", "underBellyWaistband", "hemBand", "frontPanels", "knit", "prints", "darkened", "emblem"}
+# Two tones' rule, as GDM's shader draws them (src/heroine/fast/outfitMaterial.ts, `TWO TONES`)
+TWO_TONE_RULE = ("where the colour picture is within 0.03-0.07 (linear light) of `on`, and the point (her shape now, in the "
+                 "bind space of the bone `frame`) is above the `plane` (nx x + ny y + nz z > d) or on an `arms` bone: the "
+                 "colour becomes `top` x (its luminance / `on`'s luminance); the line eased over about a pixel")
 # WebP qualities, as the bake writes them (bakeLook.ts ALBEDO_QUALITY, SURFACE_QUALITY)
 COLOUR_QUALITY, SURFACE_QUALITY = 95, 90
 # Bare skin as the bake's roughness tells it (src/heroine/fast/faceColours.ts SKIN_BARE): whole to 0.62, none past 0.74.
@@ -163,7 +169,7 @@ def step_draw(p, outfit):
         with open(os.path.join(out, name), "wb") as f:
             f.write(base64.b64decode(data))
     with open(os.path.join(out, "draw.json"), "w") as f:
-        json.dump({"parts": result["parts"], "bones": result["bones"], "belly": result["belly"], "accent": result["accent"], "key": key, "seconds": round(time.time() - started)}, f, indent=1)
+        json.dump({"parts": result["parts"], "bones": result["bones"], "belly": result["belly"], "accent": result["accent"], "key": key, "tone": result.get("tone"), "seconds": round(time.time() - started)}, f, indent=1)
     pieces = ", ".join(f"{g['name']}{' (belly)' if g['bellyTargets'] else ''}" for g in result["parts"]) or "none"
     print(f"  draw: {pieces} ({time.time() - started:.0f} s)")
     return out
@@ -292,7 +298,8 @@ def step_write(outfit, drawn, palettes):
     colour = np.asarray(Image.open(os.path.join(drawn, "colour.png")).convert("RGBA"))
     stored_colour = os.path.join(baked, files["albedo"])
     share = same_as(colour, stored_colour, COLOUR_SIZE)
-    if share >= SAME_SHARE and outfit["bakedAs"] == look and not COLOUR_LIVE & set(outfit["live"]):
+    # (a two-tone catsuit is drawn as the look it is baked as, its tones left off: the same picture)
+    if share >= SAME_SHARE and (outfit["bakedAs"] == look or info.get("tone")) and not COLOUR_LIVE & set(outfit["live"]):
         pictures["colour"] = {"gdm": rel(stored_colour, REPO), "size": COLOUR_SIZE, "drawnLikeStored": round(share, 5)}
     else:
         Image.fromarray(filled(colour, stored_colour)).save(os.path.join(folder, "colour.webp"), quality=COLOUR_QUALITY, method=4)
@@ -329,6 +336,13 @@ def step_write(outfit, drawn, palettes):
         palette = {"accent": outfit["palette"], "mask": "palette-mask.png", "choices": palettes,
                    "rule": "colour += mask x (newAccent - accent), in linear light, after reading the colour picture"}
 
+    # TWO TONES: GDM draws the top colour live over her shape as it is now (the line straight at any belly), so they go
+    # as a rule, never flattened into the picture (flattened, the line rode her skin and dripped onto a big belly)
+    two_tone = None
+    if info.get("tone"):
+        t = info["tone"]
+        two_tone = {"on": t["on"], "top": t["top"], "frame": t["frame"], "plane": t["plane"], "arms": t["arms"], "rule": TWO_TONE_RULE}
+
     # HER 3D PIECES
     gear = None
     if os.path.exists(os.path.join(drawn, "gear.glb")):
@@ -347,7 +361,7 @@ def step_write(outfit, drawn, palettes):
         "name": outfit["label"], "id": look, "body": outfit["body"],
         "family": outfit.get("family"), "neck": outfit.get("neck"),
         "gdm": {"look": look, "bakedAs": outfit["bakedAs"], "builderVersion": manifest.get("builderVersion"), "bakedAt": manifest.get("bakedAt"), "bellyAsBaked": info["belly"]},
-        "pictures": pictures, "palette": palette, "appearance": appearance, "gear": gear,
+        "pictures": pictures, "palette": palette, "twoTone": two_tone, "appearance": appearance, "gear": gear,
         "drawnLive": outfit["live"],
         "hairAsDesigned": manifest.get("hair"),
         "previews": sorted(previews, key=lambda s: int(re.search(r"(\d+)", s).group(1))),

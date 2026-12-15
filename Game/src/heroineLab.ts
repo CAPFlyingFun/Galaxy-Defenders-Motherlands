@@ -309,6 +309,40 @@ async function start(): Promise<void> {
 
   // (the live body the TOTL export opened, kept for its next export on this page)
   let exportLive: import('./heroine/fast/liveBody').LiveBody | null = null;
+  /** A file's bytes as base64 (for a script to read back). */
+  const b64 = async (blob: Blob): Promise<string> => { const bytes = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+  /**
+   * THE LAB AS THE EXPORTS DRIVE IT (export/totlExport.ts `ExportLab`): her frames run without drawing, her speed, the
+   * palette's key she was made with, and, with `live`, HER LIVE BODY (the builder's own hidden room, as the game runs
+   * her: Settings -> Live body, on by default): her belly's shape and her navel at each belly and pregnancy are the
+   * builder's, not the bake's few size shapes (Joshua, 2026-12-09: "preserve the separate Pregnancy ON/OFF setting...
+   * The body and belly appearance can differ").
+   */
+  const exportLab = async (live: boolean, what: string): Promise<import('./export/totlExport').ExportLab> => {
+    const fh = heroine as FastHeroine;
+    if (live && look && fh.attachLive && !exportLive) {
+      const { openLiveBody } = await import('./heroine/fast/liveBody');
+      status.textContent = `${what}: opening her live body…`;
+      exportLive = await openLiveBody(renderer, look, (stage) => { status.textContent = `${what}: live body, ${stage}…`; });
+      fh.attachLive(exportLive);
+    }
+    // (her live body's shape SETTLED: the builder smooths the fold under her breasts in a worker, which answers in
+    // real time, not in the lab's stepped frames; so the page is let go a moment and her shape read again, twice)
+    const liveBody = exportLive;
+    const settle = liveBody ? async (): Promise<void> => {
+      for (let round = 0; round < 2; round++) {
+        await new Promise((done) => setTimeout(done, 900));
+        liveBody.readAgain();
+        for (let k = 0; k < 15; k++) frame(1 / 30, false);
+      }
+    } : undefined;
+    return {
+      heroine: fh, renderer, key: asked.get('palette') ?? '',
+      step: (frames: number, dt: number) => { for (let k = 0; k < frames; k++) frame(dt, false); },
+      setSpeed: (v: number) => { testSpeed.value = v; },
+      settle,
+    };
+  };
   (window as unknown as Record<string, unknown>).heroineLab = {
     heroine, scene, camera, renderer, orbit, state, THREE,
     // (the weapon table, for scripts that test her hands: made and placed by the script)
@@ -330,37 +364,32 @@ async function start(): Promise<void> {
     exportTotl: async (spec: import('./export/totlExport').TotlSpec) => {
       if (!fast) throw new Error('the TOTL export needs the fast heroine (?heroine=fast)');
       const { exportCharacter } = await import('./export/totlExport');
-      const key = asked.get('palette') ?? '';
-      // HER LIVE BODY (the builder's own hidden room, as the game runs her: Settings -> Live body, on by default): her
-      // belly's shape and her navel at each belly and pregnancy are the builder's, not the bake's few size shapes
-      // (Joshua, 2026-12-09: "preserve the separate Pregnancy ON/OFF setting... The body and belly appearance can differ")
-      const fh = heroine as FastHeroine;
-      if (spec.live && look && fh.attachLive && !exportLive) {
-        const { openLiveBody } = await import('./heroine/fast/liveBody');
-        status.textContent = 'TOTL export: opening her live body…';
-        exportLive = await openLiveBody(renderer, look, (stage) => { status.textContent = `TOTL export: live body, ${stage}…`; });
-        fh.attachLive(exportLive);
-      }
-      // (her live body's shape SETTLED: the builder smooths the fold under her breasts in a worker, which answers in
-      // real time, not in the lab's stepped frames; so the page is let go a moment and her shape read again, twice)
-      const live = exportLive;
-      const settle = live ? async (): Promise<void> => {
-        for (let round = 0; round < 2; round++) {
-          await new Promise((done) => setTimeout(done, 900));
-          live.readAgain();
-          for (let k = 0; k < 15; k++) frame(1 / 30, false);
-        }
-      } : undefined;
-      const result = await exportCharacter({
-        heroine: heroine as FastHeroine, renderer, key,
-        step: (frames: number, dt: number) => { for (let k = 0; k < frames; k++) frame(dt, false); },
-        setSpeed: (v: number) => { testSpeed.value = v; },
-        settle,
-      }, spec, (text) => { status.textContent = `TOTL export: ${text}…`; console.info('[totl]', text); });
-      const b64 = async (blob: Blob): Promise<string> => { const bytes = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+      const result = await exportCharacter(await exportLab(!!spec.live, 'TOTL export'), spec, (text) => { status.textContent = `TOTL export: ${text}…`; console.info('[totl]', text); });
       const files: Record<string, string> = { [`${spec.id}${spec.far ? '-far' : ''}.glb`]: await b64(new Blob([result.glb])) };
       for (const [name, blob] of Object.entries(result.files)) files[name] = await b64(blob);
       return { files, meta: result.meta };
+    },
+    /**
+     * THE CLOTHING LIBRARY'S EXPORT OF ONE OUTFIT (export/clothingExport.ts; scripts/make_clothing_library.py): her colour
+     * and roughness as GDM's own material draws them, and her outfit's 3D pieces as a GLB (its belt read at each belly key,
+     * with her live body), all as base64. Open the lab with
+     * ?heroine=fast&look=<look>&detail=100&packed=off&skin_texture=off&strands=off&hold, and &palette=<key> for a look with
+     * a palette.
+     */
+    exportClothing: async (spec: import('./export/clothingExport').ClothingSpec & { readonly live: boolean }) => {
+      if (!fast) throw new Error('the clothing export needs the fast heroine (?heroine=fast)');
+      const { exportClothing } = await import('./export/clothingExport');
+      const result = await exportClothing(await exportLab(spec.live, 'Clothing export'), spec, (text) => { status.textContent = `Clothing export: ${text}…`; console.info('[clothing]', text); });
+      // (each picture as a PNG, rows as drawn: the first row is v = 0, as the bake's own pictures are)
+      const png = async (rgba: Uint8Array, size: number): Promise<string> => {
+        const canvas = new OffscreenCanvas(size, size);
+        canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), size, size), 0, 0);
+        return b64(await canvas.convertToBlob({ type: 'image/png' }));
+      };
+      const files: Record<string, string> = { 'colour.png': await png(result.colour, result.size), 'surface.png': await png(result.surface, result.surfaceSize) };
+      if (result.keyed) files['keyed.png'] = await png(result.keyed, result.size);
+      if (result.glb) files['gear.glb'] = await b64(new Blob([result.glb]));
+      return { files, parts: result.parts, bones: result.bones, belly: result.belly, accent: result.accent };
     },
     freeTarget: () => { heldTarget = null; },
     fire,

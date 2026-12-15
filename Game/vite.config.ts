@@ -477,7 +477,7 @@ try { appCommit = execSync('git rev-parse --short HEAD', { cwd: here('.'), stdio
 const appBuilt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date());
 
 /** Pages the dev server serves and the build leaves out (see `input` below). */
-const DEV_ONLY = ['totl-test.html'];
+const DEV_ONLY = ['totl-test.html', 'clothing-test.html'];
 
 export default defineConfig({
   define: {

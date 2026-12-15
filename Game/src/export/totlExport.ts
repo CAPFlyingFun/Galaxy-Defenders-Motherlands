@@ -314,7 +314,7 @@ export async function exportCharacter(lab: ExportLab, spec: TotlSpec, say: (text
 
 // ------------------------------------------------------------------ 1. her skeleton
 
-interface Rig {
+export interface Rig {
   /** Her bones, as her skeleton numbers them, posed as bound (export space: GDM's world as she was made). */
   readonly bones: THREE.Bone[];
   readonly rootIndex: number;
@@ -334,7 +334,7 @@ const ROLE_NAMES: Record<string, string> = {
 };
 const FINGER_NAMES = ['index', 'middle', 'ring', 'little'];
 
-async function buildSkeleton(src: HeroineExportSource, heroineRoot: THREE.Object3D): Promise<Rig> {
+export async function buildSkeleton(src: HeroineExportSource, heroineRoot: THREE.Object3D): Promise<Rig> {
   const old = src.skin.skeleton.bones;
   // her skin's inverse bind matrices, as GDM's (her points are written in the space they bind in: `shapeAt`)
   const bind = src.skin.skeleton.boneInverses.map((m) => m.clone().invert());
@@ -526,7 +526,7 @@ interface Pictures {
  * to it, her side band, her palette) or her roughness and metal (`orm`), not her lit colour. Returns RGBA, rows as the
  * bake writes them (the first row is the picture's v = 0, as her baked pictures are).
  */
-function renderUv(renderer: THREE.WebGLRenderer, skin: THREE.SkinnedMesh, base: THREE.MeshStandardMaterial, out: 'albedo' | 'orm', size: number): Uint8Array {
+export function renderUv(renderer: THREE.WebGLRenderer, skin: THREE.SkinnedMesh, base: THREE.MeshStandardMaterial, out: 'albedo' | 'orm', size: number): Uint8Array {
   const geometry = skin.geometry;
   const material = base.clone();
   const original = base.onBeforeCompile.bind(base);
@@ -858,7 +858,7 @@ function addBodyShapes(src: HeroineExportSource, body: THREE.SkinnedMesh, order:
 }
 
 /** A texture's picture copied onto a canvas, written as PNG (same layout and colour space). */
-function asPng(texture: THREE.Texture, size?: number): THREE.Texture {
+export function asPng(texture: THREE.Texture, size?: number): THREE.Texture {
   const image = texture.image as CanvasImageSource & { width: number; height: number };
   const canvas = document.createElement('canvas');
   canvas.width = size ?? image.width;
@@ -903,7 +903,7 @@ function hairPicture(texture: THREE.Texture, colour: string | null): THREE.Textu
 const HAIR_PICTURE = 512;
 
 /** Bind a mesh in export space to her skeleton (its own inverse bind matrices: hers, unless `inverses` are given). */
-function bindTo(mesh: THREE.SkinnedMesh, rig: Rig, inverses: THREE.Matrix4[] | null): void {
+export function bindTo(mesh: THREE.SkinnedMesh, rig: Rig, inverses: THREE.Matrix4[] | null): void {
   mesh.bind(new THREE.Skeleton(rig.bones, (inverses ?? rig.inverse).map((m) => m.clone())), new THREE.Matrix4());
 }
 
@@ -1083,12 +1083,12 @@ async function emblemPicture(channel: 0 | 1): Promise<THREE.Texture> {
  */
 /** A sole's shade of her accent (gear.ts `shadeOf(accent, 0.3)`: John's boots), each channel of the colour's sRGB times it. */
 export const ACCENT_SOLE = 0.3;
-const shadeHex = (hex: string, share: number): string => '#' + [16, 8, 0].map((b) => Math.round(((parseInt(hex.slice(1), 16) >> b) & 255) * share).toString(16).padStart(2, '0')).join('');
+export const shadeHex = (hex: string, share: number): string => '#' + [16, 8, 0].map((b) => Math.round(((parseInt(hex.slice(1), 16) >> b) & 255) * share).toString(16).padStart(2, '0')).join('');
 
 /** A far version's boots: this share of their triangles (meshoptimizer's simplifier, holding its error to 2 % of a piece). */
 const FAR_GEAR_SHARE = 0.2;
 
-async function gearMeshes(src: HeroineExportSource, rig: Rig, key: string, accent: string | null, simplifyTo: number | null): Promise<{ triangles: number }> {
+export async function gearMeshes(src: HeroineExportSource, rig: Rig, key: string, accent: string | null, simplifyTo: number | null): Promise<{ triangles: number }> {
   if (simplifyTo) await MeshoptSimplifier.ready;
   let triangles = 0;
   if (!src.suit) return { triangles };

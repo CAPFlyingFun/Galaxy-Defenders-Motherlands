@@ -2746,6 +2746,39 @@ use the game's single copy of three.js.
   more docking at the top middle with ◀ ▶, and no longer held above 55 % of the screen: near the bottom the sticks and
   buttons are drawn over it). PICTURED (Homestead, 932 x 430): over John, tapped off, following a turned camera, none
   with John behind the camera.
+- v0.2.208 (the clothing library; the game is unchanged): EVERY OUTFIT AS A REUSABLE CLOTHING LIBRARY, NOTHING BAKED
+  AGAIN (Joshua, 2026-12-15: "establish a reusable clothing library for GDM, TOTL and my other games... separated into Male
+  and Female, with individually named outfit folders... Avoid exporting an entire duplicate character for every outfit";
+  "Yeah, good to build it"; then, of my first try, which baked each outfit's clothes apart from her skin in the builder:
+  "why are you baking when TOTL can use and render exactly what's already done?... The same max model"). `exports/
+  clothing-library/` (its README.md is the import guide): all 45 outfits GDM's Settings offers (41 hers, each catsuit in
+  its three necklines; 4 his), one folder each under Female/ and Male/, named as Settings names them; manifest.json;
+  bodies/female.json, male.json (bone names, layout, belly keys, face mask); clothingLibrary.ts (plain three.js:
+  `loadOutfit`, `wearOutfit`, `kitForOutfit`); copy_outfit.py (an outfit into another game with every file it needs).
+  AN OUTFIT IS NOT A CHARACTER: every export of a body keeps its one texture layout and skeleton (TOTL's `mary-hd.glb`
+  uses GDM's to 0.7 of a texel at 4096, its 68 bones by the same names), so an outfit is the body material's COLOUR,
+  SURFACE and NORMAL pictures, a PALETTE MASK (M1-M3, John's black suit), a SKIN MASK (where her skin is bare in it, for
+  the appearance's tone, from its bake's roughness: the drawn roughness carries the cloth shine and cannot tell) and its
+  3D pieces in gear.glb. MADE BY `Game/scripts/make_clothing_library.py` (list, draw, write; about an hour; kept in
+  Game/clothing-tmp/, ignored): each look drawn in the heroine lab by GDM'S OWN MATERIAL (export/clothingExport.ts,
+  heroineLab `exportClothing`, totlExport.ts `renderUv`), so what GDM draws live (side bands, the under-belly waistband,
+  front panels, the emblem, two tones, prints, knit tints) is flattened into the colour as at her baked belly; drawn again
+  with her accent as a far key for the palette mask (GDM's rule, linear light); the drawn islands GROWN into their gaps
+  (gaps taken from the stored picture left a light line along every seam, pictured). A colour or surface GDM's material
+  does not change is NOT COPIED: outfit.json points at it in the repo (`"gdm": "Game/public/heroines/..."`): 15 colours
+  and every normal; the library is about 95 MB. Any live part that changes her colour always gets the drawn picture (John's
+  badge, under a thousandth of his picture, first came out red with no letters on the stored one: Joshua caught it).
+  THE PIECES (gear.glb, on the TOTL export's skeleton, `buildSkeleton`): rigid pieces on the bone they hang from (boots,
+  gloves, collars, shoulder plates, bracers, knee guards, hip panels and capes, holsters, pouches; hair, guns and clips
+  left out), pieces on her skin skinned to her bones (the belt and its straps, sneakers); THE BELT READ AT EVERY BELLY KEY
+  (0-200 by 25) with her live body and written as morph targets `belly_N`, the body's own names (it moves up to 14 cm and
+  rides under her bump as in GDM); with a palette each piece's points carry `accent`/`accentSole` marks (the lab made her
+  gear with the key; colours moved back to her accent). CHECKED in `Game/clothing-test.html` (development server only,
+  vite.config.ts DEV_ONLY): every outfit worn by the TOTL exports' Mary and John through clothingLibrary.ts alone, front,
+  back and at 200 %, beside GDM's own thumbnails (the same), palettes on M1 and John's suit. KNOWN (README): the side bands
+  stretch with her belly (GDM keeps their width); the under-belly waistband stays as at 10 % (GDM moves it under her bump);
+  knit and print depth not carried; capes hang at rest. NOT MADE (his call first): his J2, J3 and casual J1-J6. The one
+  model with runtime detail for TOTL is the TOTL agent's task (Trello 02.05-B).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

@@ -1,0 +1,460 @@
+{
+ "library": "GDM clothing library",
+ "made": "2026-12-15",
+ "bodies": {
+  "female": "bodies/female.json",
+  "male": "bodies/male.json"
+ },
+ "outfits": [
+  {
+   "name": "A.R.C.H. Research Suit (M1)",
+   "id": "maryResearchSuit",
+   "body": "female",
+   "folder": "Female/ARCH-Research-Suit-M1",
+   "family": null,
+   "neck": null,
+   "palette": true,
+   "bytes": 2787047
+  },
+  {
+   "name": "All pink (Joshua's export)",
+   "id": "blazePink",
+   "body": "female",
+   "folder": "Female/All-Pink-Joshuas-Export",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 2367956
+  },
+  {
+   "name": "Anime Space Heroine",
+   "id": "spaceHeroine",
+   "body": "female",
+   "folder": "Female/Anime-Space-Heroine",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 2540564
+  },
+  {
+   "name": "Black & gold catsuit (high neck)",
+   "id": "catsuitBlackGoldHigh",
+   "body": "female",
+   "folder": "Female/Black-And-Gold-Catsuit-High-Neck",
+   "family": "catsuitBlackGold",
+   "neck": "high",
+   "palette": false,
+   "bytes": 1606429
+  },
+  {
+   "name": "Black & gold catsuit (keyhole & turtleneck)",
+   "id": "catsuitBlackGold",
+   "body": "female",
+   "folder": "Female/Black-And-Gold-Catsuit-Keyhole-And-Turtleneck",
+   "family": "catsuitBlackGold",
+   "neck": "keyhole",
+   "palette": false,
+   "bytes": 1621668
+  },
+  {
+   "name": "Black & gold catsuit (low neck)",
+   "id": "catsuitBlackGoldLow",
+   "body": "female",
+   "folder": "Female/Black-And-Gold-Catsuit-Low-Neck",
+   "family": "catsuitBlackGold",
+   "neck": "low",
+   "palette": false,
+   "bytes": 1621637
+  },
+  {
+   "name": "Black & silver catsuit (high neck)",
+   "id": "catsuitBlackSilverHigh",
+   "body": "female",
+   "folder": "Female/Black-And-Silver-Catsuit-High-Neck",
+   "family": "catsuitBlackSilver",
+   "neck": "high",
+   "palette": false,
+   "bytes": 1536168
+  },
+  {
+   "name": "Black & silver catsuit (keyhole & turtleneck)",
+   "id": "catsuitBlackSilver",
+   "body": "female",
+   "folder": "Female/Black-And-Silver-Catsuit-Keyhole-And-Turtleneck",
+   "family": "catsuitBlackSilver",
+   "neck": "keyhole",
+   "palette": false,
+   "bytes": 1550115
+  },
+  {
+   "name": "Black & silver catsuit (low neck)",
+   "id": "catsuitBlackSilverLow",
+   "body": "female",
+   "folder": "Female/Black-And-Silver-Catsuit-Low-Neck",
+   "family": "catsuitBlackSilver",
+   "neck": "low",
+   "palette": false,
+   "bytes": 1555025
+  },
+  {
+   "name": "Black catsuit (high neck)",
+   "id": "catsuitBlackHigh",
+   "body": "female",
+   "folder": "Female/Black-Catsuit-High-Neck",
+   "family": "catsuitBlack",
+   "neck": "high",
+   "palette": false,
+   "bytes": 840312
+  },
+  {
+   "name": "Black catsuit (keyhole & turtleneck)",
+   "id": "catsuitBlack",
+   "body": "female",
+   "folder": "Female/Black-Catsuit-Keyhole-And-Turtleneck",
+   "family": "catsuitBlack",
+   "neck": "keyhole",
+   "palette": false,
+   "bytes": 844367
+  },
+  {
+   "name": "Black catsuit (low neck)",
+   "id": "catsuitBlackLow",
+   "body": "female",
+   "folder": "Female/Black-Catsuit-Low-Neck",
+   "family": "catsuitBlack",
+   "neck": "low",
+   "palette": false,
+   "bytes": 842453
+  },
+  {
+   "name": "Breezy harness & boots",
+   "id": "breezy",
+   "body": "female",
+   "folder": "Female/Breezy-Harness-And-Boots",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 1068350
+  },
+  {
+   "name": "Bronze catsuit (high neck)",
+   "id": "bronzeSuitHigh",
+   "body": "female",
+   "folder": "Female/Bronze-Catsuit-High-Neck",
+   "family": "bronzeSuit",
+   "neck": "high",
+   "palette": false,
+   "bytes": 2466377
+  },
+  {
+   "name": "Bronze catsuit (keyhole & turtleneck)",
+   "id": "bronzeSuit",
+   "body": "female",
+   "folder": "Female/Bronze-Catsuit-Keyhole-And-Turtleneck",
+   "family": "bronzeSuit",
+   "neck": "keyhole",
+   "palette": false,
+   "bytes": 2477674
+  },
+  {
+   "name": "Bronze catsuit (low neck)",
+   "id": "bronzeSuitLow",
+   "body": "female",
+   "folder": "Female/Bronze-Catsuit-Low-Neck",
+   "family": "bronzeSuit",
+   "neck": "low",
+   "palette": false,
+   "bytes": 2452552
+  },
+  {
+   "name": "Casual Jacket Set (casual M5)",
+   "id": "maryCasualCrop",
+   "body": "female",
+   "folder": "Female/Casual-Jacket-Set-Casual-M5",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 4744147
+  },
+  {
+   "name": "Crimson crop jacket",
+   "id": "cropJacket",
+   "body": "female",
+   "folder": "Female/Crimson-Crop-Jacket",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 1912799
+  },
+  {
+   "name": "Explorer Tank Set (casual M2)",
+   "id": "maryCasualTank",
+   "body": "female",
+   "folder": "Female/Explorer-Tank-Set-Casual-M2",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 4393240
+  },
+  {
+   "name": "Fantasy Star Knight",
+   "id": "starKnight",
+   "body": "female",
+   "folder": "Female/Fantasy-Star-Knight",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 2087851
+  },
+  {
+   "name": "Field Casual (casual M6)",
+   "id": "maryCasualField",
+   "body": "female",
+   "folder": "Female/Field-Casual-Casual-M6",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 4335132
+  },
+  {
+   "name": "Gold & black catsuit (high neck)",
+   "id": "catsuitGoldBlackHigh",
+   "body": "female",
+   "folder": "Female/Gold-And-Black-Catsuit-High-Neck",
+   "family": "catsuitGoldBlack",
+   "neck": "high",
+   "palette": false,
+   "bytes": 1664911
+  },
+  {
+   "name": "Gold & black catsuit (keyhole & turtleneck)",
+   "id": "catsuitGoldBlack",
+   "body": "female",
+   "folder": "Female/Gold-And-Black-Catsuit-Keyhole-And-Turtleneck",
+   "family": "catsuitGoldBlack",
+   "neck": "keyhole",
+   "palette": false,
+   "bytes": 1683391
+  },
+  {
+   "name": "Gold & black catsuit (low neck)",
+   "id": "catsuitGoldBlackLow",
+   "body": "female",
+   "folder": "Female/Gold-And-Black-Catsuit-Low-Neck",
+   "family": "catsuitGoldBlack",
+   "neck": "low",
+   "palette": false,
+   "bytes": 1680831
+  },
+  {
+   "name": "Gold catsuit (high neck)",
+   "id": "catsuitGoldHigh",
+   "body": "female",
+   "folder": "Female/Gold-Catsuit-High-Neck",
+   "family": "catsuitGold",
+   "neck": "high",
+   "palette": false,
+   "bytes": 854243
+  },
+  {
+   "name": "Gold catsuit (keyhole & turtleneck)",
+   "id": "catsuitGold",
+   "body": "female",
+   "folder": "Female/Gold-Catsuit-Keyhole-And-Turtleneck",
+   "family": "catsuitGold",
+   "neck": "keyhole",
+   "palette": false,
+   "bytes": 858280
+  },
+  {
+   "name": "Gold catsuit (low neck)",
+   "id": "catsuitGoldLow",
+   "body": "female",
+   "folder": "Female/Gold-Catsuit-Low-Neck",
+   "family": "catsuitGold",
+   "neck": "low",
+   "palette": false,
+   "bytes": 855673
+  },
+  {
+   "name": "Gray & red suit",
+   "id": "graySuit",
+   "body": "female",
+   "folder": "Female/Gray-And-Red-Suit",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 1063013
+  },
+  {
+   "name": "Green & gold armoured catsuit",
+   "id": "greenGoldSuit",
+   "body": "female",
+   "folder": "Female/Green-And-Gold-Armoured-Catsuit",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 2174751
+  },
+  {
+   "name": "Pink & black two-piece",
+   "id": "blazeSuit",
+   "body": "female",
+   "folder": "Female/Pink-And-Black-Twopiece",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 2382171
+  },
+  {
+   "name": "Plain black catsuit (Joshua's export)",
+   "id": "blazeCatsuit",
+   "body": "female",
+   "folder": "Female/Plain-Black-Catsuit-Joshuas-Export",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 2783130
+  },
+  {
+   "name": "Shadow Operative catsuit",
+   "id": "shadowSuit",
+   "body": "female",
+   "folder": "Female/Shadow-Operative-Catsuit",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 3468782
+  },
+  {
+   "name": "Silver catsuit (high neck)",
+   "id": "catsuitSilverHigh",
+   "body": "female",
+   "folder": "Female/Silver-Catsuit-High-Neck",
+   "family": "catsuitSilver",
+   "neck": "high",
+   "palette": false,
+   "bytes": 850789
+  },
+  {
+   "name": "Silver catsuit (keyhole & turtleneck)",
+   "id": "catsuitSilver",
+   "body": "female",
+   "folder": "Female/Silver-Catsuit-Keyhole-And-Turtleneck",
+   "family": "catsuitSilver",
+   "neck": "keyhole",
+   "palette": false,
+   "bytes": 854700
+  },
+  {
+   "name": "Silver catsuit (low neck)",
+   "id": "catsuitSilverLow",
+   "body": "female",
+   "folder": "Female/Silver-Catsuit-Low-Neck",
+   "family": "catsuitSilver",
+   "neck": "low",
+   "palette": false,
+   "bytes": 852434
+  },
+  {
+   "name": "Stealth Operative (M3)",
+   "id": "maryStealthSuit",
+   "body": "female",
+   "folder": "Female/Stealth-Operative-M3",
+   "family": null,
+   "neck": null,
+   "palette": true,
+   "bytes": 2826199
+  },
+  {
+   "name": "Subterranean Explorer (M2)",
+   "id": "maryExplorerSuit",
+   "body": "female",
+   "folder": "Female/Subterranean-Explorer-M2",
+   "family": null,
+   "neck": null,
+   "palette": true,
+   "bytes": 2848890
+  },
+  {
+   "name": "Superhero Vanguard",
+   "id": "vanguard",
+   "body": "female",
+   "folder": "Female/Superhero-Vanguard",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 2059156
+  },
+  {
+   "name": "Tech Tee & Leggings (casual M1)",
+   "id": "maryCasualTee",
+   "body": "female",
+   "folder": "Female/Tech-Tee-And-Leggings-Casual-M1",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 4898277
+  },
+  {
+   "name": "Utility Romper (casual M4)",
+   "id": "maryCasualPolo",
+   "body": "female",
+   "folder": "Female/Utility-Romper-Casual-M4",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 4255023
+  },
+  {
+   "name": "Zip Top & Leggings (casual M3)",
+   "id": "maryCasualHenley",
+   "body": "female",
+   "folder": "Female/Zip-Top-And-Leggings-Casual-M3",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 5097199
+  },
+  {
+   "name": "Black & neon (his own)",
+   "id": "john",
+   "body": "male",
+   "folder": "Male/Black-And-Neon-His-Own",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 2054322
+  },
+  {
+   "name": "Black suit (any colour)",
+   "id": "johnSuitBlack",
+   "body": "male",
+   "folder": "Male/Black-Suit-Any-Colour",
+   "family": null,
+   "neck": null,
+   "palette": true,
+   "bytes": 1361856
+  },
+  {
+   "name": "Hunter camouflage suit",
+   "id": "johnSuitCamo",
+   "body": "male",
+   "folder": "Male/Hunter-Camouflage-Suit",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 1579942
+  },
+  {
+   "name": "Hunter green suit",
+   "id": "johnSuit",
+   "body": "male",
+   "folder": "Male/Hunter-Green-Suit",
+   "family": null,
+   "neck": null,
+   "palette": false,
+   "bytes": 1226806
+  }
+ ]
+}

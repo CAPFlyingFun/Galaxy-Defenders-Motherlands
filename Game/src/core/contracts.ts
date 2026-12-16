@@ -229,6 +229,13 @@ export interface HeroineBody {
    * appearance.ts): each '#rrggbb', or null for as baked. Only her shader's colours change.
    */
   setAppearance?(colours: { readonly eyesOuter: string | null; readonly eyesInner: string | null; readonly brows: string | null; readonly skin: string | null } | null): void;
+  /**
+   * HER OUTFIT'S ACCENT IN ANOTHER COLOUR, AT ONCE (Settings -> HEROINE -> Outfit colour, John's outfit colour;
+   * heroine/looks/palettes.ts, heroine/fast/outfitColour.ts): '#rrggbb', or null for its own. Her stripes, bands, trim,
+   * side band, emblem, belt, holsters, pouches, clips, boots and guns, with nothing made again. True when the outfit she
+   * wears takes a colour (Mary's catsuits M1-M3, John's black suit); false and nothing done otherwise.
+   */
+  setOutfitColour?(accent: string | null): boolean;
   /** Her standing height as her build made her, metres (null or absent: as made). */
   readonly builtHeight?: number | null;
   /** Squat down for this many seconds, then stand up (the bathroom, where there is no room for a toilet). */

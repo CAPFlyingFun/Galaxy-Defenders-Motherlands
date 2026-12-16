@@ -842,8 +842,6 @@ async function start(): Promise<void> {
   let outfitNow: string | null = outfitLook(new URLSearchParams(location.search).get('look') ?? graphics.outfit, graphics.catsuitNeck) || null;
   /** JOHN'S OUTFIT NOW (Settings -> HEROINE -> John's outfit; the address's ?john_look=): one of his looks, his black and neon by default. */
   let johnOutfitNow: string = graphics.johnOutfit;
-  /** THE COLOUR HE WEARS IT IN NOW (looks/palettes.ts; null his own): a change to it changes his outfit too. */
-  let johnPaletteNow: string | null = paletteOf(graphics, true);
   /** A hair change waiting to be made, hers [0] and his [1] (Settings: both keys of one change together, one new hair). */
   const hairPending = [false, false];
   /**
@@ -1786,6 +1784,8 @@ async function start(): Promise<void> {
     // 4. the new body, as she was
     outfitNow = wanted || null;
     bodyNow = await createHeroine(renderer, scene, graphics, say, outfitNow);
+    // (her outfit's colour as it is now: one picked while she was being made reached the old body)
+    bodyNow.setOutfitColour?.(paletteOf(graphics, false));
     if (blaze) blaze.body = bodyNow;
     scene.add(heroine.root);
     heroine.setSkinShine?.(skinOilyOf(graphics.skinShine));
@@ -1895,8 +1895,9 @@ async function start(): Promise<void> {
     await breathe();
     // 4. his new body, as he was
     johnOutfitNow = graphics.johnOutfit;
-    johnPaletteNow = paletteOf(graphics, true);
     const body = await createHeroine(renderer, scene, johnSettings(), (text) => { outfitCover.textContent = text.replace(/^Loading John/, 'Changing John\'s outfit'); }, johnOutfitNow, true, johnParts());
+    // (his outfit's colour as it is now: one picked while he was being made reached the old body)
+    body.setOutfitColour?.(paletteOf(graphics, true));
     him.body = body;
     if (played) bodyNow = body;
     scene.add(body.root);
@@ -1925,7 +1926,8 @@ async function start(): Promise<void> {
     try {
       // (one change at a time: Blaze's, if one is under way, first)
       while (outfitChanging) await new Promise((done) => setTimeout(done, 100));
-      do { johnAgain = false; if (graphics.johnOutfit !== johnOutfitNow || paletteOf(graphics, true) !== johnPaletteNow || buildKeyOf(appearanceBuildOf(graphics, true)) !== madeWithBuild[1]) await swapJohnBody(); } while (johnAgain);
+      // (his outfit's colour is not a reason: it changes in place, `setOutfitColour`)
+      do { johnAgain = false; if (graphics.johnOutfit !== johnOutfitNow || buildKeyOf(appearanceBuildOf(graphics, true)) !== madeWithBuild[1]) await swapJohnBody(); } while (johnAgain);
       // (only the outfits worn now are kept on the phone: `keepWornOutfits`)
       keepWornOutfits();
     } catch (error) {
@@ -2323,12 +2325,13 @@ async function start(): Promise<void> {
         if (buildKeyOf(appearanceBuildOf(graphics, male)) !== madeWithBuild[male ? 1 : 0]) void (male ? changeJohnOutfit() : changeOutfit());
         else (male ? john : blaze)?.body.setAppearance?.(appearanceColoursOf(graphics, male));
       }
-      // (an OUTFIT COLOUR, looks/palettes.ts: live, for an outfit that takes one; John's when he matches her too)
+      // (an OUTFIT COLOUR, looks/palettes.ts: AT ONCE, in place, for an outfit that takes one -- a named palette or a
+      //  colour of his own, while the picker is dragged too; John's when he matches her too. Joshua, 2026-12-15: "can
+      //  those be customized later and not baked maybe using like a color swap in-game?". Nothing is made again, and her
+      //  colour changes while John is played: fast/outfitColour.ts)
       else if (key === 'palette' || key === 'johnPalette') {
-        void import('./heroine/looks').then(({ LOOKS, lookKey }) => {
-          if (key === 'palette' && LOOKS[lookKey(outfitNow)]?.palette) void changeOutfit();
-          if (LOOKS[johnOutfitNow]?.palette) void changeJohnOutfit();
-        });
+        blaze?.body.setOutfitColour?.(paletteOf(graphics, false));
+        john?.body.setOutfitColour?.(paletteOf(graphics, true));
       }
       else restart();
     },

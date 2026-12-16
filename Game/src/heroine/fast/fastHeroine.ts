@@ -77,6 +77,7 @@ import { loadFastHair, type FastHair, type HairChoice } from './fastHair';
 import { hairWorn, type HairKeys } from '../looks/hairChoices';
 import { setHairColour } from '@charb/sarahlab/hairMaterial';
 import { FINE_FROM_DETAIL, makeSkinMaterials, SUIT_KNITS, type ClothShine, type SkinMaterials } from './outfitMaterial';
+import { findAccentParts, OUTFIT_KEY } from './outfitColour';
 import { addSkinTexture, loadSkinPictures, type SkinPictures } from './skinTexture';
 import { emblemFrame, jointAtBind, type EmblemFrame, type EmblemStyle } from './emblem';
 import { frontPanelFrame } from './frontPanels';
@@ -757,13 +758,23 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
   // ---- 4. her outfit: the baked pictures on one plain material -----------------------------------------------------
   // (her look's gear and shine by the look ASKED FOR, not the folder it was baked in: a two-tone catsuit wears another
   //  look's bake (looks/gear.ts `bakedAs`) with its own colours)
-  // (in a palette: looks/palettes.ts. Its mask, where her accent is, from her look's folder: without it, her own colours)
-  const paletteMask = options.palette && !painted && LOOKS[options.look]?.palette && options.palette.toLowerCase() !== look.manifest.palette?.accent.toLowerCase()
+  // (in a palette: looks/palettes.ts. Its mask, where her accent is, from her look's folder: without it, her own colours.
+  //  A look that takes one ALWAYS loads its mask, in her own colours too, so its colour can change later in place:
+  //  `setOutfitColour`, outfitColour.ts. A one-channel picture: about 1 MB at a phone's 1024)
+  const takesPalette = !painted && !!LOOKS[options.look]?.palette;
+  const paletteMask = takesPalette && look.manifest.palette
     ? await loadPaletteMask(look).catch((error: unknown) => { console.warn(`[palette] ${options.look}'s palette mask did not load (${String(error)}): her own colours`); return null; })
     : null;
-  if (options.palette && LOOKS[options.look]?.palette && !look.manifest.palette) console.warn(`[palette] ${options.look} has no palette mask yet (scripts/make_palette_mask.py): her own colours`);
-  const palette = paletteMask && look.manifest.palette ? { mask: paletteMask, from: look.manifest.palette.accent, to: options.palette! } : undefined;
-  const lookGear = (palette ? paletteGear(options.look, palette.to) : null) ?? LOOK_GEAR[options.look] ?? LOOK_GEAR[look.manifest.look];
+  if (takesPalette && !look.manifest.palette) console.warn(`[palette] ${options.look} has no palette mask yet (scripts/make_palette_mask.py): her own colours`);
+  const palette = paletteMask && look.manifest.palette ? { mask: paletteMask, from: look.manifest.palette.accent, to: options.palette ?? look.manifest.palette.accent } : undefined;
+  // (her gear, with a palette, made in the KEY colour and painted her colour once it is all made: outfitColour.ts)
+  const lookGear = (palette ? paletteGear(options.look, OUTFIT_KEY) : null) ?? LOOK_GEAR[options.look] ?? LOOK_GEAR[look.manifest.look];
+  /** Her soles' colour for an accent, when they follow it (John's: a dark shade of his trim); null when they do not. */
+  const soleFor = (accent: string): string | null => {
+    const sole = paletteGear(options.look, accent)?.pieces?.sole;
+    // (they follow it only if another accent gives other soles: Mary's are the same dark gray in every colour)
+    return sole && sole !== paletteGear(options.look, accent === '#000000' ? '#ffffff' : '#000000')?.pieces?.sole ? sole : null;
+  };
   // (a two-tone catsuit: its bake's tone mask, the edges where the suit meets her skin; without it, the old rule alone)
   const toneMask = !painted && lookGear?.clothShine?.twoTone
     ? await loadToneMask(look).catch((error: unknown) => { console.warn(`[two tones] ${options.look}'s tone mask did not load (${String(error)}): the old rule alone`); return null; })
@@ -774,6 +785,8 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
   skin.geometry.computeBoundingBox();
   const unitsPerMetre = (skin.geometry.boundingBox!.max.y - skin.geometry.boundingBox!.min.y) / 1.68;
   const materials = painted ? makePaintedMaterials(fileMaterial, box, painted) : makeSkinMaterials(fileMaterial, look, options.renderer, withKnit(lookGear?.clothShine, options.suitKnit ? SUIT_KNITS[options.suitKnit] : undefined), unitsPerMetre, palette, toneMask ?? undefined);
+  // (her emblem's mark came with her gear, in the key: her skin's palette parts in her colour, all of them)
+  if (palette) (materials as SkinMaterials).setPaletteNow(palette.to);
   // HER SKIN'S DEPTH (Joshua, 2026-11-19; skinTexture.ts): the builder's hybrid, her own skin picture's depth and its pore
   // and crease tile, on her bare skin
   /** Her skin-depth pictures (kept here so `dispose` lets them go: they live only in her shader's uniforms). */
@@ -1572,6 +1585,16 @@ if (uHideHead > 0.5) {
     },
     neck: { neck: neckBone, skull },
   }, piecesStyle) : null;
+  // ---- 8d. HER OUTFIT'S COLOUR, CHANGED IN PLACE (outfitColour.ts; Joshua, 2026-12-15): with a palette her gear was
+  // all made in the key colour just now (her guns, her belt, holsters, pouches and clips, her boots); every place it
+  // landed is written down once and painted in her colour, and again whenever it is changed (`setOutfitColour`)
+  const accentParts = palette ? findAccentParts([root, guns.left.object, guns.right.object], new Set<THREE.Object3D>([skin]), OUTFIT_KEY, soleFor(OUTFIT_KEY)) : null;
+  if (palette && accentParts) {
+    accentParts.set(palette.to, soleFor(palette.to));
+    console.info(`[outfit colour] ${options.look}: ${accentParts.found.materials} materials, ${accentParts.found.points} points (${accentParts.found.solePoints} of soles) in her accent`);
+  }
+  /** The colour her accent is in now ('#rrggbb'), with a palette. */
+  let outfitColourNow = palette?.to.toLowerCase() ?? null;
   const handIndex = (hand: Hand): 0 | 1 => (hand === 'left' ? 0 : 1);
   /** Each hand's reach is to something within reach as she stands (her own holster): her body does not get down to it. */
   const stayUp: [boolean, boolean] = [false, false];
@@ -2629,6 +2652,17 @@ if (uHideHead > 0.5) {
     setSkinShine(oily: number): void { shine.skinOily.value = Math.max(-1, Math.min(1, oily)); },
     // HER EYES, BROWS AND SKIN (looks/appearance.ts; faceColours.ts): live, only her shader's colours change
     setAppearance(colours: AppearanceColours | null): void { setFaceColours(face, faceMask, colours); },
+    // HER OUTFIT'S COLOUR, CHANGED IN PLACE (outfitColour.ts): her skin's shift, side band and emblem in her shader, and
+    // her gear's places in the key written down as she was made; nothing made again
+    setOutfitColour(accent: string | null): boolean {
+      if (!palette) return false;
+      const to = (accent ?? palette.from).toLowerCase();
+      if (to === outfitColourNow) return true;
+      outfitColourNow = to;
+      (materials as SkinMaterials).setPaletteNow(to);
+      accentParts?.set(to, soleFor(to));
+      return true;
+    },
     /** Her standing height as built, metres (null: as made); for the readout and tests. */
     builtHeight: laid?.height ?? null,
     /**

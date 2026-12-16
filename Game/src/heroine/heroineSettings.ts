@@ -162,7 +162,8 @@ export interface HeroineSettings {
   johnOutfit: string;
   /**
    * HER OUTFIT'S COLOUR (Joshua, 2026-12-09: matching colour options for Mary and John; looks/palettes.ts): 'original'
-   * (its own) or a palette's name, for the outfits that take one (her catsuits M1-M3). ?palette= wins. Live.
+   * (its own), a palette's name, or since v0.2.209 any colour of his own ('#rrggbb', the phone's colour picker), for the
+   * outfits that take one (her catsuits M1-M3). ?palette= wins. Live, at once (fast/outfitColour.ts).
    */
   palette: PaletteKey;
   /** JOHN'S OUTFIT'S COLOUR: as hers ('match': whatever hers is), for his outfits that take one (his black suit). ?john_palette= wins. Live. */

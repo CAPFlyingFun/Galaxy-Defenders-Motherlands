@@ -2827,6 +2827,28 @@ use the game's single copy of three.js.
   same for any colour next to the suit (a trim, a collar): a trim only a shade off the suit gave a noisy share and the
   black & gold oval's ring and the collars' edges went ragged. The library's two-tone outfits point at the same masks
   (`twoTone.edges`; clothingLibrary.ts the same lines). RE-RUN make_tone_mask.py AFTER RE-BAKING ONE OF THE NINE BAKES.
+- v0.2.209: AN OUTFIT'S COLOUR, ANY COLOUR, CHANGED AT ONCE (Joshua, 2026-12-15, of Mary's M1 and John's black suit in
+  orange, green, blue: "can those be customized later and not baked maybe using like a color swap in-game?"; offered any
+  colour and an instant change: "Yeah, can do for GDM and if it works well, and add to TOTL"). (1) ANY COLOUR: Settings ->
+  HEROINE -> Outfit colour and John's outfit colour end with a RAINBOW swatch, the phone's own colour picker laid unseen
+  over it (hud.ts `paletteRow`, hud.css `.gd-palette-custom`); a colour of his own is saved as '#rrggbb' in `gdm.palette` /
+  `gdm.johnPalette` (looks/palettes.ts `CustomColour`, `isCustomColour`; `?palette=%23ff3399` too), the swatch then in it,
+  "Your colour #FF3399" under the row; Match Mary follows hers. (2) AT ONCE, IN PLACE (fast/outfitColour.ts, FastHeroine
+  `setOutfitColour`, contracts.ts): her skin's part was live already (outfitMaterial.ts `setPaletteNow`: the mask's shift,
+  her side band, the emblem); her 3D GEAR was made in the colour, so a change made her again (about 8 s under the cover).
+  Now a look that takes a palette ALWAYS loads its mask (about 1 MB at a phone's 1024) and has its gear made in a far-off
+  KEY colour (`OUTFIT_KEY` #fe02fc); `findAccentParts` walks her gear once and writes down every place the key landed (a
+  material's colour or glow: guns, clips; each point of a piece painted point by point: belt, buckle, holster and pouch
+  trim, boots), and `set` paints them in any colour, as often as asked. John's SOLES are a dark shade of his trim: made
+  with the key they are its shade, written down apart and painted by the gear's own rule (his own neon keeps its own
+  soles: `soleFor`). Found: Mary in M1 6 materials and 710 points, John 6 materials, 764 points (238 of soles). main.ts:
+  a colour change is no longer a reason to make either of them again (`changeJohnOutfit`); her colour changes while John
+  is played too; a body made while a colour was being picked takes the colour as it is now. The weapon table's clips keep
+  the first outfit's colours (as before). MEASURED in the built game (town, 932 x 430, touch): a change 0.3-1.3 ms, the
+  same bodies before and after, no cover, no errors; pictured: their own colours, Electric Blue, Bright Orange, Neon
+  Green, his #FF3399, Mary Purple with John #FFD200. TOTL's kit (exports/totl-legacy/totlCharacters.ts `setPalette`) and
+  the clothing library (`worn.setPalette`) took any colour in place already: for TOTL only its picker is to add (his "if
+  it works well").
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

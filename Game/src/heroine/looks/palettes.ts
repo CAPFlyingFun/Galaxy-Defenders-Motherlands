@@ -18,6 +18,11 @@
 // THE LOOKS THAT TAKE A PALETTE: Mary's catsuits M1-M3 (marySuits.ts: teal, orange, red as baked) and John's one-piece
 // suit in black (johnSuit.ts `johnSuitBlack`: neon as baked). Settings -> HEROINE -> Outfit colour (hers) and John's
 // outfit colour (his, or "Match Mary").
+//
+// ANY COLOUR, AT ONCE (Joshua, 2026-12-15: "can those be customized later and not baked maybe using like a color swap
+// in-game?"; then "Yeah, can do for GDM"): besides the nine named palettes, a colour of his own ('#rrggbb', the last
+// swatch of the row, the phone's colour picker), and a change is made in place, with no new body
+// (fast/outfitColour.ts, FastHeroine `setOutfitColour`): her shader's shift and her gear's colours are set again.
 // ============================================================================
 
 /** ONE PALETTE: what Settings shows and its accent colour ('#rrggbb', as the cloth is dyed). */
@@ -42,15 +47,21 @@ export const PALETTES = Object.freeze({
   blackStealth: { name: 'Black / Stealth', accent: '#3b3e46' },
 } satisfies Record<string, Palette>);
 
-/** A palette's name, or 'original' (the look's own colours as baked). */
-export type PaletteKey = keyof typeof PALETTES | 'original';
+/** A colour of his own, picked with the phone's colour picker: '#rrggbb'. */
+export type CustomColour = `#${string}`;
+/** A palette's name, 'original' (the look's own colours as baked) or a colour of his own ('#rrggbb'). */
+export type PaletteKey = keyof typeof PALETTES | 'original' | CustomColour;
 /** John's: also 'match', whatever Mary's is. */
 export type JohnPaletteKey = PaletteKey | 'match';
 
-/** Is this text a palette's name? */
-export const isPaletteKey = (text: string | null): text is PaletteKey => text === 'original' || (!!text && text in PALETTES);
+/** Is this text a colour of his own, '#rrggbb'? */
+export const isCustomColour = (text: string | null | undefined): text is CustomColour => !!text && /^#[0-9a-f]{6}$/i.test(text);
 
-/** A palette's accent colour, or null for 'original' (or anything unknown). */
+/** Is this text a palette's name, or a colour of his own? */
+export const isPaletteKey = (text: string | null): text is PaletteKey => text === 'original' || isCustomColour(text) || (!!text && text in PALETTES);
+
+/** A palette's accent colour (a colour of his own as it is, in small letters), or null for 'original' (or anything unknown). */
 export function paletteAccent(key: string | null | undefined): string | null {
+  if (isCustomColour(key)) return key.toLowerCase();
   return key && key in PALETTES ? PALETTES[key as keyof typeof PALETTES].accent : null;
 }

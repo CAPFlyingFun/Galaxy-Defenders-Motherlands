@@ -28,7 +28,7 @@ import type { Controls } from '../input/controls';
 import type { ViewMode } from '../camera/cameraRig';
 import { GROUND_COLOURS, GROUND_KINDS, groundColoursNow, type GroundKind } from '../world/island/groundPaint';
 import { EYE_HEIGHT_RANGE, EYE_RANGE, FOV_RANGE, SENSITIVITY_RANGE, OUTFIT_CHOICES, CATSUIT_NECKS, JOHN_OUTFIT_CHOICES, PALETTE_CHOICES, JOHN_PALETTE_CHOICES, LANDSCAPING_CHOICES, GROUND_CHOICES, ISLAND_GRID_CHOICES, LIDAR_CHOICES, BEACH_SAND_CHOICES, SKY_CHOICES, GAME_SPEED_CHOICES, SKY_EVENT_CHOICES, TABLE_RANGE, outfitLook, type HeroineSettings } from '../heroine/heroineSettings';
-import { paletteAccent } from '../heroine/looks/palettes';
+import { isCustomColour, paletteAccent } from '../heroine/looks/palettes';
 import { HAIR_COLOUR_CHOICES, HAIR_OWN, hairStylesOf, randomHair } from '../heroine/looks/hairChoices';
 import { APPEARANCE_OWN, BODY_SHAPES, BROW_COLOURS, BROWS_FROM_HAIR, EYE_COLOURS, HEIGHT_RANGE, OWN, SKIN_TONES, TOTL_DEFAULTS, WIDTH_RANGE, cleanAppearance, randomAppearance, type Appearance } from '../heroine/looks/appearance';
 import { BELLY_RANGE } from '../heroine/pregnancyPlan';
@@ -705,18 +705,34 @@ export class Hud {
         swatch.addEventListener('click', () => { options.onGraphicsChange(key, value); refresh(); });
         return { swatch, value };
       });
+      // ANY COLOUR OF HIS OWN (Joshua, 2026-12-15: "can those be customized later and not baked maybe using like a color
+      // swap in-game?"): the last swatch is the phone's own colour picker, laid unseen over a round swatch (its own look
+      // differs phone to phone). A rainbow until a colour of his own is chosen, then that colour. Each move of the
+      // picker is shown on her at once (the change is made in place: fast/outfitColour.ts).
+      const custom = element('span', 'gd-palette gd-palette-custom', row);
+      custom.title = 'Any colour';
+      const picker = element('input', '', custom);
+      picker.type = 'color';
+      picker.setAttribute('aria-label', 'Any colour');
+      picker.addEventListener('input', () => { options.onGraphicsChange(key, picker.value.toLowerCase() as HeroineSettings[K]); refresh(); });
       const name = element('small', 'gd-palette-name', line);
       const refresh = (): void => {
-        for (const { swatch, value } of swatches) swatch.classList.toggle('is-on', value === options.graphics[key]);
-        name.textContent = choices.find(([, v]) => v === options.graphics[key])?.[0] ?? '';
+        const now = options.graphics[key];
+        for (const { swatch, value } of swatches) swatch.classList.toggle('is-on', value === now);
+        const own = isCustomColour(now);
+        custom.classList.toggle('is-on', own);
+        custom.style.background = own ? now : 'conic-gradient(#ff3b3b, #ffd23b, #3bff6a, #3bd5ff, #5b3bff, #ff3bd8, #ff3b3b)';
+        // (the picker opens on the colour chosen: his own, or the palette's, or a middle gray for the outfit's own)
+        picker.value = paletteAccent(now) ?? '#808080';
+        name.textContent = own ? `Your colour ${now.toUpperCase()}` : choices.find(([, v]) => v === now)?.[0] ?? '';
       };
       refresh();
       element('small', 'gd-note', settings, note);
     };
-    paletteRow('Outfit colour', 'palette', PALETTE_CHOICES, 'Mary\'s catsuits (A.R.C.H. Research, Subterranean Explorer, Stealth Operative) in any of these colours: their stripes, bands, trim, emblem, belt, boots and guns. It changes while you play (a few seconds).');
+    paletteRow('Outfit colour', 'palette', PALETTE_CHOICES, 'Mary\'s catsuits (A.R.C.H. Research, Subterranean Explorer, Stealth Operative) in any of these colours, or any colour of your own (the rainbow, last): their stripes, bands, trim, emblem, belt, boots and guns. It changes at once, while you play.');
     // (John's own outfits, on his body: his black and neon, his hunter green suit, the same in camouflage, or black)
     choiceRow('John\'s outfit', 'johnOutfit', JOHN_OUTFIT_CHOICES, 'What John wears: his own black and neon, his one-piece suit in dark hunter green with neon trim, the same suit in hunter camouflage, or in black with its trim in his outfit colour (below). It changes while you play (a few seconds).');
-    paletteRow('John\'s outfit colour', 'johnPalette', JOHN_PALETTE_CHOICES, 'His black suit\'s trim, emblem, belt, boots and guns: the same colour as Mary\'s (Match Mary) or his own.');
+    paletteRow('John\'s outfit colour', 'johnPalette', JOHN_PALETTE_CHOICES, 'His black suit\'s trim, emblem, belt, boots and guns: the same colour as Mary\'s (Match Mary), one of these, or any colour of your own (the rainbow, last). It changes at once.');
     // HAIR (Joshua, 2026-12-10: "hair style and color first… if I did one male and female character per team, they would
     // look exactly the same except for the outfit color"; looks/hairChoices.ts): for each of them a style (a list), its
     // colour (round swatches, the one chosen ringed) and 🎲 Random (a style and a colour, never the ones worn now). Hair

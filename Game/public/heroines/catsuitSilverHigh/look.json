@@ -28,7 +28,8 @@
     "normal": "normal.webp",
     "surface": "surface.webp",
     "shape": "shape.bin",
-    "pieces": null
+    "pieces": null,
+    "tone": "tone.png"
   },
   "facts": {
     "drawnInTheRoom": [
@@ -72,5 +73,9 @@
     "surface": "surface.ktx2",
     "albedoSmall": "albedo-small.webp",
     "packedAt": "2026-12-09T04:42:01+00:00"
+  },
+  "tone": {
+    "on": "#a9aeb6",
+    "madeAt": "2026-12-16T03:31:01Z"
   }
 }

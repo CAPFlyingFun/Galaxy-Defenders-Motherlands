@@ -282,6 +282,8 @@ export interface PaletteShift {
 /**
  * @param unitsPerMetre  how many of her skin model's own units make a metre (the live knit's size is in metres)
  * @param palette        her look's accent worn in another colour (looks/palettes.ts), or none: its own colours
+ * @param toneMask       a two-tone catsuit's tone mask (bakedLook.ts `loadToneMask`: the suit's share of each texel along
+ *                       the edges where it meets her skin), or none: her two tones by the old rule alone
  */
 /** A table of [belly %, value] read at a belly: straight between its rows, held past its ends; 0 with no table. */
 export function liftAt(table: readonly (readonly [number, number])[] | undefined, belly: number): number {
@@ -294,7 +296,7 @@ export function liftAt(table: readonly (readonly [number, number])[] | undefined
   return table[table.length - 1][1];
 }
 
-export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook, renderer: THREE.WebGLRenderer, shine?: ClothShine, unitsPerMetre = 1, palette?: PaletteShift): SkinMaterials {
+export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook, renderer: THREE.WebGLRenderer, shine?: ClothShine, unitsPerMetre = 1, palette?: PaletteShift, toneMask?: THREE.Texture): SkinMaterials {
   // THE LIVE KNIT's swatch and its numbers, shared by both materials (so the slider moves them together)
   const knitColour = shine?.knitOn ? new THREE.Color(shine.knitOn) : null;   // (in the working colours: as her colour is read)
   const knitUniforms = shine?.knit ? {
@@ -336,6 +338,8 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
     toneOn: { value: new THREE.Color(tone.on) },
     toneTop: { value: new THREE.Color(tone.top) },
     toneLineY: { value: 1e9 },
+    // (its tone mask: the edges where the suit meets her skin, made smooth; a 1-texel stand-in with none, never read)
+    ...(toneMask ? { toneMap: { value: toneMask } } : {}),
   } : null;
   // HER ARMS' BONES (1 each, told later: `setToneArms`): for two tones (her arms wear the top colour) and the front
   // panels (never laid on an arm hanging in front of her suit)
@@ -500,7 +504,25 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
         'float toneEase = max(fwidth(vKnitPos.y) * 0.75, 1e-6);',
         'float toneUp = max(clamp(vToneArm * 1.6 - 0.3, 0.0, 1.0), clamp((vKnitPos.y - toneLineY) / toneEase + 0.5, 0.0, 1.0));',
         'float toneLight = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(dot(toneOn, vec3(0.2126, 0.7152, 0.0722)), 1e-4);',
-        'diffuseColor.rgb = mix(diffuseColor.rgb, toneTop * toneLight, toneHere * toneUp);',
+        ...(toneMask ? [
+          // THE EDGES (v0.2.208; Joshua, 2026-12-15, of the gold & black catsuit's low U: "Is the edging for the gold over
+          // black rough and not a smooth line?"): where the suit meets her skin a texel is part suit and part skin. The
+          // rule above left the ones too far from the suit's colour as they were (a dark mix of black and skin) and
+          // drew the nearer ones in the top colour as light as the whole texel (her skin in it counted as the suit's
+          // light: up to 5.8 times too light on the black suit): a dotted rim of dark and bright specks. In the band its
+          // tone mask marks (green), a texel is drawn as its skin part plus its share of the suit (red) in the top
+          // colour: the edge as smooth as the one-colour suits'. A texel that is all suit there comes out as the rule
+          // above draws it; outside the band (the collars, the oval's ring, the rest of her) the rule above alone.
+          'vec3 toneOld = mix(diffuseColor.rgb, toneTop * toneLight, toneHere * toneUp);',
+          'vec2 toneEdge = texture2D(toneMap, vMapUv).rg;',
+          'float tonePure = smoothstep(0.9, 1.0, toneEdge.r);',
+          'float toneShade = mix(1.0, clamp(toneLight, 0.6, 1.4), tonePure);',
+          'vec3 toneSuit = mix(toneOn * toneShade, diffuseColor.rgb, tonePure);',
+          'vec3 toneNew = max(diffuseColor.rgb + toneEdge.r * toneUp * (toneTop * toneShade - toneSuit), vec3(0.0));',
+          'diffuseColor.rgb = mix(toneOld, toneNew, toneEdge.g);',
+        ] : [
+          'diffuseColor.rgb = mix(diffuseColor.rgb, toneTop * toneLight, toneHere * toneUp);',
+        ]),
       );
       if (own.darken !== undefined) knitSuit.push(`diffuseColor.rgb *= mix(1.0, ${(1 - own.darken).toFixed(3)}, knitGray);`);
       if (knitUniforms) knitSuit.push(
@@ -653,7 +675,7 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
             '#include <common>\nvarying vec3 vKnitPos;\nvarying vec3 vKnitRest;\nvarying vec3 vKnitNormal;' +
             (knitUniforms ? '\nuniform sampler2D knitMap;\nuniform float knitTile;\nuniform float knitStrength;\nuniform float knitMiddle;\nuniform sampler2D knitHeightMap;\nuniform float knitDepth;' : '') +
             prints.map((_, i) => `\nuniform sampler2D printMap${i};\nuniform float printTile${i};`).join('') +
-            (toneUniforms ? '\nuniform vec3 toneOn;\nuniform vec3 toneTop;\nuniform float toneLineY;' : '') +
+            (toneUniforms ? '\nuniform vec3 toneOn;\nuniform vec3 toneTop;\nuniform float toneLineY;' + (toneMask ? '\nuniform sampler2D toneMap;' : '') : '') +
             (armUniforms ? '\nvarying float vToneArm;' : '') +
             (bandUniforms ? '\nuniform vec3 bandColour;\nvarying vec3 vBand;\n' + BAND_GLSL : '') +
             (panelUniforms ? '\nuniform sampler2D panelsMap;\nuniform vec3 panelsOrigin;\nuniform vec3 panelsLeft;\nuniform vec3 panelsUp;\nuniform vec3 panelsForward;\nuniform float panelsUnits;\nuniform float panelsTrunk;\nuniform float panelsHalfWidth;\nuniform float panelsBottom;\nuniform float panelsTop;\nuniform float panelsMetresPerStep;\nuniform float panelsOutlineWidth;\nuniform vec3 panelsMainColour;\nuniform vec3 panelsOutlineColour;\nuniform vec3 panelsLineColour;\nuniform float panelsOnSkin;' + (panels?.onSkin ? '\n#define GDM_PANELS_SKIN' : '') + (panels?.onShapeNow ? '\n#define GDM_PANELS_NOW' : '\n#define GDM_PANELS_SMOOTH\nvarying vec3 vPanelRest;') : '') +
@@ -666,7 +688,7 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + metal.join('\n'));
       };
       // (three.js keeps one compiled shader per key: this one is its own)
-      material.customProgramCacheKey = () => `cloth-shine-${own.cloth}-${own.trim}-${own.darken}-${own.metal}-${tone ? 'tone' : ''}-${!!knitUniforms}-${own.knitOn ?? ''}-${(own.prints ?? []).map((p) => p.on + p.file + (p.depth ?? 0)).join('|')}-${bandUniforms ? 'band2' : ''}-${waistUniforms ? 'waist7' : ''}-${hemUniforms ? 'hem1' : ''}-${emblemUniforms ? 'emblem1' : ''}-${panels ? `panels1-${panels.roughness}-${panels.metalness}` : ''}-${paletteUniforms ? 'palette1' : ''}-v5`;
+      material.customProgramCacheKey = () => `cloth-shine-${own.cloth}-${own.trim}-${own.darken}-${own.metal}-${tone ? (toneMask ? 'tone-edges' : 'tone') : ''}-${!!knitUniforms}-${own.knitOn ?? ''}-${(own.prints ?? []).map((p) => p.on + p.file + (p.depth ?? 0)).join('|')}-${bandUniforms ? 'band2' : ''}-${waistUniforms ? 'waist7' : ''}-${hemUniforms ? 'hem1' : ''}-${emblemUniforms ? 'emblem1' : ''}-${panels ? `panels1-${panels.roughness}-${panels.metalness}` : ''}-${paletteUniforms ? 'palette1' : ''}-v5`;
     }
     return material;
   };
@@ -748,6 +770,8 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
       panelUniforms?.panelsMap.value.dispose();
       // (the palette's mask: hers alone, made for this body)
       paletteUniforms?.paletteMap.value.dispose();
+      // (and a two-tone catsuit's tone mask)
+      toneMask?.dispose();
     },
   };
 }

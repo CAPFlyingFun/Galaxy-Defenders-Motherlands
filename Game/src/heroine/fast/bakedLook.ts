@@ -62,13 +62,19 @@ export interface BakedLookManifest {
    */
   readonly body?: 'v2-body' | 'male-base';
   /** File names, beside look.json. */
-  readonly files: { readonly albedo: string; readonly normal: string; readonly surface: string; readonly shape: string; readonly pieces: string | null; readonly band?: string; readonly waist?: string; readonly drape?: string; readonly palette?: string };
+  readonly files: { readonly albedo: string; readonly normal: string; readonly surface: string; readonly shape: string; readonly pieces: string | null; readonly band?: string; readonly waist?: string; readonly drape?: string; readonly palette?: string; readonly tone?: string };
   /**
    * ITS PALETTE MASK (scripts/make_palette_mask.py; looks/palettes.ts): where its accent colour is (`files.palette`, one
    * gray, laid out as her colour picture), the accent as baked, the colour it was swapped for to find it, the mask's size
    * and how many of its texels hold any of the accent.
    */
   readonly palette?: { readonly accent: string; readonly key: string; readonly size: number; readonly covered: number; readonly madeAt?: string };
+  /**
+   * ITS TONE MASK (scripts/make_tone_mask.py; a two-tone catsuit's bake: looks/bakedAs.ts): along the edges where the suit
+   * meets her skin, the suit's share of each texel (red) and where that band is (green), laid out as her colour picture;
+   * `on` the suit's colour it was worked out for.
+   */
+  readonly tone?: { readonly on: string; readonly madeAt: string };
   /** A LIVE BAND the game draws on her (liveBand.ts; its numbers in `files.band`): its colour, '#rrggbb'. */
   readonly band?: { readonly colour: string };
   /**
@@ -264,9 +270,26 @@ export async function loadBakedLook(look: string, renderer?: THREE.WebGLRenderer
 export async function loadPaletteMask(look: BakedLook): Promise<THREE.DataTexture | null> {
   const name = look.manifest.files.palette;
   if (!name || !look.manifest.palette) return null;
+  return loadMask(look, name, look.manifest.palette.madeAt ?? look.manifest.bakedAt, 1);
+}
+
+/**
+ * A TWO-TONE CATSUIT'S TONE MASK (scripts/make_tone_mask.py): along the edges where the suit meets her skin, the suit's
+ * share of each texel (red) and the band it is worked out in (green), two numbers a texel (a red-green texture), at the
+ * size her other pictures are drawn, as the palette mask. Null when the bake has none (her two tones then by the old
+ * rule alone).
+ */
+export async function loadToneMask(look: BakedLook): Promise<THREE.DataTexture | null> {
+  const name = look.manifest.files.tone;
+  if (!name || !look.manifest.tone) return null;
+  return loadMask(look, name, look.manifest.tone.madeAt, 2);
+}
+
+/** A mask picture beside her look (one or two channels of plain numbers, red first), kept at the Character textures size. */
+async function loadMask(look: BakedLook, name: string, madeAt: string, channels: 1 | 2): Promise<THREE.DataTexture> {
   // (marked with when it was made: a mask made again, its look not re-baked, is never handed back from a cache)
-  const url = `${bakedLookFolder(look.manifest.look)}${name}?made=${encodeURIComponent(look.manifest.palette.madeAt ?? look.manifest.bakedAt)}`;
-  // (decoded at the size asked for, then its red numbers alone kept: its other channels are the same gray)
+  const url = `${bakedLookFolder(look.manifest.look)}${name}?made=${encodeURIComponent(madeAt)}`;
+  // (decoded at the size asked for, then its first channels alone kept)
   const decode = async (cap: number): Promise<{ data: Uint8Array; size: number }> => {
     const blob = await (await fetchOk(url)).blob();
     const picture = await decodeSized(blob, cap, { flipY: false, colour: false });
@@ -275,12 +298,13 @@ export async function loadPaletteMask(look: BakedLook): Promise<THREE.DataTextur
     context.drawImage(picture, 0, 0);
     const rgba = context.getImageData(0, 0, picture.width, picture.height).data;
     picture.close();
-    const data = new Uint8Array(rgba.length / 4);
-    for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4];
+    const data = new Uint8Array((rgba.length / 4) * channels);
+    for (let i = 0, n = rgba.length / 4; i < n; i++) for (let c = 0; c < channels; c++) data[i * channels + c] = rgba[i * 4 + c];
     return { data, size: canvas.width };
   };
+  const format = channels === 1 ? THREE.RedFormat : THREE.RGFormat;
   const first = await decode(textureCap('character'));
-  const texture = new THREE.DataTexture(first.data, first.size, first.size, THREE.RedFormat, THREE.UnsignedByteType);
+  const texture = new THREE.DataTexture(first.data, first.size, first.size, format, THREE.UnsignedByteType);
   const setUp = (): void => {
     texture.flipY = false;
     texture.colorSpace = THREE.NoColorSpace;
@@ -288,7 +312,7 @@ export async function loadPaletteMask(look: BakedLook): Promise<THREE.DataTextur
     texture.minFilter = THREE.LinearMipmapLinearFilter;
     texture.magFilter = THREE.LinearFilter;
     texture.generateMipmaps = true;
-    // (rows of one byte: not a multiple of four wide below 4 pixels, so packed one byte at a time)
+    // (rows of one or two bytes a texel: not a multiple of four wide in the smallest levels, so packed one byte at a time)
     texture.unpackAlignment = 1;
     texture.needsUpdate = true;
   };

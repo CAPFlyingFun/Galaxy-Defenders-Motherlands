@@ -44,7 +44,7 @@
    "family": "catsuitBlackGold",
    "neck": "high",
    "palette": false,
-   "bytes": 825222
+   "bytes": 825678
   },
   {
    "name": "Black & gold catsuit (low neck)",
@@ -54,7 +54,7 @@
    "family": "catsuitBlackGold",
    "neck": "low",
    "palette": false,
-   "bytes": 826748
+   "bytes": 827203
   },
   {
    "name": "Black & gold catsuit (oval & turtleneck)",
@@ -64,7 +64,7 @@
    "family": "catsuitBlackGold",
    "neck": "oval",
    "palette": false,
-   "bytes": 826028
+   "bytes": 826480
   },
   {
    "name": "Black & silver catsuit (high neck)",
@@ -74,7 +74,7 @@
    "family": "catsuitBlackSilver",
    "neck": "high",
    "palette": false,
-   "bytes": 823984
+   "bytes": 824442
   },
   {
    "name": "Black & silver catsuit (low neck)",
@@ -84,7 +84,7 @@
    "family": "catsuitBlackSilver",
    "neck": "low",
    "palette": false,
-   "bytes": 825790
+   "bytes": 826247
   },
   {
    "name": "Black & silver catsuit (oval & turtleneck)",
@@ -94,7 +94,7 @@
    "family": "catsuitBlackSilver",
    "neck": "oval",
    "palette": false,
-   "bytes": 824896
+   "bytes": 825350
   },
   {
    "name": "Black catsuit (high neck)",
@@ -224,7 +224,7 @@
    "family": "catsuitGoldBlack",
    "neck": "high",
    "palette": false,
-   "bytes": 825433
+   "bytes": 825890
   },
   {
    "name": "Gold & black catsuit (low neck)",
@@ -234,7 +234,7 @@
    "family": "catsuitGoldBlack",
    "neck": "low",
    "palette": false,
-   "bytes": 827075
+   "bytes": 827531
   },
   {
    "name": "Gold & black catsuit (oval & turtleneck)",
@@ -244,7 +244,7 @@
    "family": "catsuitGoldBlack",
    "neck": "oval",
    "palette": false,
-   "bytes": 826327
+   "bytes": 826780
   },
   {
    "name": "Gold catsuit (high neck)",

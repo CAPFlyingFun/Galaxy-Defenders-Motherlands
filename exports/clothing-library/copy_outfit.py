@@ -44,6 +44,11 @@ for entry in chosen:
         own = name + os.path.splitext(ref["gdm"])[1]
         shutil.copyfile(os.path.join(REPO, ref["gdm"]), os.path.join(target, own))
         pictures[name] = {k: v for k, v in ref.items() if k != "gdm"} | {"file": own, "fromGdm": ref["gdm"]}
+    # (a two-tone catsuit's tone mask, the edges where the suit meets her skin: GDM's own file too)
+    edges = (info.get("twoTone") or {}).get("edges")
+    if edges and "gdm" in edges:
+        shutil.copyfile(os.path.join(REPO, edges["gdm"]), os.path.join(target, "tone-edges.png"))
+        info["twoTone"]["edges"] = {k: v for k, v in edges.items() if k != "gdm"} | {"file": "tone-edges.png", "fromGdm": edges["gdm"]}
     # (the face mask is the body's, not the outfit's: one copy beside the outfits, for every outfit of that body)
     face = info.get("appearance") or {}
     for key in ("faceMask", "faceMaskJson"):

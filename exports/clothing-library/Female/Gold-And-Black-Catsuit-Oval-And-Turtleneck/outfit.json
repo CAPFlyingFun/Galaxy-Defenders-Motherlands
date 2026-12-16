@@ -130,7 +130,11 @@
    "middle3_L",
    "middleTip_L"
   ],
-  "rule": "where the colour picture is within 0.03-0.07 (linear light) of `on`, and the point (her shape now, in the bind space of the bone `frame`) is above the `plane` (nx x + ny y + nz z > d) or on an `arms` bone: the colour becomes `top` x (its luminance / `on`'s luminance); the line eased over about a pixel; `d` from `lineByBelly` at her belly ([belly %, d], straight between): the line rises as her bump fills in under her bust"
+  "rule": "where the colour picture is within 0.03-0.07 (linear light) of `on`, and the point (her shape now, in the bind space of the bone `frame`) is above the `plane` (nx x + ny y + nz z > d) or on an `arms` bone: the colour becomes `top` x (its luminance / `on`'s luminance); the line eased over about a pixel; `d` from `lineByBelly` at her belly ([belly %, d], straight between): the line rises as her bump fills in under her bust. THE EDGES (`edges`, the bake's tone mask, scripts/make_tone_mask.py): where its green (the band along the edges where the suit meets her skin or another cloth) is up, the texel is drawn instead as itself plus its red (the suit's share of it) x (`top` - `on`); a texel all suit there keeps the rule above (its brightness clamped to 0.6-1.4); green blends the two",
+  "edges": {
+   "gdm": "Game/public/heroines/catsuitBlack/tone.png",
+   "size": 4096
+  }
  },
  "appearance": {
   "skinMask": "skin-mask.png",

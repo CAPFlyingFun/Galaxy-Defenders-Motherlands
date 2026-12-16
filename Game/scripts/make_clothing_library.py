@@ -52,7 +52,11 @@ COLOUR_LIVE = {"sideBand", "underBellyWaistband", "hemBand", "frontPanels", "kni
 TWO_TONE_RULE = ("where the colour picture is within 0.03-0.07 (linear light) of `on`, and the point (her shape now, in the "
                  "bind space of the bone `frame`) is above the `plane` (nx x + ny y + nz z > d) or on an `arms` bone: the "
                  "colour becomes `top` x (its luminance / `on`'s luminance); the line eased over about a pixel; `d` from "
-                 "`lineByBelly` at her belly ([belly %, d], straight between): the line rises as her bump fills in under her bust")
+                 "`lineByBelly` at her belly ([belly %, d], straight between): the line rises as her bump fills in under her bust. "
+                 "THE EDGES (`edges`, the bake's tone mask, scripts/make_tone_mask.py): where its green (the band along the edges "
+                 "where the suit meets her skin or another cloth) is up, the texel is drawn instead as itself plus its red (the "
+                 "suit's share of it) x (`top` - `on`); a texel all suit there keeps the rule above (its brightness clamped to "
+                 "0.6-1.4); green blends the two")
 # WebP qualities, as the bake writes them (bakeLook.ts ALBEDO_QUALITY, SURFACE_QUALITY)
 COLOUR_QUALITY, SURFACE_QUALITY = 95, 90
 # Bare skin as the bake's roughness tells it (src/heroine/fast/faceColours.ts SKIN_BARE): whole to 0.62, none past 0.74.
@@ -344,6 +348,9 @@ def step_write(outfit, drawn, palettes):
         t = info["tone"]
         two_tone = {"on": t["on"], "top": t["top"], "frame": t["frame"], "plane": t["plane"], "lineByBelly": t["lineByBelly"],
                     "arms": t["arms"], "rule": TWO_TONE_RULE}
+        # (its bake's tone mask, the edges where the suit meets her skin made smooth: GDM's own file, pointed at)
+        if files.get("tone"):
+            two_tone["edges"] = {"gdm": rel(os.path.join(baked, files["tone"]), REPO), "size": 4096}
 
     # HER 3D PIECES
     gear = None

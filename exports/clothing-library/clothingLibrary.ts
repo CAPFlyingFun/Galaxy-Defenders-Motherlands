@@ -62,6 +62,10 @@ export interface OutfitInfo {
  * `lineByBelly` ([belly %, d], straight between): the plane's `d` at each of the body's belly keys. The line RISES a
  * little as her belly grows (1.6 cm from 100 %), so the band of `top` under her bust keeps its width along her skin as the
  * top of her bump fills in under it; `setBelly` follows it.
+ * `edges` (GDM's scripts/make_tone_mask.py): THE EDGES WHERE THE SUIT MEETS HER SKIN (or a trim in a shade of its own).
+ * A texel there is part suit, part neighbour; by the rule alone the ones too far from `on` stayed as they were and the
+ * nearer ones came out far too light (her skin's light counted as the suit's): a dotted rim. Its red is the suit's share
+ * of the texel, its green the band along the edges; in the band the texel is drawn as itself plus red x (`top` - `on`).
  */
 export interface TwoTone {
   readonly on: string;
@@ -70,6 +74,7 @@ export interface TwoTone {
   readonly plane: readonly [number, number, number, number];
   readonly lineByBelly?: readonly (readonly [number, number])[];
   readonly arms: readonly string[];
+  readonly edges?: PictureRef;
 }
 
 export interface LibraryOutfit {
@@ -78,6 +83,8 @@ export interface LibraryOutfit {
   readonly surface: THREE.Texture;
   readonly normal: THREE.Texture;
   readonly paletteMask: THREE.Texture | null;
+  /** The two tones' edges (`TwoTone.edges`; null: none, the rule alone). */
+  readonly toneEdges: THREE.Texture | null;
   readonly skinMask: THREE.Texture;
   /** Its 3D pieces as loaded (each wearing takes its own copy). */
   readonly gear: THREE.Object3D | null;
@@ -103,16 +110,17 @@ export async function loadOutfit(folder: string, options: { gdm?: string | ((pat
     t.needsUpdate = true;
     return t;
   };
-  const [colour, surface, normal, skinMask, paletteMask, gear] = await Promise.all([
+  const [colour, surface, normal, skinMask, paletteMask, toneEdges, gear] = await Promise.all([
     picture(info.pictures.colour, true), picture(info.pictures.surface, false), picture(info.pictures.normal, false),
     picture(info.appearance.skinMask, false),
     info.palette ? picture(info.palette.mask, false) : Promise.resolve(null),
+    info.twoTone?.edges ? picture(info.twoTone.edges, false) : Promise.resolve(null),
     info.gear ? new GLTFLoader().loadAsync(`${folder}${info.gear.file}`).then((g) => g.scene) : Promise.resolve(null),
   ]);
   return {
-    info, colour, surface, normal, paletteMask, skinMask, gear,
+    info, colour, surface, normal, paletteMask, toneEdges, skinMask, gear,
     dispose() {
-      for (const t of [colour, surface, normal, skinMask, paletteMask]) t?.dispose();
+      for (const t of [colour, surface, normal, skinMask, paletteMask, toneEdges]) t?.dispose();
       gear?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); for (const x of ([] as THREE.Material[]).concat(m.material)) x.dispose(); } });
     },
   };
@@ -191,6 +199,10 @@ export function wearOutfit(character: THREE.Object3D, outfit: LibraryOutfit, opt
           .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvTonePos = (toneFrame * bindMatrix * vec4(transformed, 1.0)).xyz;')
           .replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvToneArm = toneArm[int(skinIndex.x)] * skinWeight.x + toneArm[int(skinIndex.y)] * skinWeight.y + toneArm[int(skinIndex.z)] * skinWeight.z + toneArm[int(skinIndex.w)] * skinWeight.w;');
         pars += '\nuniform vec3 toneOn;\nuniform vec3 toneTop;\nuniform vec4 tonePlane;\nvarying vec3 vTonePos;\nvarying float vToneArm;';
+        if (outfit.toneEdges) {
+          shader.uniforms.toneMap = { value: outfit.toneEdges };
+          pars += '\nuniform sampler2D toneMap;';
+        }
         // (GDM's own lines: the suit's colour here, above the line or on an arm, its brightness kept)
         after += [
           '',
@@ -199,14 +211,23 @@ export function wearOutfit(character: THREE.Object3D, outfit: LibraryOutfit, opt
           'float toneEase = max(fwidth(toneHeight) * 0.75, 1e-6);',
           'float toneUp = max(clamp(vToneArm * 1.6 - 0.3, 0.0, 1.0), clamp(toneHeight / toneEase + 0.5, 0.0, 1.0));',
           'float toneLight = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(dot(toneOn, vec3(0.2126, 0.7152, 0.0722)), 1e-4);',
-          'diffuseColor.rgb = mix(diffuseColor.rgb, toneTop * toneLight, toneHere * toneUp);',
+          ...(outfit.toneEdges ? [
+            // (the edges, as GDM draws them: in the band, the texel itself plus its suit share in the top colour)
+            'vec3 toneOld = mix(diffuseColor.rgb, toneTop * toneLight, toneHere * toneUp);',
+            'vec2 toneEdge = texture2D(toneMap, vMapUv).rg;',
+            'float tonePure = smoothstep(0.9, 1.0, toneEdge.r);',
+            'float toneShade = mix(1.0, clamp(toneLight, 0.6, 1.4), tonePure);',
+            'vec3 toneSuit = mix(toneOn * toneShade, diffuseColor.rgb, tonePure);',
+            'vec3 toneNew = max(diffuseColor.rgb + toneEdge.r * toneUp * (toneTop * toneShade - toneSuit), vec3(0.0));',
+            'diffuseColor.rgb = mix(toneOld, toneNew, toneEdge.g);',
+          ] : ['diffuseColor.rgb = mix(diffuseColor.rgb, toneTop * toneLight, toneHere * toneUp);']),
         ].join('\n');
       }
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>${pars}`)
         .replace('#include <map_fragment>', `#include <map_fragment>${after}`);
     };
-    material.customProgramCacheKey = () => `clothing${mask ? '-palette-swap' : ''}${toneUniforms ? `-two-tone-${toneUniforms.toneArm.value.length}` : ''}`;
+    material.customProgramCacheKey = () => `clothing${mask ? '-palette-swap' : ''}${toneUniforms ? `-two-tone-${toneUniforms.toneArm.value.length}${outfit.toneEdges ? '-edges' : ''}` : ''}`;
   }
   skin.material = material;
 

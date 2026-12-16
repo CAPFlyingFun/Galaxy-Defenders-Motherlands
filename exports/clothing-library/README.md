@@ -42,7 +42,10 @@ the heroine lab and reads the pieces off it:
   straight at any belly, and RISING a little with her belly (`lineByBelly`: 1.6 cm from 100 %), so the band of the top
   colour under her bust keeps its width (3.8 cm along her skin) as her bump fills in under it (Joshua: *"it looks like
   the bottom trim is bigger… can you make sure it's the same size"*). Their colour picture is their one-colour bake's
-  own (gold, black, silver).
+  own (gold, black, silver). Their EDGES where the suit meets her skin come with them (`twoTone.edges`, GDM's tone mask:
+  the suit's share of each texel there), so the necklines, the oval and the wrists are as smooth as the one-colour
+  suits' (by the rule alone they had a dotted rim of dark and bright specks; Joshua: *"Is the edging for the gold over
+  black rough and not a smooth line?"*).
 - A picture GDM's material does not change is **not copied**: its `outfit.json` points at it in the GDM repo
   (`"gdm": "Game/public/heroines/.../normal.webp"`). No second copy of the outfits' 700 MB. `copy_outfit.py` brings
   them in when an outfit is copied into a game.
@@ -134,7 +137,7 @@ exports/clothing-library/
 | `palette` | `accent` (its own accent), `mask`, `choices` (the shared palettes: Electric Blue, Bright Orange, Red, Neon Green, Hunter Green, Purple, Gold, White / Silver, Black / Stealth) and the `rule`. Null: fixed colours. |
 | `appearance` | `skinMask`, `skinAsBaked` (her skin's colour in this picture), and the body's face mask (`faceMask`, `faceMaskJson`: eyes and brows). |
 | `gear.parts` | Each 3D piece: `name`, `kind` (`outfit`, `belt`, `holster`, `pouches`), `bone` (a rigid piece) or null (on her skin), `bellyTargets`, `accent`. |
-| `twoTone` | The two-tone catsuits (null for the rest): `on` (the suit's own colour), `top` (the top colour), `frame` (a bone: `hips`), `plane` [nx, ny, nz, d] (the line, in that bone's bind space: above it, nx x + ny y + nz z > d), `arms` (her arms' bones by name: the top colour all down them), `lineByBelly` ([belly %, d] at every belly key: the plane's `d` as her belly grows, read straight between them; `setBelly` does it) and the `rule`. |
+| `twoTone` | The two-tone catsuits (null for the rest): `on` (the suit's own colour), `top` (the top colour), `frame` (a bone: `hips`), `plane` [nx, ny, nz, d] (the line, in that bone's bind space: above it, nx x + ny y + nz z > d), `arms` (her arms' bones by name: the top colour all down them), `lineByBelly` ([belly %, d] at every belly key: the plane's `d` as her belly grows, read straight between them; `setBelly` does it), `edges` (a picture GDM keeps, laid out as the colour picture: red the suit's share of each texel along the edges where it meets her skin, green that band; `clothingLibrary.ts` draws a texel in the band as itself plus red x (`top` - `on`)) and the `rule`. |
 | `drawnLive` | What GDM draws live (all but `twoTone` flattened into the colour). |
 | `gdm` | Its GDM look, the look whose bake it is drawn from, the builder version and date of the bake, her belly as baked. |
 | `hairAsDesigned` | The hair GDM shows it with (hair is the character's, not the outfit's). |

@@ -43,7 +43,7 @@ import { type BodyFacing, type BodyVitals, type FrameInfo, type Hand, type Heroi
 import { ArmAim, findKnuckles, type ArmBones } from '../aimArms';
 import { createGun, seatGunInHand, type Gun } from '../guns';
 import { AutoDetail, type TargetFps } from './autoDetail';
-import { loadBakedLook, loadPaletteMask, type BakedLook } from './bakedLook';
+import { loadBakedLook, loadPaletteMask, loadToneMask, type BakedLook } from './bakedLook';
 import { loadBreak } from '../../core/loadPace';
 import { BAREFOOT_HEIGHT_METRES, makePaintedMaterials, shapeFromFile, type PaintedLook } from './devRoomLook';
 import { bodyFileFor, loadBodyFile } from './bodyFile';
@@ -764,12 +764,16 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
   if (options.palette && LOOKS[options.look]?.palette && !look.manifest.palette) console.warn(`[palette] ${options.look} has no palette mask yet (scripts/make_palette_mask.py): her own colours`);
   const palette = paletteMask && look.manifest.palette ? { mask: paletteMask, from: look.manifest.palette.accent, to: options.palette! } : undefined;
   const lookGear = (palette ? paletteGear(options.look, palette.to) : null) ?? LOOK_GEAR[options.look] ?? LOOK_GEAR[look.manifest.look];
+  // (a two-tone catsuit: its bake's tone mask, the edges where the suit meets her skin; without it, the old rule alone)
+  const toneMask = !painted && lookGear?.clothShine?.twoTone
+    ? await loadToneMask(look).catch((error: unknown) => { console.warn(`[two tones] ${options.look}'s tone mask did not load (${String(error)}): the old rule alone`); return null; })
+    : null;
   // (or, the DEV Room's way, the file's own skin material with a tee and leggings coloured over it in the shader)
   const fileMaterial = Array.isArray(skin.material) ? skin.material[0] : skin.material;
   // (her skin model's own units to a metre, for the live knit's size: her height in the model is about 1.68 m)
   skin.geometry.computeBoundingBox();
   const unitsPerMetre = (skin.geometry.boundingBox!.max.y - skin.geometry.boundingBox!.min.y) / 1.68;
-  const materials = painted ? makePaintedMaterials(fileMaterial, box, painted) : makeSkinMaterials(fileMaterial, look, options.renderer, withKnit(lookGear?.clothShine, options.suitKnit ? SUIT_KNITS[options.suitKnit] : undefined), unitsPerMetre, palette);
+  const materials = painted ? makePaintedMaterials(fileMaterial, box, painted) : makeSkinMaterials(fileMaterial, look, options.renderer, withKnit(lookGear?.clothShine, options.suitKnit ? SUIT_KNITS[options.suitKnit] : undefined), unitsPerMetre, palette, toneMask ?? undefined);
   // HER SKIN'S DEPTH (Joshua, 2026-11-19; skinTexture.ts): the builder's hybrid, her own skin picture's depth and its pore
   // and crease tile, on her bare skin
   /** Her skin-depth pictures (kept here so `dispose` lets them go: they live only in her shader's uniforms). */

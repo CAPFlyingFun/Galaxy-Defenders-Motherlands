@@ -2810,6 +2810,23 @@ use the game's single copy of three.js.
   packed pictures (49-65 dB) and their thumbnails, the two-tone ones' thumbnails too; the keyhole's own rim and slit had
   the roughest edges, and the keyhole's and a first oval's ring bottom had run into a blob of trim from 100 %. In the
   library the seven keyhole folders became `...-Oval-And-Turtleneck`; the 13 oval and two-tone catsuits drawn again.
+  THEN THE TWO TONES' EDGES (Joshua, same evening, of the gold & black low U: "Is the edging for the gold over black rough
+  and not a smooth line?"; "Just fix the edging, collar is fine"): along an edge where the suit meets her skin a texel is
+  part suit, part skin. The two-tone rule only redraws a texel near the suit's colour: the ones further off stayed a dark
+  mix of black and skin, the nearer ones came out in the top colour as light as the whole texel (her skin's light counted
+  as the suit's: up to 5.8 times too light on the black suit), a DOTTED RIM of dark and bright specks the one-colour
+  suits do not have (pictured against the plain gold). Also about 900-1,900 specks per gold or silver bake, texels of
+  the darker trim that happen to be near the suit's colour, drawn in the top colour: black flecks on the black & gold U's
+  gold trim. NOW each two-tone bake has a TONE MASK (`scripts/make_tone_mask.py`, no browser, a few seconds each:
+  `public/heroines/catsuit{Gold,Black,Silver}{,Low,High}/tone.png`, 4096, look.json `tone`, `files.tone`; bakedLook.ts
+  `loadToneMask`, red-green at the Character textures size): red the suit's share of each texel along her skin's edges
+  (the texel as her skin's colour there plus a share of the suit's, her skin found by its COLOUR: by the surface
+  picture, a quarter the size and soft across an edge, the band broke up), green that band; the specks kept as baked.
+  outfitMaterial.ts draws a texel in the band as itself plus its share in the top colour; the rule as before everywhere
+  else, so the COLLARS, the oval's ring and the rest are unchanged (pictured before and after). Tried and dropped: the
+  same for any colour next to the suit (a trim, a collar): a trim only a shade off the suit gave a noisy share and the
+  black & gold oval's ring and the collars' edges went ragged. The library's two-tone outfits point at the same masks
+  (`twoTone.edges`; clothingLibrary.ts the same lines). RE-RUN make_tone_mask.py AFTER RE-BAKING ONE OF THE NINE BAKES.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:
@@ -3022,7 +3039,7 @@ use the game's single copy of three.js.
 - Ask before changing anything major in a clothing design.
 - ON EVERY NEW BUILDER (CCBS) COPY, RE-BAKE EVERY OUTFIT (Joshua, 2026-11-21: "Yes, rebake on new CCBS updates"): each
   look in `Game/public/heroines/` with `scripts/bake_heroine.py`, then `scripts/make_skin_height.py`,
-  `scripts/make_ktx2.py` and `scripts/make_outfit_thumbs.py`, so every outfit is the builder's newest (a bake is a
+  `scripts/make_ktx2.py`, `scripts/make_tone_mask.py` (the two-tone catsuits' nine bakes) and `scripts/make_outfit_thumbs.py`, so every outfit is the builder's newest (a bake is a
   snapshot: the game never runs the outfits live, the iPhone cannot carry that). Show him before/after pictures.
 - Phone first (iPhone 15 Plus, held on its side: the game is played in landscape only): at least 30 FPS; nothing
   outside the camera's view is drawn; the bottom corners stay free for the player's controls.

@@ -2849,6 +2849,17 @@ use the game's single copy of three.js.
   Green, his #FF3399, Mary Purple with John #FFD200. TOTL's kit (exports/totl-legacy/totlCharacters.ts `setPalette`) and
   the clothing library (`worn.setPalette`) took any colour in place already: for TOTL only its picker is to add (his "if
   it works well").
+- v0.2.210: JOHN'S OWN BLACK & NEON TAKES THE OUTFIT COLOUR TOO (Joshua, 2026-12-16, of v0.2.209 on his phone in the
+  Homestead, Mary played: "her trim and badge color changed... but his didn't"; "They should both update regardless who
+  is playing what character"; "settings control it... you don't need to be playing a character for it to take effect").
+  It was already per character, whoever is played; his DEFAULT outfit, "Black & neon (his own)" (`john`), had no palette,
+  so only "Black suit (any colour)" changed. Now `john.ts` `palette: { accent: '#39ff14' }` (his collar's and cuffs'
+  builder trim), its mask made (`scripts/make_palette_mask.py john`: 56,296 texels, 0.03 % of the stored picture's accent
+  left out; the stored bake untouched), and his gear follows it (gear.ts `johnGear`: belt fittings and buckle, guns'
+  glow, clips; in PALETTE_GEAR). John's colour row says which of his outfits take it. MEASURED in the built game (town,
+  Mary played, John in his own): his collar, cuffs, buckle and guns' glow follow Mary's Electric Blue and #FF3399, and his
+  own #FFD200 with Mary in Purple, at once. Still without a colour: his hunter green and camo suits and Mary's outfits but
+  M1-M3. The clothing library's John "Black & neon" folder has no palette mask yet (re-run its write step to add it).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

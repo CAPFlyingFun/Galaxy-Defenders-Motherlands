@@ -24,7 +24,8 @@
     "normal": "normal.webp",
     "surface": "surface.webp",
     "shape": "shape.bin",
-    "pieces": "pieces.bin"
+    "pieces": "pieces.bin",
+    "palette": "palette.png"
   },
   "facts": {
     "drawnInTheRoom": [
@@ -72,5 +73,12 @@
     "surface": "surface.ktx2",
     "albedoSmall": "albedo-small.webp",
     "packedAt": "2026-11-29T02:48:12+00:00"
+  },
+  "palette": {
+    "accent": "#39ff14",
+    "key": "#ff00ff",
+    "size": 2048,
+    "covered": 56296,
+    "madeAt": "2026-12-16T13:36:33+00:00"
   }
 }

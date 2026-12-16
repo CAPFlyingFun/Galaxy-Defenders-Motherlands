@@ -53,6 +53,10 @@ export const JOHN_LOOK: HeroineLook = {
   // (from 0.5 of the way up his trunk, 70 degrees either side of his front: at her 0.7 and 45 a strip of his chest showed)
   maskPainters: [null, null, fillCleavage(0.966, 0.5, 70)],
   noCleavageBridge: true,
+  // ITS NEON IN ANY OUTFIT COLOUR (looks/palettes.ts; Joshua, 2026-12-16: "They should both update regardless who is
+  // playing what character"): his collar's and cuffs' neon trim is the accent a palette changes; its mask
+  // (scripts/make_palette_mask.py john) says where it is, and his gear follows it (gear.ts `johnGear`).
+  palette: { accent: '#39ff14' },
   // his eyes as baked: straight ahead, his upper lids a little lowered (johnHead.ts)
   bakedFace: { upperLids: JOHN_UPPER_LIDS },
   clothes: {

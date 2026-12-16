@@ -238,6 +238,19 @@ function johnSuitGear(camo: boolean, neon: string = JOHN_SUIT.neon): LookGear {
   };
 }
 
+/**
+ * JOHN'S OWN BLACK AND NEON (john.ts), his default outfit: its neon in any outfit colour (Joshua, 2026-12-16: "They
+ * should both update regardless who is playing what character"; before v0.2.210 only his black suit took a colour).
+ * The neon is on his belt's fittings and buckle, his guns' glow and his clips; nothing else of his gear changes.
+ */
+function johnGear(neon: string): LookGear {
+  const n = parseInt(neon.slice(1), 16);
+  return {
+    belt: { belt: 0x141416, edge: 0x24262a, buckle: n, accent: n, strap: 0x141416, holster: 0x101012, plate: 0x24262a },
+    gun: { metal: 0x121314, glow: n },
+  };
+}
+
 /** A colour darkened to `share` of its brightness ('#rrggbb'). */
 function shadeOf(hex: string, share: number): string {
   const v = parseInt(hex.slice(1), 16);
@@ -256,6 +269,7 @@ const PALETTE_GEAR: Readonly<Record<string, (accent: string) => LookGear>> = {
   maryExplorerSuit: marySuitGear,
   maryStealthSuit: marySuitGear,
   johnSuitBlack: (accent) => johnSuitGear(false, accent),
+  john: johnGear,
 };
 export function paletteGear(look: string, accent: string): LookGear | null {
   return PALETTE_GEAR[look]?.(accent) ?? null;
@@ -307,12 +321,9 @@ export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
    */
   /**
    * JOHN (john.ts; Joshua, 2026-11-21: "Black and Neon Green"): a black belt, straps and holsters with neon green
-   * fittings, black guns glowing neon green (and his clips).
+   * fittings, black guns glowing neon green (and his clips). Since v0.2.210 in any outfit colour (`johnGear`).
    */
-  john: {
-    belt: { belt: 0x141416, edge: 0x24262a, buckle: 0x39ff14, accent: 0x39ff14, strap: 0x141416, holster: 0x101012, plate: 0x24262a },
-    gun: { metal: 0x121314, glow: 0x39ff14 },
-  },
+  john: johnGear(JOHN_SUIT.neon),
   shadowSuit: {
     // (a leather brown light enough to read on the near-black suit, as look 1's belt does)
     belt: { belt: 0x6e5443, edge: 0x947866, buckle: 0xb4b8c0, accent: 0xff0000, strap: 0x5a4436, holster: 0x121214, plate: 0x1c1c20 },

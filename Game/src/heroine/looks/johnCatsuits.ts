@@ -107,14 +107,15 @@ const CAVE: readonly Accent[] = [
   accent('shoulderCap', { colour: C.caveBlue, around: 90, aroundEnd: 105, from: -0.2, to: 0.2, cornerCm: 3 }),
   // a thin line on down the outside of each arm to his wrist
   accent('armStripe', { colour: C.caveBlue, around: 90, aroundEnd: 90, from: 0.18, to: 0.97, widthCm: 0.55 }),
-  // a thin line down each side of his chest, from under his arm to his hip
-  accent('sideStripe', { colour: C.caveBlue, around: 72, aroundEnd: 88, from: 0.02, to: 0.82, widthCm: 0.55 }),
-  // a panel down the outside of each thigh, hip to above his knee
-  accent('sidePanel', { part: 'leg', colour: C.caveBlue, around: 90, aroundEnd: 22, from: -0.04, to: 0.4, cornerCm: 3 }),
-  // a thin ring round each knee
-  accent('kneeRing', { colour: C.caveBlue, from: 0.47, widthCm: 0.7 }),
-  // a line from his knee down the front of each shin
-  accent('legStripe', { colour: C.caveBlue, around: 22, aroundEnd: 12, from: 0.53, to: 0.97, widthCm: 0.55 }),
+  // a thin line from his hip up his side, curving round onto his chest toward the front of his shoulder (the board's
+  // lines from his shoulders down his chest to his waist)
+  accent('sideStripe', { colour: C.caveBlue, around: 88, aroundEnd: 44, from: 0.18, to: 0.94, widthCm: 0.55 }),
+  // a blue stripe down the outside of each thigh, hip to above his knee
+  accent('legStripe', { colour: C.caveBlue, around: 90, aroundEnd: 90, from: -0.04, to: 0.4, widthCm: 3 }),
+  // a blue ring round each kneecap: a pad of the suit's own colour, edged blue
+  accent('kneePad', { colour: C.caveSuit, border: C.caveBlue, borderCm: 0.5, around: 0, aroundEnd: 42, from: 0.42, to: 0.55, cornerCm: 3.5 }),
+  // a line from under his knee down his shin, sweeping from its front to its outside
+  accent('legStripe', { colour: C.caveBlue, around: 18, aroundEnd: 70, from: 0.58, to: 0.97, widthCm: 0.55 }),
   // a thin piping round his collar
   accent('piping', { colour: C.caveBlue, edge: 'neck', insetCm: 0.8, widthCm: 0.4 }),
 ];
@@ -130,8 +131,8 @@ const FIELD: readonly Accent[] = [
   accent('shoulderCap', { colour: C.fieldGreen, around: 90, aroundEnd: 110, from: -0.2, to: 0.3, cornerCm: 4 }),
   // a wide panel down each side, from under his arm to his hip
   accent('sidePanel', { colour: C.fieldGreen, around: 90, aroundEnd: 30, from: 0.06, to: 0.8, cornerCm: 5 }),
-  // grey wedges either side of his collar, over the tops of his shoulders
-  accent('sidePanel', { colour: C.fieldGrey, around: 32, aroundEnd: 20, from: 0.86, to: 1.1, cornerCm: 3 }),
+  // a grey V from the tops of his shoulders down to his chest under his collar
+  accent('sideStripe', { colour: C.fieldGrey, around: 6, aroundEnd: 78, from: 0.85, to: 0.98, widthCm: 2 }),
   // a green line down the outside of each forearm
   accent('armStripe', { colour: C.fieldGreen, around: 100, aroundEnd: 100, from: 0.52, to: 0.95, widthCm: 0.9 }),
   // a grey stripe down the outside of each thigh

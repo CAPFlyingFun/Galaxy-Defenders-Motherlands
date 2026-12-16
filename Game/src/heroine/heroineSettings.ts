@@ -404,7 +404,8 @@ export const JOHN_OUTFIT_CHOICES: readonly (readonly [string, string])[] = Objec
 ] as const);
 /**
  * THE OUTFIT COLOURS (Settings -> HEROINE -> Outfit colour, John's outfit colour; looks/palettes.ts): what is shown, and
- * the palette's name. Only the outfits that take a palette change (Mary's catsuits M1-M3, John's black suit).
+ * the palette's name. Only the outfits that take a palette change (Mary's catsuits M1-M3; John's own black and neon,
+ * his black suit, his J2 and J3 suits and his casual J1-J5).
  */
 export const PALETTE_CHOICES: readonly (readonly [string, PaletteKey])[] = Object.freeze([
   ['Its own colours', 'original'] as const,

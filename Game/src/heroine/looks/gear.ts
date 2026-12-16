@@ -281,7 +281,7 @@ export interface JohnCasualGear {
    * A JACKET'S STAND-UP COLLAR (fast/suitGear.ts `collarColour`): its colour, its top edge in the outfit's accent (so a
    * palette changes it), how many degrees it is open at his front and how far it stands up his neck. Left out: none.
    */
-  readonly collar?: { readonly colour: string; readonly open: number; readonly to: number };
+  readonly collar?: { readonly colour: string; readonly open: number; readonly to: number; readonly from?: number };
 }
 function johnCasualGear(o: JohnCasualGear, accent: string = o.accent): LookGear {
   const a = parseInt(accent.slice(1), 16);
@@ -294,7 +294,7 @@ function johnCasualGear(o: JohnCasualGear, accent: string = o.accent): LookGear 
     // (the boots plain unless an outfit gives them its accent: a palette then changes them too, as `accent` is passed in)
     pieces: {
       plate: o.boot ?? '#1b1c1f', trim: o.bootTrim ?? '#111214', accent: o.bootAccent === o.accent ? accent : o.bootAccent ?? '#2a2c30', sole: o.sole ?? '#0c0c0d', glow: '', boots: true, cuffs: false, shoulders: false, bootTop: o.bootTop ?? 0.7,
-      ...(o.collar ? { collar: true, collarColour: o.collar.colour, collarEdge: accent, collarOpen: o.collar.open, collarTo: o.collar.to } : {}),
+      ...(o.collar ? { collar: true, collarColour: o.collar.colour, collarEdge: accent, collarOpen: o.collar.open, collarTo: o.collar.to, collarFrom: o.collar.from } : {}),
     },
   };
 }

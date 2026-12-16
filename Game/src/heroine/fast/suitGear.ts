@@ -101,6 +101,11 @@ export interface SuitGearStyle {
   readonly collarEdge?: string;
   readonly collarOpen?: number;
   readonly collarTo?: number;
+  /**
+   * Where the collar starts up the neck (its bone's length; under 0 below the neck's joint, down onto the base of the
+   * neck where a jacket's neckline lies). Left out: -0.05, Look 2's.
+   */
+  readonly collarFrom?: number;
 }
 
 /** GAME TUNING: sizes of the pieces (metres) and where on each bone they sit (shares of the bone's length). */
@@ -278,7 +283,7 @@ export function buildSuitGear(src: SuitGearSource, style: SuitGearStyle): SuitGe
     const open = Math.min(180, Math.max(0, style.collarOpen ?? 0)), half = 180 - open / 2;
     // (open at the front, the band is measured as a plate centred BEHIND the neck, `half` degrees either way of it)
     const centre = open > 0 ? dirIn(neck, 0, 0, -1) : dirIn(neck, 0, 0, 1);
-    const profile = measureRound(pointsOn(neck, false), childAt(neck, skull), centre, dirIn(neck, 1, 0, 0), -0.05, style.collarTo ?? SUIT_GEAR.collarTo, half);
+    const profile = measureRound(pointsOn(neck, false), childAt(neck, skull), centre, dirIn(neck, 1, 0, 0), style.collarFrom ?? -0.05, style.collarTo ?? SUIT_GEAR.collarTo, half);
     const body = style.collarColour !== undefined ? new THREE.Color(style.collarColour) : C.trim;
     const edge = style.collarEdge !== undefined ? new THREE.Color(style.collarEdge) : C.accent;
     const paint: Paint = (t) => (t > 0.9 ? edge : body);

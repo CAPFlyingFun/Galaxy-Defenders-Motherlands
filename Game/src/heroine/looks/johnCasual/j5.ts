@@ -14,7 +14,8 @@
 // straight down from the V to the hem, as an open jacket's do.
 // ============================================================================
 import type { HeroineLook } from '../../heroineLook';
-import { accent, fabric, johnCasualLook, SHIRT, template, tights } from './shared';
+import { fillCleavage } from '../catsuit';
+import { accent, fabric, johnCasualLook, layerOf, SHIRT, template, tights } from './shared';
 
 /** THE COLOURS (GAME TUNING, read off the board). */
 export const J5_COLOURS = Object.freeze({
@@ -29,13 +30,19 @@ export const J5_COLOURS = Object.freeze({
 });
 const C = J5_COLOURS;
 
+/** THE JACKET'S OPEN FRONT: the tee's grey down his middle, edged blue (its two front edges); on its chest fill too. */
+const OPEN_FRONT = accent('sidePanel', { colour: C.tee, border: C.blue, borderCm: 0.4, around: 0, aroundEnd: 11, from: -0.3, to: 1.1, cornerCm: 0 });
+
+/** The jacket's crew neck up his trunk, in front and behind (1 the base of his neck): its collar stands on it. */
+const JACKET_NECK = Object.freeze({ front: 0.985, back: 0.99 });
+
 /**
  * Where the jacket ends up his trunk (0 his hip joints), in front and behind: its hem band on his belt, as the board's (the
  * game's belt is slung lower in front than behind: looks/gear.ts `beltLine`). The tee ends just above it, unseen.
  */
 const HEM = Object.freeze({ front: 0.0, back: 0.08 });
 
-export const JOHN_J5_LOOK: HeroineLook = johnCasualLook({
+const BASE: HeroineLook = johnCasualLook({
   bottom: {
     fabric: fabric('athletic', C.pants),
     // (their waistband a little higher than his tights' own, so no skin shows under the jacket's hem in front)
@@ -56,19 +63,19 @@ export const JOHN_J5_LOOK: HeroineLook = johnCasualLook({
   top: { fabric: fabric('jersey', C.tee), template: template('teeShort', { ...SHIRT, sleeve: 0.3, top: 'cropTee', length: null, hemFront: HEM.front + 0.02, hemBack: HEM.back + 0.02 }) },
   over: [{
     fabric: fabric('athletic', C.jacket),
-    // the jacket: the builder's long-sleeve shirt, its V neck a little wider than a tee's, its sleeves pushed up to his
+    // the jacket: the builder's long-sleeve shirt, its neck a CREW at the base of his neck, where its stand-up collar
+    // (j5-gear.ts, a 3D piece) stands on it (a V neck a little wider than a tee's at first: Joshua, "J5's collar isn't
+    // connected to the jacket", a band of his skin between them), its sleeves pushed up to his
     // forearms in their cuffs, and a ribbed hem band at his waist (its bands the jacket's own navy, a shade darker). Its
     // hem is its own (`top: 'cropTee'`, the kind the builder draws a crop tee's hem by): a shirt's LENGTH reaches no
     // higher than just over his crotch, and a top with no length at all is not drawn but painted point by point (ragged)
     template: template('teeLong', {
-      ...SHIRT, top: 'cropTee', length: null, hemFront: HEM.front, hemBack: HEM.back, neckStyle: 'v', neckFront: 0.82, neckWide: 1.25, sleeve: 0.76,
+      ...SHIRT, top: 'cropTee', length: null, hemFront: HEM.front, hemBack: HEM.back, neckStyle: 'crew', neckFront: JACKET_NECK.front, neckBack: JACKET_NECK.back, sleeve: 0.76,
       band: { neck: 0.012, sleeve: 0.05, hem: 0.04 },
     }),
     accents: [
-      // blue along the V and round the back of his neck (first, so the open front below covers the V's tip)
-      accent('piping', { colour: C.blue, edge: 'neck', insetCm: 0.1, widthCm: 0.4 }),
       // its open front: the tee's grey down his middle, edged blue (the jacket's two front edges)
-      accent('sidePanel', { colour: C.tee, border: C.blue, borderCm: 0.4, around: 0, aroundEnd: 11, from: -0.3, to: 1.1, cornerCm: 0 }),
+      OPEN_FRONT,
       // a blue line over each shoulder, from his collar out to the point of his shoulder...
       accent('sideStripe', { colour: C.blue, around: 90, aroundEnd: 90, from: 0.9, to: 1.03, widthCm: 0.8 }),
       // ...and on down the outside of each sleeve to its cuff
@@ -85,3 +92,24 @@ export const JOHN_J5_LOOK: HeroineLook = johnCasualLook({
   }],
   palette: C.blue,
 });
+
+/**
+ * THE JACKET'S CHEST FILLED (2026-12-16): a drawn top leaves a gap at the chest (the builder's tops are laid out for her),
+ * which the casual looks fill under the TOP (shared.ts). With the jacket's neck a crew, its own gap there showed the grey
+ * tee under it as a patch either side of its open front. So under the jacket and over the tee a second fill, painted by
+ * code in the jacket's navy (catsuit.ts `fillCleavage`, as the tee's), carrying the open front's grey and blue as the
+ * jacket does: layers [pants, tee's fill, tee, JACKET'S FILL, jacket, -].
+ */
+const BASE_LAYERS = (BASE.clothes as { readonly layers: readonly unknown[] }).layers;
+export const JOHN_J5_LOOK: HeroineLook = {
+  ...BASE,
+  clothes: {
+    ...(BASE.clothes as object),
+    layers: [
+      BASE_LAYERS[0], BASE_LAYERS[1], BASE_LAYERS[2],
+      layerOf({ fabric: fabric('athletic', C.jacket), template: null, accents: [OPEN_FRONT] }),
+      BASE_LAYERS[3], null,
+    ],
+  },
+  maskPainters: [...(BASE.maskPainters ?? []).slice(0, 3), fillCleavage(JACKET_NECK.front, 0.5, 70)],
+};

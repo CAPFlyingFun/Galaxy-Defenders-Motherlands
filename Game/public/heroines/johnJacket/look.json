@@ -1,11 +1,11 @@
 {
   "version": 1,
   "look": "johnJacket",
-  "bakedAt": "2026-12-16T15:00:29.909Z",
+  "bakedAt": "2026-12-16T20:53:28.844Z",
   "builderVersion": "0.9.95",
   "belly": 50,
   "vertexCount": 123023,
-  "barefootHeightMetres": 1.7593799373765477,
+  "barefootHeightMetres": 1.7593869175969952,
   "navel": -3,
   "motion": {
     "walkBob": 100,
@@ -30,16 +30,17 @@
   "facts": {
     "drawnInTheRoom": [
       "Mesh_0 | Material_0 | 221817 triangles | HER SKIN | skinned, 123023 points, attrs position/normal/uv/skinIndex/skinWeight/jiggle/babyPush/_cloth_cover/fabricPaint/fabricRest/fabricRestNormal/fabricAux/fabricSlip/fabricDetail/fabricDetailN/fabricRegionTint, 2 shapes, map yes, vertexColors false, colour #ffffff, rough 1, side 2, patched true",
-      "finger-fills | finger-fills | 5137 triangles | skinned, 2797 points, attrs position/normal/color/skinIndex/skinWeight, 0 shapes, map no, vertexColors true, colour #ffffff, rough 0.4, side 2, patched false"
+      "finger-fills | finger-fills | 5137 triangles | skinned, 2797 points, attrs position/normal/color/skinIndex/skinWeight, 0 shapes, map no, vertexColors true, colour #ffffff, rough 0.4, side 2, patched false",
+      "cleavageBridge | MeshStandardMaterial | 1368 triangles | rigid under Mesh_0, 754 points, attrs position/normal/fabricRest/fabricRestNormal/fabricSlip/color, 0 shapes, map no, vertexColors true, colour #ffffff, rough 0.9, side 2, patched true"
     ],
     "extraPieces": [],
     "lowestPointOverTheFloorMetres": 0.0025450246666956743,
     "solesOverTheFloorMetres": 0.0025450246666956743,
-    "crownOverTheFloorMetres": 1.7619249620432436,
+    "crownOverTheFloorMetres": 1.7619319422636908,
     "pointsTheBuilderMoved": 102509,
     "movedMostGeometryUnits": 0.03698923769385536,
     "pointsWithChangedBones": 3791,
-    "restSkinSpread": 0.1255459994622694,
+    "restSkinSpread": 0.12102440571213641,
     "captureMissing": {
       "position": 0,
       "normal": 0
@@ -58,19 +59,19 @@
     "textureIslands": 330,
     "islandsShrunkTo": 0.8254819869995118
   },
-  "palette": {
-    "accent": "#22a4e6",
-    "key": "#ffff00",
-    "size": 2048,
-    "covered": 76765,
-    "madeAt": "2026-12-16T15:07:28+00:00"
-  },
   "packed": {
     "albedo": "albedo.ktx2",
     "skinHeight": "skinHeight.ktx2",
     "normal": "normal.ktx2",
     "surface": "surface.ktx2",
     "albedoSmall": "albedo-small.webp",
-    "packedAt": "2026-12-16T15:18:38+00:00"
+    "packedAt": "2026-12-16T20:56:15+00:00"
+  },
+  "palette": {
+    "accent": "#22a4e6",
+    "key": "#ffff00",
+    "size": 2048,
+    "covered": 74619,
+    "madeAt": "2026-12-16T20:57:16+00:00"
   }
 }

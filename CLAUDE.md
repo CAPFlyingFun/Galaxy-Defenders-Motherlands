@@ -2917,7 +2917,13 @@ use the game's single copy of three.js.
   `trunkPlace(v, place, true)` counts ALL his arm's skin as trunk: an edge by `armShare` alone is needed to keep a painted
   shape off his arms. (2) J5's STAND-UP COLLAR (fast/suitGear.ts `collarColour`, `collarEdge`, `collarOpen`, `collarTo`;
   gear.ts `JohnCasualGear.collar`): Look 2's collar made a jacket's, matte cloth in the jacket's navy, edged in its blue
-  (the outfit colour changes it), open 70 degrees at his front, 0.42 up his neck, 8 mm off it. (3) THE TEES' ARMPITS (J1,
+  (the outfit colour changes it), open 70 degrees at his front, 0.42 up his neck, 8 mm off it. THEN (Joshua, of the
+  first: "J5's collar isn't connected to the jacket… it looks weird": a band of his skin between it and the jacket's wide
+  V neck): the jacket's neck is a CREW at the base of his neck (j5.ts `JACKET_NECK` 0.985 / 0.99) and the collar starts
+  down on it (`collarFrom` -0.2 of his neck bone; -0.3 dipped a dark notch into his spine's groove behind); with a crew
+  the jacket's chest gap showed the grey tee either side of its open front, so a SECOND FILL under the jacket, over the
+  tee, in its navy and carrying the open front's grey and blue (layers [pants, tee's fill, tee, jacket's fill, jacket]).
+  (3) THE TEES' ARMPITS (J1,
   J3; shared.ts `armpitFill`, `Fill.armpits`): the skin round his arm's root (his arm carrying 0.04-0.85 of it, no further
   down his arm than 0.2 of the way to his wrist) painted under the top in its fabric, so the gaps along the sleeve's foot
   show the shirt (taken down his arm, it hung torn patches under J1's sleeves). J3's dark streaks at his armpit are its

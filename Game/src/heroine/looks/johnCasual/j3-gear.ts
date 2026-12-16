@@ -4,5 +4,6 @@
 import type { JohnCasualGear } from '../gear';
 
 export const J3_GEAR: JohnCasualGear = {
+  // (the same blue as the outfit's trim, j3.ts J3_COLOURS.blue: the colour a palette changes)
   accent: '#2a8cff',
 };

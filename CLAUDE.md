@@ -307,7 +307,14 @@ use the game's single copy of three.js.
 - Outfits (Joshua, 2026-11-16): the first 3D armor "looks too boxy". Helmet, armor, guns and boots stay 3D
   pieces but must be reshaped to match the attire in his images; NO body paint until the armor matches. Some
   outfits show the bare belly (as his images do).
-- THE BUILDER, v0.9.79 (copied 2026-11-28 from its `main` 0380150 at Joshua's word, "Grab the latest CCBS version": THE
+- THE BUILDER, v0.9.95 (copied 2026-12-16 from its `main` 470622d at Joshua's word, "Grab the latest CCBS update as it
+  has the painted hems for shirts which look nice now… may have you update hers later": a painted shirt's HEM BAND of her
+  own skin's points, `sarahlab/hemBand.ts`, its hem level to her 50 % belly; since v0.9.94 a piece's FINISH and its
+  ACCENTS, `sarahlab/accents.ts`, stripes, rings, panels, piping, two tones and a leg line drawn per pixel and kept with a
+  save, which JOHN'S NEW OUTFITS ARE MADE OF (v0.2.211); v0.9.80-89 the game skins and BODY DETAIL through clothes; it
+  imports `meshoptimizer` now: Game/vite.config.ts and tsconfig.json point it at the game's copy). ONLY JOHN'S LOOKS
+  RE-BAKED ON IT (his word: "may have you update hers later"): hers are as baked on v0.9.79 until he says. Before that
+  v0.9.79 (copied 2026-11-28 from its `main` 0380150 at Joshua's word, "Grab the latest CCBS version": THE
   POSE LIBRARY, sixteen fixed poses for any body by role, `actor/poseLibrary.ts`, `bodyAngles.ts`, and THE POSE BUILDER,
   Beyond Extinction's editor brought into the builder, `sarahlab/poseBuilderPanel.ts`, `poseStore.ts`, `ccbs-poses.json`;
   her armpits in held poses; A CHARACTER FOR A GAME, `gameExport.ts`; see v0.2.187; every outfit re-baked on it, no
@@ -2860,6 +2867,39 @@ use the game's single copy of three.js.
   Mary played, John in his own): his collar, cuffs, buckle and guns' glow follow Mary's Electric Blue and #FF3399, and his
   own #FFD200 with Mary in Purple, at once. Still without a colour: his hunter green and camo suits and Mary's outfits but
   M1-M3. The clothing library's John "Black & neon" folder has no palette mask yet (re-run its write step to add it).
+- v0.2.211: BUILDER v0.9.95 AND JOHN'S EIGHT NEW OUTFITS, MADE OF THE BUILDER'S ACCENTS (Joshua, 2026-12-16: "Can you
+  next, start on the remaining outfits for John? Grab the latest CCBS update as it has the painted hems for shirts which
+  look nice now… may have you update hers later. You can use multiple agents as needed"). (1) THE BUILDER v0.9.95 (see THE
+  BUILDER above; `meshoptimizer` pointed at the game's copy). JOHN'S OWN THREE LOOKS RE-BAKED on it (john, johnSuit,
+  johnSuitBlack: 61 / 46 / 44 dB against their v0.9.79 bakes, the differences thin lines along a few edges); HERS NOT.
+  (2) A PAINTED SHIRT'S HEM (bakeLook.ts): the builder's new HEM BAND (`hemBand.ts`, the mesh 'hemBand') is laid live from
+  her shape and pose; written down as a piece it came out a white, ragged sheet. The bake keeps the PAINTED hem under it
+  (its level line and stitched band, the same edges), her skin's "bare under the span" values cleared, and leaves the
+  band out (`isExtraPiece`). Front and sides the same; not kept: its span across the top of the seat's groove and its fold.
+  (3) HIS OUTFITS ARE THE BUILDER'S ACCENTS (v0.9.94, Char_B accents.ts: stripes, rings, panels, piping, each drawn for
+  each pixel inside its piece's cloth, then baked): kept on the layers as a CCBS save keeps them, so a save of them opens
+  in the builder to be tweaked. `johnCatsuits.ts` (`accent()`, `accentLayer()`): THE BOARD'S J2 CAVERN EXPLORER
+  (`johnCave`, navy, sky blue) and J3 FIELD OPERATIVE (`johnField`, black, olive and a grey V yoke), on his J1 suits' gear.
+  `johnCasual/` (shared.ts says how; one file a look, `jN.ts`, and its gear's numbers apart, `jN-gear.ts`, which gear.ts
+  reads without the builder): the casual board's J1 TECH TEE & UTILITY PANTS (`johnTechTee`, lime), J2 TRAINING TANK SET
+  (`johnTrainingTank`, blue; the builder's tank, its neck raised), J3 ZIP TOP & CARGO PANTS (`johnZipTop`, grey and
+  charcoal raglan, blue), J4 UTILITY ROMPER (`johnRomper`, the catsuit cut at short sleeves and 0.34 of his leg, athletic
+  shorts over it for the waistband and hems, burnt orange), J5 CASUAL JACKET SET (`johnJacket`, a navy long-sleeve shirt
+  over a grey tee, its open front an accent panel in the tee's grey edged blue), J6 FIELD CASUAL (`johnFieldCasual`, an
+  olive henley, grey cuffs and panels, no palette). Pants are his compression tights (the builder has no trousers for him):
+  pockets and knee pads are accent panels. The chest's gap under a drawn top is filled UNDER it (layer 2), so the top's
+  accents are never covered (`johnCasualLook`). Every one but J6 takes the outfit colour (palette masks made; `keyedLook`
+  now keys the accents' colours and borders too). Settings -> John's outfit lists all eight. THEIR GEAR (gear.ts
+  `johnCasualGear`): his belt with a silver buckle, guns glowing the trim, the emblem, PLAIN black boots as the board's
+  (`bootAccent`). Made by two helper agents (J1-J3, J4-J6) and the lead (the suits); their notes: docs/agents/
+  john-casual-a.md, john-casual-b.md. WHAT THEY FOUND: a leg's `around` is measured round the hip-to-knee line, so high on
+  the thigh a shape sits 20-25 degrees further OUT than its number; a drawn top needs a `length` (else it is painted point
+  by point, ragged), and for a hem at the waist `top: 'cropTee'` with `length: null` and `hemFront`/`hemBack`; a wide trunk
+  stripe ending near his neck colours the whole collar; the chest's fill has no accents, so a line down the front middle
+  breaks there (J4 copies its zip onto the fill, `withZipOverGap`); the builder's tank is shaped for her (a small step where
+  strap meets armhole on him, a few specks under his arm). A dev server with GDM_NO_HMR=1 never reloads its pages (several
+  bakes at once). THE SITE IS NOW 1.1 GB (Pages warns over 1 GB, "deployment might fail"; the outfits' WebP fallbacks are
+  99 MB of it). TESTED in the built game (town): John in the romper, his colour changed live, no errors.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

@@ -261,9 +261,10 @@ function johnGear(neon: string): LookGear {
  * JOHN'S CASUAL OUTFITS' GEAR (johnCasual/: the board's J1-J6), each outfit's numbers in its own small file (jN-gear.ts):
  * his near-black belt with a silver buckle and the outfit's `accent` on its fittings, holsters and pouches; dark guns
  * glowing the accent; the A.R.C.H. emblem on his left chest (the accent's, or `emblem`'s colour; `emblemAt` its place,
- * or `emblem: null` for none); black combat boots (`boot`, `bootTrim`, `sole`), the accent round their tops, their tops
- * `bootTop` of the way down his shin (0.7: above his ankle); `cloth` and `trim` how glossy his clothes are (left out:
- * the fabrics' own).
+ * or `emblem: null` for none); black combat boots (`boot`, `bootTrim`, `sole`), PLAIN as the board draws them: the band
+ * round their tops, the line down their fronts and their heels in `bootAccent` (left out: a dark grey, #2a2c30; set it
+ * to the outfit's accent for boots in its colour), their tops `bootTop` of the way down his shin (0.7: above his ankle);
+ * `cloth` and `trim` how glossy his clothes are (left out: the fabrics' own).
  */
 export interface JohnCasualGear {
   readonly accent: string;
@@ -271,6 +272,7 @@ export interface JohnCasualGear {
   readonly emblemAt?: Partial<Pick<EmblemStyle, 'width' | 'down' | 'left'>>;
   readonly boot?: string;
   readonly bootTrim?: string;
+  readonly bootAccent?: string;
   readonly sole?: string;
   readonly bootTop?: number;
   readonly cloth?: number;
@@ -284,7 +286,8 @@ function johnCasualGear(o: JohnCasualGear, accent: string = o.accent): LookGear 
     beltLine: [-0.04, 0.04, 0.1],
     clothShine: { ...(o.cloth !== undefined ? { cloth: o.cloth } : {}), ...(o.trim !== undefined ? { trim: o.trim } : {}), ...(emblem ? { emblem } : {}) },
     gun: { metal: 0x121314, glow: a },
-    pieces: { plate: o.boot ?? '#1b1c1f', trim: o.bootTrim ?? '#111214', accent, sole: o.sole ?? '#0c0c0d', glow: '', boots: true, cuffs: false, shoulders: false, bootTop: o.bootTop ?? 0.7 },
+    // (the boots plain unless an outfit gives them its accent: a palette then changes them too, as `accent` is passed in)
+    pieces: { plate: o.boot ?? '#1b1c1f', trim: o.bootTrim ?? '#111214', accent: o.bootAccent === o.accent ? accent : o.bootAccent ?? '#2a2c30', sole: o.sole ?? '#0c0c0d', glow: '', boots: true, cuffs: false, shoulders: false, bootTop: o.bootTop ?? 0.7 },
   };
 }
 

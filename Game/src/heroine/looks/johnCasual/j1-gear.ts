@@ -4,5 +4,6 @@
 import type { JohnCasualGear } from '../gear';
 
 export const J1_GEAR: JohnCasualGear = {
-  accent: '#62d82e',
+  // (the same lime green as the tee's piping, j1.ts J1_COLOURS.green: the colour a palette changes)
+  accent: '#86cc2e',
 };

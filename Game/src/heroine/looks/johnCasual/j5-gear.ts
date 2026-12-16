@@ -4,5 +4,5 @@
 import type { JohnCasualGear } from '../gear';
 
 export const J5_GEAR: JohnCasualGear = {
-  accent: '#1e9bff',
+  accent: '#22a4e6',
 };

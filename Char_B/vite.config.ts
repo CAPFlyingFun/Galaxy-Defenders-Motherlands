@@ -197,6 +197,8 @@ export default defineConfig({
     __RELAY_URL__: JSON.stringify(RELAY_URL),
     __PUBLIC_REV__: JSON.stringify(PUBLIC_REV),
     __PUBLIC_SIZE__: JSON.stringify(PUBLIC_SIZE),
+    // THE WORK PREVIEW (.github/workflows/deploy.yml): claude-work built into the site's /work/ with CCBS_PREVIEW=1
+    __CCBS_PREVIEW__: JSON.stringify(process.env.CCBS_PREVIEW === '1'),
   },
   build: {
     // three alone is ~600 kB minified; the default 500 kB warning would

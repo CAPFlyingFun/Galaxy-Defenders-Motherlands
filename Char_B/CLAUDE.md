@@ -28,9 +28,11 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - **Work in progress lives on `claude-work`; `main` moves only on his
   explicit approval** (Joshua, 2026-11-05: "a separate branch... dedicated
   to you specifically to work and test on, and we only push to main once we
-  get each task done"). Commit and push WIP to `claude-work` freely -- it
-  deploys nothing (the Pages workflow runs on `main` only) and keeps the
-  work off a container that can be reclaimed. A task reaches `main` only
+  get each task done"). Commit and push WIP to `claude-work` freely -- a
+  push deploys nothing (the Pages workflow runs on `main` only) and keeps the
+  work off a container that can be reclaimed. (Since 2026-12-02 the site carries
+  a WORK PREVIEW of `claude-work` at `/work/`, built when the site is published:
+  "The bake room and the work preview", below.) A task reaches `main` only
   after he has seen rendered screenshots and said so ("Approved, push it",
   "Good to push"); an automatic "please push" reminder is not approval.
   Then `main` is fast-forwarded to `claude-work` (no pull requests, never a
@@ -98,11 +100,20 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - A save that holds an outfit's old name ("Sarah · red raglan tee + charcoal leggings") still opens in that outfit
     (`outfitNamed`, `OUTFIT_FORMER_NAMES`). An outfit's card picture is of the base model as the room opens her
     (`scripts/bakeOutfitThumbs.mjs`): bake them again when what the room opens on changes.
-- **A fault found is fixed, and he is told at once** (Joshua, 2026-11-13, of her thirst coming on twice too early: "if
-  you see any future issues, please plan to automatically fix them and let me know so if I want to hold off, I can"): on
-  `claude-work`, as a small change of its own with its test, and reported with what it changes so he can hold it.
-  Measure before calling something a fault (her bowel looked slow over three days from her resting start and was right
-  over two weeks: left as it was). `main` still moves only on his approval.
+- **A fault found is SHOWN AND ASKED ABOUT BEFORE IT IS FIXED, and nothing extra is built unasked** (Joshua, 2026-12-03,
+  replacing his rule of 2026-11-13 that a fault was fixed at once and told: "Don't do extra stuff without asking first… if
+  you think something should be fixed, share the rendered image and ask first… you "Fixing" something that maybe really
+  doesn't need to be fixed, and then me telling you to put it back like it was, that's double the work"). Send him the
+  rendered picture and the measurement, and change it only once he says so; then on `claude-work`, as a small change of
+  its own with its test. Measure before calling something a fault (her bowel looked slow over three days from her resting
+  start and was right over two weeks: left as it was). `main` still moves only on his approval.
+- **A large batch is his device's, through the bake room; one or two outfits and fine tuning are the lead's** (Joshua,
+  2026-12-03, of the lead's room batches -- an hour on the build machine, a minute on his phone: "let's try doing any
+  baking or heavy rendering directly on my phone or computer"; then, busy: "if it's a large batch, let me do it, if it is
+  one or two outfits and like fine tuning stuff, you do it… once they are bottom related, just do a painted top and then
+  skirt for faster rendering on your side"). For a large batch the lead writes the cases (`bakeCases.ts`, "The bake room
+  and the work preview"), publishes the work preview, and reads his report; for fine tuning it renders in its own room
+  (one outfit, a painted top over the piece being tuned), and sends him the pictures.
 - Every number is labelled MEASURED, BIOLOGICAL SHAPE or GAME TUNING.
 - No unrelated refactoring. Measure rather than assume: render and look.
 
@@ -215,6 +226,415 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   Imported into PocketForge and walked by its joystick: the walk's frames and her direction by her angle.
 - `tests/spriteExport.test.ts`.
 
+## The game skins: 8k for crowds, 20k for a main character
+
+- **A NEW, LIGHTER SKIN LAID OVER HER FULL ONE AND LINKED TO IT** (Joshua, 2026-11-28: "add new (procedural) skin over the
+  existing skin and if it looks good and I approve, you can link it to the skeleton/old skin points and then remove/hide the
+  other larger GLB model all together"; of its sizes, "Let's keep for both versions (it can have less vertices in the lower
+  version)"). `scripts/gameSkin/make.mts` writes `public/models/game/sarah-game-8k.glb` and `-20k.glb`, each with its
+  `-link.bin` and `-height.png`: `npx tsx scripts/gameSkin/make.mts [--points 8000,20000] [--rounds 10] [--site <dir>]`
+  (some 2 minutes; the same files every run). APPROVAL 1 GIVEN (Joshua, 2026-11-29, of his pictures of it beside her full
+  skin: "Good to push"; v0.9.80). In the room it is GAME BODY in SETTINGS (below).
+  - LAID AND BAKED ON HER AS THE ROOM OPENS HER, AT HER 0% BELLY (since 2026-11-29: her `belly` key and her 0% smoothings,
+    zeroRefine.ts -- the shape, her body, refined, upper belly, cleavage and groin at 0%), not on her file's 100% bump; her
+    navel's piece laid on that shape. Its FILE is her 100% shape as before (`formed`): only where it lies on her and what
+    it reads off her are her 0%. Laid over her file's bump it spanned the crease between the bump and her breasts.
+  - LAID ON HER SKIN AS THE ROOM DRAWS IT, not as her file has it (`herDrawnSkin`): her fingers cut apart, given a finger's
+    shape and their closing laid round them as the room does (actor/fingerSplit.ts, ownFingers.ts `formFingers`,
+    betterTris.ts, fingerFillShape.ts: the same 581 cuts, 18 holes, as the room's `fingerSplit` probe); her navel's zone
+    laid flat under it BY HER OWN NAVEL PIECE at its flat (navelPiece.ts, in/out 0.5: the room lays her navel afresh at
+    every size, and her file's at rest is a hole -- laid over it, its picture read the hole's walls as a dark slit; laid
+    over a zone flattened another way, its points were carried into folds).
+  - REMESHED (`src/sarahlab/gameSkin/remesh.ts`: split, collapse, flip toward six a point, smoothed, every point laid back
+    on her skin -- on skin FACING ITS WAY, so a point never crosses a gap onto the skin behind it), sized by her curvature
+    and by where her detail is kept (`weld.ts` `GAME_SKIN_REGIONS`: face 0.3, head 0.6, hands 0.45, feet 0.75, navel 0.2
+    and its middle 0.1, nipples 0.4, opening 0.3 of the rest; her hands' curvature held to half their share; GAME TUNING),
+    graded, scaled to the points asked. MEASURED 2026-11-29 (laid at her 0%, sized at her bigger bellies too -- below): 8k
+    7,921 points, her skin off it p50 0.56 mm, p95 2.98, at most 8.1, the least angle 14.2 degrees, ten edges a point at the
+    most; 20k 19,748 points, p50 0.23 mm, p95 1.02, at most 6.0, the least angle 14.7 (sized at her 0% alone: 7,903 and
+    19,660 points, at most 10.0 and 7.0; laid at her 100%: the least angles 12.6 and 12.8).
+  - ITS PICTURE'S LAYOUT by xatlas, its pictures BAKED from hers (`bake.ts`: her EVEN colour, her roughness, her own
+    height, her normal map with her shape's detail written in its own tangent frame -- 1024 px for 8k, 2048 for 20k), but
+    where her belly's and her navel's shapes move her more than 3 mm her SHAPE's detail is given up and only her normal
+    map's kept (`FullSkin.keep`): her file's 100% navel and the crease under its bump were drawn on it at her 0% belly; and
+    on her body where the game skin stands more than 1.5 mm OUT of her skin, spanning a fold of hers (`FullSkin.span`,
+    `BAKE`), her shape's and her normal map's detail are both given up, and what it reads off her there is the nearest of
+    her FACING ITS WAY (`spanFacing`: the nearest of her under a span across the corner under her breast is the breast's
+    underside, which faces down -- MEASURED, her colour there 176 to 183 of 255 against 195 round it). And UNDER HER
+    BREASTS, WHERE A TRIANGLE OF IT BRIDGES A HOLLOW OF HERS deeper than a twentieth of its longest edge (`foldFrom`, all by a
+    tenth), her normal map is left off it and the triangles round it: the game skin's own facing is drawn (the 8k's 326
+    points of 10,367, the 20k's 401 of 24,276; `FOLD_UNDER_BREASTS`, `FullSkin.foldMask`). The line along each breast's
+    underside at her 0% belly was her normal map's alone: MEASURED 2026-11-29, the 20k with its pictures one at a time --
+    colour alone and no pictures at all smooth, its normal map alone the line. Everywhere, the rule left her normal map off
+    her groin's creases as well (the hollows bridged there as deep as under her breasts: MEASURED, `FOLD_REPORT=1`), and in
+    RECLINE, where they open, they showed as flat patches edged by its triangles.
+    THE CLOSING ROUND A FINGER'S SIDE has its own look (`FullSkin.fill`, `fillSkin`): where the game skin lies nearer the
+    closing than her own skin, its pixel is the closing's as the room colours it (fingerFills.ts: her finger's colour, her
+    own at her skin's edge; its roughness; its facing), not her picture read off the next finger -- the 8k's lighter patch
+    and specks down a finger's side.
+  - ITS FILE: her file with her body's numbers carried over (her bones' weights, her cover, her 43 shapes and `shape:nipples`
+    -- nippleShape.ts), quantised and meshopt-packed: 1.8 MB and 4.3 MB.
+  - ITS LINK (`link.ts` `encodeLink`, 'GSL3'): each point drawn, its place; each place, three points of her FILE, its
+    weights, a carry (her mesh's units; nothing but on the skin the room lays round a finger's closed side) and a TURN (below).
+    Written in the file's own order (the packing reorders its points: `_DRAWN` carried through it).
+  - ITS FACING IS HERS, AS SHE TURNS (since 2026-11-29, Joshua: "fix the belly/bump"; link.ts `turnedFacing`). Worked out on
+    its own triangles, its facing could not turn where hers turns between two of its points: at her 100% belly a crease forms
+    where her bump meets her breasts, which her 0% shape (the one it is laid on) has not got, and its triangles spanning it
+    faced forward where her skin faces down -- a soft lighter line along each breast's underside on both (pictured; its places
+    lie on her there within a millimetre at the 20k's 99th percentile, MEASURED: the line was its facing, not where it lay).
+    So a place's facing is HER facing carried to it by its three points, and its TURN, its own facing less hers where it was
+    laid and baked (her 0%): there it is its own facing to the bit (its pictures are baked to that facing), and wherever she
+    is shaped another way -- her belly, her pose's smoothings, her build -- it turns as she turns. MEASURED, the turns: under
+    her breasts and over her bump p50 1.4 degrees, p95 12.9 on the 20k (2.6 and 14.3 on the 8k); the large ones at a finger's
+    closed side and her ears (179 at the most), where nothing of hers turns -- and WHERE THE TURN IS GREAT ITS OWN FACING IS
+    KEPT (`TURN_OWN`: from 35 degrees, all of it by 60; 127 places of the 8k, 167 of the 20k). HER FACING IS READ WITHOUT
+    HER FOLDS' REPAIR (bodyCrease.ts `laidNormals`: the repair turns a few of her triangles, and carried to its coarser
+    triangles it drew specks along the underside of each breast at her 0% belly -- pictured, with the repair on and off).
+    Its FILE's facing is the same (hers at her file's 100% turned by it; its shapes' turns of facing hers carried); a link
+    before 'GSL3' is followed over its own triangles. The probe's `gameSkinTurns(on)` switches it.
+    IN THE ROOM, ONLY OVER THE SKIN HER BELLY'S SHAPES MOVE AND AS HER BUMP GROWS (SarahLabScene.ts `GAME_TURN`: where they
+    move a place 1 to 3 mm and more, from her 25% to her 75%; GAME TUNING). At her 0% belly the room's facing of her is not
+    the facing it was laid on to the bit (her 519 folds there repaired, and summed another way), and hers turned drew the
+    underside of each breast faintly mottled where its own (v0.9.80's, approved) is smooth -- pictured; the crease it is for
+    forms as her bump grows. Elsewhere, and at her small bellies, its own facing as before, her pose's smoothings added.
+  - AND IT IS SIZED BY HER CURVATURE AT HER 100%, 150% AND 200% AS WELL (`BELLY_SIZED`): where her belly's shapes move her 2 mm
+    and more (her navel left out: the room lays it afresh), the tightest of her four shapes' curvature sizes it -- finer along
+    the crease her bump makes (3,228 places tighter by 40% and more; its base edge 29.4 mm to 29.6 for the 8k).
+- **SEEN IN THE ROOM IN HER PLACE** (the probe's `gameSkin('8k' | '20k' | null)`; `SarahLabScene.ts` `wearGameSkin`,
+  `stepGameSkin`): on her skeleton, FOLLOWING her points as the room has shaped them (`GameFollow`: her shape fields, her
+  build, her pose's fields, her formed fingers, her navel's push, which her shader adds -- navelSoft.ts), HER MORPHS LAID ON
+  ITS PLACES ON THE CPU (`linkGameMorphs`: the room writes her navel and her crease into her rest points LESS what her morphs
+  add, and a facing worked out on the rest points alone was the facing of no surface -- MEASURED: at her 0% belly its navel
+  was a crumpled slit, none of its triangles folded), its facing HERS TURNED BY ITS OWN (her facing as the room has shaped
+  it and her morphs' turns of it, carried: `turnedFacing`, above), her springs and breath, her face
+  and her skin's relief; her own skin left out of the picture. A game's way of drawing it is its file alone. Its files are
+  not fetched ahead (`keepList.ts`). The probe's `gameSkinNavel()` measures it round her navel against her own skin there,
+  `gameSkinMaps(colour, relief)` switches its pictures, `gameSkin()` says which is worn and its region (below).
+- **GAME BODY, IN SETTINGS** (Phase B; `settingsPanel.ts` `GAME_BODIES`, the room's `gameBody` hooks): FULL · 20K · 8K, at
+  once and not kept (a look at her as a game draws her; the room opens on FULL); the line under it says what is drawn
+  (its points, triangles and picture); the female base model's alone. The status line says it (`data-game-body`).
+- **ROUND HER OPENING, HER OWN SKIN AND HER OPENING** (`gameSkin/openingHole.ts`; the room's `gameHoleU`): the game skins
+  are closed over her opening, and her opening is the room's rebuilt area (vulvaMesh.ts). So while one is worn the room
+  draws, inside ONE REGION round her opening's area -- a box in the frame that area is laid out in (across her, round the
+  middle her cleft runs round, out from it), the area's extent and 1.5 cm more (`OPENING_HOLE.margin`) -- her opening's
+  meshes and her own skin (her skin's program on her: `ensureSkinFabric`), and the game skin outside it, each pixel told
+  by its place on her REST skin (hers `vFabricPos`; the game skin's `gameRest`, carried from hers through the link). Her own
+  skin is drawn 1 cm further, under the game skin (`overlap`), and seen there (the game skin held a little behind it, a
+  polygon offset): told by one line, the two left a crack along it, dark dashes across her lower belly and her seat
+  (MEASURED 2026-11-29, standing); overlapping with the depth test alone, the band was a mottle of both (a birth at 2x). So a birth, SQUAT, RECLINE and LEGS APART play on
+  her own opening as on her full skin. In a GAME the opening's area is not in the file (it is the room's): NOT DONE.
+- **HER BONES' WEIGHTS AND HER POSE'S FACING, AS THE ROOM HAS THEM NOW** (a fault found 2026-11-29, fixed: `followGameWeights`,
+  `followGameFacing`). In SQUAT, RECLINE and seated the room hands her skin to other bones (birthWeights.ts) and lays her
+  pose's fields for those weights; the game skins kept her file's weights and in RECLINE stood in another pose from hers --
+  her thighs closer, the game skin's belly a band over her own, and with the region on, torn where the two crossed
+  (MEASURED, the 20k at her 73%). Each place now takes the bones of its three points of hers, weighed by its link, the four
+  heaviest, whenever hers change. And her pose's smoothings of her facing alone (her groin's and her knees',
+  `GAME_FACING_FIELDS`), which turn her facing more than they move her: worked out on its own triangles its facing did not
+  turn with them, and the game skins shone on the insides of her thighs in RECLINE where her own skin does not. Its facing
+  is hers turned over her belly as it grows (above), and has them there; elsewhere they are added (`followGameFacing`).
+- MEASURED in the room 2026-11-28 (full skin, 1x): her full skin, the 20k and the 8k, each from her front, side and back,
+  close on her face, a hand and her navel, at 100 and 200%, squatting and reclining; her nipples at 0, 100 and 200%; her
+  navel at NAVEL -100, 0 and +100 at 0% and at 200% -- an innie, her dimple, an outie and her outie at 200% on all three
+  (round her navel, none of the game skin's triangles folded; its places within 4.3 mm of a point of hers).
+- MEASURED in the room 2026-11-29 (full skin; 1x, and 2x for the pictures): GAME BODY pressed to 20K and to 8K (its line:
+  "The 20K game skin: 19,660 points, 39,320 triangles, its picture 2048 px…"); under her breast at 0% and 100% on both and
+  on her full skin; her lower belly, her opening and her seat standing on both; a hand on both; RECLINE at her 73% and a
+  birth there (78 s, crowning) on both and on her full skin; SQUAT on the 8k. No error on the page.
+  And the same evening (v0.9.81, its facing hers turned over her belly; Joshua: "fix the belly/bump, then push"): her 100%
+  belly where her bump meets her breasts from her front three-quarter and her side on her full skin and both game skins (2x),
+  her 200% on both, her 0% close under her breast on the 20k with her facing turned and its own, with her folds' repair on
+  and off, RECLINE at her 73%, an 8k hand with its facing turned and its own (the same: its own is kept there).
+- NOT RIGHT YET, AND NAMED: under her breasts the game skins' shadow is a little crisper at its edge than her own skin's
+  (their triangles, not their pictures); along that crease at her 100% and 200% the 8k's outline is a little uneven (its
+  triangles); the 8k's fingers are coarse; the region round her opening shows as a change of tone
+  where her own skin and the game skin meet -- faintly at the top of her cleft standing, in patches on her inner thighs in
+  RECLINE, more on the 8k (its picture half her picture's sharpness); painted clothes are not drawn on a game skin
+  (Phase C).
+- **HIS GAME SKINS** (Joshua, 2026-11-29: "start the clothes and male skin as well"; v0.9.82, its files in `public/models/game/`):
+  `npx tsx scripts/gameSkin/make.mts --body male` writes `male-game-8k` and `-20k` beside hers. Laid on his skin as the room
+  draws him -- his fingers cut apart, formed and closed as hers are (MEASURED in the room: 431 cuts, 20 holes, 5,137 closing
+  triangles) -- at his file's own shape; none of her zero shape, her navel's piece, her breasts' fold rule or her bigger
+  bellies' sizing. His file read as hers is (`loadHim`, `readMale`: his weights 32-bit numbers, given over 255), his joints
+  one on from hers (`hisBone`), his navel his hollow's floor (maleBelly.ts), his roughness his file's own picture. His BELLY
+  is the room's field: in his file `shape:belly`, his 100%, weighed by his belly's % / 100. GAME BODY is offered on him
+  (`offered`), his face's layer his own (`MALE_FACE`). MEASURED 2026-11-29: 8k 7,853 points (his skin off it p50 0.63 mm,
+  at most 10.8), 1.53 MB; 20k 19,466 places, 3.72 MB. Her files are the same to the byte with the generator's change
+  (compared). A FAULT FOUND ON THE WAY, fixed: his file's points' numbers are INTERLEAVED (his bone indices, weights and
+  places one buffer of 52 bytes a point), and the room read them as packed -- his game skin drawn as a heap of slivers and
+  three throwing as it bounded it; read now through `packedOf`.
+- **WHAT SHE WEARS, ON A GAME SKIN** (Phase C, `gameSkin/dress.ts`; v0.9.82, his too): the room draws HER skin (or his), her own
+  program and all (her painted clothes, her face's layer, her freckles, her skin picture), laid out in the game skin's
+  picture (storyBake.ts `bakeUV` by `uvName`, `skinned`: as she stands, her bones carrying it), each of her points where the
+  generator found it on the game skin (`<name>-her-uv.bin`: u, v and the picture's piece, three Uint16 a point); her
+  triangles across two pieces are left out and the band grown over (`GAME_DRESS.dilate`, 6 rings a 1024 px picture). Her
+  colour, and what her paint covers with its roughness (the `cover` channel: `fabricMatte`), are laid over its own picture
+  (`patchGameDress`: under paint its normal map flat). Drawn again when her look changes (`fabricLookKey` and her paint,
+  her face, her skin's picture, her shape; not what her bones carry each frame), at most every 700 ms. MEASURED 2026-11-29
+  (the build machine's software renderer): her painted leggings on the 20k from her front and back, as on her full skin;
+  a drawing 32 s on the 20k, 18 s on the 8k there (a phone's GPU NOT MEASURED); its dilation is that many rings a 1024 px
+  of the picture (a 2048 px picture 12: at 6 the 20k's seams showed specks of her bare picture). His boxer briefs on his
+  8k and 20k from his front, side and back. (Its notches along a hem where it crosses a piece's edge, and specks of bare
+  skin: below, "HER TRIANGLES ACROSS ITS PICTURE'S SEAMS".) The probe's `gameSkinDress(on)`.
+- **HER TRIANGLES ACROSS ITS PICTURE'S SEAMS, AND ITS PIECES OF ONE OR TWO TRIANGLES** (Joshua, 2026-11-29: "Yes, fix the
+  seams"; `gameSkin/seams.ts`). Drawn onto the 20k in a painted tee, her back showed bare skin in flecks and diamonds, in
+  the room and in the dressed file alike. THREE CAUSES, MEASURED (her triangles laid out on the CPU as the room draws
+  them): (1) her triangles whose corners lie in two pieces were left out -- 20,955 of her 208,592 on the 8k, 25,455 on
+  the 20k; (2) what they left empty was grown over by the image alone (storyBake.ts `dilate`), and by a piece's edge took
+  the colour of the piece PACKED NEXT TO IT in the picture -- her bare arm's; (3) 72 of the 20k's 268 pieces were still
+  over 30% empty, most of them ONE OR TWO of its triangles on her back (xatlas cuts a piece off where the surface turns):
+  no triangle of hers lies wholly in such a piece, so neither her own drawing nor (1)'s copies reach it -- the diamonds.
+  NOW: (1) each such triangle is drawn ONCE IN EACH PIECE IT TOUCHES, its other corners carried into that piece's layout
+  by the layout's slope over her skin there (`layoutSlopes`, `seamPasses`: 5 or 6 drawings, a point at one place a
+  drawing; a copy's pixel kept only where nothing is drawn and the pixel is its piece's or none's, `mergeSeams`); (3) in a
+  piece under 60% drawn, each of its triangles under 70% drawn is drawn once more from her triangles over it, each corner
+  laid out by the triangle of that piece it lies most inside of, and kept inside those triangles' own pixels
+  (`patchPasses`, `mergePatch`, `PATCH`: GAME TUNING; a drawing a PIECE, never two pieces' copies overlapping in the
+  picture -- a drawing a triangle took 50 drawings on the 20k); (2) what is left is grown over PIECE BY PIECE
+  (`fillByPiece`), a margin pixel from any piece out to the rings it had. MEASURED in the room 2026-11-29 (software
+  renderer, her 73%, the painted V-neck tee and leggings): her back on the 20k and the 8k clean, as on her full skin, and
+  her front; 6 + 5 drawings on the 20k (2,828 of its triangles patched), 5 + 6 on the 8k (1,167); what she wears drawn in
+  125 s on the 20k and 100 s on the 8k there (92 and 59 with the copies alone, 33 and 18 before; a phone NOT MEASURED);
+  laid out once as it is worn, 1.5 s and 0.9 s. The probe's `gameSkinSeams(on)`.
+- **THE DRESSED GAME FILES** (IN THE SITE SINCE v0.9.85, with the seams and the morphs' names: Joshua, 2026-11-29, "you can push
+  what you have so far"; first asked: "when will the 8/20k characters be ready at the soonest? I have a few
+  games waiting on them"): Settings › GAME BODY › EXPORT DRESSED (`SarahLabScene.ts` `dressedGameFiles`;
+  `gameSkin/dressedFile.ts`, its pure part written by an agent and checked here; `docs/GAME_EXPORT.md`). A .zip: the game
+  skin worn with what she wears written into its own three pictures as the room lays it over them (her colour mixed in
+  linear light, her paint's roughness, her normal map flat under paint), her shapes as she is set as its default morph
+  weights by name (what the file has not got is said in its README), her hairstyle's file in her hair's colour
+  (`recolourHair`) at her length, and `asset.extras.ccbs`. Pictures WebP, or JPEG where a browser writes no WebP; the
+  normal map PNG. MEASURED in the room 2026-11-29 (software renderer): the 20k in the painted V-neck tee, the file drawn
+  with nothing but its own pictures beside the room's drawing from her front and back -- the same; 4.3 MB and her
+  ponytail 0.85 MB; 185 s there (a phone NOT MEASURED). NOT IN IT: her pose and her shoes (her cloth tee and skirt since
+  2026-11-30, her build, her face's shapes and her opening since 2026-12-01: below).
+- **ITS MORPHS ARE NAMED** (a fault found on the way, 2026-11-29): every game file's 44 `targetNames` were '' -- a new
+  target has no name and gltf-transform writes the file's names from its targets'. `make.mts` names each shape; the four
+  files made again, their BIN chunks and every other byte of their JSON, links, heights and her-uv files the same
+  (compared). `tests/gameSkinNames.test.ts`.
+- **THE CLOTH TEE AND THE SKIRT, IN THE DRESSED FILES** (Joshua, 2026-11-29, of the plan put to him -- each its own .glb on
+  her skeleton as her hair's is, its shape as it hangs when EXPORT is pressed, carried by her bones, its fabric baked: "Good
+  to keep working"). In the room they were drawn on a game skin already (pictured 2026-11-29: the crew tee on her full skin,
+  the 20k and the 8k from her back and side; the A-line on the 20k -- the same). `gameSkin/clothFile.ts` (pure) and the
+  room's `teeGameFile`, `skirtGameFile`: `<stem>-tee.glb`, `<stem>-skirt.glb` in the zip.
+  - ITS POINTS taken back to her bind pose (`unskin`: S⁻¹ × where it is drawn now, S = Σ w × each bone's world times its
+    inverse bind; its facing by Sᵀ), each carried by the bones of the spot of her skin it is bound to (`weightsFromBinding`
+    on `GarmentCloth.boundNow`, `ClothSkirt.shownBinding`: her triangle's three points' bones, weighed where on it). A
+    skirt's eased toward her hips' down its length (`easeToTop`, `SKIRT_GAME.hemToTop` 0.5, GAME TUNING: its own alone, a
+    long one follows each thigh and in a game is pulled apart between her legs).
+  - ITS PICTURE: the tee's pattern pieces laid side by side at one scale (`packPieces`), a skirt round her and down it, its
+    join at her back (`gridLayout`); its fabric drawn in by its own program (`bakeUV`), the pixels its cut leaves out
+    see-through (`cutMask`; alpha MASK 0.5); its roughness its fabric's mean. Its nodes and joints her game skin's file's,
+    its inverse binds her skeleton's own (`writeClothGlb`, plain glTF, nothing compressed).
+    - ITS SEE-THROUGH GROWN PAST ITS TRIANGLES, ITS COLOUR OVER ALL OF THE PICTURE (`maskAlpha`, `dilate` over the whole
+      picture; a fault found 2026-12-02, fixed). The tee's mesh keeps whole the triangles its cut crosses (the room's shader
+      leaves out what is past the cut), so in its picture the hem is a row of scallops of see-through triangles with gaps
+      between them in no triangle; those gaps were opaque, and a texel's filtering drew them as specks along the 9K's tee's
+      hem, about 2 cm apart (pictured, the file beside the room), and the 20K's picture had them too. Now each pixel in no
+      triangle takes the kind (kept or cut away) most of its neighbours have, ring by ring out from the triangles, and the
+      colour is grown over all the picture (black past a piece's edge darkens its mipmaps: seams on a far-off model).
+      MEASURED on the 9K's own picture: opaque pixels in no triangle beside a cut one, 1,032 before, none after.
+    - A SKIRT'S PIXELS UNDER THE TEE'S HEM ARE SEE-THROUGH (the skirt's pixels the bake leaves undrawn, the room's
+      `vSkirtHidden`; a fault found 2026-12-02, fixed): the file drew them in its picture's blank, a black and white band
+      over the tee's hem at her hips. The two files are made to be worn together (`docs/GAME_EXPORT.md`). MEASURED: the A-line
+      under the cloth tee, 235,959 of its 1024 x 1024 picture's pixels; PICTURED from her three-quarter at 0 and 100%, the
+      file as the room draws her.
+  - ALL THE TEE'S DRAWN TRIANGLES (`GarmentCloth.drawnTriangles`): those under its navel are drawn in the room by a fine
+    mesh of their own (`navelPatch.ts`), and the first file had a hole there (a fault found in its picture, fixed).
+  - MEASURED in the room 2026-11-30 (software renderer, her 0%, standing, the clock held; the probe's `gameClothCheck`): each
+    file read back by GLTFLoader, its joints put as her bones stand, every point skinned on the CPU -- the tee 0.00 mm from
+    where the room draws it at every point (4,890 points), the A-line 0.00 (1,971), at 0% and 150%. PICTURED, the files drawn
+    beside her by GLTFLoader alone (`gameFilesShow`): the same but for her shoes (not in the files: the README says so).
+- **`shape:asExported`, ON THE DRESSED FILE** (a fault found 2026-11-30 reading the dressed 20k back against the room, her 0%:
+  p50 0.06 mm, but her lower belly up to 26.7 mm flatter -- the room lays her 0% smoothings, `shape:zeroRefine`,
+  `shape:upper:belly`, `shape:chest:0`, `shape:groin:0`, and BODY DETAIL's `shape:bodySmooth`, which the file has no shape
+  for). One more morph target, on at 1 (`asExportedOf`, `dressedFile.ts` `addMorphTarget`): each point where the room draws
+  it at rest, taken into the file's frame (her inverse binds against the file's, `GameFileShape.toFile`), less the file's
+  own point with its own shapes at their weights; its facing the same. The four files on the site are as they were.
+  MEASURED after: p50 0.00 mm, p95 0.01, at most 1.98 at her 0%; p95 0.03, at most 1.98 at her 150%.
+- **A FABRIC'S WEAVE IN A GAME PICTURE IS ITS MEAN COLOUR** (a fault found 2026-11-30: wavy stripes about a centimetre apart
+  down her leggings on the 20k and 8k, pictured beside her full skin's fine knit; `storyBake.ts` `averagedWeave`,
+  `BAKE_WEAVE`). The knit's loops are finer than the game picture's pixel and the knit picture's own small mipmaps carry them
+  as broad bands: read 2 x 2 over the pixel, the same stripes (pictured); read at its smallest (8 levels coarser), smooth, in
+  her full skin's tone (pictured). The dress bakes and the cloth files' (`weave`), not her full skin.
+- THE 8K'S HANDS FINER, ON THE SITE SINCE 2026-11-30 (Joshua, 2026-11-29: "keep the hands at 8K around 1500 and not take
+  anything from the 'body'"; of the comparison, 2026-11-30: "yes, around 1400-1500 hand points for the 8K model which might
+  as well round to 9K"; `make.mts` `HANDS_FINER`, `sizing.ts` `sizedAt`): her hands at 0.3 of the rest, the rest of her
+  sized at the 8k's own length. MEASURED: hers 1,499 hand points (788 before), 8,686 points in all (7,955), body 4,569
+  (4,524), head 1,753 (1,776); his 1,551, 8,620 in all. Its files are still called 8K (a game reads them by that name).
+  Her 20k made again with the change: the same to the byte; the four 8K files of each body made again, the same to the
+  byte as the candidate pictured in the room beside today's (her hand and his, from his three-quarter).
+- **HER FACE, HER BUILD AND HER OPENING, IN THE DRESSED FILES** (Joshua, 2026-12-01, of the 9K and 20K: "finish the remaining
+  work on the 9K and 20K models… would it be possible or efficient to use multiple agents"; of the order put to him -- her
+  build, her face's shapes, her opening, the cloth following her shapes, the 9K's crease: "The order sounds good and good to
+  start:)"; three agents wrote the pure parts, `faceTargets.ts`, `openingFile.ts` and `clothFile.ts`'s shapes, checked here):
+  - HER FACE'S 22 SLIDERS ARE SHAPES OF EVERY GAME FILE (`gameSkin/faceTargets.ts`, `make.mts`): `face:<slider>`, each its
+    move at +1 through her face's frame (his through his), weight 0 on the site; the dressed file sets them to her face. Her
+    hair takes none. The four files made again; her 20K the same to the byte as the agent's run. `tests/gameSkinFaceTargets.test.ts`.
+  - THE 9K FINER ALONG HER BUMP'S CREASE (`make.mts` `BELLY_FINER` 0.6, as `HANDS_FINER`: the rest of her sized at the 9K's
+    own length): 9,027 points (8,686), its base edge 29.6 mm as it was.
+  - HER BUILD ON THE JOINTS (`bodyBuild.ts` `buildBoneTransforms`, `dressedFile.ts` `setJointTransforms`): each joint's
+    translation and size as her build sets them, in every file of the zip. MEASURED (HEIGHT +10 cm and four more): the 20K
+    read back with its own joints and her bones' turns alone, p50 0.00 mm, p95 0.06, one point at a hand 6.9.
+  - HER OPENING (`openingFile.ts`, the room's `openingGameFile`): `<stem>-opening.glb`, hers alone -- her skin round her
+    opening and her opening's area as drawn, in her bind pose, laid out in one piece and drawn there, carrying her shapes,
+    sunk under the game skin where it is drawn over it (`sinkBand`); the game skin's triangles inside the region left out of
+    its file (`replaceIndices`). ONE FILE, NO CLOSED TWIN (Joshua, 2026-12-01, offered a closed 9K and 20K beside it: "Might
+    as well just leave it with it instead of two models… I am not worried about 15-25K triangles"; "no closed models… only
+    open for the female… like now"). MEASURED on the 20K (her 0%, the painted leggings): the opening file 11,863 points
+    (5,672 of her skin, 6,191 of the area) and 20,371 triangles, the game skin's 5,031 left out, 59 s; read back as a game
+    holds them, at their own joints and weights, the game skin's cut edge 0.5 to 1.5 mm OUT of the patch all the way round
+    (p50 0.65) and the patch's outer edge under the game skin everywhere (0.11 mm at the least). Its picture 512 px.
+  - A FAULT FOUND ON THE WAY, fixed: her morphs and her weights were read raw (16- and 8-bit numbers for -1..1 and 0..1):
+    each shape 32,767 times its size (`herShapesOf`, `fourAt`: read denormalised).
+  - THE TEE AND THE SKIRT FOLLOW HER BELLY AND BUST IN A GAME (`clothFile.ts` `clothShapes`, the room's `garmentSpots`,
+    `clearAtHerSizes`): each carries her shapes by name, each point moved as a spot of her skin moves.
+    - WHICH SPOT (`CLOTH_BEHIND`, GAME TUNING): a point within 8 mm of the spot it is bound to, that spot; one further than
+      2 cm off it, the skin BEHIND it -- where a line from it straight in, against its facing, first meets her from her
+      front, within 15 cm (`skinBehind`); between, the two mixed (`spotsMixed`, six of her points a point). ONE SPOT A
+      PARTICLE, its copies' facings summed EACH TURNED AWAY FROM ITS BOUND SPOT first; each shape then evened over the
+      garment's triangles, 6 rounds of 0.5, its seams' copies as one (`evenTargets`). Bound alone, a tee hanging from her
+      bust followed the underside of her breasts, which her belly does not move. FAULTS ON THE WAY, MEASURED and fixed: a
+      spot a drawn point split the shapes along its seams (a hairline of her skin down its sides and over its shoulders at
+      her 100%); its two sides' facings summed as drawn cancelled, and the way taken was up into her breast. ITS BONES STAY
+      THE BOUND SPOT'S: from the skin behind, in her T-pose and mid-stride it drew long spikes from under her arms to her
+      hips; bound, a web under each arm as a loose tee has.
+    - KEPT OUT OF THE GAME SKIN AT HER OTHER BELLY SIZES (`clothClear`, `CLOTH_CLEAR`, GAME TUNING): at each of her belly's
+      key sizes as the room sets her there (her key, her upper belly, refine, bust and resting tilt: `lookWeights`;
+      `bellyStates`), each point set against the game skin the files are made with (its file's shapes, in the room's
+      frame), as both are put there; one nearer it than 3 mm (or than it hung, if nearer) moved out along its facing, the
+      move spread over the garment (8 rounds of 0.5, never less where asked) and looked at again, 4 passes; given to that
+      size's own shape (her 100% to the keys on now). Followed alone, at her 100% the tee lay on her bump within 2 mm under
+      her bust and the game skin showed through it in a patch (pictured, the files drawn beside her); at her 200%, 76 of its
+      points more than 2 mm inside the game skin, 8.5 mm at the deepest (MEASURED on the files as a game holds them).
+      MEASURED 2026-12-02 (her 20K at her 0%, her build, the crew tee): her 100% 730 points moved, 6.5 mm at the most;
+      belly200 592, 5.9 mm; 1.1 s. Read back, the tee 0.00 mm from the room at her 0%, and at 50, 73, 100, 125, 150, 175 and
+      200% none of it nearer the game skin than at her 0% (where 6 points at the back of each armpit lie up to 2 cm inside
+      it, between her arm and her side as the room draws them). PICTURED at 100, 175 and 200%: none of her through it.
+      AND ON HER 9K (2026-12-02, her build, a face and the crew tee; the cloth tee over the A-line): the game skin read back
+      p50 0.00 mm, p95 0.05, one point at a hand 6.8; the tee and the skirt 0.00 at every point; the tee's clearing 5.8 mm at
+      the most (her 25%), the skirt's 12.4 (her 200%); the opening file 20,371 triangles, the 9K's 2,480 left out.
+  - HIS BELLY, IN HIS FILES (a fault found 2026-12-02, fixed: `GAME_FIELD_NAME`). His belly is a field the room lays
+    (`shape:maleBelly`, maleBelly.ts) and a shape of his game skin's file named `shape:belly`, the same move at the same
+    weight (his belly's % / 100). The dressed file left `shape:belly` at 0, his belly in `shape:asExported`, and his tee
+    carried no belly: read as a game holds them (his 20K at his 0%, his build, a face, a short beard, his cloth tee), set to
+    his 100% 818 of the tee's points stood more than 2 mm inside the game skin, 57.5 mm at the deepest; at his 200% 956,
+    108.7 mm. Now the room's field is carried by the cloth files and set on the game skin under the file's name. MEASURED
+    after (his 9K exported at his 100%): the game skin read back p50 0.00 mm, p95 0.06, at most 4.4; the tee 0.00; the tee
+    inside the game skin by more than 2 mm at his 0, 100 and 200%: 14, 13 and 13 points, all but one at the back of one of
+    his armpits (6.2 mm at the most) as hers are, the one 9.6 mm at his side at his 0%. His belly is one shape, so his
+    tee is not kept out of him at its sizes (`clearAtHerSizes` is hers): not needed by those numbers. Before it, at his 0%
+    with his build (his 20K and 9K): the game skin p50 0.01 mm, p95 0.13 and 0.12, one point 5.1 mm 12 cm in front of his
+    hip joints; the tee 0.00.
+  - HIS CREW CUT'S TIPS DREW BLACK IN THE FILE (a fault found the same day, pictured beside the room; fixed:
+    `dressedFile.ts` `bothSidesLit`). A strand is a sheet drawn from both sides; glTF turns a double-sided face's facing
+    round where its back is seen, the room never does (`HAIR_NORMAL_LINE`), and the tips over his crown, seen from their
+    backs, were lit as facing away. The hair file is written with each triangle twice, the second turned round, its material
+    one-sided; its triangles read off the hair the room wears. PICTURED after: his crown as the room has it, and her
+    ponytail on her 9K (exported at her 100% in the crew tee: the game skin read back p50 0.00 mm, p95 0.03, at most 2.0;
+    the tee 0.00).
+  - A PICTURE WITH SEE-THROUGH TEXELS IS WRITTEN STRAIGHT (`gameSkin/png.ts`; the same day): a canvas multiplies the alpha in,
+    and the colour grown under the tee's, the skirt's and the hair's see-through texels came out black (MEASURED: under the
+    hair's 132,762 texels of alpha 0, RGB 0, where the site's own file has its colour). Those pictures are PNG written from
+    their bytes now (his tee's file with its 1024 px picture 0.17 MB more, his crew cut's 0.48 MB more with its triangles twice), the hair's colour grown under them (`growUnder`).
+  - READ THE FILES WITH THE ROOM'S CLOCK HELD (`hold(true)` before EXPORT, until the pictures are taken): between EXPORT and a
+    picture her bones go on moving, and a tee read back after showed her shoulder through it (MEASURED: the tee 1.5 mm off
+    where it was drawn at p50, 2.5 at most, with the clock running; 0.00 held, 2026-11-30).
+- **DROPPED FOR ONE MODEL WITH A LIVE DETAIL** (Joshua, 2026-12-02, of his phone's first bake report, the 9K dressed and read
+  back in 49 s: "I am wanting to not have 3 models total… I rather just one, and we already have "Detail" in our games that
+  do basically the same thing without needing to bake each outfit 3 times per model"; to his other games' agents: "Disregard
+  all about the lower models, we already have it working well"). Nothing below is built on; the room is made faster
+  instead ("Running smoother: one model, a live DETAIL", below).
+  ITS UNFINISHED PARTS ARE SWITCHED OFF ON THE SITE (v0.9.90, as the PERFORMANCE check went to main; `GAME_PARKED_ON`): her
+  shoes' file, her poses as clips, the cloth's swing bones and her opening's shapes for how open are put in EXPORT DRESSED's
+  files in the work preview alone (`__CCBS_PREVIEW__`), and the bake room shows its parked checks there alone; on the site
+  EXPORT DRESSED is as v0.9.89 has it. `docs/GAME_EXPORT.md` says PARKED at each.
+  WHAT IS ON THE SITE STAYS (Joshua, 2026-12-02, the same evening: "I do like we still have the lower export in the CCBS
+  settings, definitely keep that feature as it also bakes the outfits in the lower model if I want for custom
+  characters"): GAME BODY (FULL · 20K · 8K) and EXPORT DRESSED in SETTINGS are kept and not taken out; only the parked
+  parts above wait. In the room a game skin carries her kicks, her womb's and baby's push, her springs and her breath
+  (`wearGameSkin`: her jiggle program on its material; `stepGameSkin`: her `jiggle` and push attributes carried through
+  the link). MEASURED 2026-12-02 in the room (her 73%, the bikini, the 8K; the clock held): a kick held at its height
+  (18 mm, on her left side under her ribs) pictured from her front on the 8K and on her full skin, and with it over -- the
+  same bump on both, its lower edge a little sharper on the 8K (its triangles); the 20K not pictured (the same code). Its
+  exported file has none of them (they are the room's live body): a game draws its own.
+- **THE 9K AND 20K POSTPONED** (Joshua, 2026-12-02: "Let's stop and postpone the 9K and 20 K models"), part-way through
+  finishing four parts of the dressed files ("finishing up the shoes, poses, cloth swing, and opening"). ON `claude-work`,
+  NOT ON `main`, NOT YET SHOWN TO HIM:
+  - HER SHOES: `<stem>-shoes.glb` (`shoesGameFile`, `gameSkin/meshesFile.ts`, `shoeCut.ts`), simplified to some 2,470 points
+    a shoe (`GAME_SHOES`); their lift in `asset.extras.ccbs.shoes`; the game skin's triangles under them left out (1,616 on
+    the 9K). MEASURED 2026-12-02 (her 0%, the crew tee over the A-line): read back 0.00 mm at full size; pictured beside her.
+  - HER POSES: one-frame clips in the body's file (`poseClipsNow`, `gameSkin/poseClips.ts`), `pose:<id>` and `@200` where
+    her bump changes the pose. MEASURED: STAND played by GLTFLoader, p50 0.87 mm (her breath), 12 mm at her fingers; the
+    other poses NOT READ (the batch was stopped).
+  - THE SWING: VRMC_springBone chains on the tee and the skirt (`gameSkin/swingBones.ts`, `swingSim.ts`, `swingGarment`).
+    Walking beside her, a slit of her thigh up the skirt's front and her seat through the tee's hem: fixed in the code
+    (the skirt at 24 chains; a tee's points that lie on her kept on her skin's bones, `SWING_FREE`) and NOT YET SEEN IN THE
+    ROOM.
+  - HER OPENING OPEN: `opening:<key>` shapes in her opening's file, none under clothes (drawn closed there); NOT YET READ
+    BACK bare (`gameOpeningCheck`).
+  - FOR POCKETFORGE: her shape weights by belly size (`gameShapes.ts`, the table in `docs/GAME_EXPORT.md`,
+    `docs/game-shape-weights.json`). Asked of him, not answered: `shape:zeroRefine` exported as its own shape.
+  MEASURED, NOT NEEDED: his facing turned over his belly (his 0, 100 and 200% on the 20k and 8k from his side and
+  three-quarter, lit as his full skin is: he has no crease, as she has).
+- FOUND, NOT LOOKED INTO: on his full skin at 200% a wet-looking streaky shine on his upper belly under his chest (pictured;
+  not on the game skins, not at 100%).
+- FOUND, NOT FIXED: in her T-pose the 9K shows a band of white-blue glints along the crease where her raised arm meets her
+  side (pictured 2026-12-02 from her side, a little under her arm; her full skin has none). MEASURED, WHAT IT IS NOT: its
+  facing turned or its own (`gameSkinTurns`), its normal map (`gameSkinMaps`), what she wears drawn on it (`gameSkinDress`
+  off) and its colour picture (off: the glints white on white) -- the same in each; its roughness picture is not low there
+  (its lowest texels, 78 to 94 of 255 against 106 over her, all on her fingers). Most likely its own coarse triangles at
+  the crease, seen at a grazing angle, their facing away from the eye, with her skin's relief tile on them: not measured.
+- After anything changes it: `tests/gameSkin.test.ts`, `tests/gameBody.test.ts`, `tests/settingsPanel.test.ts`,
+  `tests/clothFile.test.ts`, `tests/dressedFile.test.ts`, `tests/bakeWeave.test.ts`; then the generator, and the room: the
+  three skins side by side, under her breast at 0 and 100%, her opening's region from in front and behind, a birth on both,
+  and EXPORT DRESSED read back (`gameClothCheck` with the dressed file) and drawn beside her (`gameFilesShow`).
+
+## Her nipples, flat to out
+
+- **NIPPLES, 0 to 200%, 100 as she is** (Joshua, 2026-11-28: "make the nipples adjustable from flat to out (a slider 0-200%
+  normal is 100% like the belly)"; `actor/bodyShape.ts`, the breasts' group; kept with her body). `sarahlab/nippleShape.ts`:
+  - OVER 100 a shape field, `shape:nipples`, laid by the room as she loads (`layNipples`; not in her file): her nipple 5 mm
+    out and her areola raised 1.5 mm round it at 200% (`NIPPLES`, GAME TUNING), along her skin's facing there.
+  - UNDER 100 her normal map's relief over her areolas eased toward her skin's smooth facing, none at 0%
+    (`skinDetail.ts` `skinNipples`, `skinNippleRelief`): her body file's breast is smooth there (MEASURED, her profile
+    through each areola: no step of a millimetre) -- her nipple is her skin's picture and its normal map.
+  - Where: each areola's middle as her EVEN skin's colour has it (MEASURED: (0.1034, 1.2811, 0.0684) and (-0.1032,
+    1.2806, 0.0685) rest metres), 16 mm out from her breasts' most forward points.
+- The game skins carry it: in the room by following her; in their files as `shape:nipples` (weight (NIPPLES - 100) / 100).
+- NOT DONE: her breasts flattened (a Trello card of its own: Joshua, "maybe a later task"); his nipples.
+- `tests/nippleShape.test.ts`, `tests/bodyShape.test.ts`.
+
+## BODY DETAIL through clothes (the trunk's muscles under a top)
+
+- **IN THE SITE SINCE v0.9.84** (Joshua, 2026-11-29: "Good to push"; first asked of the male base model's painted shirt: "can we have the options
+  to smoother his chest area to not see the muscles/abs? Maybe add a fabric show like how we have the navel, breasts, etc…
+  per fabric which can show more of less with manual override?"). A fourth slider beside BREAST, NAVEL and VULVA DETAIL,
+  one for the outfit, AUTO (each piece's fabric row, `detailMaterials.ts` `body`, `autoBody`, `resolveBody`: GAME TUNING --
+  fine jersey 37%, athletic knit 51%, sweater 0, sheer nylon and thin paint 100) or MANUAL 0 to 100%. Kept with a save
+  (`DetailOverride.body`; absent is AUTO) and in the game export (`detailThrough.body`).
+- `bodySmoothing.ts`: THE TRUNK'S SMOOTH COPY, worked out once a body -- at each point of his chest, belly, back and hips
+  the quadric fitted to the skin round it (a Gaussian 5% of his trunk wide, 2.2 of it out; skin facing its way, no arm,
+  hand or head) -- a dome is kept, the grooves of his abs and the edges of his pecs are not. HER CHEST IS LEFT AS IT IS
+  (`chest: false`: her bust and the crease under it are approved shapes); a nipple's and the navel's own areas are out of
+  it (BREAST and NAVEL DETAIL's); it eases in over 8% of the trunk from its edges. The room lays it as `shape:bodySmooth`
+  (`keepBodySmooth`), at each point by how much paint covers it times (1 - that layer's BODY DETAIL) (`bodyHide` in the
+  fabric panel), and over all of the trunk by the tee's own under a cloth tee (`clothShirtOver`); nothing under 0.1
+  anywhere (her bikini's 8%) is worked out or laid. Worked out a slice at a time (`bodySmoothingSteps`, `inSlices`), held
+  behind the opening cover while it is (`dressedWaits` 'body detail'); a change waits until it rests 250 ms.
+- MEASURED 2026-11-29 in the room (light skin, 1x): on him 19,189 points, the copy's move 5.4 mm at the most, worked out in
+  1.9 s of slices on the build machine (a phone NOT MEASURED); his jersey tee AUTO 3.4 mm; on her (a painted tee and
+  leggings) 12,637 points, 6.8 mm, 1.2 s. PICTURED: his painted tee off, AUTO and 0% from his three-quarter -- his abs and
+  the lines of his pecs and ribs gone at 0%, his navel and nipples their own; her back under a painted tee, off and AUTO.
+  Under his cloth tee it is laid (19,189 points) and the tee lies a little smoother: the cloth bridges most of it already.
+- TWO FAULTS FOUND ON THE WAY, fixed and pushed alone in v0.9.83: VULVA DETAIL read back from a save; his nipples and navel
+  found where they are ("The male base model": HIS NIPPLES AND NAVEL ARE FOUND WHERE THEY ARE) -- the field keeps out of
+  the areas those two say are his.
+- NOT DONE: her back's and his back's own look under a top not tuned; the copy is of the body at rest (her belly and his
+  shapes laid on it as they are).
+- The probe's `bodySmooth(on, tune)`, `keep('body', value)`. After anything changes it: `tests/bodySmoothing.test.ts`,
+  `tests/nippleRing.test.ts`, `tests/sarahLabFabric.test.ts`, `tests/characterSaves.test.ts`; then the room: his painted tee
+  at off, AUTO and 0% from his three-quarter, and her back under a painted tee.
+
 ## Six paint layers, and their order
 
 - **SIX LAYERS** (Joshua, 2026-11-19: "we have a 3 layers, and can we actually raise that amount up to 6 layers? Will be
@@ -236,6 +656,107 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - MEASURED in the room 2026-11-19 (light skin): the pencil skirt's outfit with knee socks, a sports bra and a tank added
   as layers 4 to 6, each drawn; the tank moved under the crop tee and back by the arrows, drawn so each time.
 - `tests/paintLayers.test.ts`.
+
+## A piece's finish and its accents (trims, stripes, panels; gloss, metal, shimmer)
+
+- **SMOOTH TRIMS, STRIPES AND PANELS OVER A PAINTED PIECE, AND HOW IT TAKES THE LIGHT** (Joshua, 2026-12-15: "can we mask body
+  parts like breast, chest, arms, legs, etc… but really want the ability to like paint smooth trims and stripes over outfit
+  colors and custom outfits by shape? Like GDM made trim and striped over the base catsuit, added shimmer/shine/gloss";
+  of the plan put to him, "good to work on all of it and use multiple agents"). In the Fabric tab, for the piece selected,
+  under its fabric: FINISH (GLOSS, AUTO the fabric's own; METAL; SHIMMER) and STRIPES & PANELS (ADD: leg, side and arm
+  stripes, a pinstripe, piping along the piece's own neckline, sleeves, hem, waistband or legs' ends, a LEG LINE; knee ring, ankle band,
+  cuff, arm band, waist band, two-tone; side panel, shoulder cap, knee pad, cups; CHEST, BELLY, BACK, ARMS, LEGS, THIGHS,
+  CALVES), each with its colour, sides, its numbers, a BORDER (a colour and a width just outside it) and its own finish,
+  ▲ ▼ REMOVE, at most eight a piece (`MAX_ACCENTS`). Files: `accents.ts` (the contract: types, ranges, presets, reading a
+  save), `accentShapes.ts` (where she is measured and each shape's signed distance, on the CPU and in GLSL formula for
+  formula), `fabricFinish.ts` (gloss to roughness, metal, the flakes and the studio, GLSL), `accentPanel.ts` (the controls);
+  `fabricMaterial.ts` and `fabricPanel.ts` put them together. Three agents wrote the three pure parts; the lead the rest.
+- **WHAT GDM DOES, AND WHY NOT ITS WAY** (read 2026-12-15, its `paintMask.ts`, `suitShapes.ts`, `outfitMaterial.ts`): its
+  shapes are signed distances on her body parts' measures written into a hand-paint layer, ONE NUMBER A POINT OF HER SKIN --
+  as fine as her points (a centimetre apart on her back): thin lines tore, edges stood in teeth over a big belly, and it
+  moved its best ones into its shader. Here every accent is drawn FOR EACH PIXEL from the start, as a drawn top's neck
+  opening is: at the pixel's place on her REST skin with her slip pulled back (`pulledSlip.ts`, laid while accents are worn:
+  `layLowSlip`), its distances ROUND her trunk times her skin's stretch across her there, so a stripe keeps its width on her
+  bump; drawn on the piece's own cloth BEFORE the piece is laid on her, so it is never past the piece's own edges (a stripe
+  stops at a legging's hem, ARMS at a catsuit's wrists); in its colour on the piece's own knit (an edging's way); held to
+  `ACCENT_HOLD` before its slope is taken (where a part stops applying its distance jumps).
+- **WHERE SHE IS MEASURED** (`accents.ts`'s header; `accentShapes.ts`, its 27-vec4 frame from her joints and her rest skin,
+  `accentFrame`, made once a body): leg (0 hip joint .. 1 ankle, round its own bone, 0 front, 90 outer), arm (0 shoulder
+  joint .. 1 wrist), trunk (0 hip joints .. 1 base of her neck, round her trunk's MIDDLE at each height, measured from her
+  back's skin and half her usual depth, as GDM's), neck. A part applies by a smooth weight, never along her triangles.
+  MEASURED (`tests/accentShapes.test.ts`, her body file): a 2.5 cm leg stripe 2.47 cm across, a 3 cm knee ring 3.06 cm
+  along her leg; no step on her limb row in any preset's shape.
+- **HER ARMHOLE: WHICH SKIN IS HER ARM'S, BY PLACE** (Joshua, 2026-12-15, of ARMS hanging a ragged tab down the front and back
+  of her armpit and stopping at a level line across her deltoid, his marks on the pictures: "mainly fix around the arms";
+  `accentShapes.ts` `ACCENT_ARMSCYE`, `armholeOf`, `fabricAccentArmDistance`). Until then her arm and her trunk both applied
+  near her shoulder and down her armpit (`ACCENT_ZONE`, gone) and her limb flag decided below that. Now a SIGNED DISTANCE,
+  worked out once a pixel, tells her arm from her trunk; an arm's shape ends there and every other shape begins there,
+  as a set-in sleeve's seam runs; a two-tone's ARMS TOO is everything past it:
+  - past a LOOP round her shoulder, `along` her arm against her way round it, seven numbers FITTED on each body to the row
+    of its triangles where its bones hand its skin from its arm to its trunk -- through the row's DEEP side (its 90th
+    percentile down her arm each 20 degrees round): through its middle, islands of her side's and back's skin stood past
+    it (pictured), the row zigzagging 5 cm down the front and back of her armpit;
+  - past it by 1.4 cm, within her arm's reach of its bone (MEASURED on each body: half way between her arm's skin's
+    furthest and her trunk's nearest, to her wrist and past it), the reach widening toward the loop so her deltoid is
+    never cut; never past her fingertips;
+  - facing away from her upper arm's bone (her rest normal, `vFabricNrm`; `ARMSCYE_FACING`): the skin of her side and
+    back in her armpit faces her arm, and the loop and the reach alone left a smooth tab of it (pictured).
+  ARMS starts at -0.2 down her arm (it was 0.08: the level line), so it is everything past her armhole.
+  MEASURED on her body file: her trunk's skin told her arm's 67 points, none deeper than 1.5 cm; ARMS covers every point
+  of her arm's skin from 0.3 to 1.4 down it and none of her trunk's there. PICTURED in the room (light skin, 2x), the
+  body-part suit's ARMS from her front three-quarter, over her shoulder and from her back: a set-in sleeve, no tab.
+  THE SPORT SUIT'S SHOULDER CAP now ends at her armhole as a sleeve's top does (it went 3 cm onto her shoulder's top).
+- **A LEG LINE** (Joshua, 2026-12-15: "adding the belt style hem along the front crotch and buttocks cheeks to make it look
+  more like a shirt… give better use control and I can tweak it and share what I did in the front and back, then you can
+  adjust and make sure it's smooth for all belly sizes"; `accents.ts` `legLine`, `LegLine`, `LEG_LINE`, `legLineAt`): a band
+  round each leg where a leotard's leg opening runs, the one smooth curve round the thigh through four heights along her
+  leg -- HIP (OUTSIDE), FRONT, CROTCH (INSIDE), SEAT (BACK), its sliders -- as his briefs' leg opening is drawn
+  (`bottomCut.legOpenOf`). Kept as the accent's `line` (on a leg line alone). Default -0.12, 0.02, 0.13, 0.07 (GAME
+  TUNING by eye): at 0.06 at her crotch the two legs' bands met there and ran down her crotch's middle in a strip.
+  HIS NUMBERS FROM FRONT AND BACK ARE TO COME; then it is looked at again at every belly size.
+  - ITS EDGE BY HER CROTCH WAS RAGGED, at 0% and 200% (pictured): it runs through the creases at the tops of her thighs,
+    10 cm under her hip joints, where her shapes slide her skin each triangle its own way, and her pulled slip stopped at 8
+    cm under them. Her slip now reaches 18 cm under them (`LOW_CUT.slipUnder`, 25,500 points for 23,527), and an accent
+    takes it less toward the region's ends, none at them (`ACCENT_SLIP`). The drawn bottoms' waistbands read the same slip:
+    MEASURED, from 3 cm under her hip joints up, it moved p50 0.01 mm, p99 0.29, at most 0.68 at her 0% belly; 0.05, 0.70 and
+    1.67 at her 200%. PICTURED after, close on her crotch at 0 and 200%: one smooth edge.
+  - MEASURED on her body file: the band's middle at its four ways round within 0.02 of its heights (its seat 0.087, the
+    band crossing her seat at a slant), 2.75 cm across at the front of her thigh for 2.5. PICTURED (light skin, 2x) at 0,
+    100 and 200% from her front, side, back and below; the controls on a phone-sized page.
+- **IN HER SHADER ONLY WHEN WORN** (`fabricMaterial.ts`): a finish's code (`-fin`) and room for accents (`-acc<n>`,
+  `ACCENT_ROOM` 4, 8, 16, 32 for all her layers together, one vec4 array, each layer's own start and count) are compiled
+  in the first time a piece asks; until then her program is the text it was (`tests/topDetails.test.ts`'s hashes). It only
+  grows, so moving an accent never compiles her again. HER CLEAVAGE BRIDGE takes the accents of the layer it belongs to (at
+  its own rest place): without them a two-tone's and the cups' colour stopped at its edges in a white bar across her chest
+  (pictured, then fixed).
+- **THE FINISH** (`fabricFinish.ts` `FINISH`, GAME TUNING): GLOSS a straight line from roughness 0.95 to 0.12 (absent: the
+  fabric family's own); METAL 1 is metalness 0.6, its roughness pulled toward 0.35; SHIMMER, flakes 3 mm a cell (at 1.2 mm
+  they were under two pixels from a metre off: MEASURED), each a small mirror (roughness 0.18) tilted its own way,
+  faded where under two pixels. THE ROOM HAS NO ENVIRONMENT TO REFLECT: a soft studio (light above, a horizon band, a dark
+  floor) is added in the reflection of a piece WITH A FINISH OF ITS OWN alone (`fabricStudio`), so plain clothes and her
+  skin are as they were. With a finish the topmost cloth over a pixel decides its roughness (before, the last layer's).
+- **A CHANGE IS LAID AT ONCE, THEN AT MOST EVERY 120 MS** while a slider is dragged (`ACCENT_LAY_MS`): laying every piece
+  again (the editor's sync) is 65 to 80 ms on the build machine (MEASURED 2026-12-15).
+- **KEPT AND EXPORTED**: `FabricChoice.finish`, `.accents` (only where set: a save from before is the text it was;
+  `characterSaves.readChoice`); the game export's piece `finish` (as kept, and the roughness, metalness and shimmer it comes
+  to) and `accents` (`docs/GAME_EXPORT.md`, "A piece's accents"). The probe's `accents(layer, finish, list)`.
+- **THE BAKE ROOM'S ACCENTS** (`bakeCases.ts` `ACCENT_CASES`, 7 cases): a sport suit (red stripes with white borders, rings,
+  a silver metal shoulder cap), a two-tone suit (a navy top and arms, gold metal cups with shimmer, knee pads, gold piping
+  at its neck) and a gold metal suit, at 0, 100 and 200% and with her arms out, for his phone.
+- MEASURED in the room 2026-12-15 (light skin, 900 x 900 at 1x; a phone-sized page, 430 x 932 at 2x, for the controls): the
+  sport suit at her 73% from her front, three-quarter and back, at 200% from her three-quarter and side, in her T-pose from
+  her front and under her arm; the two-tone suit at 0 and 200%, close on her chest; the gold suit; CHEST with LEGS, BACK with
+  ARMS, BELLY with SIDE PANELS and CALVES, each from her front, three-quarter and back -- every edge clean, each inside the
+  suit; the controls opened on the suit's piece. No error on the page.
+- NOT DONE, AND NAMED: accents on the cloth tee and the skirt (their FINISH is offered); a list row is named by its kind
+  and part ("LEG BAND" for a knee ring); glitter shows only from about a metre and a half in, and its flakes read as DARK
+  SPECKS close up (pictured; asked of him, not fixed); a phone's speed with accents NOT MEASURED (the bake room's
+  PERFORMANCE says). FOUND, NOT TOUCHED: white flecks at the middle of her crotch on a painted suit with no accent (pictured).
+- After anything changes them: `tests/accentShapes.test.ts`, `tests/fabricAccents.test.ts`, `tests/fabricFinish.test.ts`,
+  `tests/accentPanel.test.ts`, `tests/topDetails.test.ts`, `tests/characterSaves.test.ts`, `tests/gameExport.test.ts`,
+  `tests/bottomCut.test.ts` (her slip's region); then the room: the ACCENTS cases, a stripe at 0 and 200%, a shoulder cap
+  with her arms out, the cups under a high neck, ARMS close on her armpit from her front and back, and a LEG LINE close on
+  her crotch at 0 and 200%.
 
 ## A painted top, drawn
 
@@ -459,7 +980,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
       is her rest height. TRIED in her T-pose: her rest place and slip carried by her bones (a tab rose up the front of her
       arm: her raised arms' shapes were left out); and her arm's skin carried out past her trunk's reach (read in the
       vertex stage) put over it too (a notch into her armpit, toothed a triangle at a time).
-    - ITS ARMS ARE HERS: nothing of it further out from her middle than HER TRUNK REACHES there (`TopFrame.reach`, laid the
+    - ITS ARMS ARE HERS: nothing of it further out from her middle than HER TRUNK REACHES there (`topCut.frameReach`, laid the
       first time a bandeau asks -- a third of a second on the build machine -- from her trunk's vertices and the places of
       the row of triangles joining her arm's skin to her trunk's that keep any of her trunk's share, spread, taken across
       between the creases of her armpit, evened and 5 mm more: `SIDE_REACH`), read in a picture of her side at her rest
@@ -531,6 +1052,142 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   `tests/bottomCut.test.ts`, `tests/topCut.test.ts`; then the room: the henley and a tee at 0, 100, 150 and 200% from her
   front, three-quarter, side and back, and seated.
 
+## A painted shirt's hem band, of her own skin's points (ON THE SITE SINCE v0.9.95)
+
+- **ON THE SITE SINCE v0.9.95** (Joshua, 2026-12-16, of the pictures with her skin under the span bare: "Looks great now! Good
+  to push:)"): the level hem, the band, its span and her bare skin under it.
+- **ITS HEM LEVEL TO HER 50% BELLY** (Joshua, 2026-12-15, of the hem on her skin's line at 0%: "keep the bottom edge
+  flat/straight as least at lower belly size… from 0-50%, flat bottom edges. It looks weird with a slight upwards crest").
+  `fabricMaterial.ts` `SKIN_HEM_BELLY`, `skinHemShare`, `skinHemDistance`, the uniform `fabricCutSkinShare`: a painted
+  shirt's hem is the level line alone to her 50% belly, the higher-of-two (on her skin as well) eased in by her 100%. GAME
+  TUNING. `tests/topOutline.test.ts` ("a painted shirt's hem is level at her small bellies").
+- **A BAND OVER ITS PAINTED HEM, MADE OF HER OWN POINTS** (Joshua, 2026-12-15: "adding our bottom shirt 👚 hems back… but
+  make it follow the skins points… was offset (off the body around the belly) when looking at an angle"; "let's add the
+  painted hems back"). `hemBand.ts` `HemBand` (the panel's `dressHemBand`): her triangles under the painted band, each point
+  hers where her shapes and morphs put it, carried out along her facing by its lift (`tunicDrape.HEM_LIFT_*`), on her
+  bones, her springs and her baby's push; its edges drawn for each pixel by the numbers her skin reads, its stitched band
+  and seam, and its bottom lit as a hem's fold turning under (`HEM_BAND.roll`, turned by the level line's rise laid with
+  each point: told from the pixels' slopes it broke into dashes at her big bellies). Laid again when her shape, weights or
+  slips change, at most every 200 ms. The probe's `hemBand({ off, lift, roll, share, span, points })`.
+- **ACROSS A GROOVE OF HERS IT SPANS FLAT** (Joshua, of it dipping into the top of her cleft: "Yes, span the groove, but
+  need to make sure the front and back look good standing to sitting"; `HEM_SPAN`, the header of `hemBand.ts` has each
+  part and why). Where her bones pose her, at each height along the hem (the level line's), the convex outline round her
+  cross-section -- a taut band; each point under a side bridging a hollow a centimetre deep and more goes out to it, square
+  to it, spread evenly along it, lit as her skin faces at the groove's lips, its weave read where it lies; above its
+  stitched band it eases back onto her over 6 cm, drawn on past its band where lifted. Across the groove its hem is the
+  level line carried to meet her skin's beside it. Behind her at every size of belly, in front while her hem is level; as
+  far as she STANDS (`FabricHooks.standing`, `HEM_SPAN.stand`: all of it standing, none a third of the way down to a seat --
+  seated its hem is under her on the seat, and spanned there the hollow between her seat and the stool showed in a patch
+  of shade; half-way down her cheeks lean across its rows and it lifted the skin beside her groove in patches). Its
+  underside is never drawn (turned-over triangles of its ease showed dark as she sat down).
+  - WRONG TURNS ON THE WAY, EACH SEEN IN THE ROOM AND TAKEN OUT: an averaged envelope (it lifted only the groove's floor,
+    a centimetre, where her cheeks stand 4 cm further back); lit by its own slope (a white patch over the groove); easing
+    off within its band (a crumpled tab at the hem); spanning shallow hollows (seated, it slid into her skin in patches);
+    behind her told by the band's middle (at 200% a sling between her thighs); lifted square to her hips' bone (it tilts
+    with her bump: its edge in teeth); its hem on her skin's line, its offset smoothed over her skin, or from the
+    outline's ends (teeth each time -- THE CAUSE, READ OFF ITS TRIANGLES: picked by the shirt's paint a point, which
+    follows her skin's dipping line, the triangles stopped above the hem across the groove, and its edge was their ragged
+    end; `HEM_BAND.coverRings` takes them a few rings past). READ THE TRIANGLES BEFORE A FOURTH GUESS.
+- MEASURED in the room 2026-12-15/16 (light skin; 1x for readings, 2x for his pictures), the painted henley + leggings: at
+  0% standing her cleft at its hem 3.6 cm deep under the outline (the span lifts it 36.6 to 38.5 mm, the bridge flat to a
+  millimetre across: laid z -0.198 from cheek to cheek), about 360 of its points lifted at 0% and 400 at 100 and 200%; a lay
+  of the span 30 to 45 ms on the build machine (a phone NOT MEASURED), laid again as her bones turn more than about 3
+  degrees against her hips; seated none. PICTURED standing at 0, 100 and 200% from behind, below, above and her
+  three-quarters, sitting down at 0.6, 1.25, 1.9 and 2.5 s, seated at 0, 100 and 200%, standing up again. The full suite
+  passes (249 files, 2741 tests).
+- **HER SKIN UNDER THE SPAN IS BARE OF THE SHIRT'S PAINT** (Joshua, 2026-12-16: "Can you remove the painted part under the
+  hem? It looks weird with both…"; `hemBand.ts` `bareUnder`, `HemBand.under`; `HEM_SPAN.bare`). Seen from below, her skin
+  in the groove under the span was the shirt down to its hem -- a tongue of shirt under the span's own hem. Now where the
+  span stands off her by 3 mm her skin shows what she wears under the shirt: laid on her skin as a shirt's drape's "hangs
+  clear of her" was (`fabricMaterial.setHang`, the aux attribute's x, the shirt's layer; the panel's `layHang`, while no
+  drape is worn), one value a point, the lift over twice the threshold, so the edge is read between her points as the
+  lift is. OVER THE SPAN'S EASE 8 MM, from its band's top all of it 1.5 cm up: at 3 mm all over, her bare skin showed in
+  specks where the ease runs back onto her (her own roundness stands through it between its points by a few millimetres:
+  painted, they had never shown); at 6 mm all over, chips of the shirt under its hem at the groove's lips. MEASURED
+  2026-12-16 (light skin, 2x, the henley): 290, 326 and 326 of her points bare at 0, 100 and 200%, none seated; PICTURED
+  standing at 0, 100 and 200% from below, behind and her three-quarter and sitting down at 0.6 and 1.25 s -- no tongue,
+  no speck (blue in the shirt counted: none, but 3 pixels at 200% from her three-quarter), no chip. The probe's
+  `hemBand({ bare })` switches it, `hemBand().hang` says what is laid. The full suite passes (249 files, 2745 tests).
+- NOT DONE: walking is laid again at most five times a second (the span is her pose's); other painted tops than the
+  henley not looked at; the light skin alone looked at.
+- After anything changes it: `tests/hemBandSpan.test.ts`, `tests/topOutline.test.ts`, `tests/topDetails.test.ts`; then the
+  room: the henley standing at 0, 100 and 200% close on her cleft from behind and below, seated, and sitting down.
+
+## Breezy: a stocking's slanted top, a tee's armhole and side straps (HANDED TO GDM's AGENT, unfinished, on `claude-work`)
+
+- **HANDED OVER** (Joshua, 2026-12-08, 15:40: "hold off on doing clothing, let me have the GDM agent do it instead for the
+  game like the other outfits, and I will keep your work only on CCBS features… It can read your branch and take over").
+  The lead does no more clothing here. OFF ON THE SITE SINCE v0.9.94 (it went to `main` with the accents, his "Push what you
+  have"): the armhole, the side straps and the slanted top are drawn and offered in the work preview alone
+  (`paintTemplates.BREEZY_WIP`, as `GAME_PARKED_ON`; the bake room's BREEZY there alone); on the site a tee at SLEEVE's least
+  is as v0.9.93 had it. A drawn tee's NECKLINE to a turtleneck is on (his space outfits wear it). WHERE IT WAS LEFT (all on `claude-work`, none of it on `main`, none shown to him
+  in the room but the first straps picture):
+  - THE ARMHOLE, REWORKED THE SAME EVENING and NOT YET SEEN IN THE ROOM: its foot a level about her chest as she moves
+    (`TEE_ARMHOLE`, `armholeLimb`, `fabricCutReach`), her side and her arm told apart under it by her trunk's reach. The
+    CPU's tests pass (`tests/teeArmhole.test.ts`); the shader has it formula for formula, compiled by the tests, never drawn.
+    His phone's bake of the build before (296651c) showed the cutout eating her side to a flap at the hem and a faint line
+    round her upper arm; the lead's room pictures of the next try (her foot on her rest skin, dd1e25b) showed teeth under
+    her raised arm and a patch of her back's fold on her arm.
+  - THE STRAPS: drawn in the room at 55 degrees round her (pictured for him). He: "they don't cross the belly… it stays on
+    the side" -- read as: his reference's straps stay on her sides down to her bikini at her hips, and these went in under
+    her bump. Begun: an angle at the hem and another at the foot (`TopStraps.phiLow`, `StrapParams.roundLow`,
+    `SIDE_STRAPS.roundLow`), on the CPU alone -- THE SHADER STILL DRAWS ONE ANGLE (`fabricCutStrap.x`), the same as the CPU
+    while the two are equal (the default, 55). SKETCHED on her body file and not yet put in: 50 degrees at the hem, 75 at
+    the foot, down to 4.5 cm over her hip joints -- on her sides to the bikini at her hips, as his reference has them.
+    To finish: the second angle in the shader and a slider for it, then the defaults.
+
+- **HIS BREEZY** (`docs/reference/gdm-outfits/03-breezy-*`: his character, his notes, his picture of her in the room; the
+  reference `03-latched-bikini-harness-and-thigh-boots.png`). Joshua, 2026-12-08, of what is left: "need to do the side
+  belt/strap connector, adjust the leggings slanted shape, and colors/textures"; "Yes, also fix the edges around the arms
+  and make sure straight down and straight out (90°) looks good and doesn't show ragged edges". NOT DONE: the colours, the
+  arched hem (asked), her outfit on the menu. HIS PHONE BAKES HER: the bake room's BREEZY (`bakeCases.ts` `BREEZY_CASES`:
+  her paint as he set it and the straps, 100% arms down and out, 0% and 200%), 10 s there (his report, 2026-12-08).
+- **SLANT · OUTSIDE HIGHER** on legwear (`paintTemplates.ts` `legSlant`, the dial `legSlant`; `bottomCut.ts` `LEG_SLANT`,
+  `legSlantOf`, `LowSpec.topOpen`): its top a curve round the thigh through four heights, as his briefs' leg opening is
+  (`legOpenOf`) -- at 1 the outside 0.10 of her leg higher than LEG TOP, behind 0.06 higher, in front 0.04 lower, inside
+  0.12 lower (GAME TUNING off his reference), LEG TOP their mean; 0 (and a look saved before) the flat ring it was. Its way
+  round read at the rest place, how far down as posed (a flat top's measure). In the shader it rides in the layer's
+  opening numbers (legwear has no leg's end to shape), `fabricLowLeg.w` saying so. PICTURED 2026-12-08 (light skin, 1x,
+  her 100%): 0 and 1 from her front, side and back. `tests/bottomCut.test.ts` ("legwear's top slanted").
+- **A SLEEVELESS TEE'S ARMHOLE, A ROUNDED CUTOUT** (`topCut.ts` `TEE_ARMHOLE`, `armholeAt`, `armholeArm`, `armholeSized`;
+  ARMHOLE · NO SLEEVE, `armOpening`; the shader's `fabricCutAt` where `fabricCutSide.w` is 0 and `fabricCutStart.z` over
+  0). A sleeve cut short of her armpit -- SLEEVE at its least is none -- ended where the one row of her triangles joining
+  her arm's skin to her trunk's mixed its sleeve's distance with its hem's: ragged over her shoulder and into her armpit,
+  on every drawn tee (his screenshot, 2026-12-04). Now, seen from her side at her rest place, a U round that row (open
+  above), and of it what lies further out from her middle than a gate (past her shoulder joint at its top, inside her
+  armpit at its foot) is the opening; her trunk's skin and her arm's alike take that edge. TRIED FIRST the same day and
+  taken out (his marks: "it should be a rounded cutout and also; no paint under the arms"): her arm's skin covered as far
+  out as her trunk reaches (the bandeau's `frameReach`) -- a grey wedge on the underside of her raised arm. Its SIZE
+  (0..1) moves its gate over her shoulder and its foot; a drawn tee takes the turtleneck (`takesTurtleneck`).
+  - ITS FOOT AT HER ARMPIT (his phone's pictures, her side under her arm cut away to a flap at her hem: "her arm sleeve looks
+    off/missing"; asked whether that was it: "Yes, 1"): at its smallest 2 cm over the row's lowest place -- MEASURED on her
+    as the room maps her arm (`BodyMap.arm`): that row runs down the crease between her arm and her side to 18.7 cm under
+    her neck joint, her armpit's hollow is 16.6 to 17.6; the foot was 18.3 (the oblong grown to hold all the row) and his
+    crop top's hem is 19.4. Now 16.7, her side under it covered down to the hem. What of the row is outside the oblong
+    (the crease) is covered on her arm's skin as on her trunk's: her arm's skin outside it covered out to `below` (the
+    row's places there and `clear` more) and down to the row's foot, bare further (MEASURED: 253 of her arm's points, in
+    the crease; none of the row where the mix of her two skins changes the cut).
+  - NO LINE ROUND HER UPPER ARM (his pictures, the same evening): her arm's skin was told as the oblong less the hole, which
+    is nothing on both sides of the oblong's rim beyond the gate, and the edge's antialiasing drew a faint line there. Past
+    `below` it is kept `apart` (6 mm) inside the rim (`tests/teeArmhole.test.ts`: none of her arm's points by the rim
+    within 3 mm of an edge).
+- **SIDE STRAPS** on a crop top (`topCut.ts` `SIDE_STRAPS`, `strapsOn`, `strapAt`, `TopCutSpec.straps`; `paintTemplates.ts`
+  `CoverageParams.straps`, the dials SIDE STRAPS · WIDTH (CM) -- 0 none, the default -- · ROUND HER (°), · DOWN TO (CM OVER
+  HER HIPS), `takesStraps`; the shader's `fabricCutStrapAt`, `fabricCutStrap`, `fabricCutStrapAxis`). Joshua: "the side
+  belt/strap connector"; 2026-12-04: "have a strap between the top and the bottom". One each side of her, part of the top's
+  layer and its fabric: the skin within half its width (round her, along her) of a line at one angle round her from her
+  front, laid round her spine's line (`TopFrame.spine`, her neck joint to the middle of her hip joints) carried 8 cm ahead
+  into the middle of her trunk; from 2 cm over the hem down. 3 cm, 55 degrees, down to 3 cm under her hip joints (MEASURED
+  off his reference's front view: the strap 0.82 of the way out to her side at its hem and at her hips alike; on her body
+  file at her 100%: her athletic bikini bottom's waistband under the strap 2.2 cm under her hip joints -- the strap goes
+  down the side of her bump and in under it; round her spine itself it ran down her side behind her bump). Read where her
+  skin was put on (her pulled slip, `pulledSlip.ts`, laid while straps are worn as for a painted shirt's hem): it stays on
+  the skin it was laid on as her belly grows. `tests/sideStraps.test.ts`. NOT YET PICTURED AT 0% AND 200% (his bake).
+- After anything changes them: `tests/teeArmhole.test.ts`, `tests/sideStraps.test.ts`, `tests/bottomCut.test.ts`,
+  `tests/topCut.test.ts`, `tests/topOutline.test.ts`, `tests/topDetails.test.ts`; then his phone's BREEZY bake, or the
+  room: the crop top at SLEEVE's least with her arms down (STAND, ARMS 0) and out (T-POSE), from her front and back
+  three-quarter, close on her shoulder and under her arm, and the straps at 0, 100 and 200%.
+
 ## The cloth tops
 
 - **Ten of the painted tops as the cloth tee, ADDED beside them** (Joshua, 2026-11-16: "Can we instead convert all the
@@ -553,6 +1210,113 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 
 ## The skirts (paint and cloth together): the pilot
 
+- **2026-12-03: EVERY SKIRT BUT THE PENCIL OFF THE MENU, THE TEE RIDES THE SKIRT, AND ITS TOP IS LATCHED AT HER HIPS.**
+  - OFF THE MENU while they are fixed (Joshua: "hide all the other skirts while we fix it, leave the pencil skirt"):
+    `sarahLabTool.ts` `OUTFITS_OFF_MENU`, `onMenu`, `menuOutfits` -- the A-line, mini and maxi and the three tee + skirt
+    outfits are not on the cards nor stepped by OUTFIT, and are still OFFERED (a save in one opens in it). `TEE_PENCIL`:
+    the cloth tee over the pencil skirt, put after everything there was.
+  - THE CLOTH TEE OVER A SKIRT RIDES IT, AND NONE OF THE SKIRT IS HIDDEN (his: "the cloth shirt was above the skirts at one
+    point which looked fine… not sure why you chose to hide it… that's not how it works"; of it riding: "the shirt looks
+    fine as it can lay over like that"): the tee's floors raised over the skirt AS DRAWN (`raiseOver`), the skirt stepped
+    first. The hiding of 2026-11-17 (`holdInside`, `besideCloth`, below) is the probe's `teeOverSkirt(false)`. MEASURED on
+    his device (the bake room, 2026-12-03): the skirt through the tee, 66 points and 22.6 mm at the most with the hiding,
+    0 to 6 points and 7.4 mm riding, over the pencil, the mini, the A-line and the maxi at 0, 100 and 200%, walking and seated.
+  - ITS TOP IS LATCHED AT HER HIPS (his: "All skirts should be a straight line all around… not bow up… try only the side
+    hip points… and not front and back… then, don't have to worry about trying to link or not link front and back to
+    different poses"; with a picture of a bikini latched at each hip, `docs/reference/gdm-outfits/03-…`: "that bottom
+    would be like the top of the skirt and it would be held on at the sides"). `skirtDraft.ts` `SKIRT_LATCH`,
+    `latchedHeights`, `latchShare`: the latches where the under-belly waistband's line crosses her sides; IN FRONT one
+    straight line (seen from her side) down from them, as steep as it needs to stay at or under that line over all of
+    her front; BEHIND one straight line level with them (`backDrop` 0); each column's point found ON those lines at her
+    own reach there (`ringReach`: the line's reach on the line, her skin's 3 cm and more under it). `clothSkirt.ts`
+    `holdTop`: the ring's places carried WHOLE BY HER PELVIS each frame, not each by its own spot of her skin. HELD AT is
+    LEFT and RIGHT alone (each holds its half). The 8-anchor smoothing of the same morning is gone with it.
+    MEASURED on her body file (`tests/skirtLine.test.ts`), cm over her hip joints, front / side / back: at 0% 4.3, 10.8,
+    10.8 (the line's 4.7, 10.9, 16.5); at 100% -2.4, 10.3, 10.3 (-1.8, 10.4, 16.5); at 200% -4.5, 9.3, 9.3 (-4.1, 9.4,
+    16.6); seen from her side straight to 1.5 mm; never inside her skin under the line; at 200% tucked under her belly in
+    20 of its front columns, where the line itself is in 25. Seated on his device before it (8 anchors): its edge 1.2 mm
+    wavy on the mean, 2.9 at the most; held spot by spot 2.7 and 9.8, in a U at her back.
+  - SEEN ON HIS DEVICE (his bake report of 2026-12-03): "Looks good"; seated in the pencil, her skin through it, and in a
+    few pictures her underwear over its top.
+  - ITS BACK HANGS LOOSE FROM ITS RING (his, of his phone's pictures of the site seated, its top at her back dragged down
+    in a jagged dip: "just fix the back part and let it be loose so it can span the gap without distortion… I like the
+    side, front, and everything is good… just the back… why make it more complicated than it needs to be").
+    `clothSkirt.ts` `SKIRT_BACK`, `backShares`, `holdTop`: behind her (all of it within 50 degrees of her back's middle,
+    none past 90) her places under the latched ring are carried by her pelvis as the ring is, by less the further under it
+    (none by 20 cm), and put out of her by her skin (`outOfHer`). Seated, her seat's skin slides some 11 cm down her:
+    held by her skin the ring went down with it in a U; held by her pelvis alone the run from the ring to the first row
+    (12.3 cm under it seated, 2 cm standing) went straight through her seat, her skin through it in two patches; carried
+    to 4 cm and none by 14, its rows were 5 cm apart where it eased off and her seat showed in specks there. MEASURED in
+    the room 2026-12-03 (light skin, 1x, the pencil under a painted crop tee): seated at 0, 100 and 200% from her back, at
+    0 and 100% from her back three-quarter, standing and in two moments of a stride from her back -- its top straight
+    behind her, none of her through it. The probe's `skirtBack({ full, none, back, off })`. `tests/skirtBack.test.ts`.
+  - A BELT OVER ITS TOP (a solid band an inch tall, held as its ring is: his, the same morning, "more like a belt (like in
+    GDM)") was built and TAKEN OUT ("why make it more complicated"): git has it (5c5d3b5, 7c70605).
+  - FOUND (shown to him, his: "Did you fix the skin coming through the skirt?"): seated at 100 and 200%, in front of her
+    side under her belly, a gap in its top with her underwear in it -- the latched ring there lay up to 4 mm inside her
+    hip (MEASURED), and its rows stood up to 3 cm over it. Fixed by its waist cord (next).
+  - ITS TOP IS A WAIST CORD (his: "skirts have elastic bands at the top so it stays pretty consistent all around and the
+    top doesn't fold over… add a 0.5mm round cord along the top of the skirt and actually make it like a real skirt and
+    you can adjust how tight or loose to set it, but the default is just enough to stop it from falling… automatically
+    sit and fall like above her hip bone, and her hips would naturally hold it in place"; of drawing it: "1mm would be big
+    enough and not visible…. The best is to somehow wrap the top fabric around it… but it can be faked").
+    `skirt/waistCord.ts` `WaistCord`, `SKIRT_CORD`; `clothSkirt.ts` `stepCord`, `holdTop`, `layCord`. A latched skirt's
+    ring is where its cord lies: an elastic loop, a point a column (each kept to its own way round her), simulated in her
+    pelvis's rest frame -- gravity, its elastic taken back as ONE (a frictionless cord is as taut all along; taken back
+    segment by segment a cord let go at its own length fell 15 cm), her skin pushing it out (the nearest of her under the
+    ring's points last frame, `outOfHer`'s), HER SKIN HOLDING IT by how hard it presses (`friction`: frictionless, it slid
+    6 cm down her front standing at 0%, MEASURED), smooth along itself (`even`), and never more than 2 cm under where it
+    starts, 1 cm over it or 3 cm further out (seated at 100 and 200% her thighs and bump caught it and carried it off
+    otherwise, MEASURED). IT STARTS ON A SMOOTH LINE ROUND HER (his: "It looks a little pointed and not like at 0% belly…
+    sits a few cm too low with the bigger belly"): the ring's heights as cut evened round the loop (`startEven`), never
+    higher than cut -- the latch's two straight runs met at her hips in a corner, and with a bump it slid to a 4 cm limit
+    keeping it. THEN UP TO 3 CM HIGHER (his: "It's falling too low in the front… the whole thing should probably start
+    about 3cm higher so it will fall and hold properly"; `SKIRT_CORD.startUp`): each column as far up as that where HER
+    SKIN'S OWN REACH there (`CordOutline.skin`, `measure.ts` `trunkReachRound`: her outline at her 200% spans from her bump
+    to her hips) is no further out than the cord as cut, the raises evened round the loop within each column's own, each
+    point laid on her outline there (never further out than cut, never nearer her skin than 2 mm), so its own length is
+    her girth there and her hips hold it. MEASURED on her body file: at 0% 2.85 cm higher in front and 3 behind; at 100%
+    0.6 in front (her bump's underside) and 3 at her sides and back; at 200% none in front, 1 to 2.5 at her sides, 3 behind.
+    MEASURED in the room (light skin, 1x, the pencil under a painted crop tee), where it rests against the ring as cut,
+    front / side / back: standing at 0% +1.1, +1.4, +3.2 cm (it was -2 all round; its front slid 1.9 from where it started,
+    its back none); at 100% -2.0, +1.0, +1.0 (the room's shape gives its front no room under her bump; it slid its full 2 cm
+    all round); at 200% -0.9, +1.1, +2.6 (her back holds it, 4 mm under where it started); seated at 100% -0.1, +1.0, +2.3,
+    lying 16% longer than its own; seated at 200% +1.0, +1.1, +1.7. ITS FRONT 4 CM UP, ONTO HER BUMP WHERE ITS MIDDLE CAN CLIMB IT
+    (his, of 100% from her front, "it shows a little too much… raise only front up about 4cm at start and see if that
+    works after it falls down before changing any tightness"; `SKIRT_CORD.front`, `frontShare`): within 30 degrees of her
+    front's middle 4 cm and none past 70 (eased to the 3 cm round her), up onto her skin no more than 4.5 cm further out
+    than cut and where it leans out no more than 3 cm a cm up -- and only where her front's middle can climb so (at her
+    200% the underside of her bump is 12 cm out 1 cm up: none of the front climbs, the line as it was; climbed at her
+    front's sides alone it bowed up round her bump, and ended at 50 degrees a dip of 2 cm stood at her 100% between the
+    front's 4 and her sides' 3). MEASURED on her body file: at 0% and 100% its front starts 4.0 cm up (at 100% 4.6 cm
+    further out, on her bump), at 200% where it was; no corner over 1.3 mm. MEASURED in the room (light skin, 1x, the
+    pencil under a painted crop tee, standing at 100%): her belly brought up from 0%, its front's middle starts 3.5 cm up
+    and rests 1.8 over its cut (it was 2 under), no gap under her bump; brought DOWN from 200%, the skirt is cut 122.2 cm
+    round where from 0% it is 111.6 (116.7 on an earlier run from 200%), its middle starts 1.3 up and rests 0.7 under --
+    a smaller dip in the middle of its front (FOUND; Joshua, 2026-12-03: "Leave it for now"). At 0% its front rests 2.1
+    over its cut (1.1 before; his: "1cm is not noticeable and realistic as it does shift around a little bit"). PASSED
+    (his, of the three at 100%: "Looks good to me"). WHAT IT COLLIDES WITH (his: "what does the collision mask look like?"; the probe's `skirtCordPicture`,
+    drawn by `scripts/room/`-style plots): the one nearest point of her skin under each of its 72 points, 2 mm off it --
+    at 200% its front lies in the corner under her bump, its back spans the hollow of her lower back. TRIED AND NOT THE
+    DEFAULT (`SKIRT_CORD.collide` 'outline', `cordOutline`): her outline at its height and her skin facing up, started in
+    the crease under her bump -- on her body file it started with a 10 cm step at her hips (`tests/waistCordOnHer.test.ts`). At TIGHTNESS 50% (the default) it is 2% shorter than the ring as cut (`grip`): looser slides
+    lower, tighter grips harder (`slack` 6% either way). The sheet's places within 10 cm under it follow it (`follow`).
+    Drawn as the skirt's top wrapped round it: a tube 1 mm across in the skirt's colour (`casing`). Kept with a save
+    (`SkirtSettings.tight`). The jump check, with a cord, is by where the ring was cut (the cord sliding on her is no jump).
+    The probe's `skirtCord(tight, fall)`.
+  - LET IT FALL (his: "Loose should allow it to fall off completely… but like, only if you allow it (a toggle or
+    button)… so like in games where they have a bikini under their outfits, the skirt can drop"): a button in its panel
+    (and PUT IT BACK ON). Its cord let out to `fallLength` of its own, her skin's hold and its limits off, the whole sheet
+    following it down, nothing through the floor; put back, laid on her afresh. A game's moment: not kept with her. A
+    pose changed while it lies on the floor lays it on her again (NOT DONE). Taking a top off: his "another later task".
+  - MEASURED in the room 2026-12-03 (light skin, 1x, the pencil under a painted crop tee, no bikini bottom -- his: "render
+    without the bottoms to get the exact look"): standing at 0% its top a smooth curve under her lower belly in front
+    (3.0 cm under its cut), 2.7 at her sides, level behind; seated at 0, 100 and 200% none of her through it and no gap at
+    her hip, its back smooth; standing at 100 and 200% at its 4 cm limit, dipping under her bump in front; walking at 200%
+    from her back clean; let fall, on the floor round her feet in a second, and back on her.
+    Then (the smooth start and the 2 cm limit): standing at 0% a smooth curve, a fold down the front of her left thigh
+    (NOT LOOKED INTO); standing at 100 and 200% a smooth curve round her and under her bump, a small flap under it in front
+    at 100%; seated at 100 and 200% a small ragged flap at the top by her hip (NOT FIXED).
 - **NO PAINT UNDER A SKIRT BUT HER UNDERWEAR -- THE SHEET IS THE SKIRT, A SHELL ROUND HER** (Joshua, 2026-11-17: "I would do
   0% fit for the pencil skirt. Did you remove all the paint under the skirts? That would allow more flexibility for
   undergarments or none for birth, etc…"; "basically create a shell around the body as the skirt"; 2026-11-19: "maybe for
@@ -1004,7 +1768,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   or v0.9.42 keeps the short it was saved with, its waistband on her belly, under a ring on the new line; at a big
   belly an over-belly ring is stretched round her and the cloth bunches in front; RECLINE and SQUAT not looked at;
   HELD AT lets go of the cloth alone (at FIT 0 nothing falls); the looser trousers and the jackets wait on it.
-- After anything changes it: `tests/skirtDraft.test.ts`, `tests/skirtLine.test.ts`, `tests/skirtFit.test.ts`,
+- After anything changes it: `tests/skirtDraft.test.ts`, `tests/skirtLine.test.ts`, `tests/skirtFit.test.ts`, `tests/waistCord.test.ts`, `tests/skirtBack.test.ts`,
   `tests/clothSkirt.test.ts` (a skirt worn on a stand-in for her), `tests/skirtPanel.test.ts`,
   `tests/characterSaves.test.ts`, `tests/clothLayers.test.ts`, `tests/clothSkin.test.ts`; then the room: the four
   standing at 0, 100 and 200% (the probe's `skirt()` says `lineFound` 1), the A-line seated, and ALL FOUR walking WITH
@@ -1036,6 +1800,8 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     bones say which, `limbSkin`: her seat and her hips' sides hang from her thigh bones and are among it); the rest of
     her under a waistband is covered whatever her legs do; her ARM's skin, which hangs beside her hips under any
     waistband, never (`fabricNotArm`: a first build painted her hands as gloves);
+  - OR A LEG OPENING SHAPED ROUND THE THIGH, four heights round it (`CoverageParams.legOpen`, `bottomCut.legOpenOf`), and a
+    gusset under the crotch (since 2026-11-30: "The male base model", HIS TRUE BRIEFS);
   - BANDS (`LOW_BANDS`: a waistband 3 cm deep, a hem 1.2 cm at each leg's end, a welt 3 cm at a stocking's top; a
     template's own in `CoverageParams.lowBand`; GAME TUNING): the bottom's own fabric a tenth darker with a seam, or its
     EDGING colour -- the editor's EDGING is offered for a drawn bottom as for a drawn top.
@@ -1462,6 +2228,84 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   `tests/garmentShapeTransfer.test.ts`, `tests/cordEvening.test.ts`, `tests/bikiniTopMilk.test.ts`,
   `tests/bikiniTopSmoothings.test.ts`; then the room: her top as the room opens her, at MILK 50 and 100, at SIZE +100,
   and with both, from her front and her side and close on her strings; and at her 100% and 200% bellies.
+
+## The new female model, and her clothes refitted to ours
+
+- **TAKEN OUT OF THE SITE, FOR NOW** (Joshua, 2026-12-02: "remove the new model from the Repo, it has some issues… for
+  now"; "Remove the model from the person who made the model"): her file, NEW FEMALE, HER OUTFIT and her test are out of
+  `main` and `claude-work`. Git has them (`public/models/new-female.glb`, `tests/newFemale.test.ts` at 5c886ad); the
+  scripts that made her and fitted her clothes stay, and `MODELLED_SETS` with the room's way of wearing a set. What
+  follows is as she was.
+- **A SECOND VERSION OF HER, KEPT TO COMPARE AND TO TAKE CLOTHES FROM** (Joshua, 2026-12-01, of an artist's
+  `PregnantMom.glb`: "Add as a second version for now…"). `node scripts/newFemale/make.mjs` makes
+  `public/models/new-female.glb`: 1.70 m to the top of her head, as ours is (MEASURED: ours at rest; her hair above), her
+  pictures WebP at 2048 (196 MB to 9.8 MB). NEW FEMALE beside FEMALE and MALE; HER OUTFIT steps her two modelled outfits and
+  her underwear one at a time (`NEW_FEMALE_OUTFITS`: both are drawn on her one body and clashed worn together: "there are two
+  custom made outfits on the same model and why it is clashing"). Fetched when chosen, never ahead (`keepList.ts`).
+  `tests/newFemale.test.ts`.
+- **HER TEE SET IS PASSED ON; HER COAT SET IS TO COME** (Joshua, 2026-12-01, of the tee set refitted, pictured: "Let's pass on
+  this shirt as we have the cloth and painted one that looks good… The bellybutton looks too big and we already have something
+  that works. I think the coat is fine though as we don't have one yet"). Its file is off the work branch (git has it:
+  `public/models/garments/new-female-tee.glb` at 7576a2a); `MODELLED_SETS` is empty; the fit, the room's sets, their binding
+  and their weights stay for the coat set. Of her clothes, the room HAS a tee, leggings, sneakers, a tank and underwear; it
+  has NOT a coat (no jacket of any kind), loose trousers (her cargo pants: the first; jeans, wide-leg and joggers wait on
+  them), boots, a belt or a watch (no accessory). What the tee set taught, below, is written for the coat.
+- **OURS IS KEPT, AND HER CLOTHES ARE MOVED ONTO OURS** (Joshua, 2026-12-01: "would it be smarter to use the work they did,
+  but maybe trying to apply the clothing and some of the methods to our model? I like it, but it's not very customizable like
+  ours and seems more fixed"; of the plan put to him -- her tee, leggings and sneakers first, then her coat set -- "Yes, it
+  sounds like a plan… that way it's not a waste"). Her body against ours (MEASURED, both 1.70 m): her bust 10 cm smaller round,
+  her waist 7, her hips 12, her calves 8; her joints within 2 cm of ours. So her clothes are MOVED, not just re-rigged:
+  `npx tsx scripts/newFemale/fitGarment.mts --set tee|coat [--report <dir>]` writes `public/models/garments/new-female-<set>.glb`
+  (its header has each step): her pose turned to ours bone by bone (her rest is an A-pose); our skin's place against hers
+  carried over her skin and evened; the garment moved by it, cut finer first (each triangle in four: at 200% her belly's folds
+  drew stripes on the coarse one), pushed out of our skin to as far as it lay off hers (`CLEAR`, 2.5 to 5 mm; `PUSH_MOST`
+  6 cm in all, never back the way it came), its seams' copies welded; its bones and weights our skin's under it, evened over
+  it; our morphs carried (not her navel's, nor `shape:*`); its rest written at our file's rest (her 100% belly) as her rest
+  under it and its place off her 0% skin. Fitted on our 0% skin as the room draws her (`scripts/data/sarah-v2-shaped-0.bin`,
+  the probe's `bodyPoints('shaped')`: bare, NAVEL 0, not pregnant, no smoothing under paint) with HER NAVEL BRIDGED
+  (`NAVEL_BRIDGE`: cloth spans it; fitted into it, the tee dented the size of her navel -- MEASURED in the room) and 5 mm
+  more room over it (`NAVEL_MORE`: her navel's piece is laid afresh at every size, and no garment is given it).
+  - ITS WEIGHTS ARE OUR SKIN'S UNDER IT, EXACTLY (`EVEN.weights` 0). Evened over it (3 rounds), more of it stood under her
+    skin in the room (2026-12-01, points of the tee under her skin by more than a millimetre): in her T-pose 78 against 65,
+    squatting 181 against 105 (its leggings 230 against 167), seated its leggings 58 against 43; standing the same.
+  - NOTHING OF ITS CLOTH FOLDED OVER (`UNFOLD`): moved by our skin's place and pushed out along our facing, it folded where
+    our skin turns sharply under it (MEASURED: 103 to 112 of the tee set's triangles turned more than 120 degrees against
+    their neighbours, none before the fit). Its cloth's folded triangles, two rings round them, are laid smooth and pushed
+    out again, 12 rounds; a point the smoothing takes deeper into our skin is slid back out along our facing to the depth it
+    had. Not its shoes: laid smooth, a sneaker's tongue went 4.5 cm into her ankle (its tongue, laces and collar are layers
+    over one another). Left after it: 15, at the back of its armpits (put back where they were instead of slid: 60).
+- **THE ROOM WEARS A SET** (`sarahLabTool.ts` `MODELLED_SETS`: its file and whether it has shoes; `SarahLabScene.ts`
+  `wearModelled`): its pieces bound to her skeleton, her morphs by name, all of her CPU fields from the skin under them
+  (`followMissingGarmentFields`), her springs; its leggings close her opening's area as her leggings do (`vulvaDressed`),
+  with none of her lips' shape under them (`vulvaKeepNow`: at the panel's 55% her area stood out of her skin by up to 8 mm
+  and through their crotch by up to 3.4, a pale speck -- MEASURED standing at 0%, gone with the area undrawn), and come off
+  in a birth; its shoes stand her sneakers aside and keep her feet the shape they were fitted on. BOUND WHERE IT WAS FITTED
+  (`GarmentShapeTransfer.bindAt`): its points take her CPU fields from the spot of her skin its file names (`_hertri`,
+  `_herbary`), not from the nearest of her rest skin -- bound by the nearest, three points of the tee over her navel were
+  given the field of the side of her navel's hollow at her file's rest and stood 8 to 10 mm into her skin at 0%, her skin
+  through them in pale shapes, and squatting her skin stood through its leggings at her seat (MEASURED in the room
+  2026-12-01: its leggings' points under her skin squatting 230, 12.8 mm at the most; after, 110 and 4.7). At 0% it is
+  where it was fitted, by construction. ITS WEIGHTS FOLLOW
+  HERS (`modelledWeights.ts`, `followModelledWeights`): each point its file's and what her skin under it (`_hertri`,
+  `_herbary`) has gained and lost against her own (birthWeights.ts `ownIndex`, `ownWeight`) -- seated, in SQUAT and RECLINE
+  the room hands her skin to other bones; standing and walking it wears its file's as they are.
+  - A FAULT FOUND ON THE WAY, fixed: the set's file INTERLEAVES a point's numbers (80 bytes a point), and the weights were
+    written into its buffer as if packed -- its places overwritten with bone numbers, the room throwing as it bounded the
+    pieces. Written into attributes of their own now.
+  - WHILE A PILOT IT IS ON NO OUTFIT'S CARD: the probe's `modelledSet('new-female-tee')`, `modelledPoints()`,
+    `modelledWeightsFrom('file' | 'skin')`, `vulvaPoints()`, `wearOutfitNamed(name)`, `navelPiece(on)`.
+  - NOT RIGHT YET, AND NAMED (pictured 2026-12-01, light skin, 1x): its ARMPITS -- in her T-pose a web of cloth from each
+    sleeve's underside to her side, seated and squatting a small flap at a sleeve's underarm; all its points under her skin
+    are there (74 standing, 70 in her T-pose). Fitted with her arms turned down to ours (14 degrees out, hers 25), its
+    underarm is squeezed between our arm and our side and pushed out of both: PLANNED, fitted with our arms raised to
+    hers and taken back to our rest through our own bones. Over her navel a mound 4 to 5 mm high (`NAVEL_MORE`, a step);
+    squatting a small dark flap under its leggings' crotch; seated, ridges across the small of its back; under her bust the
+    gathers of their own tee, which our bigger bust stands out in ridges.
+- **OUR BASE MODELS FOR AN ARTIST** (Joshua, 2026-12-01: the artist to make clothes and hair on OUR models, "basically
+  everything else except for the body and skin"): `npx tsx scripts/exportForArtist.mts --body female|male --shaped <dir>
+  --out <file.glb>` -- each body as the room opens it (0%), rest pose, metres, facing +Z with Y up, its skin's picture, and
+  `belly100` / `belly200` shape keys; its joints, names, order and weights the file's, so what is skinned to it is skinned to
+  the room's skeleton.
 
 ## Her head
 
@@ -2324,8 +3168,14 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   again it folds away. `settingsPanel.ts`, plain DOM, keeps no copy:
   - PERFORMANCE: AUTO · MAX PERFORMANCE · MAX VISUALS, then three rows a mode sets and a hand may set over it ("Make
     these with manual overrides from the default for mix and match… Her Skin, Screen Sharpness, Edge Smoothing"):
-    HER SKIN (light / full), SCREEN SHARPNESS (1× / up to 2×), EDGE SMOOTHING (off / on). Each row's first chip is
-    BY MODE and says what the mode picks; a mode picked gives all three back to it.
+    HER SKIN (light / full), SCREEN SHARPNESS (1× / up to 2× / up to 3×), EDGE SMOOTHING (off / on). Each row's first
+    chip is BY MODE and says what the mode picks; a mode picked gives all three back to it.
+  - UP TO 3× (Joshua, 2026-12-02: "on my iPhone 15 plus at least, the pixels or sharpness can go up to x3… vs x1 or x2";
+    "Yes, go ahead and add it"): BY HAND ALONE -- no mode picks it, MAX VISUALS stays at 2× (`graphicsSettings.ts`
+    `Sharpness`; `Renderer.ts` draws up to 2 unless asked, up to 3 when asked). 3× draws 2.25 times the pixels of 2×: the
+    bake room's PERFORMANCE check tries it on a screen that has it ('Screen at 3×', said as what it costs). MEASURED in the
+    built room as a 3× phone (430 x 932, touch, `?bakeroom`): the row's four chips 91 x 38 px; UP TO 3× pressed, kept, LOAD
+    THE ROOM AGAIN -- the canvas 860 x 1864 before, 1290 x 2796 after; no error on the page.
   - THEME (LIGHT / DARK, at once; its button keeps `sarahlab:theme`), THIS DEVICE (what is kept here -- the Library's
     last line until now, still `[data-field="sarahlab-device"]` -- and what the phone did; the notice under her name
     stays as well), ABOUT (the version and commit, and what is drawn now).
@@ -2472,7 +3322,13 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   squished at the bottom"). Taken off his own side photograph and then his drawing over the chart of it (neither kept): his
   profile is nearest her belly at 40% in shape and 45% in size. GAME TUNING: `MALE_BELLY`.
 - **HIS NAVEL**: an innie as modelled; NAVEL · INNIE / HALF OUT / OUTIE (`maleOutie`) pushes its floor out to his skin and 4 mm
-  past (an adult outie is mostly a small umbilical hernia: Cleveland Clinic). NOT YET KEPT IN A SAVE.
+  past (an adult outie is mostly a small umbilical hernia: Cleveland Clinic). KEPT WITH HIS BODY since 2026-11-30
+  (`SavedBody.maleNavel`, 0.5 or 1; an innie, hers and a save from before keep none: `maleNavelOf`; the game export's
+  `body.navelOut`). A FAULT FOUND ON THE WAY: the book kept it and its reader (`sanitizeBook`'s `readBody`) dropped it --
+  loaded, he was an innie; `navelKept` now (`tests/characterSaves.test.ts`, through an export and back). MEASURED in the
+  room 2026-11-30 (software renderer, 1x): him at OUTIE saved, the page loaded again (she opens), his card pressed -- NAVEL ·
+  OUTIE, pictured; the load report 'late' at 90 s (waiting for his hair alone), then 'done', ok, at 339 s (his crew cut on:
+  his body file, its first compile and his hair across bodies; the other way, 96.6 s; a phone NOT MEASURED).
 - **THE ONE SKELETON IN HIM** (her `sarah-skeleton.glb`, laid by `skeletonInV2.ts` through `bodyName`), HIS RIB CAGE SIZED TO
   HIM (`trunkShape`, `MALE_TRUNK_SHAPE_OF`): MEASURED with hers as laid, his breastbone 5 to 8 cm behind his skin and her ribs
   2.5 to 4.5 cm inside his sides; deepened 1.35 from the back of the ribs and widened 1.07 over his chest, his breastbone is 1 to
@@ -2590,11 +3446,69 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     ankles than his heels). (3) HIS FILE GIVES HIS ARM BONES THE SIDE OF HIS CHEST under his armpit: a sleeveless shirt's
     armhole was bare there in a ragged patch. His arm's skin is what lies within `MALE_ARM_REACH` (8.5 cm) of his arm's
     bones (`mapBody`'s `armReach`); further, it is his torso's. Hers is told as it always was.
-  - TRUE BRIEFS ARE NOT A RING ROUND HIS LEG: tried at 0.04 of his leg, the lower half of his seat was bare. They want a
-    drawn leg opening, as her bikini bottom has: NOT DONE. MEASURED in the room (light skin, 1x): the six from his
-    three-quarter and his back, his underwear from his front, side, back and below, the sleeveless from both sides.
+  - TRUE BRIEFS ARE NOT A RING ROUND HIS LEG: tried at 0.04 of his leg, the lower half of his seat was bare. MEASURED in the
+    room (light skin, 1x): the six from his three-quarter and his back, his underwear from his front, side, back and below,
+    the sleeveless from both sides. (His true briefs since 2026-11-30: "HIS TRUE BRIEFS", below.)
   - Their cards: `MALE=1 node scripts/bakeOutfitThumbs.mjs` (ONLY= his); his styles' pictures: `MALE=1
-    ONLY=trunks,boxerBriefs,shortsMale,tightsMale node scripts/bakeStyleThumbs.mjs`.
+    ONLY=trunks,boxerBriefs,shortsMale,tightsMale,briefsMale node scripts/bakeStyleThumbs.mjs`.
+- **HIS TRUE BRIEFS: A LEG OPENING SHAPED ROUND HIS THIGH** (Joshua, 2026-11-30: "work on the male model/clothing"; the order
+  given 2026-11-20, his underwear first). `paintTemplates.ts` `briefsMale` ("Briefs"), the outfit `his briefs` (black, put
+  after everything there was). A drawn bottom's legs end in a flat ring; a template may give its opening FOUR HEIGHTS instead
+  (`CoverageParams.legOpen`: at the outside of his hip, his front, the inside of his thigh and his back, shares of his leg
+  past `legEnd`), and its edge is the one smooth curve round his thigh through them (`bottomCut.legOpenOf`: `c0 + c1 cos t +
+  s1 sin t + c2 cos 2t`, t his way round his thigh from its outside -- exact at the four). The way round is READ AT A PIXEL'S
+  REST PLACE against each thigh's two sides at rest (`legSides`, the shader's `fabricLowOpenAt`): it is the skin's own. (A
+  first build carried the sides by the thigh's bone and read them at the place before his bones posed it: right standing,
+  not posed.) A template with none is as it was to the letter.
+  - HOW FAR DOWN HIS THIGH IS READ ON HIS SKIN TOO (`legSides`' third plane, `legRestAlong`, the shader's
+    `fabricLowRestAlong` at the waistband's place) -- BUT SQUATTING (`fabricMaterial.setFabricLowOnSkin`, the room's
+    `LEG_ON_SKIN_NOT`). A FAULT FOUND IN v0.9.87, fixed: SEATED his briefs were gone but for the gusset's strip -- read down
+    his thigh as posed, as a ring's hem is, an edge 1 to 5 cm from his hip joint turns with a thigh turned 90 degrees forward,
+    and all of their front read past the leg's end (MEASURED in the room; his boxer briefs, a ring 6 cm down his thigh, whole).
+    Squatting her groin's smoothing irons his crotch by 20 cm and more (below), and read on his skin the briefs stood torn
+    there: squatting they are read as posed, clean, and reach down his thighs (as v0.9.87's). The probe's `legOnSkin(share)`.
+  - HIS HEIGHTS (`BRIEF_AT`, GAME TUNING by eye in the room): outside -0.0125 (a centimetre over his hip joint), front 0.03,
+    inside 0.13, back 0.12; its LEG LENGTH their mean. The inside at 0.0625 and 0.105 left a strip of his skin bare under his
+    crotch (from below, and from behind a wedge between his cheeks); at 0.13 they run under it, front to back.
+  - A GUSSET (`bottomCut.GUSSET`, `gussetAt`; `legOpen.gusset`, his 1.5 cm a side): a strip down his middle from his hip
+    joints' height to 6 cm under them, eased out over 1 and 2 cm, that is cloth whatever his legs do -- a stride pulled the two
+    legs' openings apart where they meet, a ragged notch of skin at the front of his crotch. To 12 cm it hung between his
+    thighs as a tab; to 4 cm the notch was back; to 8 cm (2 cm a side) a small square tab under the front of his crotch at 2x
+    and its corners ragged with his legs apart. The probe's `lowGusset(patch)` tries its numbers.
+  - MEASURED in the room 2026-11-30 (light skin; 1x, 2x for his pictures): standing from his front, three-quarter, side, back,
+    back three-quarter and below; SQUAT, LEGS APART, seated and three moments of a stride: one smooth line from his hip down
+    the crease of his groin, under his crotch and under his seat. And after the two below, the same evening: standing,
+    walking, seated (front and side), with his legs apart, squatting (front and three-quarter) and reclining (front and
+    three-quarter), his briefs and his boxer briefs -- no error on the page.
+  - NOT RIGHT YET: squatting the briefs reach down his thighs like short shorts, their edges a little wavy; RECLINING a small
+    notch at the top of his crotch, on his briefs and his boxer briefs alike (the skin there, not the cut).
+  - `tests/bottomCut.test.ts` ("a leg opening shaped round the thigh", "is cut where it lies on the skin").
+- **HER GROIN'S SMOOTHING ON HIM, AS HIS DRAWN BOTTOMS WEAR IT** (a fault found 2026-11-30, fixed: the top edge of his drawn
+  bottoms' waistband in teeth, about a centimetre, with his legs apart and squatting, and his briefs' leg openings wavy;
+  Joshua: "go ahead and fix the issue that you saw"). Her birth poses' groin smoothing (birthNormals.ts) is laid on him in
+  LEGS APART, SQUAT and RECLINE and seated: it irons the folds of his groin and thighs (off, his inner thighs stood in
+  folds and dark creases -- pictured), and on the front of his lower belly, smooth skin already, it moved his points ALONG
+  his skin by up to 13 mm with his legs apart and 38 squatting, each its own way (MEASURED: along his waistband's lines on
+  his rest skin, 2.1, 1.6 and 0.8 mm off their own 3 cm running mean (p50) at 2, 4 and 6 cm over his hip joints with his
+  legs apart, 3.1, 3.7 and 1.8 squatting; off, 0.1 to 0.2). His garments rode it. The room's `MALE_NORMALS_EVEN` has all of it:
+  - OUT OF SQUAT ITS MOVE ALONG HIS SKIN IS EVENED (`fieldEven.ts` `evenAlongSkin`: 30 rounds, its move out of his skin as it
+    was, a seam's copies one point) and his garments ride it: one line, and his briefs' leg openings, read on his skin, clean.
+  - SQUATTING NOT: there it irons the fold at his crotch by sliding his skin 20 cm and more, and evened his crotch crumpled
+    (pictured, his boxer briefs; its moves under 1.2 cm alone evened, dark slivers hung under it). Squatting his garments ride
+    it under his hip joints, and over them its slide is taken off their look-up as his shapes' is (`MALE_NORMALS_RIDE`:
+    all ridden 0.75 cm over his hip joints and under, none 2 cm over and higher).
+  - TRIED FIRST AND TAKEN OUT: its slide taken off all round (the slip round his crotch 23 mm with his legs apart and 117
+    squatting; the briefs' leg openings torn and cut far into his groin); taken off over his hip joints alone in every pose
+    (the leg openings as torn); her smoothing off on him (his creases).
+  - Her own is as it was (`GROIN_RIDE`). The probe's `maleNormalsEven(rounds)`. `tests/fieldEven.test.ts`,
+    `tests/maleGroinEven.test.ts`. NOT RIGHT YET: his crotch squatting wants a smoothing of his own.
+- **HIS GROIN'S FIELDS ARE HIS POSE'S, AS HIS DRAWN BOTTOMS READ THEM** (a fault found 2026-11-30 putting his briefs on him,
+  fixed: `POSE_SHAPE_FIELDS` has `shape:maleGroin` and `shape:maleHold`, and her birth poses' groin smoothing is ridden all
+  round him -- `GROIN_RIDE` is hers). Their slide was read as his shape's: the waistband's slip 149 mm squatting and 14.5 mm
+  with his legs apart, 2.2 standing (MEASURED, `paintLowState().slip.longest`), now 2.2 in every pose. Most of it round his
+  crotch, under the cloth: nothing of it was seen in the pictures. A WRONG READING OF MINE FIRST, told to him and taken back:
+  a bare back seen in SQUAT from behind and above is his lower back over his waistband, his seat facing the floor.
+  `tests/poseFieldsMale.test.ts`.
 - **HIS CLOTH TEE** (Joshua, 2026-11-20: "we should focus on his cloth tee now"). The procedural tee (`garment/`) DRAFTED ON
   HIM: `bodyInput.ts` `rigOf` (his joints by role, his arm bones every bone from a shoulder down, his geometry's metres as
   they are: `bindScale` 1, no offset) in place of her `SARAH_V2_RIG`; `RoomGarment`'s `rig`, `detailPoints: null` (her
@@ -2610,8 +3524,17 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     86 to 87 cm from the floor, over his shorts' waistband; no error on the page.
   - NOT DONE: his tee in his poses (squat, seated, walking) looked at; its sleeves stand a little off his arms (the
     draft's ease is hers); a cuff's edge at the long sleeve's wrist.
-- NOT DONE: his own pelvis bone; true briefs; loose shorts and trousers;
-  RECLINE floats (her bed is not drawn either); his NAVEL setting kept in a save.
+- **HIS NIPPLES AND NAVEL ARE FOUND WHERE THEY ARE** (a fault found 2026-11-29, fixed in v0.9.83): BREAST and NAVEL DETAIL
+  soften a nipple and the navel under paint where `bodyDetail.ts` finds them, and on him it found a point of each pec 4 to 5
+  cm in from his nipple and 2 cm under it (his nipples are lower on his trunk than `NIPPLE_WINDOW` looks, 0.55 of it), and
+  his navel 14 cm over it, between his upper abs (the deepest dip down his belly's middle) -- his nipples showed whole
+  through a painted shirt. Now his nipples are each side's strongest bump over the plane of the skin round it, on skin
+  facing his front (`nippleWay` 'ring', `NIPPLE_RING`; by the ring alone it found the fold in front of each armpit), and
+  his navel is the floor of its hollow as `MALE_BELLY` has it (the room's `navelHint`). MEASURED in the room: his nipples
+  at (0.1205, 1.2379, 0.1035) and (-0.1054, 1.2366, 0.1032) m, his navel at (0.0087, 1.0437, 0.1132); his painted tee
+  pictured, his nipples softened. Hers are found as before. `tests/nippleRing.test.ts`.
+- NOT DONE: his own pelvis bone; loose shorts and trousers;
+  RECLINE floats (her bed is not drawn either).
 - After anything changes him: `tests/maleBase.test.ts`, `tests/maleBelly.test.ts`, `tests/sarahBase.test.ts`; then the room:
   MALE, his belly at 0, 100 and 200% from his side and front, T-POSE from his back, X-RAY from his side.
 
@@ -2743,6 +3666,133 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   `tests/maleHead.test.ts`, `tests/faceShapes.test.ts`, `tests/headLook.test.ts`; then the room: a Mary look on her and a John
   look on him from the front, three-quarter and close on an eye, her shoulders under a top.
 
+## The bake room and the work preview
+
+- **HIS DEVICE RUNS THE ROOM'S CHECKS** (Joshua, 2026-12-02: "Add a test bake room, you do your work and I open the
+  ?=bakeroom… view it a lot faster, share issues… comment issues in the file I share back with you… maybe the export
+  could take a snapshot, comment and place in a ZIP?"; "Yeah, go ahead and set it up… and share the link"). A frame of
+  her is 9 to 14 s on the build machine and a fraction of one on his phone or laptop. `?bakeroom` (`bakeRoom.ts`, mounted
+  by `main.ts`) puts a BAKE ROOM panel over the room, which hands it the probe's hooks (`__sarahLabCloth`, and nothing
+  else of a probe's): GAME FILES (9K or 20K: worn, EXPORT DRESSED, every file read back, the files drawn beside her, two
+  pictures), WALK + SWING (her walk, the files following her live and their cloth swinging, `gameFilesLive`; frames a
+  second; five pictures), POSES (each `pose:` clip of the body's file played against her in the pose, a picture each),
+  OPENING (bare: exported again, her opening's shapes read back at 12, 25, 50 and 100%; her outfit put back), SNAPSHOT,
+  FILES LIVE, HIDE FILES, STOP. He taps a picture to pin a numbered note. SAVE REPORT / SHARE REPORT hands back
+  `bake-report-<time>.zip` (`bakeReport.ts`, `ccbs-bake-report` v1): `report.json` (the build and its address, his device
+  and GPU, each check's steps and how long each took, what each read, his notes, the page's errors), `snapshots/NN-*.jpg`
+  with his pins drawn, and `files/` the exported game files if he ticks it. READ IT FIRST FOR THE TIMINGS: they are a real
+  device's, where these notes say NOT MEASURED.
+- **THE WORK PREVIEW** (`.github/workflows/deploy.yml`): whenever the site is published -- a push to `main`, or the
+  workflow run by hand on `main` (`gh workflow run deploy.yml --ref main`; a run by hand skips the tests, `main` having
+  been tested on its push) -- `claude-work` as it stands is built with `CCBS_PREVIEW=1` into the site's `/work/`:
+  capflyingfun.github.io/Custom-Character-Builder-System/work/?bakeroom, opened from the live site by SETTINGS' last card,
+  DEV › DEV BAKE ROOM (Joshua, 2026-12-02: "adding a link in main to your branch… under settings at the way bottom like
+  'DEV Bake Room'"; `settingsPanel.ts` `devBakeRoomUrl`, on `main` since that day). Its build registers no worker (`main.ts`: the
+  site's own, one folder up, keeps the site, and a second would share its cache store) and its title says WORK PREVIEW.
+  A run by hand is a deploy: his rule of a deploy done and 5 minutes between pushes holds for it.
+- **ITS PICTURES ARE OF THE STAGE, AS HE SEES HER; IT MINIMIZES; A CHECK SHOWS ITS CLOCK** (Joshua, 2026-12-02, the first
+  time he opened it on his phone: "the camera was too low and the tab window wasn't minimize to adjust it… Would be nice to
+  have a minimize option"; "Is there a timer when I start"). A picture was a square from the canvas's middle (`centreCrop`);
+  on a phone held upright the room draws her above its controls (`frame`'s view offset), so it was cut low. Now a picture
+  is the stage's part of the canvas (the room's `stageShare`, kept by `frame`; `snapshot.ts` `regionRect`, ShotOptions
+  `region`; the `picture` hook's `inStage`), at most 1024 on its longer side, and a check's view is fitted to the stage's
+  shape (`aim`). MINIMIZE ▴ in its header (or the pill) folds the panel away and a 📷 SNAPSHOT floats under the pill;
+  while a check runs its time and step are in the panel and on the pill each second (`bakeReport.ts` `clock`). MEASURED
+  in the room as a phone (430 x 932, touch): the stage 6% to 46% down the canvas, the floating SNAPSHOT 430 x 371 of her
+  whole as on screen (pictured); GAME FILES' clock 0:06 and 0:12 on the pill, then STOP.
+- **CASES, AND RUN ALL: HIS DEVICE RENDERS THE LEAD'S BATCHES** (Joshua, 2026-12-03: "could you basically set up a script in
+  your DEV room that will automatically run each one after the other so I can view and render myself?… not sure if you can do
+  batches as well"; of the lead's batches, an hour and more on the build machine: "can take me less than a minute").
+  `bakeCases.ts` (pure): a CASE is an outfit by name (`wearOutfitNamed`: those off the menu too), her belly, a pose
+  (standing, seated, or moments of her walk), probe hooks to set, readings to take and pictures (a label and a view each);
+  the bake room runs a list of them one after another (`casesCheck`: dressed with the clock running until her clothes are
+  tailored and cut, then the clock held, her cloth laid afresh by T-POSE and STAND, posed, read, pictured; her outfit, belly
+  and the hooks put back after). SKIRTS is `SKIRT_CASES`; RUN ALL runs every check that is not parked, one after another,
+  STOP ending the batch. A NEW PIECE OF WORK ADDS ITS CASES THERE and he runs them from the work preview: the report's
+  readings and pictures are what the lead reads back. `skirtThroughTee` reads the skirt against a cloth tee over it.
+- After anything changes them: `tests/bakeReport.test.ts`; then the room at `?bakeroom` (`QUERY='?bakeroom'` for
+  `scripts/room/room.mjs`): a check run by its button, a picture pinned, SAVE REPORT unzipped.
+
+## Running smoother: one model, a live DETAIL
+
+- **THE ROOM IS MADE FASTER ON ONE MODEL, AS HIS GAMES DRAW IT** (Joshua, 2026-12-02: "maybe you can looks at GDM and
+  Anthill Airways to see what they did, and apply the same in room to run smoother but keeping max detail when close"; of
+  the order put to him -- a check on his phone first, then her shapes locked in, then DETAIL with AUTO -- "Yeah, looks
+  good!"). Three steps:
+  1. THE PERFORMANCE CHECK (done, below): what slows the room on his phone, before anything is built.
+  2. LOCK-IN (NOT BEGUN): her shapes summed into her points once she has rested (GDM `heroine/fast/shapedBody.ts`), her
+     motion's shapes, her breath and her springs live.
+  3. DETAIL (NOT BEGUN): lighter triangle lists over her same points (GDM `detailWorker.ts`, `detailLevels.ts`,
+     `otherDetail.ts`, `autoDetail.ts`, `fastHeroine.ts`; GDM's CLAUDE.md "STAY SHARP", "iPHONE AUDIT", "MEMORY"), with
+     AUTO by her height on screen and the frame rate. WHAT GDM LEARNED, his summary of 2026-12-02: (1) the lightening in a
+     web worker (meshoptimizer's `simplifyWithAttributes`), never on the main thread; (2) her head and face, bust, belly
+     and navel, hands and arms LOCKED at 100% while the rest is lightened (at 1% her face and belly looked bad, her fingers
+     round a bar wrong, an arm "flat like a pancake"); (3) a part can have its own percent, lightened in passes -- the
+     band of her shoulders and neck at 60% near and 30% far (under 30% the top of each shoulder folds into a slab with a
+     hard corner); (4) two sets of levels, the sharp one within 12 m of the camera and the plain one past 12.5 (the gap
+     stops flicker); (5) MEMORY, what closed the page on his iPhone: no level may carry her shapes (a lighter LIST over
+     her same points carries none), a level made only when wanted, the last 3 and 100% kept, a level she has left let go;
+     (6) AUTO follows the frame rate, a second character a level at a time by distance, never a snap.
+- **THE PERFORMANCE CHECK** (the bake room's PERFORMANCE; `perfCheck.ts`, pure; the room's `perfInfo`, `perfShapes`,
+  `perfDetail`, `perfHide`; `lighterSkin.ts`). The page's loop (main.ts, only with `?bakeroom`) keeps each frame's time
+  (`FrameTimes`): the whole frame, the room's JavaScript (`scene.update`), the handing of it to the graphics (`render`'s CPU
+  side) and what three drew. The check takes her as he has set her up and his view, takes a picture, then reads 5 s
+  standing and 5 s walking; at the screen's top speed (`screenCap`: the nearest screen rate to its fastest frames; none
+  read from under 20 frames) the room is drawn 4 times a frame, then 8 (`extraDraws`), so a saving can show. Then each try
+  is switched on for 4 s between two readings of her as she was (`gainOf`: against their mean, a phone warming is not a
+  try's doing), and put back:
+  - SCREEN AT 1× (`setPixelRatio`, by the page's hook);
+  - SHAPES LOCKED IN: every shape of hers but her motion's (`PERF_LIVE_SHAPES`) at nothing each frame after the room lays
+    them -- three's shader fetches no shape at nothing, so the graphics chip does as with them baked; she shows her body
+    file's own shape while it is on (her weights kept and put back exactly);
+  - DETAIL 50% and 25%: her skin drawn by a lighter list over her same points (meshoptimizer's `simplify`, plain, nothing
+    kept sharp: a measurement of the triangles' cost, not a look), her list put back; `allIndices` set first if nothing had;
+  - HAIR OFF; HER HIDDEN (what the rest of the room costs: the most anything done to her could buy).
+  `perfVerdict` says it in a few lines, shown in the panel and kept in the report with every reading.
+  MEASURED in the room 2026-12-02 (software renderer, 900 x 900 at 1x, the room as it opens): it runs through and puts
+  everything back -- her 139,335 triangles, her one shape on (of 20 on her skin; 80 held off over her skin, her clothes and
+  hair), her hair; no error on the page; the check 4:06 there. Her skin at 50% 69,662 triangles, at 25% 34,832 (made in
+  5.3 to 15.9 s on the build machine's main thread); PICTURED at 25% from the room's view: to the eye her as she is. Her
+  skin has 115,710 points. Its frame-rate numbers there mean nothing (a frame is seconds): HIS DEVICE'S REPORT IS THE
+  MEASUREMENT.
+- After anything changes it: `tests/perfCheck.test.ts`, `tests/lighterSkin.test.ts`, `tests/bakeReport.test.ts`; then the
+  room at `?bakeroom`: PERFORMANCE run through, and `perfInfo()` the same after as before.
+
+## A room opened and closed in code is let go
+
+- **POCKETFORGE OPENS A HIDDEN ROOM FOR EACH LIVE BODY, BAKE AND LIVE CHARACTER, AND DISPOSES IT** (its agent, relayed by
+  Joshua, 2026-12-02: two leaks, "about 285 MB kept per room; four opens and disposes went from 184 MB to 1.3 GB and
+  crashed my iPhone"). Fixed on `claude-work`:
+  - `SarahLabScene.dispose()` lets go of every panel that listens on the page -- the pose builder's was never disposed
+    (`builderPanel`; the head's, the tee's and the skirt's were) -- and of what the room hangs outside itself
+    (`letGoOnClose`): each typed value's look-up list, which sits on the page's own body (valueLookup.ts: nine a room,
+    left behind, their rows' clicks closing over the room), and the device's watcher (`SarahLabHooks.device.watch` may
+    hand back a way to stop; onDevice.ts's does); the studio's ResizeObserver; two timers.
+  - A top's frame has no accessor of its own (`topCut.ts` `frameReach`, a WeakMap beside the frame). It was
+    `Object.defineProperty(frame, 'reach', { get })`: the browser keeps the first accessor in the hidden class later frames
+    share, and through it the first room's fabric panel (their heap snapshot: Map -> DescriptorArray -> AccessorPair ->
+    get -> armSkin -> the fabric panel's hooks), some 300 MB for the page's life. LAY NO ACCESSOR ON AN OBJECT AFTER IT
+    IS MADE (`Object.defineProperty` with `get`) where the getter closes over a room.
+- `node scripts/room/leak.mjs [rounds]` (OUT=<dir>; SNAPSHOT=1 a heap snapshot after): the dev server's
+  `scripts/room/leakRoom.html` opens a room in code on its own renderer, draws it until she is shown, disposes it, takes
+  it off the page, collects the garbage and reads what is left -- each closed room's scene, its own object and its
+  controls by WeakRef, the page's listeners on `document` and `window` (Playwright's own are among them), what is left on
+  the page's body, the heap. MEASURED 2026-12-02 (software renderer, 600 x 600): BEFORE, each closed room kept whole
+  (JS heap 19 MB at the start, 93 after one room closed, 152 after two; ArrayBuffers 20.5, 269, 513 MB), two page
+  listeners and nine look-up lists left a room; AFTER, six rooms opened and closed, none kept, no listener or list left,
+  the heap after each 30.2, 31.7, 33.0, 33.4, 33.5, 34.0 MB (levelling: the first room's compiled code and the modules'
+  own caches) and ArrayBuffers 24.5 MB every time (405 MB with a room open). A phone NOT MEASURED: PocketForge's to say.
+- MEASURED BY GDM 2026-12-03 on 8f9e511 (its own copy of the game, Chrome, built; her hidden live body switched off and on
+  4 times, GDM's own listener safety net OFF): memory with the room closed 257, 261, 261, 262 MB, the page's pointerup /
+  pointercancel listeners back to 0 each time; on v0.9.79 the same way 540 then 854 MB, 1 then 2 listeners left, some
+  300 MB kept a room. An iPhone NOT MEASURED.
+- **A GAME THAT BUNDLES THE ROOM NEEDS `meshoptimizer`** (^1.3.0, the builder's own dependency): the room imports it
+  (`meshoptimizer/simplifier` in `lighterSkin.ts`, the PERFORMANCE check's; `meshoptimizer` for the game files' shoes),
+  and DETAIL will (GDM's `detailWorker.ts` does already). Both are loaded only when used, but a bundler resolves them as it
+  builds: GDM aliased the two names to v1.3.0; added to the game's own package.json does the same.
+- `tests/roomLetsGo.test.ts`: every panel class that listens on the page is disposed in `dispose()`, every look-up list is
+  let go, the pose builder takes off what it put on the page, a frame has no accessor.
+
 ## Verification
 
 `npm run typecheck`, `npm test`, `npm run build`. Render probes are local
@@ -2763,6 +3813,16 @@ costs by the pixel and the page answers between frames: read and measure at 1x,
 and draw at a phone's 2x only for the pictures a person will see. (A preview
 left running in the background is stopped by the session after two hours: past
 that, open it for a bounded batch of readings and close it.)
+
+**The room's frame on the build machine is seconds, not milliseconds** (MEASURED
+2026-12-02, 900 x 900 at 1x, each draw waited for by reading a pixel: her skin's
+one draw 8.7 s, his 14.6 s; everything else in the frame under half a second).
+A script's call into the page waits up to a frame, so a polling loop of 300
+calls is an hour. Keep what a batch reads on disk as it reads it (`save`), and
+check what `press` returns: a built-in outfit is pressed by its FULL name (his
+tee is `his cloth tee + athletic shorts`), and a name the panel does not list
+presses nothing -- on 2026-12-02 a wrong name was read for an hour as the room
+freezing on him.
 
 ## Several agents, one lead
 

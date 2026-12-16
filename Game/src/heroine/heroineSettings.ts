@@ -391,6 +391,16 @@ export const JOHN_OUTFIT_CHOICES: readonly (readonly [string, string])[] = Objec
   ['Hunter camouflage suit', 'johnSuitCamo'],
   // (the board's J1 in black with his neon: its trim in any palette's colour, looks/palettes.ts)
   ['Black suit (any colour)', 'johnSuitBlack'],
+  // (johnCatsuits.ts: the board's J2 and J3 suits)
+  ['J2 Cavern explorer suit', 'johnCave'],
+  ['J3 Field operative suit', 'johnField'],
+  // (johnCasual/: the casual board's J1-J6)
+  ['J1 Tech tee & utility pants', 'johnTechTee'],
+  ['J2 Training tank set', 'johnTrainingTank'],
+  ['J3 Zip top & cargo pants', 'johnZipTop'],
+  ['J4 Utility romper', 'johnRomper'],
+  ['J5 Casual jacket set', 'johnJacket'],
+  ['J6 Field casual', 'johnFieldCasual'],
 ] as const);
 /**
  * THE OUTFIT COLOURS (Settings -> HEROINE -> Outfit colour, John's outfit colour; looks/palettes.ts): what is shown, and

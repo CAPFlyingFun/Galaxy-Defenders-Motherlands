@@ -496,10 +496,17 @@ export default defineConfig({
       { find: /^three\//, replacement: here('./node_modules/three') + '/' },
       // (the builder's export zip, v0.9.45: its `import 'fflate'` lands on the game's copy the same way)
       { find: /^fflate$/, replacement: here('./node_modules/fflate/esm/browser.js') },
+      // (and since v0.9.80 its `import 'meshoptimizer'` and `'meshoptimizer/simplifier'`: the game's copy, the one
+      //  its own detail levels use; each entry point by name, as an alias to a folder skips the package's exports)
+      { find: /^meshoptimizer$/, replacement: here('./node_modules/meshoptimizer/index.js') },
+      { find: /^meshoptimizer\/simplifier$/, replacement: here('./node_modules/meshoptimizer/meshopt_simplifier.js') },
     ],
     dedupe: ['three'],
   },
-  server: { fs: { allow: [here('..')] } },
+  // (GDM_NO_HMR=1: a dev server that never reloads its pages when a file changes -- for several bakes and test pages run
+  //  at once against one working copy, where one person's edit would otherwise reload another's page in the middle of a
+  //  bake. It still watches the files, so the next page opened gets the edit.)
+  server: { fs: { allow: [here('..')] }, ...(process.env.GDM_NO_HMR ? { hmr: false } : {}) },
   // (the builder smooths her skin's creases in a web worker, which is its own small module bundle)
   worker: { format: 'es' },
   build: {

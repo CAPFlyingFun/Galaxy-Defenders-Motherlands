@@ -25,13 +25,15 @@ import { BODY_CONTROLS, parseShape, type BodyShape } from '../actor/bodyShape';
 import { vitalsFor, type Heart, type Lungs } from '../actor/vitals';
 import { herChart, herWeek } from './baby';
 import {
-  exportBook, headOf, heartOf, lungsOf, resolveClothes,
+  exportBook, headOf, heartOf, lungsOf, maleNavelOf, resolveClothes,
   type CharacterBook, type CharacterSave, type SavedClothes, type SavedLayer,
 } from './characterSaves';
 import { strToU8, zipSync } from 'fflate';
 import { EXPORT_JSON_NAME, bookFor, type PackedPicture } from './characterExport';
 import { pictureExtension } from './pictureStore';
 import { FABRIC_COLOURS, FABRIC_FAMILIES, SWATCH_HEX, type FabricChoice, type FabricPick } from './fabricLibrary';
+import { finishIsPlain, type Accent, type Finish } from './accents';
+import { finishNumbers } from './fabricFinish';
 import type { HeadLook } from './headLook';
 import { COVERAGE_DIALS, COVERAGE_TEMPLATES, dialValue, dialsFor, pieceKind, type CoverageParams } from './paintTemplates';
 import { bellySize, pregnancyOf, type Pregnancy } from './pregnancy';
@@ -63,6 +65,8 @@ export interface GameBody {
   readonly refine: boolean;
   /** Every body control, moved or not. */
   readonly controls: Readonly<Record<string, GameControl>>;
+  /** His navel (the male base body's NAVEL): 0 innie, 0.5 half out, 1 outie; 0 for hers. */
+  readonly navelOut: number;
 }
 /** A fabric as a game reads it. */
 export interface GameFabric {
@@ -98,7 +102,12 @@ export interface GamePiece {
   readonly opacity: number | null;
   /** Every number of its cut, as the builder keeps it (to rebuild it exactly with the builder's code). */
   readonly params: CoverageParams | null;
+  /** Its FINISH as kept (GLOSS, METAL, SHIMMER, each 0..1; absent: the fabric's own) and the physical numbers it comes to (null: none set). */
+  readonly finish: GameFinish | null;
+  /** Its ACCENTS (stripes, bands, panels, body-part shapes), as the builder keeps them: accents.ts and docs/GAME_EXPORT.md say what each number is. */
+  readonly accents: readonly Accent[];
 }
+export interface GameFinish extends Finish { readonly roughness: number; readonly metalness: number; readonly shimmer: number }
 export interface GameClothes {
   /** The room's outfit she starts from (`OUTFITS`), and whether this builder has it. */
   readonly outfit: string;
@@ -113,12 +122,12 @@ export interface GameClothes {
   /** The painted pieces, top first. */
   readonly pieces: readonly GamePiece[];
   /** A modelled or cloth garment's fabric, by its name. */
-  readonly garmentFabrics: Readonly<Record<string, { readonly fabric: GameFabric | null; readonly edging: GameFabric | 'match' | null }>>;
+  readonly garmentFabrics: Readonly<Record<string, { readonly fabric: GameFabric | null; readonly edging: GameFabric | 'match' | null; readonly finish?: GameFinish | null }>>;
   /** The cloth tee's and the skirt's own numbers, where she has them (the builder's records). */
   readonly clothTee: GarmentRecord | null;
   readonly skirt: SkirtRecord | null;
-  /** Breast, navel and vulva detail through the clothes: null each is AUTO, else 0..1. */
-  readonly detailThrough: { readonly nipple: number | null; readonly navel: number | null; readonly vulva: number | null };
+  /** Breast, navel, vulva and body (the trunk's muscles: bodySmoothing.ts) detail through the clothes: null each is AUTO, else 0..1. */
+  readonly detailThrough: { readonly nipple: number | null; readonly navel: number | null; readonly vulva: number | null; readonly body: number | null };
   /** Pieces made in the clothing builder (straps, cords): how many (the recipe holds them). */
   readonly builtPieces: number;
 }
@@ -178,8 +187,14 @@ export function gameFabric(pick: FabricPick | null | undefined, pictureFile: (id
     tileCm: family.tileCm, roughness: family.roughness, sheer: family.sheer,
   };
 }
-function gameChoice(choice: FabricChoice, pictureFile: (id: string) => string | null): { fabric: GameFabric | null; edging: GameFabric | 'match' | null } {
-  return { fabric: gameFabric(choice.fabric, pictureFile), edging: choice.match ? 'match' : gameFabric(choice.trim, pictureFile) };
+function gameChoice(choice: FabricChoice, pictureFile: (id: string) => string | null): { fabric: GameFabric | null; edging: GameFabric | 'match' | null; finish: GameFinish | null } {
+  return { fabric: gameFabric(choice.fabric, pictureFile), edging: choice.match ? 'match' : gameFabric(choice.trim, pictureFile), finish: gameFinish(choice) };
+}
+/** A choice's finish as a game reads it: as kept, and the roughness, metalness and shimmer it comes to over its fabric. */
+function gameFinish(choice: FabricChoice): GameFinish | null {
+  if (finishIsPlain(choice.finish) || !choice.fabric) return null;
+  const family = FABRIC_FAMILIES.find((f) => f.id === choice.fabric!.family), n = finishNumbers(choice.finish, family?.roughness ?? 0.9);
+  return { ...choice.finish, roughness: round(n.roughness), metalness: round(n.metalness), shimmer: round(n.shimmer) };
 }
 
 function gamePiece(layer: SavedLayer, slot: number, order: number, pictureFile: (id: string) => string | null): GamePiece {
@@ -189,10 +204,11 @@ function gamePiece(layer: SavedLayer, slot: number, order: number, pictureFile: 
     const d = COVERAGE_DIALS.find((x) => x.id === id);
     if (d) sliders[id] = { label: d.name, value: round(dialValue(t.params, id)), min: d.min, max: d.max };
   }
-  const { fabric, edging } = gameChoice(layer.choice, pictureFile);
+  const { fabric, edging, finish } = gameChoice(layer.choice, pictureFile);
   return {
     order, slot, kind: t ? pieceKind(t.id) : null, template: t?.id ?? null, name: spec?.name ?? (t ? t.id : 'painted by hand'),
     sliders, fabric, edging, stitch: layer.choice.stitch, opacity: layer.choice.opacity, params: t?.params ?? null,
+    finish, accents: [...(layer.choice.accents ?? [])],
   };
 }
 
@@ -201,7 +217,7 @@ function gameClothes(worn: SavedClothes, basedOn: string | null, pictureFile: (i
   const filled = worn.layers.map((l, slot) => ({ l, slot })).filter((x): x is { l: SavedLayer; slot: number } => !!x.l);
   // (top first: the save keeps them bottom first, and the last is drawn over the rest)
   const pieces = filled.reverse().map(({ l, slot }, k) => gamePiece(l, slot, k + 1, pictureFile));
-  const garmentFabrics: Record<string, { fabric: GameFabric | null; edging: GameFabric | 'match' | null }> = {};
+  const garmentFabrics: Record<string, { fabric: GameFabric | null; edging: GameFabric | 'match' | null; finish?: GameFinish | null }> = {};
   for (const [name, choice] of Object.entries(worn.garments)) garmentFabrics[name] = gameChoice(choice, pictureFile);
   return {
     outfit: own?.name ?? worn.outfit, outfitKnown: !!own, basedOn,
@@ -209,7 +225,7 @@ function gameClothes(worn: SavedClothes, basedOn: string | null, pictureFile: (i
     takenOff: [...(worn.off ?? [])], shoes: worn.shoes ?? null,
     pieces, garmentFabrics,
     clothTee: worn.garment ?? null, skirt: worn.skirt ?? null,
-    detailThrough: { nipple: worn.detail?.nipple ?? null, navel: worn.detail?.navel ?? null, vulva: worn.detail?.vulva ?? null },
+    detailThrough: { nipple: worn.detail?.nipple ?? null, navel: worn.detail?.navel ?? null, vulva: worn.detail?.vulva ?? null, body: worn.detail?.body ?? null },
     builtPieces: worn.built?.pieces.length ?? 0,
   };
 }
@@ -234,7 +250,7 @@ export function gameCharacter(book: CharacterBook, save: CharacterSave, builder:
     const shape: BodyShape = parseShape(save.body.shape);
     const controls: Record<string, GameControl> = {};
     for (const c of BODY_CONTROLS) controls[c.key] = { value: shape[c.key], unit: c.unit, approved: c.fallback, min: c.min, max: c.max, group: c.group, label: c.label };
-    body = { sex: male ? 'male' : 'female', model: save.body.model, belly: { percent: save.body.bump, size: round(bellySize(save.body.bump, shape.bellyDepth), 2) }, refine: save.body.refine, controls };
+    body = { sex: male ? 'male' : 'female', model: save.body.model, belly: { percent: save.body.bump, size: round(bellySize(save.body.bump, shape.bellyDepth), 2) }, refine: save.body.refine, controls, navelOut: maleNavelOf(save.body) };
     const lungs = lungsOf(save.body), heart = heartOf(save.body), pregnancy = pregnancyOf(save.body);
     const chart = herChart(1, pregnancy), size = bellySize(save.body.bump, shape.bellyDepth);
     const weeks = !male && pregnancy.pregnant ? herWeek(size, 1, pregnancy) : undefined;

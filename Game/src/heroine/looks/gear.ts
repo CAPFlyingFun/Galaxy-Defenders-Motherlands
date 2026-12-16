@@ -12,6 +12,12 @@ import type { BELT_COLOURS, BeltGearSource } from '../fast/beltGear';
 import type { GunColours } from '../guns';
 import { BRONZE_PEBBLE, GOLD_GLITTER, NAVY_SPARKLE, WHITE_TECH, PERFORATED_MESH, type ClothShine } from '../fast/outfitMaterial';
 import type { EmblemStyle } from '../fast/emblem';
+import { J1_GEAR } from './johnCasual/j1-gear';
+import { J2_GEAR } from './johnCasual/j2-gear';
+import { J3_GEAR } from './johnCasual/j3-gear';
+import { J4_GEAR } from './johnCasual/j4-gear';
+import { J5_GEAR } from './johnCasual/j5-gear';
+import { J6_GEAR } from './johnCasual/j6-gear';
 
 export interface LookGear {
   /** The belt, straps, holsters and pouches (any left out keep beltGear.ts's own). */
@@ -251,6 +257,37 @@ function johnGear(neon: string): LookGear {
   };
 }
 
+/**
+ * JOHN'S CASUAL OUTFITS' GEAR (johnCasual/: the board's J1-J6), each outfit's numbers in its own small file (jN-gear.ts):
+ * his near-black belt with a silver buckle and the outfit's `accent` on its fittings, holsters and pouches; dark guns
+ * glowing the accent; the A.R.C.H. emblem on his left chest (the accent's, or `emblem`'s colour; `emblemAt` its place,
+ * or `emblem: null` for none); black combat boots (`boot`, `bootTrim`, `sole`), the accent round their tops, their tops
+ * `bootTop` of the way down his shin (0.7: above his ankle); `cloth` and `trim` how glossy his clothes are (left out:
+ * the fabrics' own).
+ */
+export interface JohnCasualGear {
+  readonly accent: string;
+  readonly emblem?: string | null;
+  readonly emblemAt?: Partial<Pick<EmblemStyle, 'width' | 'down' | 'left'>>;
+  readonly boot?: string;
+  readonly bootTrim?: string;
+  readonly sole?: string;
+  readonly bootTop?: number;
+  readonly cloth?: number;
+  readonly trim?: number;
+}
+function johnCasualGear(o: JohnCasualGear, accent: string = o.accent): LookGear {
+  const a = parseInt(accent.slice(1), 16);
+  const emblem = o.emblem === null ? null : archEmblem(o.emblem ?? accent, { width: 0.07, down: 0.065, left: 0.08, ...o.emblemAt });
+  return {
+    belt: { belt: 0x141416, edge: 0x2a2c30, buckle: 0xb8bcc4, accent: a, strap: 0x141416, holster: 0x101012, plate: 0x26282d },
+    beltLine: [-0.04, 0.04, 0.1],
+    clothShine: { ...(o.cloth !== undefined ? { cloth: o.cloth } : {}), ...(o.trim !== undefined ? { trim: o.trim } : {}), ...(emblem ? { emblem } : {}) },
+    gun: { metal: 0x121314, glow: a },
+    pieces: { plate: o.boot ?? '#1b1c1f', trim: o.bootTrim ?? '#111214', accent, sole: o.sole ?? '#0c0c0d', glow: '', boots: true, cuffs: false, shoulders: false, bootTop: o.bootTop ?? 0.7 },
+  };
+}
+
 /** A colour darkened to `share` of its brightness ('#rrggbb'). */
 function shadeOf(hex: string, share: number): string {
   const v = parseInt(hex.slice(1), 16);
@@ -270,6 +307,13 @@ const PALETTE_GEAR: Readonly<Record<string, (accent: string) => LookGear>> = {
   maryStealthSuit: marySuitGear,
   johnSuitBlack: (accent) => johnSuitGear(false, accent),
   john: johnGear,
+  johnCave: (accent) => johnSuitGear(false, accent),
+  johnField: (accent) => johnSuitGear(false, accent),
+  johnTechTee: (accent) => johnCasualGear(J1_GEAR, accent),
+  johnTrainingTank: (accent) => johnCasualGear(J2_GEAR, accent),
+  johnZipTop: (accent) => johnCasualGear(J3_GEAR, accent),
+  johnRomper: (accent) => johnCasualGear(J4_GEAR, accent),
+  johnJacket: (accent) => johnCasualGear(J5_GEAR, accent),
 };
 export function paletteGear(look: string, accent: string): LookGear | null {
   return PALETTE_GEAR[look]?.(accent) ?? null;
@@ -287,6 +331,16 @@ export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
   johnSuitCamo: johnSuitGear(true),
   /** JOHN'S ONE-PIECE SUIT IN BLACK, his neon trim (any palette's colour: `paletteGear`). */
   johnSuitBlack: johnSuitGear(false),
+  /** JOHN'S J2 AND J3 SUITS (johnCatsuits.ts): his suits' gear in their trims' colours, sky blue and olive green. */
+  johnCave: johnSuitGear(false, '#36a6dc'),
+  johnField: johnSuitGear(false, '#7c9a2c'),
+  /** JOHN'S CASUAL OUTFITS (johnCasual/: the board's J1-J6), each in its own colours (jN-gear.ts). */
+  johnTechTee: johnCasualGear(J1_GEAR),
+  johnTrainingTank: johnCasualGear(J2_GEAR),
+  johnZipTop: johnCasualGear(J3_GEAR),
+  johnRomper: johnCasualGear(J4_GEAR),
+  johnJacket: johnCasualGear(J5_GEAR),
+  johnFieldCasual: johnCasualGear(J6_GEAR),
   /** MARY'S CASUAL OUTFITS (casualSets.ts): M1 blue, M2 burgundy, M3 purple, M4 orange, M5 white, M6 olive. */
   maryCasualTee: maryCasualGear('#2f6fe0'),
   maryCasualTank: maryCasualGear('#a3304a'),

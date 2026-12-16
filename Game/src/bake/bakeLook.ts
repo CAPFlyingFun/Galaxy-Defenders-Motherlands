@@ -200,14 +200,25 @@ function levelShirtHem(scene: THREE.Object3D, skin: THREE.SkinnedMesh): { note: 
 // shader reads to move that share of the colour to the palette's (outfitMaterial.ts `palette`).
 // ============================================================================
 
-/** The look with its accent colour swapped for `keyHex` wherever a paint layer's cloth or trim is in it. */
+/**
+ * The look with its accent colour swapped for `keyHex` wherever a paint layer's cloth or trim is in it, and wherever one
+ * of the BUILDER'S ACCENTS on a layer (builder v0.9.94, Char_B accents.ts: its stripes, rings and panels, kept with the
+ * layer's choice as `accents`) is in it, its colour or its border (John's outfits of 2026-12-16 are drawn so).
+ */
 function keyedLook(look: (typeof LOOKS)[string], accent: string, keyHex: string): (typeof LOOKS)[string] {
   const same = (tint: unknown) => typeof tint === 'string' && tint.toLowerCase() === accent.toLowerCase();
   const swap = (fabric: unknown) => (fabric && typeof fabric === 'object' && same((fabric as { tint?: unknown }).tint) ? { ...(fabric as object), tint: keyHex } : fabric);
+  const swapAccent = (a: unknown) => {
+    if (!a || typeof a !== 'object') return a;
+    const o = a as { colour?: unknown; border?: unknown };
+    return { ...o, ...(same(o.colour) ? { colour: keyHex } : {}), ...(same(o.border) ? { border: keyHex } : {}) };
+  };
   const clothes = look.clothes as { layers?: unknown[] } | null;
   const layers = (clothes?.layers ?? []).map((layer) => {
-    const l = layer as { choice?: { fabric?: unknown; trim?: unknown } } | null;
-    return l?.choice ? { ...l, choice: { ...l.choice, fabric: swap(l.choice.fabric), trim: swap(l.choice.trim) } } : layer;
+    const l = layer as { choice?: { fabric?: unknown; trim?: unknown; accents?: unknown } } | null;
+    if (!l?.choice) return layer;
+    const accents = Array.isArray(l.choice.accents) ? { accents: l.choice.accents.map(swapAccent) } : {};
+    return { ...l, choice: { ...l.choice, fabric: swap(l.choice.fabric), trim: swap(l.choice.trim), ...accents } };
   });
   return { ...look, clothes: { ...(clothes as object), layers } };
 }
@@ -490,6 +501,21 @@ async function start(): Promise<void> {
     if (aux) { for (let v = 0; v < aux.count; v++) aux.setX(v, 0); aux.needsUpdate = true; }
     say(`Baking "${key}": her shirt's paint left whole for its live hem…`);
   }
+  // A PAINTED SHIRT'S HEM BAND (builder v0.9.95, Char_B hemBand.ts `HemBand`, the mesh 'hemBand'): her own triangles
+  // under the shirt's painted hem, a hair out along her facing (0.4 mm), its edges the painted hem's own, spanning the
+  // groove of her seat standing, her skin under that span bare of the shirt's paint. It is laid live from her shape and
+  // pose, so a bake cannot keep it: written down as a piece it came out a white, ragged sheet (its points have no colour
+  // of their own: the shirt's fabric is worked out in its shader). So the bake keeps what lies under it, THE PAINTED HEM
+  // (the builder's level line and its stitched band, the same edges the band draws), whole: her skin's "bare under the
+  // span" values (the aux attribute's x, `fabricMaterial.setHang`) are cleared, as for a live drape above, and the band is
+  // not written down as a piece (`isExtraPiece`). Seen from the front and sides the two are the same; what is not kept is
+  // its span across the top of the groove behind (and its fold's few millimetres of shading).
+  const hemBandShown = !!room.scene.getObjectByName('hemBand')?.visible;
+  if (skin && hemBandShown && !look.liveDrape) {
+    const aux = skin.geometry.getAttribute(AUX_ATTRIBUTE) as THREE.BufferAttribute | undefined;
+    if (aux) { for (let v = 0; v < aux.count; v++) aux.setX(v, 0); aux.needsUpdate = true; }
+    say(`Baking "${key}": a painted shirt's hem: its painted band kept, the builder's live hem band left out…`);
+  }
   if (!skin) throw new Error('the room has no painted skin to bake (does this look have painted clothes?)');
   room.scene.updateMatrixWorld(true);
 
@@ -594,7 +620,8 @@ async function start(): Promise<void> {
   //  baked on him as a skin-coloured patch on his chest and a black spike down between his legs, and her tunic's drape,
   //  white flecks at his waist. John, 2026-11-21)
   const herPieceOnHim = (mesh: THREE.Mesh): boolean => look.body.model === 'male-base' && /^(cleavageBridge|tunicDrape)$/.test(mesh.name);
-  const isExtraPiece = (mesh: THREE.Mesh): boolean => !/^sarah(Hair|Vulva|Vagina)$/.test(mesh.name) && mesh.name !== 'finger-fills' && mesh.name !== 'Mesh_0' && !herPieceOnHim(mesh)
+  // (and a painted shirt's live hem band, builder v0.9.95: see above, where her skin keeps its painted hem whole)
+  const isExtraPiece = (mesh: THREE.Mesh): boolean => !/^sarah(Hair|Vulva|Vagina)$/.test(mesh.name) && mesh.name !== 'finger-fills' && mesh.name !== 'Mesh_0' && mesh.name !== 'hemBand' && !herPieceOnHim(mesh)
     && !(look.noCleavageBridge && mesh.name === 'cleavageBridge') && !(look.noTunicDrape && mesh.name === 'tunicDrape') && !(look.onlyNamedPieces && !mesh.name);
   // (a painted shirt's drape takes her shirt's own colour just above it, from her baked picture: capturePieces.ts;
   //  looked up on her UNPOSED shape, in its own units: her height in them over her height in metres)

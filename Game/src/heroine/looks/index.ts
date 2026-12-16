@@ -14,6 +14,13 @@ import { BRONZE_SUIT_HIGH_LOOK, BRONZE_SUIT_LOOK, BRONZE_SUIT_LOW_LOOK } from '.
 import { COLOUR_CATSUIT_LOOKS, TWO_TONE_LOOKS } from './catsuitStyles';
 import { JOHN_LOOK } from './john';
 import { JOHN_SUIT_BLACK_LOOK, JOHN_SUIT_LOOK } from './johnSuit';
+import { JOHN_CAVE_LOOK, JOHN_FIELD_LOOK } from './johnCatsuits';
+import { JOHN_J1_LOOK } from './johnCasual/j1';
+import { JOHN_J2_LOOK } from './johnCasual/j2';
+import { JOHN_J3_LOOK } from './johnCasual/j3';
+import { JOHN_J4_LOOK } from './johnCasual/j4';
+import { JOHN_J5_LOOK } from './johnCasual/j5';
+import { JOHN_J6_LOOK } from './johnCasual/j6';
 import { GREEN_GOLD_SUIT_LOOK } from './greenGoldSuit';
 import { MARY_EXPLORER_SUIT_LOOK, MARY_RESEARCH_SUIT_LOOK, MARY_STEALTH_SUIT_LOOK } from './marySuits';
 import { MARY_CASUAL_CROP_LOOK, MARY_CASUAL_FIELD_LOOK, MARY_CASUAL_HENLEY_LOOK, MARY_CASUAL_POLO_LOOK, MARY_CASUAL_TANK_LOOK, MARY_CASUAL_TEE_LOOK } from './casualSets';
@@ -78,6 +85,16 @@ const SAVED_LOOKS: Readonly<Record<string, HeroineLook>> = {
   johnSuitCamo: JOHN_SUIT_LOOK,
   /** The same suit in black with his neon trim, the trim in any palette's colour (johnSuit.ts, looks/palettes.ts). */
   johnSuitBlack: JOHN_SUIT_BLACK_LOOK,
+  /** J2, the Cavern Explorer, and J3, the Field Operative: his other two one-piece suits, the builder's accents on them (johnCatsuits.ts). */
+  johnCave: JOHN_CAVE_LOOK,
+  johnField: JOHN_FIELD_LOOK,
+  /** His six casual outfits, the board's J1-J6 (johnCasual/). */
+  johnTechTee: JOHN_J1_LOOK,
+  johnTrainingTank: JOHN_J2_LOOK,
+  johnZipTop: JOHN_J3_LOOK,
+  johnRomper: JOHN_J4_LOOK,
+  johnJacket: JOHN_J5_LOOK,
+  johnFieldCasual: JOHN_J6_LOOK,
 };
 
 /**

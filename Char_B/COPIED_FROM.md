@@ -1,6 +1,17 @@
 # Char_B: a copy of the Custom Character Builder System
 
-Copied from `CAPFlyingFun/Custom-Character-Builder-System`, branch `main`, commit `0380150`
+Copied from `CAPFlyingFun/Custom-Character-Builder-System`, branch `main`, commit `470622d`
+(2026-12-16, v0.9.95, at Joshua's word: "Grab the latest CCBS update as it has the painted hems for shirts which look
+nice now": since v0.9.95 A PAINTED SHIRT'S HEM BAND made of her own skin's points (`sarahlab/hemBand.ts`), its hem level
+to her 50% belly (`fabricMaterial.ts` `SKIN_HEM_BELLY`), spanning the groove of her seat standing, her skin under the
+span bare of the shirt's paint; v0.9.94 a piece's FINISH (gloss, metal, shimmer) and its ACCENTS (up to 8 trims,
+stripes, panels and a leg line per piece, drawn per pixel, kept with a save), a set-in sleeve at her armhole, his space
+outfits; v0.9.93 the pencil skirt's waist cord; v0.9.92 a room opened and closed in code let go; v0.9.91 screen
+sharpness to 3x; v0.9.90 the bake room's PERFORMANCE check; v0.9.80-89 the GAME SKINS (8K and 20K bodies,
+`public/models/game/`, not shipped by the game), NIPPLES 0-200%, his game skins and clothes on them, EXPORT DRESSED,
+BODY DETAIL through clothes (the trunk smoothed under what is worn, AUTO by fabric, v0.9.84), his true briefs and his
+drawn bottoms' waistband). Since v0.9.80 the builder imports `meshoptimizer` (`lighterSkin.ts`, the room's export):
+the game points it at its own copy, as it does three.js and fflate. Before that: `0380150`
 (2026-11-28, v0.9.79 WIP, at Joshua's word: "Grab the latest CCBS version": since v0.9.77 THE POSE LIBRARY, sixteen
 fixed poses any game can read at any bump, `actor/bodyAngles.ts` (a pose's angles in a clinician's degrees, by role,
 on any body `measureHuman` reads), `actor/poseLibrary.ts` (`PoseSpec`, `posePose`), `data/poses/core.ts`, and THE POSE
@@ -30,8 +41,8 @@ turtleneck). Before that: `74ff232` (2026-11-19, v0.9.51: skin depth, a hybrid o
 picture's depth and a pore and crease tile), `1344d7a` (2026-11-19, v0.9.49: "EXACT belly %, typed or picked from a list"; since v0.9.45 also the
 hybrid pregnancy curve and baby kicks), `e1c226a` (2026-11-19, v0.9.45), `764f7c7` (2026-11-16, v0.9.40).
 
-Since v0.9.40 the builder needs one more library, `fflate` (its export zip): the game installs it and points the
-builder's `import 'fflate'` at its own copy, as it does three.js (`Game/vite.config.ts`, `Game/tsconfig.json`).
+Since v0.9.40 the builder needs one more library, `fflate` (its export zip), and since v0.9.80 `meshoptimizer`: the game installs them and points the
+builder's imports of them at its own copies, as it does three.js (`Game/vite.config.ts`, `Game/tsconfig.json`).
 
 What was copied, unchanged: `src/`, `public/`, `index.html`, `package.json`, `package-lock.json`, `tsconfig.json`,
 `vite.config.ts`, `README.md`, `CLAUDE.md`. Not copied: `assets-archive/` (335 MB of source models the room never

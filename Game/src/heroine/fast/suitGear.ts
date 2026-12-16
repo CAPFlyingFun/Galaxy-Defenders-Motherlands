@@ -90,6 +90,17 @@ export interface SuitGearStyle {
   readonly kneePlate?: string;
   /** Her boots' toe caps and heel ends (2026-12-08, the Vanguard's silver toes: her gloves' red there read loud). Left out: `trim`. */
   readonly bootToe?: string;
+  /**
+   * A JACKET'S STAND-UP COLLAR (2026-12-16, John's J5 jacket, the board's bomber collar: Joshua, "J5 has no stand-up
+   * collar" was on the list he said to fix): the collar as CLOTH in this colour, its top edge in `collarEdge` (left out:
+   * `accent`), OPEN `collarOpen` degrees at the front (the jacket's opening: the collar is then a curved band round the
+   * sides and back of the neck), standing `collarTo` of the way up the neck (left out: `SUIT_GEAR.collarTo`). Left out:
+   * Look 2's plate collar, all the way round.
+   */
+  readonly collarColour?: string;
+  readonly collarEdge?: string;
+  readonly collarOpen?: number;
+  readonly collarTo?: number;
 }
 
 /** GAME TUNING: sizes of the pieces (metres) and where on each bone they sit (shares of the bone's length). */
@@ -120,6 +131,8 @@ export const SUIT_GEAR = Object.freeze({
   kneeFrom: -0.1, kneeTo: 0.09, kneeHalfAngle: 62, kneeGap: 0.004, kneeWall: 0.008,
   /** The collar: from the base of her neck up this share of the way to her skull; its gap and wall. */
   collarTo: 0.62, collarGap: 0.003, collarWall: 0.005,
+  /** A jacket's collar stands a little further off the neck than a fitted one. */
+  jacketCollarGap: 0.008,
   /** The gloves: over the back and palm of her hand, from her wrist to just short of her knuckles. */
   gloveTo: 0.85, gloveGap: 0.0018, gloveWall: 0.0025,
   /**
@@ -237,6 +250,8 @@ export function buildSuitGear(src: SuitGearSource, style: SuitGearStyle): SuitGe
 
   // ---- the materials: one for the plates (each point its own colour), one for the glowing strips ---------------------
   const plateMaterial = new THREE.MeshStandardMaterial({ name: 'suit-gear', vertexColors: true, roughness: 0.42, metalness: 0.25 });
+  // (cloth pieces -- a jacket's collar: matte, no metal)
+  const clothMaterial = new THREE.MeshStandardMaterial({ name: 'suit-gear-cloth', vertexColors: true, roughness: 0.85, metalness: 0 });
   const glowColour = new THREE.Color(style.glow || '#000000');
   // (the hip panels: both faces drawn, their own colours, a satin shine)
   const panelMaterial = new THREE.MeshStandardMaterial({ name: 'suit-gear-panels', vertexColors: true, roughness: 0.45, metalness: 0.05, side: THREE.DoubleSide });
@@ -257,11 +272,17 @@ export function buildSuitGear(src: SuitGearSource, style: SuitGearStyle): SuitGe
   const anime = style.design === 'anime';
 
   // ---- LOOK 2's COLLAR: up her neck from its base, navy with a gold top edge ----------------------------------------
+  // ---- (or a JACKET'S: cloth, open at the front, `collarColour` with a `collarEdge` top: John's J5) ----------------
   if (style.collar && src.neck) {
     const { neck, skull } = src.neck;
-    const profile = measureRound(pointsOn(neck, false), childAt(neck, skull), dirIn(neck, 0, 0, 1), dirIn(neck, 1, 0, 0), -0.05, SUIT_GEAR.collarTo);
-    const paint: Paint = (t) => (t > 0.9 ? C.accent : C.trim);
-    add(neck, roundShell(profile, SUIT_GEAR.collarGap, SUIT_GEAR.collarWall, paint, 360), plateMaterial, 'collar');
+    const open = Math.min(180, Math.max(0, style.collarOpen ?? 0)), half = 180 - open / 2;
+    // (open at the front, the band is measured as a plate centred BEHIND the neck, `half` degrees either way of it)
+    const centre = open > 0 ? dirIn(neck, 0, 0, -1) : dirIn(neck, 0, 0, 1);
+    const profile = measureRound(pointsOn(neck, false), childAt(neck, skull), centre, dirIn(neck, 1, 0, 0), -0.05, style.collarTo ?? SUIT_GEAR.collarTo, half);
+    const body = style.collarColour !== undefined ? new THREE.Color(style.collarColour) : C.trim;
+    const edge = style.collarEdge !== undefined ? new THREE.Color(style.collarEdge) : C.accent;
+    const paint: Paint = (t) => (t > 0.9 ? edge : body);
+    add(neck, roundShell(profile, style.collarColour !== undefined ? SUIT_GEAR.jacketCollarGap : SUIT_GEAR.collarGap, SUIT_GEAR.collarWall, paint, 2 * half), style.collarColour !== undefined ? clothMaterial : plateMaterial, 'collar');
   }
 
   for (const hand of ['left', 'right'] as const) {

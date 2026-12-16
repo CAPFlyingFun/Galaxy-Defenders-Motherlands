@@ -2900,6 +2900,28 @@ use the game's single copy of three.js.
   strap meets armhole on him, a few specks under his arm). A dev server with GDM_NO_HMR=1 never reloads its pages (several
   bakes at once). THE SITE IS NOW 1.1 GB (Pages warns over 1 GB, "deployment might fail"; the outfits' WebP fallbacks are
   99 MB of it). TESTED in the built game (town): John in the romper, his colour changed live, no errors.
+  THEN, HIS FIRST LOOK (Joshua, same day, the J2 row circled: "Yeah, fix the remaining issues, otherwise, the tank top is
+  the biggest issue I see"): (1) J2's TANK IS PAINTED BY CODE (johnCasual/j2.ts `TANK`, `tankPainter`): the builder's tank
+  is laid out in metres for HER body (thin straps on him, a step where strap met armhole, specks under his arms), and its
+  tee with NO SLEEVE (sleeve -1, `armOpening`) does not lay its rounded armhole on his body (the dial changed nothing):
+  the edge fell on the row where his arm's skin meets his side's, torn over his shoulders. Now two code-painted layers
+  (shared.ts `Piece.template` may be null; a code-painted layer still takes the builder's ACCENTS: its side panels and
+  seams), the blue BINDING the whole tank and the black over it a binding's width (0.011 leg lengths) smaller at the neck
+  and armholes, every edge by where a point IS (paintMask `position`), measured on him: a CREW NECK about the middle of
+  the base of his neck (found from the ring of his neck's skin there), a ball in front, squashed flat behind (a round one
+  cut a notch down his spine's groove, a tube straight up a hole down his back where it curves in), above the base by
+  distance out alone; ARMHOLES as the builder's sleeveless tee's are, a U seen from his side about his SHOULDER JOINT
+  (found from the ring of his arm's skin at it) past a gate 0.085 inside the joint at its height and 0.06 at its foot
+  (0.19 under it); his arm's own skin where it carries over 0.65 of it (`ARM_SKIN`: 0.5 tore his armpit, 0.75 left blue
+  fins on his inner arm); his neck's skin looked at only to 0.07 over its base (his head is wider than his neck).
+  `trunkPlace(v, place, true)` counts ALL his arm's skin as trunk: an edge by `armShare` alone is needed to keep a painted
+  shape off his arms. (2) J5's STAND-UP COLLAR (fast/suitGear.ts `collarColour`, `collarEdge`, `collarOpen`, `collarTo`;
+  gear.ts `JohnCasualGear.collar`): Look 2's collar made a jacket's, matte cloth in the jacket's navy, edged in its blue
+  (the outfit colour changes it), open 70 degrees at his front, 0.42 up his neck, 8 mm off it. (3) THE TEES' ARMPITS (J1,
+  J3; shared.ts `armpitFill`, `Fill.armpits`): the skin round his arm's root (his arm carrying 0.04-0.85 of it, no further
+  down his arm than 0.2 of the way to his wrist) painted under the top in its fabric, so the gaps along the sleeve's foot
+  show the shirt (taken down his arm, it hung torn patches under J1's sleeves). J3's dark streaks at his armpit are its
+  raglan's own edges, left. Re-baked: J2, J1, J3 (skin heights, packed pictures 50-59 dB, palette masks 0.04-0.5 %).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

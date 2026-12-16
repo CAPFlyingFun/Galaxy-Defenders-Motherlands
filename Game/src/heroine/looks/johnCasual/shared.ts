@@ -43,6 +43,7 @@
 // ============================================================================
 import type { HeroineLook } from '../../heroineLook';
 import type { Accent, Finish } from '@charb/sarahlab/accents';
+import type { MaskPainter } from '../../paintMask';
 import { fillCleavage, template } from '../catsuit';
 import { accent } from '../johnCatsuits';
 import { JOHN_LOOK } from '../john';
@@ -61,7 +62,8 @@ const DETAIL = { mode: 'auto', material: null, override: { nipple: 0.45, navel: 
 export interface Piece {
   readonly fabric: Fabric;
   readonly trim?: Fabric | null;
-  readonly template: ReturnType<typeof template>;
+  /** The builder's template; null: a layer PAINTED BY CODE, its shape a mask painter's (the look's `maskPainters`). */
+  readonly template: ReturnType<typeof template> | null;
   readonly accents?: readonly Accent[];
   readonly finish?: Finish;
 }
@@ -85,8 +87,44 @@ export const tights = (change: Record<string, unknown> = {}) =>
 /** A tee's own lines on him (his own shirt's, john.ts): its hem a little under his hip joints, a crew neck, a painted shirt's length. */
 export const SHIRT = Object.freeze({ hemFront: -0.1, hemBack: -0.1, neckFront: 0.966, neckBack: 0.97, length: 0 });
 
-/** The chest's gap filled under a top: up to its neckline in front, from `from` up his trunk, `half` degrees either side of his front. */
-export interface Fill { readonly neckFront: number; readonly from?: number; readonly half?: number }
+/**
+ * The chest's gap filled under a top: up to its neckline in front, from `from` up his trunk, `half` degrees either side of
+ * his front. `armpits`: his armpits filled too (`armpitFill`).
+ */
+export interface Fill { readonly neckFront: number; readonly from?: number; readonly half?: number; readonly armpits?: boolean }
+
+/**
+ * HIS ARMPITS FILLED UNDER A TOP (2026-12-16; the specks under his arms in his drawn tees, J1 and J3): a drawn top's sleeve
+ * ends on his arm's skin and its body on his trunk's, and in the fold of his armpit, where his triangles hold some of
+ * each, a few gaps of his skin showed along the sleeve's foot. Under the top, the skin round his arm's root -- where his
+ * arm carries some of it but not most (paintMask.ts `armShare`, smooth through his armpit) -- is painted in the top's
+ * fabric, so a gap there shows the shirt. Elsewhere the top covers it: it never shows past the top's own edges.
+ */
+export const armpitFill: MaskPainter = (surface) => {
+  const inside = new Float32Array(surface.count).fill(-1);
+  const place = { along: 0, turn: 0, radius: 0 };
+  for (let v = 0; v < surface.count; v++) {
+    // (never down his arm past the top of its sleeve: his arm's own skin only near its joint)
+    if (surface.armPlace(v, place) && place.along > ARMPIT_FILL.down) continue;
+    if (!surface.trunkPlace(v, place, true)) continue;
+    const share = surface.armShare(v);
+    // (a share's worth about 0.08 leg lengths of his skin round his arm's root, as Breezy's armhole)
+    inside[v] = Math.min(ARMPIT_FILL.most - share, share - ARMPIT_FILL.least) * 0.08;
+  }
+  return inside;
+};
+/**
+ * The armpit fill's reach: from where his arm carries this little of his skin to where it carries this much, and no
+ * further down his arm than `down` (shoulder to wrist 1; a short sleeve ends about a third of the way).
+ */
+export const ARMPIT_FILL = Object.freeze({ least: 0.04, most: 0.85, down: 0.2 });
+
+/** Two painters' shapes together: inside either. */
+const either = (a: MaskPainter, b: MaskPainter): MaskPainter => (surface) => {
+  const x = a(surface), y = b(surface);
+  for (let v = 0; v < x.length; v++) x[v] = Math.max(x[v], y[v]);
+  return x;
+};
 
 /**
  * JOHN IN A CASUAL OUTFIT: his body and head, `bottom` on layer 1 (none under a one-piece), the chest's gap filled in the top's fabric on layer 2
@@ -113,7 +151,7 @@ export function johnCasualLook(o: { bottom: Piece | null; top: Piece; over?: rea
         ...Array.from({ length: 3 - over.length }, () => null),
       ],
     },
-    maskPainters: [null, fill ? fillCleavage(fill.neckFront, fill.from ?? 0.5, fill.half ?? 70) : null, null],
+    maskPainters: [null, fill ? (fill.armpits ? either(fillCleavage(fill.neckFront, fill.from ?? 0.5, fill.half ?? 70), armpitFill) : fillCleavage(fill.neckFront, fill.from ?? 0.5, fill.half ?? 70)) : null, null],
     noCleavageBridge: true,
     // (the room's unnamed sheet over the crotch, in the skin's colour, is left out: heroineLook.ts)
     onlyNamedPieces: true,

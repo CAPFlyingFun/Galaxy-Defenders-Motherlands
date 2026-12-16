@@ -70,5 +70,8 @@ export const JOHN_J1_LOOK: HeroineLook = johnCasualLook({
       accent('piping', { colour: C.cuff, edge: 'sleeve', insetCm: 0.2, widthCm: 1.3 }),
     ],
   },
+  // (the chest's gap filled under the tee, as every drawn top's, and his armpits under its sleeves' foot: shared.ts
+  //  `armpitFill`)
+  fill: { neckFront: SHIRT.neckFront, armpits: true },
   palette: C.green,
 });

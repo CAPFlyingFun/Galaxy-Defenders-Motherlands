@@ -1,11 +1,11 @@
 {
   "version": 1,
   "look": "johnTrainingTank",
-  "bakedAt": "2026-12-16T14:46:59.550Z",
+  "bakedAt": "2026-12-16T17:15:00.829Z",
   "builderVersion": "0.9.95",
   "belly": 50,
   "vertexCount": 123023,
-  "barefootHeightMetres": 1.7593282193056559,
+  "barefootHeightMetres": 1.7593879703441686,
   "navel": -3,
   "motion": {
     "walkBob": 100,
@@ -30,18 +30,16 @@
   "facts": {
     "drawnInTheRoom": [
       "Mesh_0 | Material_0 | 221817 triangles | HER SKIN | skinned, 123023 points, attrs position/normal/uv/skinIndex/skinWeight/jiggle/babyPush/_cloth_cover/fabricPaint/fabricRest/fabricRestNormal/fabricAux/fabricSlip/fabricDetail/fabricDetailN/fabricRegionTint, 2 shapes, map yes, vertexColors false, colour #ffffff, rough 1, side 2, patched true",
-      "finger-fills | finger-fills | 5137 triangles | skinned, 2797 points, attrs position/normal/color/skinIndex/skinWeight, 0 shapes, map no, vertexColors true, colour #ffffff, rough 0.4, side 2, patched false",
-      "cleavageBridge | MeshStandardMaterial | 1368 triangles | rigid under Mesh_0, 754 points, attrs position/normal/fabricRest/fabricRestNormal/fabricSlip/color, 0 shapes, map no, vertexColors true, colour #ffffff, rough 0.9, side 2, patched true",
-      "hemBand | MeshStandardMaterial | 6407 triangles | skinned, 9958 points, attrs position/normal/fabricRest/fabricRestNormal/hemPlace/hemSpan/hemUp/skinIndex/skinWeight/jiggle/babyPush, 0 shapes, map no, vertexColors false, colour #ffffff, rough 0.9, side 0, patched true"
+      "finger-fills | finger-fills | 5137 triangles | skinned, 2797 points, attrs position/normal/color/skinIndex/skinWeight, 0 shapes, map no, vertexColors true, colour #ffffff, rough 0.4, side 2, patched false"
     ],
     "extraPieces": [],
     "lowestPointOverTheFloorMetres": 0.0025450246666956743,
     "solesOverTheFloorMetres": 0.0025450246666956743,
-    "crownOverTheFloorMetres": 1.7618732439723517,
-    "pointsTheBuilderMoved": 102186,
+    "crownOverTheFloorMetres": 1.7619329950108644,
+    "pointsTheBuilderMoved": 102480,
     "movedMostGeometryUnits": 0.03698923769385536,
     "pointsWithChangedBones": 3791,
-    "restSkinSpread": 0.14023356763458764,
+    "restSkinSpread": 0.12127447191113777,
     "captureMissing": {
       "position": 0,
       "normal": 0
@@ -66,13 +64,13 @@
     "normal": "normal.ktx2",
     "surface": "surface.ktx2",
     "albedoSmall": "albedo-small.webp",
-    "packedAt": "2026-12-16T14:57:48+00:00"
+    "packedAt": "2026-12-16T17:25:57+00:00"
   },
   "palette": {
     "accent": "#2389e6",
     "key": "#ffff00",
     "size": 2048,
-    "covered": 125753,
-    "madeAt": "2026-12-16T14:59:28+00:00"
+    "covered": 161113,
+    "madeAt": "2026-12-16T17:32:31+00:00"
   }
 }

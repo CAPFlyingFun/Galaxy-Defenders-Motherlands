@@ -69,7 +69,8 @@ export const JOHN_J3_LOOK: HeroineLook = johnCasualLook({
       accent('sideStripe', { colour: C.blue, around: 70, aroundEnd: 70, from: -0.2, to: 0.78, widthCm: 0.35 }),
     ],
   },
-  // (the chest's gap filled only to the base of his neck: above it the collar is the top's own)
-  fill: { neckFront: 1.0 },
+  // (the chest's gap filled only to the base of his neck: above it the collar is the top's own; and his armpits, under
+  //  the sleeves' foot: shared.ts `armpitFill`)
+  fill: { neckFront: 1.0, armpits: true },
   palette: C.blue,
 });

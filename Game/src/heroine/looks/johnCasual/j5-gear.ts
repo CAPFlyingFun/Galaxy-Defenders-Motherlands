@@ -5,4 +5,7 @@ import type { JohnCasualGear } from '../gear';
 
 export const J5_GEAR: JohnCasualGear = {
   accent: '#22a4e6',
+  // THE JACKET'S STAND-UP COLLAR (the board's): in the jacket's navy (j5.ts J5_COLOURS.jacket), edged in its blue, open
+  // at his front where the jacket opens over his tee, standing a little under half way up his neck
+  collar: { colour: '#1f2433', open: 70, to: 0.42 },
 };

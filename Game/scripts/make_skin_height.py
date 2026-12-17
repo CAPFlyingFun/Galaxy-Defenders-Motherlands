@@ -15,7 +15,10 @@ The lab's recipe, line for line (`generateFromImage` and `normalizeLevels`):
 NOT done: the lab's "make edges tile" blend. Her picture is a layout of separate pieces of her, not a repeating
 pattern, so blending its edges would only smear the pieces that touch them.
 
-Run:  python3 scripts/make_skin_height.py public/heroines/<look>/albedo.webp public/heroines/<look>/skinHeight.webp [4096]
+SINCE v0.2.212 THE GAME USES ONE SKIN HEIGHT FOR EACH BODY, not one for each outfit: scripts/share_body_files.py makes
+it with `height_from_rgb` below from her BARE skin's colour gathered from every outfit (public/bodies/<body>/). Run that
+after re-baking an outfit; this script on its own is kept for a single picture.
+Run:  python3 scripts/make_skin_height.py <a colour picture> <the height picture to write> [4096]
 """
 import sys
 

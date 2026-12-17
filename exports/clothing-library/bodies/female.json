@@ -1,7 +1,7 @@
 {
  "body": "female",
  "builderBody": "v2-body (models/sarah-v2-body-slim.glb)",
- "textureLayout": "the Character Builder body's own, as GDM bakes it (every look of this body: its shape.bin uv); every export of the body, at any detail, keeps it",
+ "textureLayout": "the Character Builder body's own, as GDM bakes it (every look of this body: bodies/<body>/shape.bin's uv); every export of the body, at any detail, keeps it",
  "units": "metres, Y up, facing +Z",
  "bones": [
   "root",
@@ -103,7 +103,7 @@
  "faceMaskJson": "Game/public/faces/mary.json",
  "appearanceKit": "exports/totl-legacy/appearance/appearance.json",
  "models": {
-  "gdm": "Game/public/heroines/<any look of this body>/ (the game's own fast body: shape.bin, every detail made at runtime)",
+  "gdm": "Game/public/bodies/female/shape.bin (the game's own fast body, shared by every look of it since v0.2.212: each look's folder has its shape-changes.bin; every detail made at runtime)",
   "totl": "TOTL repo public/assets/characters/mary-hd.glb (and mary.glb, mary-far.glb until it keeps one model: Trello 02.05-B)",
   "exportsHere": "exports/totl-legacy/mary.glb"
  }

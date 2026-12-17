@@ -3,12 +3,9 @@
 // address (?look=...) and for a baked look's folder (public/heroines/<name>/).
 // ============================================================================
 import type { HeroineLook } from '../heroineLook';
-import { BLAZE_LOOK } from './blaze';
 import { BLAZE_SUIT_LOOK } from './blazeSuit';
 import { GRAY_SUIT_LOOK } from './graySuit';
-import { BLAZE_PINK_LOOK } from './blazePink';
 import { SHADOW_SUIT_LOOK } from './shadowSuit';
-import { BLAZE_CATSUIT_LOOK } from './blazeCatsuit';
 import { SPACE_HEROINE_LOOK } from './spaceHeroine';
 import { BRONZE_SUIT_HIGH_LOOK, BRONZE_SUIT_LOOK, BRONZE_SUIT_LOW_LOOK } from './bronzeSuit';
 import { COLOUR_CATSUIT_LOOKS, TWO_TONE_LOOKS } from './catsuitStyles';
@@ -34,19 +31,16 @@ import { asMary } from './maryHead';
  * Every look as saved, before Mary's head goes on (below). The exports keep the heads they were saved with; the game
  * uses LOOKS.
  */
+// (Joshua's three plain exports, the hidden all-pink `blaze`, `blazePink` and the plain black `blazeCatsuit`, were taken
+// out in v0.2.212, Joshua, 2026-12-17: "The plain outfits like plain pink, black catsuit". blaze.ts stays: it is the
+// export the other looks of her body are built on, not a look of its own any more.)
 const SAVED_LOOKS: Readonly<Record<string, HeroineLook>> = {
   /** Blaze in pink and black: the game's Blaze (blazeSuit.ts). */
   blazeSuit: BLAZE_SUIT_LOOK,
-  /** Blaze exactly as Joshua exported her from the Character Room: the all-pink two-piece (blaze.ts). */
-  blaze: BLAZE_LOOK,
   /** Blaze in the gray and red suit: Joshua's outfit design 2 (graySuit.ts). Not the default until he approves it. */
   graySuit: GRAY_SUIT_LOOK,
-  /** Blaze exactly as Joshua saved her on 2026-11-19: all pink, athletic fabric, short leggings (blazePink.ts). To try. */
-  blazePink: BLAZE_PINK_LOOK,
   /** Blaze in the Shadow Operative catsuit: look 1 of Joshua's outfit board (shadowSuit.ts). */
   shadowSuit: SHADOW_SUIT_LOOK,
-  /** Blaze exactly as Joshua saved her in his plain black catsuit (blazeCatsuit.ts): the catsuit's base, to compare. */
-  blazeCatsuit: BLAZE_CATSUIT_LOOK,
   /** Blaze as the Anime Space Heroine: look 2 of Joshua's outfit board (spaceHeroine.ts). */
   spaceHeroine: SPACE_HEROINE_LOOK,
   /** Blaze in the bronze catsuit: one of Joshua's catsuit styles (bronzeSuit.ts). */

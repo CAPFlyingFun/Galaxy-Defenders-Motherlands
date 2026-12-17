@@ -150,7 +150,7 @@ export interface BakedLook {
 }
 
 /** The looks that have a baked folder. `?look=` names one of these; anything else has no fast version yet. */
-export const BAKED_LOOKS: readonly string[] = ['blazeSuit', 'blaze'];
+export const BAKED_LOOKS: readonly string[] = ['blazeSuit'];
 
 /** The folder a look's baked files are in (beside the game's page). */
 export const bakedLookFolder = (look: string): string => `${import.meta.env.BASE_URL}heroines/${BAKED_AS[look] ?? look}/`;

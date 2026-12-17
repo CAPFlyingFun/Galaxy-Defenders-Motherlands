@@ -11,18 +11,16 @@
 // Open it with `npm run dev` at /heroine-lab.html. Address options:
 //   ?body=full | light    her full or light skin (default: chosen as the builder does, by device)
 //   ?outfit=<name>        one of the builder's built-in outfits, e.g. ?outfit=painted long-sleeve tee + leggings
-//   ?look=blaze           Joshua's Blaze exactly as he exported her from the Character Room (all pink)
 //   ?look=blazeSuit       Blaze in pink and black: his export with black, edging and painted panels added
 //   ?belly=<0-200>        her belly to start with (the default heroine only: a look brings its own belly)
 //   ?heroine=fast         the FAST heroine (src/heroine/fast/: the game's "Body: Performance") in place of the
-//                         builder's hosted room, wearing a baked look (?look=blazeSuit, the default, or ?look=blaze)
+//                         builder's hosted room, wearing a baked look (?look=blazeSuit, the default, or any other)
 //   ?detail=auto|100|50|25|10|5|3|2|1   the fast heroine's detail (default 100 here, so pictures are of full detail)
 //   ?hold                 start with the page's own frame loop stopped (for scripts; see below)
 //
 // For scripts (screenshots without waiting on a slow software renderer): `window.heroineLab` has `hold(true)` to
 // stop the page's own frame loop, `advance(frames, dt)` to run frames by hand, and `picture()` to get the canvas.
 // ============================================================================
-import { BLAZE_LOOK } from './heroine/looks/blaze';
 import { BLAZE_SUIT_LOOK } from './heroine/looks/blazeSuit';
 import { LOOKS } from './heroine/looks';
 import { paletteAccent } from './heroine/looks/palettes';
@@ -90,9 +88,9 @@ async function start(): Promise<void> {
   // ---- the heroine -------------------------------------------------------------------------------------------------
   const began = performance.now();
   const body = asked.get('body');
-  // The saved looks this page can show, by the name in the address (?look=blaze, ?look=blazeSuit).
+  // The saved looks this page can show, by the name in the address (?look=blazeSuit, ?look=maryResearchSuit...).
   // (every saved look the game knows, John's too: src/heroine/looks/index.ts)
-  const looks: Record<string, HeroineLook> = { blaze: BLAZE_LOOK, blazeSuit: BLAZE_SUIT_LOOK, ...LOOKS };
+  const looks: Record<string, HeroineLook> = { blazeSuit: BLAZE_SUIT_LOOK, ...LOOKS };
   const look: HeroineLook | undefined = looks[asked.get('look') ?? ''];
   // The belly she starts with: a look's own (Blaze is 100), else the address's ?belly, else the default heroine's.
   const startBelly = look ? look.body.bump : asked.has('belly') ? Number(asked.get('belly')) : DEFAULT_BELLY;

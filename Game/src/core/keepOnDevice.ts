@@ -20,9 +20,9 @@
 //
 // THE CHOICES (Settings -> ON THIS DEVICE):
 //   DOWNLOAD AHEAD   None (the default: only what is used is kept, as before), This map, Chosen maps, Everything.
-//   MAPS             only two maps have files of their own: the ISLAND (its heights for the grid chosen, the 1 m ground
-//                    round Wailua, its trees, ground and water pictures) and the HOMESTEAD (its material pictures). The
-//                    town, the Fishers' home and the prologue are made in code: nothing of theirs to download.
+//   MAPS             only one map has files of its own: the ISLAND (its heights, the 1 m ground round Wailua, its
+//                    trees, ground and water pictures). The town, the Fishers' home and the prologue are made in code:
+//                    nothing of theirs to download. (The Homestead Lab's pictures were the other, until v0.2.212.)
 //   CHARACTERS       with any map choice, the files every character needs come too: the builder's (bodies, skins,
 //                    every hairstyle), the fabrics, the outfit pictures in Settings and her breathing.
 //   OUTFITS KEPT     (This map and Chosen maps) Worn now (the outfits worn, as before: any other is let go), Chosen
@@ -83,7 +83,7 @@ export type KeepMode = 'none' | 'map' | 'maps' | 'all';
 /** Outfits kept (with This map and Chosen maps): the ones worn now, the ones ticked, all. */
 export type OutfitKeep = 'worn' | 'chosen' | 'all';
 /** The maps that have files of their own (see the header). */
-export type KeepMap = 'island' | 'homestead';
+export type KeepMap = 'island';
 
 export const KEEP_MODES: readonly (readonly [string, KeepMode])[] = [
   ['None (keep only what I use)', 'none'], ['This map', 'map'], ['Chosen maps', 'maps'], ['Everything', 'all'],
@@ -91,7 +91,7 @@ export const KEEP_MODES: readonly (readonly [string, KeepMode])[] = [
 export const OUTFIT_KEEPS: readonly (readonly [string, OutfitKeep])[] = [
   ['Worn now', 'worn'], ['Chosen', 'chosen'], ['All', 'all'],
 ];
-export const KEEP_MAPS: readonly (readonly [string, KeepMap])[] = [['Island', 'island'], ['Homestead', 'homestead']];
+export const KEEP_MAPS: readonly (readonly [string, KeepMap])[] = [['Island', 'island']];
 /** Every outfit in Settings, hers then his: [shown, its key] (the key is what is ticked and kept). */
 export const KEEP_OUTFITS: readonly (readonly [string, string])[] = [
   ...OUTFIT_CHOICES, ...JOHN_OUTFIT_CHOICES.map(([name, key]) => [`John: ${name}`, key] as const),
@@ -186,7 +186,7 @@ export function keepMode(): KeepMode {
   if (v === 'on') return 'all';
   return v === 'map' || v === 'maps' || v === 'all' ? v : 'none';
 }
-const keptMaps = (): KeepMap[] => listOf(read(MAPS_KEY)).filter((m): m is KeepMap => m === 'island' || m === 'homestead');
+const keptMaps = (): KeepMap[] => listOf(read(MAPS_KEY)).filter((m): m is KeepMap => m === 'island');
 const outfitKeep = (): OutfitKeep => { const v = read(OUTFITS_KEY); return v === 'chosen' || v === 'all' ? v : 'worn'; };
 const outfitList = (): string[] => listOf(read(OUTFIT_LIST_KEY)).filter((k) => KEEP_OUTFITS.some(([, key]) => key === k));
 
@@ -334,7 +334,6 @@ function groupOf(path: string): Group {
   const outfit = /^heroines\/([^/]+)\//.exec(path);
   if (outfit) return { kind: 'outfit', folder: outfit[1] };
   if (path.startsWith('island/')) return { kind: 'map', map: 'island' };
-  if (path.startsWith('homestead/')) return { kind: 'map', map: 'homestead' };
   // (bodies/: what every outfit of a body shares, v0.2.212: needed whatever she wears)
   if (/^(charb|bodies|fabrics|thumbs|audio)\//.test(path)) return { kind: 'characters' };
   return { kind: 'other' };
@@ -383,7 +382,7 @@ async function allFiles(): Promise<{ files: Listed[]; sizes: KeepSizes }> {
   }
   // (what each choice weighs)
   let characters = 0, everything = 0;
-  const maps: Record<KeepMap, number> = { island: 0, homestead: 0 };
+  const maps: Record<KeepMap, number> = { island: 0 };
   const byFolder = new Map<string, number>();
   for (const f of files) {
     everything += f.size;

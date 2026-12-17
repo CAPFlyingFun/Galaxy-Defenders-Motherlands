@@ -76,8 +76,6 @@ export interface HudOptions {
   onBathroom?(): void;
   /** The 🔄 button: play the other character (Blaze or John). */
   onSwap?(): void;
-  /** 🗺️ THE STRATEGY VIEW (the Homestead farm, camera/strategyCamera.ts): opened or closed */
-  onStrategy?(): void;
   /** THE 🔦 LIGHT button (the story's flashlight, v0.2.153): switched off or on. */
   onLight?(): void;
   /** A button in Settings -> FOOD & DRINK. */
@@ -343,7 +341,6 @@ export class Hud {
   private readonly bathroomButton: HTMLElement;
   /** 🔄 SWAP CHARACTER (Joshua, 2026-11-21: "a 🔄 swap character... like how Beyond Extinction does it"; "Next to the Settings is good"). */
   private readonly swapButton: HTMLElement;
-  private readonly strategyButton: HTMLElement;
   /** A short note in the middle of the top of the screen ("Now playing: John"), gone after a couple of seconds. */
   private readonly notice: HTMLElement;
   private noticeTimer = 0;
@@ -533,12 +530,6 @@ export class Hud {
     this.swapButton.setAttribute('aria-label', 'Swap character');
     this.swapButton.hidden = true;
     tapButton(this.swapButton, () => options.onSwap?.());
-    // 🗺️ THE STRATEGY VIEW (2026-12-12, TOTL card 02.02): a high camera over the farm, left of the 🚽's place; the
-    // Homestead Lab only (setStrategy)
-    this.strategyButton = element('button', 'gd-button gd-strategy', this.root, '🗺️');
-    this.strategyButton.setAttribute('aria-label', 'Strategy view');
-    this.strategyButton.hidden = true;
-    tapButton(this.strategyButton, () => options.onStrategy?.());
     this.notice = element('div', 'gd-notice', this.root);
     this.notice.hidden = true;
     // L and R: the hand the next action is for (tapped again: both). Beside the top of the rail.
@@ -615,9 +606,7 @@ export class Hud {
     };
     // (the map: Joshua, 2026-11-19, the real island for the main game, the town kept as a test map)
     element('h2', 'gd-settings-part', settings, 'WORLD');
-    choiceRow('Map', 'map', [['Island (Beyond Extinction\'s, true scale)', 'island'], ['Domed town (test)', 'town'], ['Prologue: John beneath the island (story)', 'prologue'], ['The Fishers\' home (AI brain test)', 'home'], ['Homestead Lab (TOTL farmhouse, Rev B)', 'homestead']], 'The island is the main map; the domed town is kept to test in until its place on the island is chosen; the prologue is the story\'s opening (John only, Scene 1 so far); the home is the Fishers\' house, where the AI brain will live (3 bedrooms, 2 bathrooms, sliding doors); the Homestead Lab is TOTL\'s Revision B farmhouse, lived in the same way, in its 1 km² farm (Layout A), to test before it goes to TOTL. Changing it reloads the game.');
-    choiceRow('Homestead farm team', 'farmTeam', [['Team Orange (orchards)', 'orange'], ['Team Lettuce (fields, turned 180°)', 'lettuce']], 'The Homestead Lab only: the 1 km² farm round the house (Layout A). Team Orange grows orange orchards with orange and cyan lights; Team Lettuce grows lettuce fields with green and cyan lights, and its whole map is turned half round (the sun, the compass and the section names). Changes at once.');
-    choiceRow('Homestead view from above', 'homesteadView', [['Auto', 'auto'], ['Roof on', 'roof'], ['Cutaway', 'cutaway']], 'The Homestead Lab only. Auto: the roof lifts away while the camera is above it looking at someone inside (the top and drone cameras), so you see into the rooms. Roof on: always there. Cutaway: never there. Changes at once.');
+    choiceRow('Map', 'map', [['Island (Beyond Extinction\'s, true scale)', 'island'], ['Domed town (test)', 'town'], ['Prologue: John beneath the island (story)', 'prologue'], ['The Fishers\' home (AI brain test)', 'home']], 'The island is the main map; the domed town is kept to test in until its place on the island is chosen; the prologue is the story\'s opening (John only, Scene 1 so far); the home is the Fishers\' house, where the AI brain will live (3 bedrooms, 2 bathrooms, sliding doors). Changing it reloads the game.');
     // TEXTURE SIZES (v0.2.148, core/textureSizes.ts): the largest side of a picture on the graphics chip; each step a
     // quarter of the memory of the one above; 4096 only on a computer (a phone is never offered what would close it)
     const sizeChoices = textureSizesOffered().map((s) => [String(s), s] as const);
@@ -1060,7 +1049,7 @@ export class Hud {
       element('small', 'gd-note', settings, 'Max quality: each outfit\'s pictures as they were made (her colour and skin depth 4096), about 17 MB an outfit. Compressed: the same pictures no bigger than 1024, about 4-5 MB an outfit: what a phone draws anyway, so nothing looks different there; less to download, less room on the phone and less memory while she loads. Only the form chosen is kept; switching lets go of the other. Character textures above 1024 need Max quality.');
       // DOWNLOAD AHEAD: none, this map, chosen maps, everything
       const mode = listRow('Download ahead', KEEP_MODES, (value) => setKeepMode(value));
-      // THE MAPS (Chosen maps): only the island and the Homestead have files of their own
+      // THE MAPS (Chosen maps): only the island has files of its own (the Homestead Lab's were taken out in v0.2.212)
       const mapBoxes = KEEP_MAPS.map(([name, map]) => {
         const row = element('label', 'gd-keep-map', settings);
         const box = element('input', '', row);
@@ -1280,18 +1269,6 @@ export class Hud {
   setSwap(other: string | null): void {
     this.swapButton.hidden = other === null;
     if (other) this.swapButton.setAttribute('aria-label', `Swap to ${other}`);
-  }
-
-  /**
-   * 🗺️ THE STRATEGY VIEW'S BUTTON: hidden (null: not on this map), or shown, lit while the view is open (true). Open,
-   * the buttons that act on the character are put away (her guns, crouch, prone, the hands, the prompt, the rail): the
-   * sticks fly the view.
-   */
-  setStrategy(on: boolean | null): void {
-    this.strategyButton.hidden = on === null;
-    this.strategyButton.classList.toggle('is-on', on === true);
-    this.strategyButton.setAttribute('aria-label', on ? 'Back to the character' : 'Strategy view');
-    this.root.classList.toggle('is-strategy', on === true);
   }
 
   /** A short note at the top of the screen for a couple of seconds ("Now playing: John"). */

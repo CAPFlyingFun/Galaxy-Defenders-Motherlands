@@ -126,7 +126,6 @@ const SIDE_EFFORT = 1.25;
  */
 const JOHN_BODY = { age: 32, weeks: 0, male: true } as const;
 import { CAMERA_STYLES, CAMERA_STYLE_NAMES, type CameraStyle } from './camera/cameraRig';
-import { StrategyCamera } from './camera/strategyCamera';
 
 /** What either real heroine can say about her own cost (the stand-in cannot): read by the debug readout. */
 interface HeroineCost { triangles: number; drawCalls: number; updateMs: number; detail?: number; auto?: boolean; pixels?: number; pictures?: string; cameraMetres?: number; sharp?: boolean }
@@ -166,7 +165,7 @@ type GameHeroine = HeroineBody & {
  * Her code is fetched only when it is needed (the `import()`s below), and the splash says what is loading (`say`).
  *
  *   ?heroine=fast|room|standin   force one of the two, or the simple stand-in figure (loads at once)
- *   ?look=blaze                  Joshua's own export (the all-pink two-piece), in place of the suit
+ *   ?look=<outfit>               an outfit in place of the one chosen in Settings (e.g. ?look=maryResearchSuit)
  *   ?detail=, ?fps=, ?sharp=, ?body=light|full   see heroineSettings.ts
  *
  * If the fast heroine cannot be made (a look that has not been baked, a missing file) the Visual one is tried; if
@@ -441,7 +440,7 @@ async function start(): Promise<void> {
     const meterStep = meter.step.bind(meter);
     meter.step = (key: string, label: string): void => { meterStep(key, label); markStart(label); };
   }
-  meter.step('world', startSettings.map === 'prologue' ? 'Beneath the island…' : startSettings.map === 'home' ? 'Building the Fishers\' home…' : startSettings.map === 'homestead' ? 'Building the Homestead Lab…' : 'Building the dome and the city…');
+  meter.step('world', startSettings.map === 'prologue' ? 'Beneath the island…' : startSettings.map === 'home' ? 'Building the Fishers\' home…' : 'Building the dome and the city…');
   /**
    * A SHORT BREAK between loading steps (Joshua, 2026-11-17). The page can only redraw (a turn of the phone, the
    * loading bar) when the game's code stops for a moment; one picture's time, here and there, lets it catch up.
@@ -521,11 +520,10 @@ async function start(): Promise<void> {
   // THE FISHERS' HOME (v0.2.179; Joshua, 2026-11-26, the AI Brain & Home plan, his 1a: "Separate Home map initially,
   // then integrate it into the island later"): their house, drawn from the same layout the minds live in
   // (world/home/homeScene.ts), under the procedural sky. Settings -> WORLD -> Map -> The Fishers' home, or ?map=home.
-  // THE HOMESTEAD LAB (2026-12-09; Joshua and ChatGPT's TOTL farmhouse, Revision B: world/homestead/): a home too, run as
-  // the Fishers' is (the same minds, walls, walk grid, chairs, home life and prompt), its own house and plot.
-  // Settings -> WORLD -> Map -> Homestead Lab, or ?map=homestead.
-  const onHomestead = graphics.map === 'homestead';
-  const onHome = graphics.map === 'home' || onHomestead;
+  // (THE HOMESTEAD LAB, TOTL's farmhouse and its farm, was a home map here from 2026-12-09; taken out in v0.2.212, Joshua,
+  // 2026-12-17: "How much would removing the farm... and we refocus back on GDM?", then yes to it. A saved 'homestead'
+  // map now reads as the island: heroineSettings.ts, `map`.)
+  const onHome = graphics.map === 'home';
   /** The domed town (not the island, the prologue or the home): its sky, ground, city and dome are made only for it. */
   const onTown = !onIsland && !prologue && !onHome;
   const sky = onTown ? createSky(renderer) : null;
@@ -641,29 +639,7 @@ async function start(): Promise<void> {
     await breathe();
   }
   let home: HomeScene | null = null;
-  /**
-   * THE STERLING HOMESTEAD'S FARM (2026-12-12, TOTL card 02.02; world/farm/): the 1 km² of Layout A round the Homestead
-   * Lab's house, its orchards or lettuce fields, greenhouses, workshop, garage, silos, reservoir and fence, and the land
-   * beyond; Team Orange or Team Lettuce (Settings -> WORLD -> Homestead farm team). The Homestead Lab only.
-   */
-  let farm: import('./world/farm/farmScene').FarmScene | null = null;
-  if (onHomestead) {
-    meter.step('home', 'The Homestead Lab…');
-    const { createHomesteadScene } = await import('./world/homestead/homesteadScene');
-    const lab = await createHomesteadScene(renderer, import.meta.env.BASE_URL, (text) => meter.step('home', text));
-    lab.setOverhead(graphics.homesteadView);
-    home = lab;
-    scene.add(home.group);
-    await breathe();
-    meter.step('home', 'The farm round it…');
-    const { createFarmScene } = await import('./world/farm/farmScene');
-    farm = await createFarmScene(lab.materials, graphics.farmTeam, (text) => meter.step('home', `The farm: ${text}…`));
-    scene.add(farm.group);
-    // (the haze far off, over the farm's far fence and the hills beyond: its colour from the sky's moment, `stepSky`)
-    scene.background = new THREE.Color(0x9fc6df);
-    scene.fog = new THREE.Fog(0x9fc6df, 180, 2600);
-    await breathe();
-  } else if (onHome) {
+  if (onHome) {
     meter.step('home', 'The Fishers\' home…');
     const { createHomeScene } = await import('./world/home/homeScene');
     home = createHomeScene();
@@ -679,9 +655,8 @@ async function start(): Promise<void> {
    */
   let groundY = 0;
   /** Where feet stand on a map with ground that is not flat (her feet along its slope: footGround.ts `setGround`). */
-  const standOn = island ? island.standAt : farm ? farm.heightAt : null;
+  const standOn = island ? island.standAt : null;
   const groundUnder = (x: number, z: number): number => {
-    if (farm) return farm.heightAt(x, z);
     if (!island) return 0;
     const g = island.standAt(x, z);
     if (Number.isFinite(g)) groundY = g;
@@ -738,9 +713,6 @@ async function start(): Promise<void> {
     }
     lightning = Math.max(0, lightning - dt * 3);
     environmentAt(environment, skyHour, graphics.skyEvent, graphics.clouds === 'on', lightning * lightning);
-    // (TEAM LETTUCE'S FARM is Team Orange's turned half round: its sun rises in the other east, so the light comes the
-    //  way its own compass says)
-    if (farm?.faction === 'lettuce') for (const d of [environment.sunDir, environment.moonDir, environment.keyDir]) { d.x = -d.x; d.z = -d.z; }
     skyLight.color.copy(environment.hemiSky);
     skyLight.groundColor.copy(environment.hemiGround);
     skyLight.intensity = environment.hemiIntensity;
@@ -1145,12 +1117,7 @@ async function start(): Promise<void> {
   const makeKit = (self: GameHeroine, x: number, z: number, yaw: number): Kit => {
     // (at home each walker has walls of their own, which let them through the thing they use: a seat, a bed)
     const homeWalls = home ? home.walkerWalls() : null;
-    // (ON THE FARM: the house's walls first, then the farm's own: its trees, buildings, deep water and boundary fence;
-    //  out past the house's lawn as far as that fence, world/farm/farmScene.ts `constrain`)
-    const f = farm;
-    if (homeWalls && f) homeWalls.walkOut = Infinity;
-    const onFarm = homeWalls && f ? { move: (x: number, z: number, sx: number, sz: number, out: { x: number; z: number }) => { homeWalls.move(x, z, sx, sz, out); f.constrain(x, z, out); return out; } } : null;
-    const motion = new PlayerMotion(island ? island.walls : underground ? underground.walls : hq ? hq.walls : onFarm ?? homeWalls ?? walls);
+    const motion = new PlayerMotion(island ? island.walls : underground ? underground.walls : hq ? hq.walls : homeWalls ?? walls);
     motion.x = x; motion.z = z;
     // (a body that can turn its parts apart is handed its turning once, and reads it every frame)
     const turn = new BodyTurn();
@@ -1451,13 +1418,6 @@ async function start(): Promise<void> {
     rig.droneLimit = Infinity;
     rig.faceAtOnce(island.arrivalFacing);
   }
-  if (farm) {
-    // the farm: the camera sees over the whole of it and the hills beyond (6 km), keeps over its hills
-    rig.camera.far = 6000;
-    rig.camera.updateProjectionMatrix();
-    rig.groundAt = farm.heightAt;
-    heroine.setGround?.(farm.heightAt);
-  }
   if (underground) {
     // the passage and the chamber: the camera kept out of the rock (cameraRig.ts `keepClear`), looking the way he
     // starts (along the passage; or, a test start, into the chamber)
@@ -1479,19 +1439,10 @@ async function start(): Promise<void> {
     rig.keepClear = (from, to) => h.keepClear(from, to);
     // (the follow camera's pivot under the ceilings: 2.2 m, half a metre under them, so she is in the picture when the
     //  walls bring the camera in close)
-    // (the Homestead Lab sets them each frame from where she and the camera are: its ceilings are not all one height)
     rig.pivotCeiling = HOME_WALL_HEIGHT - 0.5;
     rig.cameraCeiling = HOME_WALL_HEIGHT - 0.12;
     rig.faceAtOnce(START.yaw);
   }
-  /** The home's walls for the camera, made once (the Homestead Lab lets go of them for a view from above, and back). */
-  const homeKeepClear = home ? rig.keepClear : null;
-  // (on the farm: the house's walls, then the orange trees' crowns: farmScene.ts `keepClear`)
-  const farmKeepClear: typeof homeKeepClear = farm && homeKeepClear ? (from, to) => { homeKeepClear(from, to); farm?.keepClear(from, to); } : homeKeepClear;
-  // (the Homestead seen through, v0.2.207: the house's walls no longer stop the camera, only the orange trees' crowns)
-  const farmOnlyKeepClear: typeof homeKeepClear = farm ? (from, to) => { farm?.keepClear(from, to); } : null;
-  /** where the one played's eyes are, for the Homestead's see-through (one vector kept for it) */
-  const seeEye = new THREE.Vector3();
   /**
    * AIMED BY HAND: always in first person; in third person when auto-fire is off (Joshua, 2026-11-18: "so you could
    * also shoot in 3rd person... over the shoulder view and a simple cross hair"). Then the camera is over her
@@ -1535,28 +1486,6 @@ async function start(): Promise<void> {
   const toggleView = () => {
     rig.setMode(rig.mode === 'third' ? 'first' : 'third');
     applyView();
-  };
-  /**
-   * THE STRATEGY VIEW (2026-12-12, TOTL card 02.02: "Viewable from a high-altitude strategy camera, similar to RCT3 and
-   * mobile strategy games"; camera/strategyCamera.ts): on the Homestead's farm only. While it is open the sticks, a drag
-   * and a pinch fly it, and the one played stands where they are.
-   */
-  const strategy = farm ? new StrategyCamera() : null;
-  if (strategy && farm) strategy.groundAt = farm.heightAt;
-  /** whether first person was on when the strategy view opened (it comes back after) */
-  let strategyFromFirst = false;
-  const toggleStrategy = (): void => {
-    if (!strategy || !farm) return;
-    if (!strategy.on) {
-      strategyFromFirst = rig.mode === 'first';
-      if (strategyFromFirst) toggleView();
-      controls.autoRun = false;
-      strategy.open(motion.x, motion.z, farm.faction === 'lettuce' ? 0 : Math.PI);
-    } else {
-      strategy.close();
-      if (strategyFromFirst && rig.mode === 'third') toggleView();
-    }
-    hud.setStrategy(strategy.on);
   };
 
   /**
@@ -2291,12 +2220,7 @@ async function start(): Promise<void> {
       else if (key === 'eyeForward' || key === 'eyeHigher' || key === 'lookSensitivity' || key === 'moveSensitivity' || key === 'paceCap') { /* live: read every frame */ }
       // (the AI's thought bubble and the knee pillow are read every frame too: the bubble's setting had fallen through to
       //  a restart, its note's "Changes at once" untrue)
-      else if (key === 'npcThoughts' || key === 'kneePillow' || key === 'homesteadView') { /* live: read every frame */ }
-      // (the farm's team: its crops, lights, sign and section names at once; the strategy view turned to its north)
-      else if (key === 'farmTeam') {
-        farm?.setFaction(graphics.farmTeam);
-        if (strategy?.on) strategy.heading = graphics.farmTeam === 'lettuce' ? 0 : Math.PI;
-      }
+      else if (key === 'npcThoughts' || key === 'kneePillow') { /* live: read every frame */ }
       // (her outfit, and the choices that make her a different body of the same kind, change while the game runs)
       else if (OUTFIT_CHANGE_KEYS.includes(key)) void changeOutfit();
       // (John's outfit changes while the game runs too: `changeJohnOutfit`)
@@ -2351,10 +2275,6 @@ async function start(): Promise<void> {
     //  seat: step 5b of the frame, `mustGoNow`)
     onBathroom: () => { if (bathroomLeft <= 0) mustGoNow = true; },
     onSwap: () => swapCharacter(),
-    // 🗺️ THE STRATEGY VIEW (the Homestead farm): opened over the one played, looking north (Team Orange) or south (Team
-    // Lettuce, whose map is turned half round); in first person it goes to third for as long as it is open, so the one
-    // played is seen whole from above, and comes back to first person after
-    onStrategy: () => toggleStrategy(),
     // 🔦 LIGHT (the prologue): the flashlight off or on (not while the story holds him still, in the opening's dark)
     onLight: () => {
       if (!flashlight || story?.locked) return;
@@ -2408,8 +2328,6 @@ async function start(): Promise<void> {
   });
   // (🔄 shows once there is someone to swap to: John, made beside her; none in the prologue, where he is alone)
   hud.setSwap(bystander()?.name ?? null);
-  // (🗺️ only on the Homestead's farm)
-  hud.setStrategy(strategy ? false : null);
   // THE DOME WAVE'S OWN HUD (the town): its ring of twelve sections, START WAVE, the Command Radar and the end card,
   // in the HUD's root, made after its controls so they are drawn over them. Opening the radar pauses the game (the
   // loop below) and lets go of whatever the player held, as the pause menu does.
@@ -2693,7 +2611,7 @@ async function start(): Promise<void> {
    * Each body is a line from their feet to their eyes, put on the screen as the camera sees it (a part behind the camera
    * cut off at it), and a point within TAP_BODY_HALF of that line (as wide on screen as it is at their distance, and
    * never less than TAP_REACH_PX, a fingertip) is on them. Lying in bed the line lies along the bed. Two under it: the
-   * nearer one. A wall in front of them does not stop it (the Homestead's walls are see-through anyway).
+   * nearer one. A wall in front of them does not stop it.
    */
   function characterAt(x: number, y: number): Character | null {
     const camera = rig.camera;
@@ -2768,7 +2686,7 @@ async function start(): Promise<void> {
   if (debug) {
     // Lets the browser console (and test scripts) reach the parts of the game.
     // (the played one's things are read when asked: a swap points them at the other one's kit)
-    (window as unknown as Record<string, unknown>).gdm = { cast: () => ({ blaze, john, playing }), swap: () => swapCharacter(), renderer, scene, dome, city, heroine, rig, controls, targets, domeWave, walls, table, bars, door, island, home, farm, strategy, toggleStrategy, homeWorld, homeSociety, life: (name: string) => (name === 'john' ? john : blaze)?.life ?? null, liePose: LIE_POSE, sidePose: SIDE_POSE, kneePillowSize: KNEE_PILLOW, plan, hud, intake, vitalsPanel, tunnel, underground, hq, story, flashlight, flashProp, groundArrows, miniMap,
+    (window as unknown as Record<string, unknown>).gdm = { cast: () => ({ blaze, john, playing }), swap: () => swapCharacter(), renderer, scene, dome, city, heroine, rig, controls, targets, domeWave, walls, table, bars, door, island, home, homeWorld, homeSociety, life: (name: string) => (name === 'john' ? john : blaze)?.life ?? null, liePose: LIE_POSE, sidePose: SIDE_POSE, kneePillowSize: KNEE_PILLOW, plan, hud, intake, vitalsPanel, tunnel, underground, hq, story, flashlight, flashProp, groundArrows, miniMap,
       get motion() { return motion; }, get turn() { return turn; }, get pace() { return pace; }, get vitals() { return vitals; },
       // (the game's own clock, seconds of play: for test pages that time things in game time, not the browser's)
       get elapsed() { return elapsed; },
@@ -3165,18 +3083,8 @@ async function start(): Promise<void> {
     }
     // Looking around: a drag on the picture, plus the camera stick (first person). The stick's push is squared
     // (keeping its sign) so a small push aims finely and a full push turns quickly.
-    // THE STRATEGY VIEW, OPEN (the Homestead's farm): the drag, the pinch and both sticks fly it (strategyCamera.ts), and
-    // none of them reach the one played: they stand where they are, as at the drone camera
-    if (strategy?.on) {
-      strategy.steer(dt, rig.camera, innerHeight, {
-        dragX: controls.takeLookX(), dragY: controls.takeLookY(), pinch: controls.takeZoom(),
-        moveX: controls.moveX, moveY: controls.moveY, lookX: controls.lookStickX, lookY: controls.lookStickY,
-      });
-      controls.moveX = controls.moveY = 0;
-      controls.fireHeld = false;
-    }
-    const stickLookX = strategy?.on ? 0 : controls.lookStickX * Math.abs(controls.lookStickX) * LOOK_STICK_SPEED * dt;   // (rig.lookScale turns these as it does a drag)
-    const stickLookY = strategy?.on ? 0 : controls.lookStickY * Math.abs(controls.lookStickY) * LOOK_STICK_SPEED * dt;
+    const stickLookX = controls.lookStickX * Math.abs(controls.lookStickX) * LOOK_STICK_SPEED * dt;   // (rig.lookScale turns these as it does a drag)
+    const stickLookY = controls.lookStickY * Math.abs(controls.lookStickY) * LOOK_STICK_SPEED * dt;
     const lookX = controls.takeLookX() + stickLookX, lookY = controls.takeLookY() - stickLookY;
     // (winded in first person: a look already going on as she bent over is carried, and does nothing, until it stops:
     //  `windedCarry`; last frame's bend, as this frame's is worked out further on)
@@ -3731,43 +3639,7 @@ async function start(): Promise<void> {
     // (the prologue: how far along the passage he is, which also tells the passage where to look first for him, for
     //  his steps, the camera and the flashlight's beam)
     if (tunnel) prologueProgress = tunnel.progressAt(motion.x, motion.z);
-    // THE HOMESTEAD LAB'S CEILINGS (homesteadScene.ts `ceilingAt`): 2.8 m, up to 3.6 m under the living room's vault, none
-    // outside; the camera is kept under the lower of the ceiling over her and over where it was (a camera under the
-    // hall's 2.8 m behind her under the vault), and lets go outside
-    // A VIEW FROM ABOVE (Settings -> WORLD -> Homestead view from above, Auto or Cutaway): the top and drone cameras are
-    // let up over the walls and the roof (no ceiling, no walls in their way), and the roof lifts while they look at
-    // someone inside (`home.view`, below); with Roof on they stay under the ceilings, as in the Fishers' home
-    // SEEN THROUGH, EVERY THIRD-PERSON CAMERA (v0.2.207; Joshua, 2026-12-13: the follow camera "was fighting with the
-    // roof... make them transparent but still see-though so there is no issues and acts like the roof doesn't exist"):
-    // with Auto or Cutaway the camera goes where it would on open ground (no ceilings over it, no house walls in its way:
-    // held under two ceilings of different heights where the living room's vault meets the 2.8 m ceilings, it was pulled
-    // down and out again every frame), and what stands between it and the one played is drawn see-through instead, the
-    // roof faded while they are inside (world/homestead/seeThrough.ts, after TOTL's). Roof on keeps the old way to compare.
-    const homeSeen = !!home?.ceilingAt && rig.mode === 'third' && graphics.homesteadView !== 'roof';
-    const homeFromAbove = rig.mode === 'third' && (rig.style === 'top' || rig.style === 'drone') && graphics.homesteadView !== 'roof';
-    if (home?.ceilingAt && homeSeen) {
-      rig.keepClear = homeFromAbove ? null : farmOnlyKeepClear;
-      rig.pivotCeiling = null;
-      rig.cameraCeiling = null;
-    } else if (home?.ceilingAt) {
-      const fromAbove = homeFromAbove;
-      rig.keepClear = fromAbove ? null : farmKeepClear;
-      const over = home.ceilingAt(motion.x, motion.z), overCam = home.ceilingAt(rig.camera.position.x, rig.camera.position.z);
-      rig.pivotCeiling = fromAbove || over === null ? null : over - 0.5;
-      const lowest = over === null ? overCam : overCam === null ? over : Math.min(over, overCam);
-      rig.cameraCeiling = fromAbove || lowest === null ? null : lowest - 0.12;
-    }
     rig.update(dt, heroine);
-    // THE STRATEGY VIEW, open: its camera wins (the game's own placed it first, so it is where it was when closed)
-    if (strategy?.on) strategy.place(dt, rig.camera);
-    // THE FARM: the trees and lettuce near the camera, and the section names and grid seen from high up
-    farm?.update(rig.camera, strategy?.on ?? false, dt);
-    // (and its roof, lifted for a view from above: Settings -> WORLD -> Homestead view from above)
-    if (home?.view) {
-      (home as import('./world/homestead/homesteadScene').HomesteadScene).setOverhead(graphics.homesteadView);
-      heroine.eye(seeEye);
-      home.view(rig.camera, motion, { on: homeSeen, fromAbove: homeFromAbove, eye: seeEye, feetY: heroine.root.position.y, dt });
-    }
     // THE PROLOGUE, once the camera is placed: the flashlight IN HIS RIGHT HAND (Joshua's handoff, 2026-11-23), its beam
     // from its lens to the spot his eyes look at (first person his eyes are the camera), his arm pointing it there; the
     // gap's light, the drips, the story's beats, and the stone's shake on the camera
@@ -4079,8 +3951,6 @@ async function start(): Promise<void> {
         // (the island's forest: trees drawn, in how many draws)
         // (the island's grid, ground and rivers as chosen in Settings -> WORLD: v0.2.166)
         if (island) lines.push(`isle ${island.grid}x${island.grid} · ${graphics.ground === 'textures' ? 'tex' : 'colours'} · rivers ${graphics.rivers}`);
-        // (the Homestead's farm: its team, what it draws, the near trees or lettuce heads)
-        if (farm) { const f = farm.stats(); lines.push(`farm ${farm.faction} · ${f.draws} draws · ${Math.round(f.triangles / 1000)}K`, f.trees ? `trees ${f.trees} · near ${f.nearTrees}` : `heads near ${f.heads}`); }
         // (the 1 m ground round Wailua: its level, its triangles drawn, and chunks still to be built again)
         const lidarNow = island?.lidarCounts();
         if (lidarNow) lines.push(`1m ${lidarNow.level} · ${Math.round(lidarNow.triangles / 1000)}K${lidarNow.waiting ? ` · ${lidarNow.waiting} left` : ''} · ${lidarNow.buildMs.toFixed(0)} ms${graphics.beachSand === 'shore' ? ' · shore' : ''}`);

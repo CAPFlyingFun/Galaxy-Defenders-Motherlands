@@ -1664,7 +1664,7 @@ export const SPOUT_Y = 1.03, SPOUT_REACH = 0.24;
 
 /**
  * A bed's duvet colour, as homeScene.ts draws it: the double bed's blue, the spare beds' violet and green in turn; or the
- * bed's own, named in its tags as 'duvet:#rrggbb' (the Homestead Lab's orange blankets: homesteadLayout.ts).
+ * bed's own, named in its tags as 'duvet:#rrggbb' (the Homestead Lab's orange blankets; the Lab was removed in v0.2.212).
  */
 function duvetColour(layout: HomeLayout, bed: SmartObject): number {
   const own = bed.tags?.find((t) => t.startsWith('duvet:#'));

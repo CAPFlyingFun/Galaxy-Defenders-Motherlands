@@ -27,7 +27,7 @@
     "albedo": "albedo.webp",
     "normal": "normal.webp",
     "surface": "surface.webp",
-    "shape": "shape.bin",
+    "shape": "shape-changes.bin",
     "pieces": null,
     "band": "band.bin",
     "palette": "palette.png"
@@ -72,8 +72,6 @@
   },
   "packed": {
     "albedo": "albedo.ktx2",
-    "skinHeight": "skinHeight.ktx2",
-    "normal": "normal.ktx2",
     "surface": "surface.ktx2",
     "albedoSmall": "albedo-small.webp",
     "packedAt": "2026-11-29T03:23:47+00:00"
@@ -84,5 +82,14 @@
     "size": 2048,
     "covered": 149061,
     "madeAt": "2026-12-09T18:35:55+00:00"
+  },
+  "bodyFiles": {
+    "folder": "female",
+    "normal": "normal.ktx2",
+    "normalWebp": "normal.webp",
+    "skinHeight": "skinHeight.ktx2",
+    "skinHeightWebp": "skinHeight.webp",
+    "shape": "shape.bin",
+    "madeAt": "2026-12-17T20:52:51+00:00"
   }
 }

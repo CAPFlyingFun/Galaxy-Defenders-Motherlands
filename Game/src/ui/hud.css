@@ -142,21 +142,6 @@
   font-size: 22px;
 }
 .gd-hud.is-editing .gd-swap[hidden] { display: flex !important; }
-/* 🗺️ THE STRATEGY VIEW (2026-12-12, the Homestead farm): left of the 🚽's place; lit while it is open, and then the
-   buttons that act on the character are put away (the sticks fly the view) */
-.gd-strategy {
-  position: absolute;
-  right: calc(var(--safe-right) + 168px);
-  top: calc(var(--safe-top) + 12px);
-  width: 44px;
-  height: 44px;
-  font-size: 21px;
-}
-.gd-strategy.is-on { border-color: rgba(120, 230, 255, 0.95); background: rgba(80, 200, 255, 0.28); }
-.gd-hud.is-editing .gd-strategy[hidden] { display: flex !important; }
-.gd-hud.is-strategy .gd-fire, .gd-hud.is-strategy .gd-rail, .gd-hud.is-strategy .gd-hands, .gd-hud.is-strategy .gd-ammo,
-.gd-hud.is-strategy .gd-crouch, .gd-hud.is-strategy .gd-prone, .gd-hud.is-strategy .gd-prompt,
-.gd-hud.is-strategy .gd-crosshair, .gd-hud.is-strategy .gd-bathroom, .gd-hud.is-strategy .gd-view { display: none !important; }
 /* "Now playing: John": a short note at the top middle, never in the way of a touch */
 .gd-notice {
   position: absolute;

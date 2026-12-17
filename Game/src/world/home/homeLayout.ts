@@ -31,7 +31,7 @@ import { CHAIR } from './homeChairs';
 
 /** The kinds of room a home is made of. */
 export type RoomKind = 'mainBedroom' | 'bedroom' | 'bathroom' | 'ensuite' | 'living' | 'entry' | 'kitchen' | 'hall'
-  // (the Homestead Lab's, Revision B: its office / farm terminal and its utility room: world/homestead/homesteadLayout.ts)
+  // (the Homestead Lab's, Revision B: its office / farm terminal and its utility room; the Lab was removed in v0.2.212)
   | 'office' | 'utility';
 
 /** A rectangle on the floor, metres: x from x0 to x1, z from z0 to z1. */

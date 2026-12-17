@@ -7,7 +7,7 @@ Not edited by hand. To refresh, copy the same files over these again and run
 
 | here | from Beyond Extinction |
 | --- | --- |
-| `kauai/height/A..H/*.png`, `manifest.json`, `coast_mask.png`, `hydro.json`, `README.md` | `terrain/kauai/` |
+| `manifest.json`, `coast_mask.png`, `hydro.json`, `README.md` (and its height tiles `height/A..H/*.png`: see below) | `terrain/kauai/` |
 | `textures/{sand,grass,jungle,cliff,mountain,snow,reef}.jpg`, `riverbed_{sand,cobble,silt,algae}.jpg`, `water_normal.png` | `textures/` |
 | `sky/daysky_bg.jpg` | `hdri/daysky_bg.jpg` |
 | `veg/{canopy,landcover,water,river}.png`, `veg.json`, `README.md` (the real vegetation rasters) | `terrain/kauai/veg/` |
@@ -16,6 +16,16 @@ Not edited by hand. To refresh, copy the same files over these again and run
 
 Made here (not copied): `kauai/overview.png`, the whole island at 513 x 513 for the coarse far island
 (`scripts/make_island_overview.py`).
+
+THE HEIGHTS ARE KEPT ONCE, AS 16 x 16 TILES (v0.2.212, 2026-12-17; Joshua: "compress and consolidate when possible"):
+`kauai/height16/` (made from Beyond Extinction's 8 x 8 tiles by `scripts/make_island_tiles16.py`) is the only copy on the
+site. Beyond Extinction's own 7 km tiles (`height/`) and the 32 x 32 and 64 x 64 cuts (`height32/`, `height64/`,
+`scripts/make_island_tiles_n.py`) were the same heights again (91 MB); every one of their 5,184 tiles was checked to
+be, pixel for pixel, a part of the 16 x 16 tiles (or four of them side by side), and the game now cuts them from those
+as it loads them (`src/world/island/tileStreamer.ts` `readGridTile`). Their manifests stay (Settings -> WORLD -> Island
+grid still offers all four grids); their `file` names are no longer read. To run the scripts that read Beyond
+Extinction's 7 km tiles again (make_island_tiles16.py, make_island_overview.py), copy `terrain/kauai/height/` back
+from it first; they are in this repo's history too (before v0.2.212).
 
 The code that uses them is `Game/src/world/island/`, brought over from Beyond Extinction's
 `KauaiTileStreamer.ts`, `terrainSampling.ts`, `kauaiTile.worker.ts`, `KauaiCarve.ts`, `kauaiCarveCore.ts`, `KauaiHydro.ts`,

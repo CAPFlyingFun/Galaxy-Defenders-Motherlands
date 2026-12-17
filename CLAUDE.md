@@ -251,7 +251,7 @@ use the game's single copy of three.js.
   base/height/normal/roughness/AO maps, or makes rocky dirt, sand, mud and cliff textures; use it for later textures) is
   read the same three ways as the knit and tilts the light per pixel (a bump, `outfitMaterial.ts`): nothing moves, so it
   costs almost nothing. 1 mm looked grainy close up. The tile is the lab's Base Color so the two line up thread for thread.
-  See-through: nipple 0.43, navel 0.81 (Joshua, 2026-11-19: "I can't really see the belly button at 150%"; was halved to 0.225/0.4). His plain catsuit, nothing added, is the look `blazeCatsuit` (to compare).
+  See-through: nipple 0.43, navel 0.81 (Joshua, 2026-11-19: "I can't really see the belly button at 150%"; was halved to 0.225/0.4). His plain catsuit, nothing added, was the look `blazeCatsuit` (to compare; taken out in v0.2.212).
   `trunkPlace` turns round her trunk's MEASURED middle at each height (her back plus half her usual depth); round a
   line straight up from her hips, her upper back read as her side and stripes spilled across it in ragged bands.
   THE "HOLES" ON HER BACK SHOULDERS (Joshua, 2026-11-21) were a lone red speck in its black border on each: the back
@@ -2295,7 +2295,7 @@ use the game's single copy of three.js.
   transform on each material, which the far version, wearing the full one's materials, cannot share; and `-kv` on the
   far ones, which have no pictures of their own, so their layout is not dropped). In TOTL: v0.3.30 on its branch
   `claude/characters` (docs/CHARACTERS.md there), a PR into its `claude/typescript`.
-- v0.2.194 (on main since 2026-12-10, Joshua: "Looks awesome!! Good to push"; not in TOTL yet): THE HOMESTEAD LAB, TOTL'S
+- [THE HOMESTEAD LAB AND ITS FARM WERE TAKEN OUT IN v0.2.212: kept here as history] v0.2.194 (on main since 2026-12-10, Joshua: "Looks awesome!! Good to push"; not in TOTL yet): THE HOMESTEAD LAB, TOTL'S
   REVISION B FARMHOUSE AS A ROOM OF GDM (Joshua, 2026-12-09, with ChatGPT's handoff and material pack: "reuse our existing
   GDM house functions, character brains, interactions, first-person and third-person controls to create an isolated
   Homestead Lab... Use the Revision B JSON and blueprints for the actual geometry, and the approved Concept B images for
@@ -2320,7 +2320,7 @@ use the game's single copy of three.js.
   LIMITS (in the report): the double bed is used from its east side only, John has no nightstand (belt kept on at night,
   sleeps in the spare bed); the sectional's three middle seats (USED SINCE v0.2.195) and the stools and two south dining
   chairs are not used; the fridge is counter-height (the blueprint's); its walls and roof cast no shadow (as the Fishers').
-- v0.2.195: THE HOMESTEAD POLISHED: NO FLICKER AT THE DOORS, EVERY THING REACHED, ALL FIVE SOFA SEATS, THE SHOWER'S MIDDLE
+- [THE HOMESTEAD LAB AND ITS FARM WERE TAKEN OUT IN v0.2.212: kept here as history] v0.2.195: THE HOMESTEAD POLISHED: NO FLICKER AT THE DOORS, EVERY THING REACHED, ALL FIVE SOFA SEATS, THE SHOWER'S MIDDLE
   (Joshua, 2026-12-10, after playing v0.2.194: smooth, but "a few issues around the couch getting in and out... the
   animation sitting down in the chair and couch, and Z fighting at all the doors and stuff. Need to make sure everywhere
   is reachable and the AI [can] walk around and do all the different tasks like sit on the couch, actually stand in the
@@ -2491,7 +2491,7 @@ use the game's single copy of three.js.
   `bodyShapes` (fastHeroine.ts; ShapedBody `builderPointMoves`). totlCharacters.ts `takeBodyShapes`: every target off
   her body before she is drawn, the shapes kept sparse in the page (7.8 MB, not ~30 MB on the graphics chip), `apply`
   1.6 ms. 3.03 MB against mary.glb's 1.91. README "The live version".
-- v0.2.202: THE HOMESTEAD SHOWER, THREE GLASS SIDES AND A CURVED SLIDING DOOR (Joshua, 2026-12-11: "I can't walk into the
+- [THE HOMESTEAD LAB AND ITS FARM WERE TAKEN OUT IN v0.2.212: kept here as history] v0.2.202: THE HOMESTEAD SHOWER, THREE GLASS SIDES AND A CURVED SLIDING DOOR (Joshua, 2026-12-11: "I can't walk into the
   shower as something is still preventing me from walking in the middle of it. Is there a collision box or is it the bottom
   of the shower"; then "Yes… pressing shower and trying to walk into it doesn't work… maybe we could add a curved or flat
   door in the front so it's 3 solid sides with a door that can open and close?"). WHY: the shower was ONE solid box, its
@@ -2575,7 +2575,7 @@ use the game's single copy of three.js.
   and the soft move, liveSkin.ts applyLive takes the normals by number and drops relight, shapeCache.ts shape-v4,
   TotlLiveMeta `normalToExport`). Here: exports/totl-legacy/totlCharacters.ts types `normalToExport`; its README "Her
   normals" and "Her soft belly at rest". No new export (mary.json already had `normalToExport`).
-- v0.2.205: APPEARANCE FOR BOTH (EYES, BROWS, SKIN, HAIR, HEIGHT, WIDTH, BUILD) WITH NOTHING BAKED AGAIN, AND THE
+- [ITS FARM AND STRATEGY VIEW WERE TAKEN OUT IN v0.2.212, WITH THE HOMESTEAD LAB; THE APPEARANCE STAYS] v0.2.205: APPEARANCE FOR BOTH (EYES, BROWS, SKIN, HAIR, HEIGHT, WIDTH, BUILD) WITH NOTHING BAKED AGAIN, AND THE
   STERLING HOMESTEAD'S 1 KM² FARM ROUND THE HOMESTEAD LAB, TEAM ORANGE OR TEAM LETTUCE, WITH A STRATEGY VIEW (Joshua,
   2026-12-12, the shared TOTL Trello board https://trello.com/b/bTfjbrEe, his and ChatGPT's: card 02.01 "Simple character
   customization", card 02.02 "Expand the existing Homestead Lab", Layout A approved, its JSON and blueprints in
@@ -2719,7 +2719,7 @@ use the game's single copy of three.js.
   0 %, John on his side: the band a fold over the top, a 4 cm lip over the edge; nothing through (her nearest 1.8-1.9 cm
   under it, his 2 cm). On her back at 200 % the band lies on the duvet where it rises from her chest over her bump (it is
   on the cover, as a turned-down duvet would be).
-- v0.2.207: THE HOMESTEAD SEEN THROUGH, THE CAMERA NO LONGER FIGHTS THE ROOF (Joshua, 2026-12-13, four screenshots of the
+- [THE HOMESTEAD LAB AND ITS FARM WERE TAKEN OUT IN v0.2.212: kept here as history] v0.2.207: THE HOMESTEAD SEEN THROUGH, THE CAMERA NO LONGER FIGHTS THE ROOF (Joshua, 2026-12-13, four screenshots of the
   follow camera in the living room and kitchen: "Only issue before I'd say need to be fixed before we add in TOTL is the
   camera… it was fighting with the roof, so, we can even limit the height/angle of the camera, or use what TOTL has for
   their objects and roof and make them transparent but still see-though so there is no issues and acts like the roof
@@ -2928,6 +2928,37 @@ use the game's single copy of three.js.
   down his arm than 0.2 of the way to his wrist) painted under the top in its fabric, so the gaps along the sleeve's foot
   show the shirt (taken down his arm, it hung torn patches under J1's sleeves). J3's dark streaks at his armpit are its
   raglan's own edges, left. Re-baked: J2, J1, J3 (skin heights, packed pictures 50-59 dB, palette masks 0.04-0.5 %).
+- v0.2.212: THE SITE SLIMMED FROM 1.1 GB TO 0.49 GB, NOTHING BAKED AGAIN (Joshua, 2026-12-17: "what is eating up all that
+  file size and can we compress and consolidate when possible?"; then the plain looks, the farm and the Homestead Lab out:
+  "The plain outfits like plain pink, black catsuit.."; "Yeah, share before and after screenshots and if any images or
+  stuff got visually lower quality"). MEASURED FIRST: 878 MB of it was the 44 outfit folders, and most of each was the
+  BODY's, not the outfit's, copied 44 times. (1) ONE COPY OF WHAT EVERY OUTFIT OF A BODY SHARES (`scripts/
+  share_body_files.py`, `public/bodies/female/`, `public/bodies/male/`; look.json `bodyFiles`): HER SKIN'S DEPTH (was
+  242 MB packed + 28 MB WebP: it is only read on bare skin, and her bare skin is the same in every outfit, 95-99 % of
+  texels bare in two outfits within 4 of 255), made by the lab's recipe from her BARE skin's colour gathered from every
+  outfit, the rest filled in round it (so no cloth edge in it: the old ones had a ridge along every hem); HER SKIN'S
+  RELIEF (normal, 85 + 15 MB: each outfit's own was the same skin relief on bare skin, 99.3 % within 3 of 255, and FLAT
+  under cloth, 99.5 % within 3), the average of the outfits' relief where each is bare, laid flat under cloth by the
+  shader from the outfit's own surface picture (outfitMaterial.ts `flatUnderCloth`), which gives back each outfit's own;
+  HER SHAPE (109 MB: texture places and bone weights byte for byte the same in every outfit of a body), one body shape
+  (each point at the median of its places) and each outfit a `shape-changes.bin` (shapeFile.ts VERSION 2: its points'
+  steps and normals less the body's, wrapping round, gzip: about 32 KB, was 2.4 MB) that the game adds back exactly
+  (bakedLook.ts; to 0.015 mm, the shared box's step; checked for every outfit as it is written). Body files: her 14 MB
+  (shape 2.4, relief 3.1 packed 53.7 dB, skin depth 7.5 packed 63.8 dB), his 10.5 MB. (2) THE BAKE'S OWN PICTURES OFF THE
+  SITE (vite.config.ts `pwa`, 60 MB): each outfit's albedo.webp (4096) and normal.webp STAY IN ITS FOLDER (the scripts read
+  them: share_body_files, make_tone_mask, make_palette_mask, the clothing library, the TOTL export) and the build leaves
+  them out; if a packed colour picture ever fails the game uses its albedo-small.webp (1024). (3) THE ISLAND'S HEIGHTS ONCE
+  (91 MB): height/ (Beyond Extinction's 8 x 8), height32/ and height64/ were the same heights as height16/; all 5,184 of
+  their tiles were checked to be, pixel for pixel, parts of the 16 x 16 tiles, and are deleted; the game cuts the grid
+  chosen from height16/ as it loads (tileStreamer.ts `readGridTile`; Settings -> Island grid still offers all four). (4)
+  THE THREE PLAIN LOOKS OUT (74 MB): `blazePink`, `blazeCatsuit` and the hidden `blaze` (looks/blaze.ts stays: its export
+  is what the other looks are built on); a saved or asked-for one loads the default (heroineSettings.ts `REMOVED_OUTFITS`).
+  (5) THE FARM AND THE HOMESTEAD LAB OUT (about 1 MB: world/farm/, world/homestead/, camera/strategyCamera.ts,
+  public/homestead/, its Settings rows, 🗺️; a saved `gdm.map` of 'homestead' opens the island; the home stack they used is
+  the Fishers' home's and stays: the household simulation 39 of 39). WHAT THE SITE IS NOW (dist): 487 MB, of it
+  heroines 339 (each outfit about 8 MB, nearly all its own colour picture), builder files 68, island 47, bodies 25.
+  AFTER A RE-BAKE: bake_heroine.py -> make_ktx2.py (an outfit's own albedo and surface only now) -> share_body_files.py
+  (for its body) -> make_tone_mask.py / make_palette_mask.py if it has them -> make_outfit_thumbs.py.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:
@@ -3139,8 +3170,10 @@ use the game's single copy of three.js.
   what changed; shut the preview down when done.
 - Ask before changing anything major in a clothing design.
 - ON EVERY NEW BUILDER (CCBS) COPY, RE-BAKE EVERY OUTFIT (Joshua, 2026-11-21: "Yes, rebake on new CCBS updates"): each
-  look in `Game/public/heroines/` with `scripts/bake_heroine.py`, then `scripts/make_skin_height.py`,
-  `scripts/make_ktx2.py`, `scripts/make_tone_mask.py` (the two-tone catsuits' nine bakes) and `scripts/make_outfit_thumbs.py`, so every outfit is the builder's newest (a bake is a
+  look in `Game/public/heroines/` with `scripts/bake_heroine.py`, then `scripts/make_ktx2.py`,
+  `scripts/share_body_files.py` (since v0.2.212: her skin depth, relief and shape are her BODY's, one copy in
+  `public/bodies/`), `scripts/make_tone_mask.py` (the two-tone catsuits' nine bakes), `scripts/make_palette_mask.py` (the
+  looks with a palette) and `scripts/make_outfit_thumbs.py`, so every outfit is the builder's newest (a bake is a
   snapshot: the game never runs the outfits live, the iPhone cannot carry that). Show him before/after pictures.
 - Phone first (iPhone 15 Plus, held on its side: the game is played in landscape only): at least 30 FPS; nothing
   outside the camera's view is drawn; the bottom corners stay free for the player's controls.

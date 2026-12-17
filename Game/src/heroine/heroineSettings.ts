@@ -37,7 +37,7 @@ export type ShadowChoice = 'on' | 'off';
  * Which map she is on: the real island (the main game), the domed town (kept to test in until its place is chosen), or
  * the PROLOGUE (v0.2.153: the story's opening, John beneath the island; story/chapters/johnPrologue.ts).
  */
-export type MapChoice = 'island' | 'town' | 'prologue' | 'home' | 'homestead';
+export type MapChoice = 'island' | 'town' | 'prologue' | 'home';
 
 /** Settings -> WORLD -> Landscaping (src/world/island/treeObjects.ts). */
 // (FLORA, 2026-11-24: 'flora', the island's own sci-fi flora: src/world/island/flora/floraPlanting.ts)
@@ -305,19 +305,6 @@ export interface HeroineSettings {
    * in her pregnancy mostly with one), ALWAYS or NEVER (legs together, the top knee on the lower one). Live.
    */
   kneePillow: 'mixed' | 'always' | 'never';
-  /**
-   * THE HOMESTEAD LAB'S ROOF SEEN FROM ABOVE (2026-12-09, the Homestead Lab: "Roof/obstructing-wall hiding for an overhead
-   * view if feasible"; world/homestead/homesteadScene.ts `view`): AUTO hides the roof while the camera is above it
-   * looking at someone inside (the top and drone cameras) and shows it otherwise; ROOF always shows it; CUTAWAY never.
-   * Live.
-   */
-  homesteadView: 'auto' | 'roof' | 'cutaway';
-  /**
-   * THE HOMESTEAD FARM'S TEAM (2026-12-12, TOTL card 02.02; world/farm/): Team ORANGE (orange orchards, orange and cyan
-   * accents) or Team LETTUCE (lettuce fields, green and cyan accents, the whole layout turned 180 degrees: the compass,
-   * the sun and the section names). The Homestead Lab only. Live.
-   */
-  farmTeam: 'orange' | 'lettuce';
 }
 
 
@@ -375,10 +362,15 @@ export const OUTFIT_CHOICES: readonly (readonly [string, string])[] = Object.fre
   ['Fantasy Star Knight', 'starKnight'],
   // (look 4 of his four-looks board: vanguard.ts)
   ['Superhero Vanguard', 'vanguard'],
-  ['Plain black catsuit (Joshua\'s export)', 'blazeCatsuit'],
   ['Gray & red suit', 'graySuit'],
-  ['All pink (Joshua\'s export)', 'blazePink'],
 ] as const);
+
+/**
+ * OUTFITS TAKEN OUT (v0.2.212; Joshua, 2026-12-17: "The plain outfits like plain pink, black catsuit"): his three plain
+ * exports, the all-pink `blazePink`, the plain black `blazeCatsuit` and the hidden all-pink `blaze`. One saved, or
+ * asked for in the address, is the default outfit instead.
+ */
+export const REMOVED_OUTFITS: readonly string[] = ['blaze', 'blazePink', 'blazeCatsuit'];
 
 /**
  * JOHN'S OUTFITS (Settings -> HEROINE -> John's outfit): what is shown, and the look's name in heroine/looks (each on his
@@ -509,8 +501,6 @@ export const SETTING_KEYS = Object.freeze({
   units: 'gdm.units',
   npcThoughts: 'gdm.npcThoughts',
   kneePillow: 'gdm.kneePillow',
-  homesteadView: 'gdm.homesteadView',
-  farmTeam: 'gdm.farmTeam',
 });
 
 /**
@@ -595,7 +585,8 @@ export function loadHeroineSettings(address: URLSearchParams = new URLSearchPara
     tableHeight: asNumber(read(SETTING_KEYS.tableHeight), TABLE_RANGE.least, TABLE_RANGE.most) ?? TABLE_RANGE.start,
     // (MANUAL unless AUTO was chosen: Joshua, 2026-11-18, "add auto fire off by default for 1st and 3rd person")
     autoFire: read(SETTING_KEYS.autoFire) === 'on' ? 'on' : 'off',
-    outfit: address.get('look') ?? read(SETTING_KEYS.outfit) ?? OUTFIT_CHOICES[0][1],
+    // (an outfit taken out of the game, as Joshua's three plain exports in v0.2.212, reads as the default)
+    outfit: ((v) => (v === null || REMOVED_OUTFITS.includes(v) ? OUTFIT_CHOICES[0][1] : v))(address.get('look') ?? read(SETTING_KEYS.outfit)),
     catsuitNeck: asCatsuitNeck(address.get('neck') ?? read(SETTING_KEYS.catsuitNeck)),
     johnOutfit: asJohnOutfit(address.get('john_look') ?? read(SETTING_KEYS.johnOutfit)),
     // (her own colours unless a palette was chosen; John matches her unless chosen)
@@ -610,7 +601,8 @@ export function loadHeroineSettings(address: URLSearchParams = new URLSearchPara
     maryAppearance: appearanceSetting(read(SETTING_KEYS.maryAppearance), address, '', false),
     johnAppearance: appearanceSetting(read(SETTING_KEYS.johnAppearance), address, 'john_', true),
     // (the island unless the town or the prologue was chosen)
-    map: ((v) => (v === 'town' || v === 'prologue' || v === 'home' || v === 'homestead' ? v : 'island'))(address.get('map') ?? read(SETTING_KEYS.map)),
+    // (a map no longer offered, as the Homestead Lab taken out in v0.2.212, reads as the island, the default)
+    map: ((v) => (v === 'town' || v === 'prologue' || v === 'home' ? v : 'island'))(address.get('map') ?? read(SETTING_KEYS.map)),
     // (Hybrid unless another was chosen; v0.2.93's Trees off is kept as Off)
     landscaping: asLandscaping(address.get('land') ?? read(SETTING_KEYS.landscaping) ?? (read('gdm.trees') === 'off' || address.get('trees') === 'off' ? 'off' : null)),
     ground: (address.get('ground') ?? read(SETTING_KEYS.ground)) === 'textures' ? 'textures' : 'colours',
@@ -652,7 +644,5 @@ export function loadHeroineSettings(address: URLSearchParams = new URLSearchPara
     // (on unless hidden: it is for testing the brain)
     npcThoughts: ((v) => (v === 'off' || v === 'compact' ? v : 'on'))(address.get('thoughts') ?? read(SETTING_KEYS.npcThoughts)),
     kneePillow: ((v) => (v === 'always' || v === 'never' ? v : 'mixed'))(address.get('knee_pillow') ?? read(SETTING_KEYS.kneePillow)),
-    homesteadView: ((v) => (v === 'roof' || v === 'cutaway' ? v : 'auto'))(address.get('hs_view') ?? read(SETTING_KEYS.homesteadView)),
-    farmTeam: (address.get('team') ?? read(SETTING_KEYS.farmTeam)) === 'lettuce' ? 'lettuce' : 'orange',
   };
 }

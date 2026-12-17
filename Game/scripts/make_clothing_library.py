@@ -414,14 +414,14 @@ if __name__ == "__main__":
             continue
         info = {
             "body": body, "builderBody": builder,
-            "textureLayout": "the Character Builder body's own, as GDM bakes it (every look of this body: its shape.bin uv); every export of the body, at any detail, keeps it",
+            "textureLayout": "the Character Builder body's own, as GDM bakes it (every look of this body: bodies/<body>/shape.bin's uv); every export of the body, at any detail, keeps it",
             "units": "metres, Y up, facing +Z",
             "bones": drawn["bones"],
             "belly": {"base": 0, "keys": BELLIES, "targets": [f"belly_{b}" for b in BELLIES[1:]], "rule": "piecewise linear between the two keys either side"} if body == "female" else None,
             "head": head, "faceMask": f"Game/public/faces/{head}.png", "faceMaskJson": f"Game/public/faces/{head}.json",
             "appearanceKit": "exports/totl-legacy/appearance/appearance.json",
             "models": {
-                "gdm": "Game/public/heroines/<any look of this body>/ (the game's own fast body: shape.bin, every detail made at runtime)",
+                "gdm": f"Game/public/bodies/{body}/shape.bin (the game's own fast body, shared by every look of it since v0.2.212: each look's folder has its shape-changes.bin; every detail made at runtime)",
                 "totl": f"TOTL repo public/assets/characters/{head}-hd.glb (and {head}.glb, {head}-far.glb until it keeps one model: Trello 02.05-B)",
                 "exportsHere": f"exports/totl-legacy/{head}.glb",
             },

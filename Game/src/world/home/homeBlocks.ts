@@ -233,7 +233,8 @@ export class HomeWalls implements Walls {
   chairs: HomeChairs | null = null;
   /**
    * How far from the house's middle a walker may go (metres): the lawn's WALK_OUT, or further where the home stands in
-   * more land (the Homestead's 1 km² farm, world/farm/: Infinity, the farm's own fence keeps them in).
+   * more land (Infinity: the Homestead's 1 km² farm, whose own fence kept them in; the Homestead Lab and its farm were
+   * removed in v0.2.212).
    */
   walkOut = WALK_OUT;
   /** each thing's kin (a chair's table; a table's chairs) */

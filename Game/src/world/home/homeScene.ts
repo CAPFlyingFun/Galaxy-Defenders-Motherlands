@@ -105,7 +105,7 @@ export interface WalkerWalls extends Walls {
   escape: string | null;
   /** the chairs that pull out: one left out is bumped in when walked into (homeChairs.ts `bump`) */
   chairs: HomeChairs | null;
-  /** how far from the house a walker may go (homeBlocks.ts: the lawn's WALK_OUT; Infinity on the Homestead's farm) */
+  /** how far from the house a walker may go (homeBlocks.ts: the lawn's WALK_OUT; Infinity on a home in more land) */
   walkOut: number;
 }
 
@@ -131,12 +131,12 @@ export interface HomeScene {
   setEnvironment(env: Environment, seconds: number): void;
   /** How open each sliding door is now, 0..1 (for the readout and tests). */
   doorStates(): Record<string, number>;
-  /** (the Homestead Lab, world/homestead/: ceilings of more than one height) the clear height over this spot, or null outside */
+  /** (a home with ceilings of more than one height, as the Homestead Lab had, removed in v0.2.212) the clear height over this spot, or null outside */
   ceilingAt?(x: number, z: number): number | null;
   /**
-   * (the Homestead Lab) once a frame, the camera placed: its roof lifted for a view from above at someone inside, and
-   * (v0.2.207, `look`) what stands between the camera and the one played drawn see-through, its roof faded while they
-   * are inside and the camera is above the ceilings (world/homestead/seeThrough.ts)
+   * (the Homestead Lab, removed in v0.2.212; no home has it now) once a frame, the camera placed: its roof lifted for a
+   * view from above at someone inside, and (v0.2.207, `look`) what stands between the camera and the one played drawn
+   * see-through, its roof faded while they are inside and the camera is above the ceilings
    */
   view?(camera: THREE.Camera, focus: Vec2, look?: HomeViewLook): void;
 }
@@ -206,7 +206,7 @@ type MaterialName = keyof Materials;
 const FLOOR_OF: Record<RoomKind, MaterialName> = {
   mainBedroom: 'floorWood', bedroom: 'floorWood', living: 'floorWarm', ensuite: 'floorTile', bathroom: 'floorTile',
   kitchen: 'floorKitchen', hall: 'floorPale', entry: 'floorPale',
-  // (the Homestead Lab's own rooms: it draws its own floors, world/homestead/homesteadScene.ts; these only complete the list)
+  // (the Homestead Lab's own rooms, removed in v0.2.212: these only complete the list)
   office: 'floorWood', utility: 'floorPale',
 };
 

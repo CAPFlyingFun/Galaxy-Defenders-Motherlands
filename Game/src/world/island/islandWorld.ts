@@ -30,8 +30,10 @@
 //  - GROUND: Solid colours (the default: his approved palette, no pictures)
 //    or Textures (Beyond Extinction's pictures, as before). Live: groundPaint.ts.
 //  - ISLAND GRID: 8 x 8, 16 x 16 (the default), 32 x 32 or 64 x 64 tiles, the
-//    same heights cut smaller (kauai/height32/, height64/:
-//    scripts/make_island_tiles_n.py), to compare. Changing it restarts.
+//    same heights cut smaller or joined, to compare. Changing it restarts.
+//    Since v0.2.212 only the 16 x 16 tiles are on the site: the other grids'
+//    tiles are cut from them as they load (tileStreamer.ts `readGridTile`;
+//    their manifests still give each grid's tiles and size).
 //  - RIVERS & LAKES: off by default ("Don't draw for now as the island
 //    waterways are still messed up"): no water and no channels cut into the
 //    ground, the real valleys left as the land has them. The code stays, for

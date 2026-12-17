@@ -1,7 +1,7 @@
 // =====================================================================================================================
 // stagedPicture.ts -- THE FIRST PICTURE DRAWN IN STAGES, A PAUSE BETWEEN EACH.
 //
-// Joshua, 2026-12-10 (v0.2.197 on his iPhone, the Homestead Lab: one start of three was closed by the phone at "Drawing
+// Joshua, 2026-12-10 (v0.2.197 on his iPhone, the Homestead Lab, a test map taken out in v0.2.212: one start of three was closed by the phone at "Drawing
 // the first picture…", 24.7 s in, ~44 MB on the graphics chip so far; it started fine after): "maybe the fix is also a
 // slight pause when loading each item like a house, texture, furniture, etc…. Just add maybe a 1s pause between each
 // item but don't have to show the pause visually each time… just have it hold on that one until next item starts to

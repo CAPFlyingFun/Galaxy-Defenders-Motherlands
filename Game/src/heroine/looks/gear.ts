@@ -405,13 +405,6 @@ export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
       plate: '#1b1c20', trim: '#2c2d33', accent: '#ff0000', sole: '#0e0e10', glow: '',
       boots: true, cuffs: true, shoulders: false,
     },
-  },  // (Joshua's plain catsuit: the catsuit's belt and guns, no boots or cuffs, and its fabric's own sheen)
-  blazeCatsuit: {
-    // (a leather brown light enough to read on the near-black suit, as look 1's belt does)
-    belt: { belt: 0x6e5443, edge: 0x947866, buckle: 0xb4b8c0, accent: 0xff0000, strap: 0x5a4436, holster: 0x121214, plate: 0x1c1c20 },
-    beltLine: [-0.06, 0.035, 0.1],
-    // (blackened metal and the suit's red, as the guns in Look 1's picture)
-    gun: { metal: 0x141518, glow: 0xff0000 },
   },
   /**
    * THE BRONZE CATSUIT (bronzeSuit.ts; one of Joshua's catsuit styles): its smooth bronze very glossy, as his picture's

@@ -90,6 +90,26 @@ const CLOTH_FROM = 0.62;
 const TRIM_FROM = 0.85;
 
 /**
+ * HER SKIN'S RELIEF, LAID FLAT UNDER CLOTH (v0.2.212; scripts/share_body_files.py). Her relief picture is now her
+ * BODY's, one for every outfit of it: her skin's relief everywhere she is ever bare. Each outfit's own picture had the
+ * same skin relief on her bare skin (99.3 % of texels within 3 of 255) and was FLAT under its cloth (99.5 % within 3 of
+ * 255 of flat), so the shader lays it flat wherever this outfit's own surface picture reads as cloth, which gives back
+ * what each outfit's own picture had, from one shared picture. Its cloth's live detail (knits, prints) is added after,
+ * as before. One more read of the surface picture, which three.js reads there anyway.
+ */
+function flatUnderCloth(material: THREE.MeshStandardMaterial): void {
+  const before = material.onBeforeCompile;
+  const keyBefore = material.customProgramCacheKey;
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    // (put straight after three.js reads the relief picture: before any of the outfit's own lines, which come after it)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      normal = normalize(mix(normal, nonPerturbedNormal, smoothstep(${(CLOTH_FROM - 0.04).toFixed(3)}, ${CLOTH_FROM.toFixed(3)}, texture2D(roughnessMap, vRoughnessMapUv).g)));`);
+  };
+  material.customProgramCacheKey = () => `${keyBefore.call(material)}-flat-under-cloth1`;
+}
+
+/**
  * How shiny a look's cloth is: `cloth` the roughness its knits take, `trim` the roughness its smooth (Flat) cloth takes.
  * Either left out: that cloth keeps its own.
  */
@@ -690,6 +710,7 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
       // (three.js keeps one compiled shader per key: this one is its own)
       material.customProgramCacheKey = () => `cloth-shine-${own.cloth}-${own.trim}-${own.darken}-${own.metal}-${tone ? (toneMask ? 'tone-edges' : 'tone') : ''}-${!!knitUniforms}-${own.knitOn ?? ''}-${(own.prints ?? []).map((p) => p.on + p.file + (p.depth ?? 0)).join('|')}-${bandUniforms ? 'band2' : ''}-${waistUniforms ? 'waist7' : ''}-${hemUniforms ? 'hem1' : ''}-${emblemUniforms ? 'emblem1' : ''}-${panels ? `panels1-${panels.roughness}-${panels.metalness}` : ''}-${paletteUniforms ? 'palette1' : ''}-v5`;
     }
+    if (withDetail && look.manifest.bodyFiles) flatUnderCloth(material);
     return material;
   };
   const fine = make(true), plain = make(false);

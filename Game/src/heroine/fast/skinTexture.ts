@@ -9,11 +9,15 @@
 // two depths on her BARE skin only (none under her painted clothes), added
 // together into one tilt of her surface's direction (a "bump"):
 //
-//   1. HER OWN SKIN PICTURE'S DEPTH, 0.5 mm: each look's own baked skin
-//      picture turned into a 4096 height map by the lab's recipe (Convert mode,
-//      its defaults, edge blending off: scripts/make_skin_height.py, the same
-//      maths as the builder's scripts/skinHeight.mjs) -> heroines/<look>/
-//      skinHeight.webp, read at the same picture position as her colour.
+//   1. HER OWN SKIN PICTURE'S DEPTH, 0.5 mm: her baked skin picture turned
+//      into a 4096 height map by the lab's recipe (Convert mode, its defaults,
+//      edge blending off: scripts/make_skin_height.py, the same maths as the
+//      builder's scripts/skinHeight.mjs), read at the same picture position as
+//      her colour. Since v0.2.212 ONE FOR EACH BODY (bodies/<female|male>/
+//      skinHeight.*, scripts/share_body_files.py): made from her BARE skin's
+//      colour gathered from every outfit (it is only read on bare skin, which
+//      is the same in all of them), so no cloth edge is in it; until then
+//      each outfit had its own copy (242 MB of the site).
 //   2. THE PORE AND CREASE TILE, 0.3 mm: the builder's own tile
 //      (Char_B public/models/skins/skin-detail-1024.png, made by its
 //      scripts/skinDetail.mjs), laid on from three sides by where her skin WAS
@@ -24,7 +28,6 @@
 // -> HEROINE -> Skin depth turns it off.
 // ============================================================================
 import * as THREE from 'three';
-import { bakedLookFolder } from './bakedLook';
 import { loadPackedSized, packedPicturesOn } from './packedPictures';
 import { sizedPicture } from '../../core/textureSizes';
 
@@ -79,25 +82,27 @@ function giveBackPoreTile(): void {
 }
 
 /**
- * Load a look's skin height map and take the shared pore tile (both read as plain numbers, not colours).
- * `packed`: the look's packed skin height (look.json `packed.skinHeight` and `packedAt`, scripts/make_ktx2.py): loaded
- * PACKED for the graphics chip (packedPictures.ts; 22 MB there instead of 89), unless the page has `?packed=off`.
+ * Load a skin height map and take the shared pore tile (both read as plain numbers, not colours). Since v0.2.212 the
+ * height is her BODY's, one for every outfit of it (look.json `bodyFiles`, scripts/share_body_files.py: it is only read
+ * on her bare skin, and her bare skin is the same in every outfit), at `where.ktx2` packed for the graphics chip
+ * (packedPictures.ts) unless the page has `?packed=off`, and at `where.webp` when that fails or is off. A look baked
+ * before then and not shared yet: its own (`skinHeight.webp` beside its look.json).
  */
-export async function loadSkinPictures(look: string, renderer: THREE.WebGLRenderer, packed?: { file: string; at: string } | null): Promise<SkinPictures> {
+export async function loadSkinPictures(renderer: THREE.WebGLRenderer, where: { ktx2: string | null; webp: string }): Promise<SkinPictures> {
   const sharp = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   let own: THREE.Texture | null = null;
-  if (packed && packedPicturesOn()) {
+  if (where.ktx2 && packedPicturesOn()) {
     // (a packed skin height that fails or is too slow falls back to its WebP one: packedPictures.ts, NEVER STUCK)
     try {
       // (the CHARACTER texture setting, as her colour picture: Joshua, 2026-11-22, "Keep skin depth the same as the
       //  texture"; core/textureSizes.ts)
-      own = await loadPackedSized(bakedLookFolder(look) + `${packed.file}?bake=${encodeURIComponent(packed.at)}`, false, renderer, 'character');
+      own = await loadPackedSized(where.ktx2, false, renderer, 'character');
     } catch (error) {
-      console.warn(`[packed pictures] ${look}'s skin height did not load packed (${String(error)}); its WebP picture is used`);
+      console.warn(`[packed pictures] the skin height ${where.ktx2} did not load packed (${String(error)}); its WebP picture is used`);
     }
   }
   if (!own) {
-    own = sizedPicture(bakedLookFolder(look) + `skinHeight.webp?v=${encodeURIComponent(__APP_VERSION__)}`,  // (never an old copy: bakedLook.ts)
+    own = sizedPicture(where.webp,
       'character', (t) => { t.colorSpace = THREE.NoColorSpace; },
       { flipY: false });   // (as her baked pictures: bakedLook.ts reads them the glTF way round)
   }

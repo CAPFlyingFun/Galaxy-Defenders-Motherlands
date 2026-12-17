@@ -43,7 +43,7 @@ import { type BodyFacing, type BodyVitals, type FrameInfo, type Hand, type Heroi
 import { ArmAim, findKnuckles, type ArmBones } from '../aimArms';
 import { createGun, seatGunInHand, type Gun } from '../guns';
 import { AutoDetail, type TargetFps } from './autoDetail';
-import { loadBakedLook, loadPaletteMask, loadToneMask, type BakedLook } from './bakedLook';
+import { bakedLookFolder, bodyFileUrl, loadBakedLook, loadPaletteMask, loadToneMask, type BakedLook } from './bakedLook';
 import { loadBreak } from '../../core/loadPace';
 import { BAREFOOT_HEIGHT_METRES, makePaintedMaterials, shapeFromFile, type PaintedLook } from './devRoomLook';
 import { bodyFileFor, loadBodyFile } from './bodyFile';
@@ -792,9 +792,14 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
   /** Her skin-depth pictures (kept here so `dispose` lets them go: they live only in her shader's uniforms). */
   let skinPictures: SkinPictures | null = null;
   if (options.skinTexture !== false && !painted) {
-    // (packed for the graphics chip when the look's pictures are: packedPictures.ts)
-    const packed = baked?.manifest.packed;
-    skinPictures = await loadSkinPictures(options.look, options.renderer, packed?.skinHeight ? { file: packed.skinHeight, at: packed.packedAt } : null);
+    // (packed for the graphics chip when the look's pictures are: packedPictures.ts; since v0.2.212 her BODY's, shared
+    // by every outfit of it: look.json `bodyFiles`, scripts/share_body_files.py)
+    const packed = baked?.manifest.packed, shared = baked?.manifest.bodyFiles;
+    const own = bakedLookFolder(options.look);
+    skinPictures = await loadSkinPictures(options.renderer, shared
+      ? { ktx2: packed ? bodyFileUrl(shared, shared.skinHeight) : null, webp: bodyFileUrl(shared, shared.skinHeightWebp) }
+      : { ktx2: packed?.skinHeight ? `${own}${packed.skinHeight}?bake=${encodeURIComponent(packed.packedAt)}` : null,
+        webp: `${own}skinHeight.webp?v=${encodeURIComponent(__APP_VERSION__)}` });
     for (const m of [materials.fine, materials.plain]) addSkinTexture(m as THREE.MeshStandardMaterial, skinPictures, unitsPerMetre);
   }
   // HER SKIN'S SHINE (Joshua, 2026-11-19; skinShine.ts): dry to oily (a setting), and wet from the water

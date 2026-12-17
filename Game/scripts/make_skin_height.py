@@ -37,6 +37,17 @@ def box_blur_wrapped(a: np.ndarray, r: int) -> np.ndarray:
     return blur_rows(blur_rows(a).T).T
 
 
+def height_from_rgb(rgb: np.ndarray) -> np.ndarray:
+    """The lab's recipe on a colour picture (rows x columns x 3, values 0..1): the height, 0..1, the same size.
+    (Used on its own by scripts/share_body_files.py, which makes ONE skin height for each body, v0.2.212.)"""
+    size = rgb.shape[0]
+    lum = rgb[..., 0] * 0.2126 + rgb[..., 1] * 0.7152 + rgb[..., 2] * 0.0722
+    broad = box_blur_wrapped(lum, max(2, round(size / 128)))
+    v = lum + (broad - lum) * LARGE_FORM * 0.72 + (lum - broad) * FINE_DETAIL * 1.3
+    v = np.clip((v - 0.5) * CONTRAST + 0.5, 0, 1)
+    return np.clip((v - LEVEL_LOW) / (LEVEL_HIGH - LEVEL_LOW), 0, 1)
+
+
 def main(source: str, target: str, size: int) -> None:
     picture = Image.open(source).convert('RGB').resize((size, size), Image.LANCZOS)
     rgb = np.asarray(picture, np.float64) / 255

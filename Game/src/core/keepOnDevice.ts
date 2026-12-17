@@ -52,7 +52,7 @@
 // build worked out). The worker is told which form to keep ('gdm-outfit-pictures') and lets go of the other.
 // Only in the published game: while developing there is no worker and no store.
 // =====================================================================================================================
-import { CATSUIT_FAMILIES, CATSUIT_NECKS, JOHN_OUTFIT_CHOICES, OUTFIT_CHOICES, SETTING_KEYS, asIslandGrid, outfitLook } from '../heroine/heroineSettings';
+import { CATSUIT_FAMILIES, CATSUIT_NECKS, JOHN_OUTFIT_CHOICES, OUTFIT_CHOICES, outfitLook } from '../heroine/heroineSettings';
 import { BAKED_AS } from '../heroine/looks/bakedAs';
 import { COMPRESSED_LARGEST, outfitPictures } from './outfitPictures';
 
@@ -335,7 +335,8 @@ function groupOf(path: string): Group {
   if (outfit) return { kind: 'outfit', folder: outfit[1] };
   if (path.startsWith('island/')) return { kind: 'map', map: 'island' };
   if (path.startsWith('homestead/')) return { kind: 'map', map: 'homestead' };
-  if (/^(charb|fabrics|thumbs|audio)\//.test(path)) return { kind: 'characters' };
+  // (bodies/: what every outfit of a body shares, v0.2.212: needed whatever she wears)
+  if (/^(charb|bodies|fabrics|thumbs|audio)\//.test(path)) return { kind: 'characters' };
   return { kind: 'other' };
 }
 
@@ -371,9 +372,9 @@ async function allFiles(): Promise<{ files: Listed[]; sizes: KeepSizes }> {
     if (compressed && small) files.push({ path, hash, size: small, key: `${keyOf(path, hash)}&cap=${COMPRESSED_LARGEST}`, ownHash: true, compressed: true, group });
     else files.push({ path, hash, size, key: keyOf(path, hash), ownHash: true, group });
   }
-  // (the island's heights for the grid chosen in Settings -> WORLD -> Island grid; 8 x 8 is the folder with no number)
-  const grid = asIslandGrid(read(SETTING_KEYS.islandGrid)) ?? 16;
-  const folder = `island/kauai/height${grid === 8 ? '' : grid}/`;
+  // (the island's heights: since v0.2.212 kept once, as the 16 x 16 tiles, whichever grid Settings -> WORLD -> Island
+  // grid chooses: the game cuts the others from them, tileStreamer.ts `readGridTile`)
+  const folder = 'island/kauai/height16/';
   const tiles = list.tiles[folder];
   if (tiles) {
     for (const [name, size] of tiles.files) {

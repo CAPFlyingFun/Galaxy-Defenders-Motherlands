@@ -22,7 +22,7 @@
 // ============================================================================
 import { BAKED_AS } from '../looks/bakedAs';
 import * as THREE from 'three';
-import { unpackShape, type BakedShape } from './shapeFile';
+import { applyShapeChanges, isGzip, isShapeChanges, unpackShape, type BakedShape } from './shapeFile';
 import { unpackBand } from '../liveBand';
 import { unpackWaist } from '../liveWaist';
 import { unpackPieces, type BakedPiece } from './piecesFile';
@@ -100,8 +100,19 @@ export interface BakedLookManifest {
    * addresses, as `bakedAt` is on the others).
    */
   readonly packed?: {
-    readonly albedo: string; readonly normal: string; readonly surface: string; readonly skinHeight?: string;
+    readonly albedo: string; readonly normal?: string; readonly surface: string; readonly skinHeight?: string;
     readonly albedoSmall: string; readonly packedAt: string;
+  };
+  /**
+   * WHAT EVERY OUTFIT OF HER BODY SHARES (v0.2.212; scripts/share_body_files.py): one copy for the body in
+   * public/bodies/<folder>/, not one in each outfit's folder: her skin's relief (`normal`, packed, and its WebP for when
+   * the packed one fails; the game lays it flat under cloth itself: outfitMaterial.ts `flatUnderCloth`), her skin's
+   * depth (skinTexture.ts) and her body's shape, which this outfit's `files.shape` (its changes) is added to
+   * (shapeFile.ts `applyShapeChanges`). `madeAt`: when they were made (a mark on their addresses).
+   */
+  readonly bodyFiles?: {
+    readonly folder: string; readonly normal: string; readonly normalWebp: string; readonly skinHeight: string;
+    readonly skinHeightWebp: string; readonly shape: string; readonly madeAt: string;
   };
   /** Anything the bake measured that a person may want to read later (never used by the game). */
   readonly facts?: Readonly<Record<string, unknown>>;
@@ -143,6 +154,29 @@ export const BAKED_LOOKS: readonly string[] = ['blazeSuit', 'blaze'];
 
 /** The folder a look's baked files are in (beside the game's page). */
 export const bakedLookFolder = (look: string): string => `${import.meta.env.BASE_URL}heroines/${BAKED_AS[look] ?? look}/`;
+
+/** The address of one of the files a look's body shares (look.json `bodyFiles`), marked with when it was made. */
+export function bodyFileUrl(files: NonNullable<BakedLookManifest['bodyFiles']>, name: string): string {
+  return `${import.meta.env.BASE_URL}bodies/${files.folder}/${name}?made=${encodeURIComponent(files.madeAt)}`;
+}
+
+/**
+ * Bytes packed with gzip, unpacked (an outfit's shape changes: shapeFile.ts). The browser's own unpacker where it has
+ * one (every phone the game runs on), else three.js's small one. Bytes not packed come back as they are (a server
+ * that unpacked them on the way already).
+ */
+async function gunzip(buffer: ArrayBuffer): Promise<ArrayBuffer> {
+  if (!isGzip(buffer)) return buffer;
+  if (typeof DecompressionStream !== 'undefined') {
+    return new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }
+  const { gunzipSync } = await import('three/examples/jsm/libs/fflate.module.js');
+  const out = gunzipSync(new Uint8Array(buffer));
+  return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
+}
+
+/** Each body's shared shape, fetched once while the game runs (every outfit of the body is its changes from it). */
+const bodyShapes = new Map<string, Promise<ArrayBuffer>>();
 
 /** Megabytes fetched so far for the look being loaded (added up by `fetchOk`'s callers). */
 let fetchedBytes = 0;
@@ -218,21 +252,48 @@ export async function loadBakedLook(look: string, renderer?: THREE.WebGLRenderer
   const packedMark = packed ? `?bake=${encodeURIComponent(packed.packedAt)}` : '';
   // (a packed picture that fails or is too slow falls back to its WebP one: packedPictures.ts, NEVER STUCK)
   let fellBack = false;
-  const picture = (webp: string, ktx2: string | undefined, colour: boolean): Promise<THREE.Texture> =>
-    packed && ktx2 && renderer
-      ? loadPackedPicture(folder + ktx2 + packedMark, colour, renderer).catch((error: unknown) => {
+  /** A picture from `ktx2` packed (when packed pictures are on), else from `webp`; either failing, from `rescue`. */
+  const picture = (webp: string, ktx2: string | null, colour: boolean, rescue?: string): Promise<THREE.Texture> => {
+    const plain = (): Promise<THREE.Texture> => loadPicture(webp, colour).catch((error: unknown) => {
+      if (!rescue) throw error;
+      console.warn(`[baked look] ${look}: ${webp} did not load (${String(error)}); ${rescue} is used`);
+      return loadPicture(rescue, colour);
+    });
+    return packed && ktx2 && renderer
+      ? loadPackedPicture(ktx2, colour, renderer).catch((error: unknown) => {
         console.warn(`[packed pictures] ${look}'s ${ktx2} did not load packed (${String(error)}); its WebP picture is used`);
         fellBack = true;
-        return loadPicture(folder + webp + bake, colour);
+        return plain();
       })
-      : loadPicture(folder + webp + bake, colour);
+      : plain();
+  };
+  const shared = manifest.bodyFiles;
   // ONE AT A TIME (v0.2.151; Joshua, 2026-11-22: "split up the loading process"): each picture is fetched, unpacked
   // and sent up to the graphics chip before the next is asked for (they used to be all at once), so the page never
   // holds several unpacking pictures together.
-  const albedo = await picture(manifest.files.albedo, packed?.albedo, true);
-  const normal = await picture(manifest.files.normal, packed?.normal, false);
-  const surface = await picture(manifest.files.surface, packed?.surface, false);
-  const shapeBytes = await bytesOf(manifest.files.shape);
+  // HER COLOUR: its full WebP is the bake's own picture and is NOT on the site (v0.2.212: the build leaves it out; the
+  // scripts read it), so if the packed one fails, or `?packed=off` asks for WebP pictures off the site, her colour at
+  // 1024 is used.
+  const small1024 = packed?.albedoSmall ?? 'albedo-small.webp';
+  const albedo = await picture(folder + manifest.files.albedo + bake, packed ? folder + packed.albedo + packedMark : null, true, folder + small1024 + (packed ? packedMark : bake));
+  // HER SKIN'S RELIEF: her body's (bodyFiles), shared by every outfit of it; a look not sharing yet, its own
+  const normal = shared
+    ? await picture(bodyFileUrl(shared, shared.normalWebp), packed ? bodyFileUrl(shared, shared.normal) : null, false)
+    : await picture(folder + manifest.files.normal + bake, packed?.normal ? folder + packed.normal + packedMark : null, false);
+  const surface = await picture(folder + manifest.files.surface + bake, packed ? folder + packed.surface + packedMark : null, false);
+  // HER SHAPE: the outfit's changes added to her body's shape (shapeFile.ts version 2), or a full shape of its own
+  let shapeBytes = await gunzip(await bytesOf(manifest.files.shape));
+  if (isShapeChanges(shapeBytes)) {
+    if (!shared) throw new Error(`baked look "${look}": its shape is changes, but look.json names no body shape`);
+    const url = bodyFileUrl(shared, shared.shape);
+    let base = bodyShapes.get(url);
+    if (!base) {
+      base = fetchOk(url).then((r) => r.arrayBuffer()).then((b) => { fetchedBytes += b.byteLength; return b; });
+      bodyShapes.set(url, base);
+      base.catch(() => bodyShapes.delete(url));   // (a failed fetch is tried again next time)
+    }
+    shapeBytes = applyShapeChanges(await base, shapeBytes);
+  }
   const pieceBytes = manifest.files.pieces ? await bytesOf(manifest.files.pieces) : null;
   const bandBytes = manifest.files.band ? await bytesOf(manifest.files.band) : null;
   const waistBytes = manifest.files.waist ? await bytesOf(manifest.files.waist) : null;

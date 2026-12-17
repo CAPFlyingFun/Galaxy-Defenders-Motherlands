@@ -26,6 +26,16 @@
 // weight one byte.
 //
 // This file has NO three.js in it, so the bake page and the game share it.
+//
+// VERSION 2, A SHAPE'S CHANGES (v0.2.212; Joshua, 2026-12-17: "compress and consolidate when possible"). Every
+// outfit of a body has the same texture places and bone weights, and its points within a few hundredths of a
+// millimetre of the others', so 44 full copies (2.4 MB each) were 109 MB of the site. Now each body has ONE full
+// shape (public/bodies/<female|male>/shape.bin, version 1) and each outfit a CHANGES file (its folder's
+// shape-changes.bin): the same "GDMS" layout, version 2, with only
+//   position   16-bit numbers: the outfit's points' steps (in the BODY's box) less the body's, wrapping round
+//   normal     signed bytes: its normals' bytes less the body's, wrapping round
+// packed with gzip (about 20-40 KB). `applyShapeChanges` adds them back: exactly the outfit's normals, its points to
+// within half a step of the body's box (0.015 mm). Made by scripts/share_body_files.py.
 // ============================================================================
 
 const MAGIC = 'GDMS';
@@ -44,7 +54,8 @@ export interface ShapeSection {
 }
 
 export interface ShapeHeader {
-  readonly version: 1;
+  /** 1: a full shape; 2: a shape's changes from its body's (see above). */
+  readonly version: 1 | 2;
   /** How many points her skin has (must equal the body file's, or the shape is not used). */
   readonly count: number;
   readonly sections: Readonly<Record<string, ShapeSection>>;
@@ -121,6 +132,49 @@ export function packShape(shape: BakedShape): Uint8Array {
   out.set(headerBytes, 8);
   let at = 8 + headerBytes.length;
   for (const part of parts) { out.set(part, at); at += part.length; }
+  return out;
+}
+
+/** A shape file's header and where its arrays start. Throws if the bytes are not a shape file. */
+function readHeader(buffer: ArrayBuffer): { header: ShapeHeader; data: number } {
+  const bytes = new Uint8Array(buffer);
+  if (new TextDecoder().decode(bytes.subarray(0, 4)) !== MAGIC) throw new Error('not a shape file (it does not start with "GDMS")');
+  const headerLength = new DataView(buffer).getUint32(4, true);
+  return { header: JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + headerLength))) as ShapeHeader, data: 8 + headerLength };
+}
+
+/** True when the bytes are packed with gzip (a changes file as it is stored: its first two bytes 1f 8b). */
+export function isGzip(buffer: ArrayBuffer): boolean {
+  const b = new Uint8Array(buffer, 0, Math.min(2, buffer.byteLength));
+  return b[0] === 0x1f && b[1] === 0x8b;
+}
+
+/** Whether a shape file (unpacked) is a version 2 CHANGES file, which needs its body's shape (`applyShapeChanges`). */
+export function isShapeChanges(buffer: ArrayBuffer): boolean {
+  return readHeader(buffer).header.version === 2;
+}
+
+/**
+ * An outfit's FULL shape file (version 1), from its body's (`base`, version 1) and its changes (version 2, gzip taken
+ * off already). Every section but the points and their normals is the body's own; those two are the body's plus the
+ * changes, wrapping round as they were taken off (16 and 8 bits), so they come back exactly.
+ */
+export function applyShapeChanges(base: ArrayBuffer, changes: ArrayBuffer): ArrayBuffer {
+  const b = readHeader(base), c = readHeader(changes);
+  if (b.header.version !== 1 || c.header.version !== 2) throw new Error('shape changes: needs a full body shape and a changes file');
+  const n = b.header.count;
+  if (c.header.count !== n) throw new Error(`shape changes: ${c.header.count} points against the body's ${n}`);
+  const out = base.slice(0);
+  const bp = b.header.sections.position, bn = b.header.sections.normal;
+  const cp = c.header.sections.position, cn = c.header.sections.normal;
+  if (!bp || !bn || !cp || !cn) throw new Error('shape changes: a section is missing');
+  const steps = new Uint16Array(out, b.data + bp.offset, n * 3);
+  const moves = new Int16Array(changes.slice(c.data + cp.offset, c.data + cp.offset + n * 3 * 2));
+  for (let i = 0; i < n * 3; i++) steps[i] = (steps[i] + moves[i]) & 0xffff;
+  const facing = new Int8Array(out, b.data + bn.offset, n * 3);
+  const turns = new Int8Array(changes, c.data + cn.offset, n * 3);
+  // (an Int8Array wraps round as it is written: exactly the outfit's own bytes again)
+  for (let i = 0; i < n * 3; i++) facing[i] = facing[i] + turns[i];
   return out;
 }
 

@@ -39,6 +39,13 @@
 //   * The rivers and lakes are cut into each tile's heights as it arrives
 //     (carve.ts), as in Beyond Extinction.
 //
+// THE HEIGHTS ARE STORED ONCE, AS THE 16 x 16 TILES (v0.2.212; Joshua, 2026-12-17: "compress and consolidate when
+// possible"). The site held the same heights four times, one copy for each grid Settings offers (8 x 8 28 MB, 16 x 16
+// 26 MB, 32 x 32 28 MB, 64 x 64 35 MB). Now only height16/ is kept, and the other grids' tiles are CUT FROM IT here
+// (`readGridTile`): a 32 x 32 or 64 x 64 tile is a corner, a quarter or a sixteenth, of one stored tile; an 8 x 8 tile
+// is four stored tiles side by side. The cuts are the same heights, number for number: every grid was cut from Beyond
+// Extinction's 7 km tiles along the same lines, the edge between two tiles shared by both.
+//
 // THE 1 M GROUND ROUND WAILUA (v0.2.183, lidarDetail.ts): where it is drawn,
 // a tile leaves a HOLE (`setHole`: the squares of its grid inside that square
 // are not drawn at all; the hole's edges fall on the grid's own corners for
@@ -347,7 +354,7 @@ export class TileStreamer {
     this.tiles.set(key, tile);
     let heights: Float32Array;
     try {
-      heights = await readTile(`${this.base}kauai/${entry.file}`, this.P);
+      heights = await readGridTile(this.base, entry.col, entry.row, this.across, this.P);
     } catch (error) {
       console.warn(`Island tile ${id} did not load; it is asked for again.`, error);
       if (this.tiles.get(key) === tile) this.tiles.delete(key);
@@ -476,6 +483,52 @@ function workerPool(): Worker[] | null {
     workers = null;
   }
   return workers;
+}
+
+/** The grid the island's heights are stored in (public/island/kauai/height16/), and its tiles' pixels a side. */
+const STORED_GRID = 16;
+const STORED_PIXELS = 257;
+/** The last few stored tiles read (a 64 x 64 grid cuts 16 tiles from each one, a 32 x 32 four). */
+const storedRead = new Map<string, Promise<Float32Array>>();
+const STORED_KEPT = 6;
+
+/** One stored 16 x 16 tile's heights (STORED_PIXELS a side), read once while it is among the last few asked for. */
+function storedTile(base: string, col: number, row: number): Promise<Float32Array> {
+  const url = `${base}kauai/height${STORED_GRID}/${tileIdOf(col, row)}.png`;
+  let read = storedRead.get(url);
+  if (read) { storedRead.delete(url); storedRead.set(url, read); return read; }   // (now the newest)
+  read = readTile(url, STORED_PIXELS);
+  read.catch(() => storedRead.delete(url));
+  storedRead.set(url, read);
+  while (storedRead.size > STORED_KEPT) storedRead.delete(storedRead.keys().next().value as string);
+  return read;
+}
+
+/**
+ * Tile (col, row) of a grid `across` tiles a side, P x P heights, cut from the stored 16 x 16 tiles (see THE HEIGHTS ARE
+ * STORED ONCE above): itself on the 16 x 16 grid; part of one stored tile on a finer grid; stored tiles side by side on
+ * a coarser one. Rows north to south, as readTile gives them.
+ */
+export async function readGridTile(base: string, col: number, row: number, across: number, P: number): Promise<Float32Array> {
+  if (across === STORED_GRID) return (await storedTile(base, col, row)).slice();
+  const out = new Float32Array(P * P);
+  /** Copy a w x w block of stored heights from (sx, sy) to (dx, dy) of the tile. */
+  const copy = (from: Float32Array, sx: number, sy: number, dx: number, dy: number, w: number): void => {
+    for (let y = 0; y < w; y++) out.set(from.subarray((sy + y) * STORED_PIXELS + sx, (sy + y) * STORED_PIXELS + sx + w), (dy + y) * P + dx);
+  };
+  if (across > STORED_GRID) {
+    // a finer grid: k x k of its tiles in each stored one, each (STORED_PIXELS - 1) / k squares a side
+    const k = across / STORED_GRID, step = (STORED_PIXELS - 1) / k;
+    if (!Number.isInteger(k) || step + 1 !== P) throw new Error(`a ${across} x ${across} grid cannot be cut from the ${STORED_GRID} x ${STORED_GRID} tiles`);
+    const from = await storedTile(base, Math.floor(col / k), Math.floor(row / k));
+    copy(from, (col % k) * step, (row % k) * step, 0, 0, P);
+  } else {
+    // a coarser grid: k x k stored tiles side by side (the edge between two is in both, the same heights)
+    const k = STORED_GRID / across, step = STORED_PIXELS - 1;
+    if (!Number.isInteger(k) || k * step + 1 !== P) throw new Error(`a ${across} x ${across} grid cannot be made from the ${STORED_GRID} x ${STORED_GRID} tiles`);
+    for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) copy(await storedTile(base, col * k + i, row * k + j), 0, 0, i * step, j * step, STORED_PIXELS);
+  }
+  return out;
 }
 
 /** A Terrarium height picture of P x P read to metres (in a worker when it can): the tiles', and the 1 m ground's. */

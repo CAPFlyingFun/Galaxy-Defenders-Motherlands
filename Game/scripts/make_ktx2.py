@@ -18,7 +18,11 @@
 # Every packed picture is decoded back and compared with its original (PSNR); a look under MIN_PSNR is NOT marked
 # packed (the game keeps its WebP pictures for it).
 #
-# Re-run for a look after re-baking it (bake_heroine.py) or remaking its skin height (make_skin_height.py):
+# SINCE v0.2.212 ONLY albedo AND surface ARE AN OUTFIT'S OWN: her skin's depth and relief, and her shape, are her BODY's,
+# one copy for every outfit of it (scripts/share_body_files.py, which packs those the same way and checks them the same).
+# So after re-baking an outfit: this script, then share_body_files.py (it rewrites `packed` without them).
+#
+# Re-run for a look after re-baking it (bake_heroine.py):
 #   python3 scripts/make_ktx2.py               every look
 #   python3 scripts/make_ktx2.py blaze john    only these
 # Needs Pillow and numpy (Python) and `npm install` in Game/ (ktx2-encoder; three's transcoder for the check).
@@ -41,7 +45,8 @@ ENCODE = os.path.join(GAME, 'scripts', 'ktx2_encode.mjs')
 DECODE = os.path.join(GAME, 'scripts', 'ktx2_decode.cjs')
 
 # (name, holds colours, is a normal map)
-PICTURES = [('albedo', True, False), ('skinHeight', False, False), ('normal', False, True), ('surface', False, False)]
+# (name, a colour picture, a normal map). skinHeight and normal are her body's since v0.2.212 (share_body_files.py).
+PICTURES = [('albedo', True, False), ('surface', False, False)]
 # The least a packed picture may differ from its original and still count as "the same" (dB; about 40 is where a
 # difference starts to be seen; Blaze's are 49-66)
 MIN_PSNR = 45.0
@@ -92,6 +97,7 @@ def pack_look(look: str) -> None:
         print(f'  NOT marked packed: {worst:.1f} dB is under {MIN_PSNR} (the game keeps the WebP pictures)')
         manifest.pop('packed', None)
     else:
+        # (her body's shared pictures, when the look has them, are named in its `bodyFiles`, not here)
         manifest['packed'] = {name: f'{name}.ktx2' for name, _, _ in results}
         manifest['packed']['albedoSmall'] = 'albedo-small.webp'
         manifest['packed']['packedAt'] = datetime.now(timezone.utc).isoformat(timespec='seconds')

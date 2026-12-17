@@ -16,7 +16,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
-import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize, sep } from 'node:path';
 // (the outfit pictures cut down to 1024: the build works out each file's part, the worker cuts it; one function for both)
 import { COMPRESSED_LARGEST, ktx2PartFor, trimKtx2 } from './src/core/ktx2Trim';
@@ -195,6 +195,24 @@ function pwa(): Plugin {
     closeBundle() {
       const dist = here('./dist');
       if (!existsSync(dist)) return;
+      // THE BAKE'S OWN PICTURES STAY OFF THE SITE (v0.2.212; Joshua, 2026-12-17: "what is eating up all that file size
+      // and can we compress and consolidate when possible?"). An outfit that shares its body's files (look.json
+      // `bodyFiles`, scripts/share_body_files.py) and has its pictures packed (`packed`) keeps two WebP pictures in its
+      // folder that the game never reads: its full colour (albedo.webp, 4096: the game reads the packed albedo.ktx2, and
+      // if that fails albedo-small.webp) and its own relief (normal.webp: the game reads her body's). The scripts read
+      // them (share_body_files.py, make_tone_mask.py, make_palette_mask.py, the clothing library and the TOTL export),
+      // so they stay in the repo, and are taken out of the built site here: about 70 MB.
+      let leftOut = 0;
+      for (const f of walk(dist).filter((f) => /^heroines\/[^/]+\/look\.json$/.test(f))) {
+        const folder = f.slice(0, -'look.json'.length);
+        const look = JSON.parse(readFileSync(join(dist, f), 'utf8')) as { files?: Record<string, string | null>; packed?: Record<string, string>; bodyFiles?: unknown };
+        if (!look.packed || !look.bodyFiles) continue;
+        for (const name of [look.files?.albedo, look.files?.normal]) {
+          const path = name ? join(dist, folder + name) : '';
+          if (path && existsSync(path)) { leftOut += statSync(path).size; rmSync(path); }
+        }
+      }
+      if (leftOut) console.log(`[pwa] left the bake's own WebP pictures off the site: ${(leftOut / 1048576).toFixed(1)} MB`);
       const files = walk(dist).filter((f) => f !== 'sw.js');
       /** A fingerprint of one file's contents (the first 16 hex digits of its SHA-256: the worker works out the same). */
       const hashOf = (f: string) => createHash('sha256').update(readFileSync(join(dist, f))).digest('hex').slice(0, 16);
@@ -208,7 +226,7 @@ function pwa(): Plugin {
       // THE BIG FILES, kept as they are first used, each by its own fingerprint: her outfits, fabrics and their pictures
       // in Settings (about 135 small ones), the builder's files, the island's tiles, the sounds (audio/: her breathing),
       // the Homestead Lab's material pictures (homestead/: only fetched on its map)
-      const isBig = (f: string) => /^(heroines|fabrics|thumbs|charb|island|audio|homestead)\//.test(f);
+      const isBig = (f: string) => /^(heroines|bodies|fabrics|thumbs|charb|island|audio|homestead)\//.test(f);
       const app = files.filter((f) => !isBig(f) && !LAB_PAGES.includes(f));
       const big = files.filter(isBig);
       const hashes: Record<string, string> = {};
@@ -236,6 +254,9 @@ function pwa(): Plugin {
         const packed = look.packed ?? {};
         for (const kind of ['albedo', 'normal', 'surface']) { const file = look.files?.[kind]; if (packed[kind] && file) fallback.add(folder + file); }
         if (packed.skinHeight) fallback.add(folder + 'skinHeight.webp');
+        // (her body's shared WebP pictures, used only when its packed ones fail: v0.2.212, share_body_files.py)
+        const body = (look as { bodyFiles?: { folder: string; normalWebp: string; skinHeightWebp: string } }).bodyFiles;
+        if (body) for (const name of [body.normalWebp, body.skinHeightWebp]) fallback.add(`bodies/${body.folder}/${name}`);
       }
       const tiles: Record<string, { h: string; files: [string, number][] }> = {};
       for (const folder of new Set(big.map(tileFolder).filter((f): f is string => !!f))) {
@@ -247,7 +268,7 @@ function pwa(): Plugin {
       // and what the cut-down file weighs (the worker keeps it only if it comes out that size: the right version's).
       // No new files on the site: it is near GitHub Pages' 1 GB.
       const small: Record<string, [number, number]> = {};
-      for (const f of big.filter((f) => /^heroines\/[^/]+\/[^/]+\.ktx2$/.test(f))) {
+      for (const f of big.filter((f) => /^(heroines\/[^/]+|bodies\/[^/]+)\/[^/]+\.ktx2$/.test(f))) {
         const bytes = readFileSync(join(dist, f));
         const file = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length);
         const end = ktx2PartFor(file, COMPRESSED_LARGEST);

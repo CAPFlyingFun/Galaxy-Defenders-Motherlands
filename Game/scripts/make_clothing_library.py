@@ -397,9 +397,15 @@ if __name__ == "__main__":
     if args.step == "draw":
         sys.exit(0)
     entries = [step_write(o, os.path.join(TMP, o["look"]), found["palettes"]) for o in outfits]
-    # THE MANIFEST: every outfit in the library (kept from earlier runs where only some looks were written)
+    # THE MANIFEST: every outfit in the library (kept from earlier runs where only some looks were written), but an outfit
+    # GDM no longer offers (v0.2.212 took the plain pink and the plain black catsuit out) is taken out, its folder too
     path = os.path.join(LIBRARY, "manifest.json")
+    offered = {o["look"] for o in found["outfits"]}
     kept = json.load(open(path))["outfits"] if os.path.exists(path) else []
+    for gone in [e for e in kept if e["id"] not in offered]:
+        shutil.rmtree(os.path.join(LIBRARY, gone["folder"]), ignore_errors=True)
+        print(f"  gone: {gone['folder']} ({gone['id']} is no longer offered in GDM's Settings)")
+    kept = [e for e in kept if e["id"] in offered]
     done = {e["id"] for e in entries}
     every = sorted([e for e in kept if e["id"] not in done] + entries, key=lambda e: (e["body"] != "female", e["folder"]))
     with open(path, "w") as f:

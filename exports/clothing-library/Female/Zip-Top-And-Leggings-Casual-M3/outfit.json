@@ -7,20 +7,20 @@
  "gdm": {
   "look": "maryCasualHenley",
   "bakedAs": "maryCasualHenley",
-  "builderVersion": "0.9.79",
-  "bakedAt": "2026-11-29T01:29:12.188Z",
+  "builderVersion": "0.9.95",
+  "bakedAt": "2026-12-18T00:00:56.250Z",
   "bellyAsBaked": 10
  },
  "pictures": {
   "colour": {
    "file": "colour.webp",
    "size": 4096,
-   "drawnLikeStored": 0.98476
+   "drawnLikeStored": 0.97363
   },
   "surface": {
    "file": "surface.webp",
    "size": 2048,
-   "drawnLikeStored": 0.99737
+   "drawnLikeStored": 0.99736
   },
   "normal": {
    "gdm": "Game/public/heroines/maryCasualHenley/normal.webp",
@@ -32,10 +32,11 @@
   }
  },
  "palette": null,
+ "twoTone": null,
  "appearance": {
   "skinMask": "skin-mask.png",
   "skinAsBaked": "#e3b4a4",
-  "skinTexels": 392805,
+  "skinTexels": 392810,
   "head": "mary",
   "faceMask": "Game/public/faces/mary.png",
   "faceMaskJson": "Game/public/faces/mary.json"

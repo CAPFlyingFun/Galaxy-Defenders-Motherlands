@@ -25,7 +25,7 @@ import * as THREE from 'three';
 import { applyShapeChanges, isGzip, isShapeChanges, unpackShape, type BakedShape } from './shapeFile';
 import { unpackBand } from '../liveBand';
 import { unpackWaist } from '../liveWaist';
-import { unpackHem, type ShirtHemLook } from '../liveHem';
+import { unpackHem, unpackHemSpan, type ShirtHemLook } from '../liveHem';
 import { unpackPieces, type BakedPiece } from './piecesFile';
 import { loadPackedSized, packedPicturesOn } from './packedPictures';
 import { decodeSized, keepSized, textureCap } from '../../core/textureSizes';
@@ -63,7 +63,7 @@ export interface BakedLookManifest {
    */
   readonly body?: 'v2-body' | 'male-base';
   /** File names, beside look.json. */
-  readonly files: { readonly albedo: string; readonly normal: string; readonly surface: string; readonly shape: string; readonly pieces: string | null; readonly band?: string; readonly waist?: string; readonly drape?: string; readonly palette?: string; readonly tone?: string; readonly hemOver?: string };
+  readonly files: { readonly albedo: string; readonly normal: string; readonly surface: string; readonly shape: string; readonly pieces: string | null; readonly band?: string; readonly waist?: string; readonly drape?: string; readonly palette?: string; readonly tone?: string; readonly hemOver?: string; readonly hemSpan?: string };
   /**
    * ITS PALETTE MASK (scripts/make_palette_mask.py; looks/palettes.ts): where its accent colour is (`files.palette`, one
    * gray, laid out as her colour picture), the accent as baked, the colour it was swapped for to find it, the mask's size
@@ -95,6 +95,8 @@ export interface BakedLookManifest {
    * `SHIRT_HEM_GLSL`).
    */
   readonly shirtHem?: ShirtHemLook;
+  /** Its span across the groove of her seat (liveHem.ts; the moves in `files.hemSpan`): how many points, the most moved. */
+  readonly hemSpan?: { readonly points: number; readonly mostCm: number; readonly madeAt?: string };
   /**
    * A PAINTED SHIRT'S HEM RUN LIVE (liveDrape.ts): which paint layer is the shirt (its paint at each of her points in
    * `files.drape`), its template's length (its hem, the builder's `shirtHem`), its knit, and what is under it where the
@@ -143,6 +145,8 @@ export interface BakedLook {
   readonly drapeCover: Uint8Array | null;
   /** How far over her shirt's hem each of her points is, metres (liveHem.ts), or null when the look draws none. */
   readonly hemOver: Float32Array | null;
+  /** Its hem's span across the groove of her seat, six numbers a point (liveHem.ts `unpackHemSpan`), or null. */
+  readonly hemSpan: Float32Array | null;
   /** The outfit's extra pieces (empty when it has none), and their pictures by file name. */
   readonly pieces: readonly BakedPiece[];
   readonly piecePictures: ReadonlyMap<string, THREE.Texture>;
@@ -308,6 +312,10 @@ export async function loadBakedLook(look: string, renderer?: THREE.WebGLRenderer
   const waistBytes = manifest.files.waist ? await bytesOf(manifest.files.waist) : null;
   const drapeBytes = manifest.files.drape ? await bytesOf(manifest.files.drape) : null;
   const hemBytes = manifest.files.hemOver && manifest.shirtHem ? await bytesOf(manifest.files.hemOver) : null;
+  // (asked for with when it was made: a span made again is never an old copy)
+  const spanBytes = hemBytes && manifest.files.hemSpan
+    ? await fetchOk(folder + manifest.files.hemSpan + bake + `&span=${encodeURIComponent(manifest.hemSpan?.madeAt ?? '')}`).then((r) => r.arrayBuffer()).then((b) => { fetchedBytes += b.byteLength; return b; })
+    : null;
   // (her colour for the page to read: the small copy when the big one is packed)
   const small = packed ? await loadBitmap(folder + packed.albedoSmall + packedMark) : null;
   const shape = unpackShape(shapeBytes);
@@ -318,11 +326,12 @@ export async function loadBakedLook(look: string, renderer?: THREE.WebGLRenderer
   const drapeCover = drapeBytes && drapeBytes.byteLength === manifest.vertexCount ? new Uint8Array(drapeBytes) : null;
   // (two bytes a point, as the bake wrote it: liveHem.ts `packHem`)
   const hemOver = hemBytes ? unpackHem(hemBytes, manifest.vertexCount) : null;
+  const hemSpan = hemOver && spanBytes ? unpackHemSpan(spanBytes, manifest.vertexCount) : null;
   // the pieces' own pictures (her two sneakers share one)
   const piecePictures = new Map<string, THREE.Texture>();
   for (const name of new Set(pieces.map((p) => p.map).filter((m): m is string => !!m))) piecePictures.set(name, await loadPicture(folder + name + bake, true));
   return {
-    manifest, albedo, normal, surface, shape, band, waist, drapeCover, hemOver, pieces, piecePictures,
+    manifest, albedo, normal, surface, shape, band, waist, drapeCover, hemOver, hemSpan, pieces, piecePictures,
     cpuPicture: small ?? ((albedo.image as CanvasImageSource | undefined) ?? null),
     isPacked: !!packed && !fellBack,
     megabytes: fetchedBytes / 1048576,

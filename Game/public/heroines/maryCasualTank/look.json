@@ -30,7 +30,8 @@
     "shape": "shape-changes.bin",
     "pieces": "pieces.bin",
     "band": "band.bin",
-    "hemOver": "hem.bin"
+    "hemOver": "hem.bin",
+    "hemSpan": "span.bin"
   },
   "band": {
     "colour": "#2b2c31"
@@ -110,5 +111,16 @@
     "surface": "surface.ktx2",
     "albedoSmall": "albedo-small.webp",
     "packedAt": "2026-12-18T00:32:53+00:00"
+  },
+  "hemSpan": {
+    "points": 1020,
+    "mostCm": 4.262,
+    "fromShape": 520,
+    "twins": 59,
+    "frameGapCm": {
+      "median": 0,
+      "most": 0
+    },
+    "madeAt": "2026-12-18T02:05:01+00:00"
   }
 }

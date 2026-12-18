@@ -7,15 +7,15 @@
  "gdm": {
   "look": "maryCasualPolo",
   "bakedAs": "maryCasualPolo",
-  "builderVersion": "0.9.79",
-  "bakedAt": "2026-11-29T01:30:46.997Z",
+  "builderVersion": "0.9.95",
+  "bakedAt": "2026-12-18T00:13:35.570Z",
   "bellyAsBaked": 10
  },
  "pictures": {
   "colour": {
    "file": "colour.webp",
    "size": 4096,
-   "drawnLikeStored": 0.98566
+   "drawnLikeStored": 0.98427
   },
   "surface": {
    "file": "surface.webp",
@@ -32,10 +32,11 @@
   }
  },
  "palette": null,
+ "twoTone": null,
  "appearance": {
   "skinMask": "skin-mask.png",
   "skinAsBaked": "#e3b4a4",
-  "skinTexels": 520680,
+  "skinTexels": 520592,
   "head": "mary",
   "faceMask": "Game/public/faces/mary.png",
   "faceMaskJson": "Game/public/faces/mary.json"

@@ -506,13 +506,113 @@ async function roomView(key: string, look: (typeof LOOKS)[string]): Promise<void
   say(`The room for "${key}" is open`);
 }
 
+// ============================================================================
+// HER SHIRT'S HEM SPANNING THE GROOVE OF HER SEAT (?hem_span=1; scripts/make_hem_span.py; liveHem.ts; Joshua,
+// 2026-12-17: "Fix the last 3 things you mentioned"). The builder lays its painted shirt's hem band (Char_B hemBand.ts)
+// FLAT across a groove of hers, as cloth spans it: at each height along the hem, the taut outline round her, and each
+// point under it moved out to it. The game draws that band on her own skin (outfitMaterial.ts SHIRT_HEM_*), so her skin
+// followed the groove down through it, a dark line at the top of her cleft. Here nothing is baked: the room is opened as
+// a bake opens it (standing), the band laid with its span and then without (its lift along her facing set to 0, so the
+// only difference is the span), and for each of her points the band carries, its MOVE across the groove and the facing
+// the band is lit with there. The game lifts her own points by that move while she stands (shapedBody.ts `hemLift`).
+// ============================================================================
+
+/** A band point lifted under this (her units) is not lifted (the builder's own: hemBand.ts `SPAN_SHOWN`). */
+const SPAN_SHOWN = 1e-4;
+
+async function bakeHemSpan(key: string, look: (typeof LOOKS)[string]): Promise<void> {
+  const renderer = new THREE.WebGLRenderer({ antialias: false });
+  renderer.setPixelRatio(1);
+  renderer.setSize(16, 16, false);
+  document.getElementById('app')!.appendChild(renderer.domElement);
+  const room = await openBuilderRoom({ renderer, look, lightSkin: false, leaveOutLiveBand: true, onProgress: (stage) => say(`Hem span for "${key}": ${stage}…`) });
+  for (let k = 0; k < 30; k++) room.step(1 / 30);
+  type Laid = { positions: number[]; spans: number[]; source: number[] };
+  const probe = (globalThis as unknown as { __sarahLabCloth?: { hemBand?: (patch?: Record<string, unknown>) => Record<string, unknown> | null } }).__sarahLabCloth;
+  if (!probe?.hemBand) throw new Error('the room has no probe for its hem band (the page address must ask for it: bakeroom)');
+  const band = room.scene.getObjectByName('hemBand') as THREE.SkinnedMesh | undefined;
+  // (laid as asked, a few of the room's frames to lay it -- it is laid at most every 200 ms of the page's clock -- then read)
+  const lay = async (spanOn: boolean): Promise<{ laid: Laid; normals: Float32Array }> => {
+    probe.hemBand!({ lift: 0, span: { on: spanOn } });
+    for (let k = 0; k < 4; k++) { await new Promise((done) => setTimeout(done, 260)); room.step(1 / 30); }
+    const got = probe.hemBand!({ points: true }) as { worn?: boolean; laid?: Laid } | null;
+    if (!got?.worn || !got.laid) throw new Error(`"${key}" wears no painted shirt hem band in the room`);
+    const N = band?.geometry.getAttribute('normal') as THREE.BufferAttribute | undefined;
+    const normals = new Float32Array(got.laid.source.length * 3);
+    if (N) for (let i = 0; i < got.laid.source.length; i++) { normals[i * 3] = N.getX(i); normals[i * 3 + 1] = N.getY(i); normals[i * 3 + 2] = N.getZ(i); }
+    return { laid: got.laid, normals };
+  };
+  const off = await lay(false), on = await lay(true);
+  // her point for each of the band's, without its span: its place as her shapes put it (lift 0)
+  const plain = new Map<number, [number, number, number]>();
+  off.laid.source.forEach((v, i) => plain.set(v, [off.laid.positions[i * 3], off.laid.positions[i * 3 + 1], off.laid.positions[i * 3 + 2]]));
+  // (and for one the band takes only with its span on, above its stitched band: her shaped point, the band's own sum)
+  const skin = findPaintedSkin(room.model);
+  if (!skin) throw new Error('the room has no painted skin');
+  const g = skin.geometry, P = g.getAttribute('position'), morphs = g.morphAttributes.position ?? [], W = skin.morphTargetInfluences ?? [];
+  const shapedAt = (v: number): [number, number, number] => {
+    let x = P.getX(v), y = P.getY(v), z = P.getZ(v);
+    for (let k = 0; k < morphs.length; k++) {
+      const w = W[k];
+      if (!w) continue;
+      if (g.morphTargetsRelative) { x += w * morphs[k].getX(v); y += w * morphs[k].getY(v); z += w * morphs[k].getZ(v); }
+      else { x += w * (morphs[k].getX(v) - P.getX(v)); y += w * (morphs[k].getY(v) - P.getY(v)); z += w * (morphs[k].getZ(v) - P.getZ(v)); }
+    }
+    return [x, y, z];
+  };
+  // HER POINTS IN ONE PLACE: where her picture's pieces meet (a seam of her texture layout, as down the middle of her
+  // back, along the groove itself), one place on her is two or more points. The band takes only those of its own
+  // triangles; a twin it left out stayed in the groove while the other was moved, and the triangles between them tore
+  // open (a hole at the top of her cleft). Every twin of a moved point is moved with it.
+  const placeKey = (p: [number, number, number]): string => `${Math.round(p[0] * 1e5)},${Math.round(p[1] * 1e5)},${Math.round(p[2] * 1e5)}`;
+  const samePlace = new Map<string, number[]>();
+  for (let v = 0; v < P.count; v++) { const k = placeKey(shapedAt(v)); const at = samePlace.get(k); if (at) at.push(v); else samePlace.set(k, [v]); }
+  // each lifted point: her point's number, its move and the facing it is lit with, all in her skin's own space and units
+  const rows: number[] = [], moved = new Set<number>();
+  let most = 0, fromShape = 0, twins = 0;
+  on.laid.source.forEach((v, i) => {
+    if (!(on.laid.spans[i] > SPAN_SHOWN) || moved.has(v)) return;
+    let base = plain.get(v);
+    if (!base) { base = shapedAt(v); fromShape++; }
+    const dx = on.laid.positions[i * 3] - base[0], dy = on.laid.positions[i * 3 + 1] - base[1], dz = on.laid.positions[i * 3 + 2] - base[2];
+    most = Math.max(most, Math.hypot(dx, dy, dz));
+    for (const w of samePlace.get(placeKey(base)) ?? [v]) {
+      if (moved.has(w)) continue;
+      moved.add(w);
+      if (w !== v) twins++;
+      rows.push(w, dx, dy, dz, on.normals[i * 3], on.normals[i * 3 + 1], on.normals[i * 3 + 2]);
+    }
+  });
+  // (THE FRAME CHECKED: the band's own points without the span, against her own shaped points by the same numbers. The
+  //  game's shape is her skin's points in this frame, so the two should be the same but for the band's own small moves)
+  const gaps: number[] = [];
+  off.laid.source.forEach((v, i) => { const b = shapedAt(v); gaps.push(Math.hypot(off.laid.positions[i * 3] - b[0], off.laid.positions[i * 3 + 1] - b[1], off.laid.positions[i * 3 + 2] - b[2])); });
+  gaps.sort((a, b) => a - b);
+  room.dispose();
+  // span.bin: a count, then for each point its number (Uint32) and six Float32s (the move, the facing)
+  const n = rows.length / 7, bytes = new ArrayBuffer(4 + n * 28), view = new DataView(bytes);
+  view.setUint32(0, n, true);
+  for (let k = 0; k < n; k++) {
+    const o = 4 + k * 28;
+    view.setUint32(o, rows[k * 7], true);
+    for (let c = 0; c < 6; c++) view.setFloat32(o + 4 + c * 4, rows[k * 7 + 1 + c], true);
+  }
+  // (her units a metre, to say the most in centimetres: her skeleton's bind scale, as the room's own)
+  const bindScale = new THREE.Vector3();
+  new THREE.Matrix4().copy(skin.skeleton.boneInverses[0]).invert().decompose(new THREE.Vector3(), new THREE.Quaternion(), bindScale);
+  const cm = (u: number) => +((u / bindScale.x) * 100).toFixed(3);
+  const facts = { points: n, mostCm: cm(most), fromShape, twins, frameGapCm: { median: cm(gaps[gaps.length >> 1] ?? 0), most: cm(gaps[gaps.length - 1] ?? 0) } };
+  say(`Hem span for "${key}": ${n.toLocaleString()} of her points lifted across a groove, ${facts.mostCm} cm at the most.`);
+  (window as unknown as Record<string, unknown>).gdmBake = { done: true, look: key, hemSpan: facts, files: n ? { 'span.bin': toBase64(new Uint8Array(bytes)) } : {} };
+}
+
 /**
  * THE LOOK AS IT IS BAKED. With a live hem (heroineLook.ts `liveHem`, liveHem.ts) the stitched band of her drawn shirt
  * is left out of its paint (the game draws it, its seam and its fold): every bake of it -- her pictures, and the palette's
  * and face's masks, which are set against her pictures -- is of the same clothes. `shirt`: that shirt's layer and the
  * band the game is to draw (null for a look without a live hem, or a shirt painted by code: `hemOf`).
  */
-function asBaked(key: string, look: (typeof LOOKS)[string]): { readonly look: (typeof LOOKS)[string]; readonly shirt: { readonly layer: number; readonly band: number } | null } {
+function asBaked(key: string, look: (typeof LOOKS)[string]): { readonly look: (typeof LOOKS)[string]; readonly shirt: ReturnType<typeof drawnShirtOf> } {
   if (!look.liveHem || look.hemOf) return { look, shirt: null };
   const shirt = drawnShirtOf(look.clothes);
   if (!shirt) throw new Error(`"${key}" asks for a live hem, but wears no drawn shirt`);
@@ -530,6 +630,12 @@ async function start(): Promise<void> {
   //  probe on the page only when the page's address asks, Char_B SarahLabScene.ts BAKE_ROOM, and that is all the word
   //  changes in the room)
   if (shirt && !asked.has('bakeroom')) history.replaceState(null, '', `${location.pathname}${location.search}&bakeroom`);
+  // (only its shirt's hem span across the groove of her seat, the room as the bake opens it: see above)
+  if (asked.get('hem_span') === '1') {
+    if (!asked.has('bakeroom')) history.replaceState(null, '', `${location.pathname}${location.search}&bakeroom`);
+    await bakeHemSpan(key, asDesigned);
+    return;
+  }
   // (only its palette mask: see above)
   if (asked.get('palette_mask') === '1') { await bakePaletteMask(key, look); return; }
   // (only its head's face mask: see above)
@@ -678,7 +784,7 @@ async function start(): Promise<void> {
       const got = hemHeights(skin, state.cut.hemY, state.frame.unitsPerMetre);
       if (!got) throw new Error('her skin has no slip for her drawn shirt (`fabricRest`, `fabricSlip`)');
       hemOver = got.over;
-      shirtHem = shirtHemLook(shirt.band);
+      shirtHem = shirtHemLook(shirt.band, shirt.slip);
       hemFacts.hemYRestUnits = +state.cut.hemY.toFixed(5); hemFacts.unitsPerMetre = +state.frame.unitsPerMetre.toFixed(5); hemFacts.trunkPoints = got.trunk;
     }
     if (!hemOver || hemOver.length !== count) throw new Error(`her shirt's hem was measured on ${hemOver?.length ?? 0} points, her shape has ${count}`);

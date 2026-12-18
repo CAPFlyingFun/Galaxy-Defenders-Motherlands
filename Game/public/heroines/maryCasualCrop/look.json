@@ -53,7 +53,8 @@
     "roll": [
       0.0025,
       0.6
-    ]
+    ],
+    "slip": true
   },
   "facts": {
     "drawnInTheRoom": [

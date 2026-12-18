@@ -37,6 +37,7 @@
 // WHAT SHE DOES NOT HAVE that the "Visual" body does is listed at the end of
 // this file's factory (`createFastHeroine`), and in the report that came with it.
 // ============================================================================
+import { hemUnits } from '../liveHem';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { type BodyFacing, type BodyVitals, type FrameInfo, type Hand, type HeroineBody } from '../../core/contracts';
@@ -618,7 +619,7 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
         barefootHeightMetres: BAREFOOT_HEIGHT_METRES, navel: painted!.navel, normalScale: [1, 1], hair: painted!.hair,
         files: { albedo: '', normal: '', surface: '', shape: '', pieces: null },
       },
-      albedo: none, normal: none, surface: none, shape, band: null, waist: null, drapeCover: null, hemOver: null, pieces: [], piecePictures: new Map(), megabytes: 0,
+      albedo: none, normal: none, surface: none, shape, band: null, waist: null, drapeCover: null, hemOver: null, hemSpan: null, pieces: [], piecePictures: new Map(), megabytes: 0,
       cpuPicture: null, isPacked: false,   // (no picture of her to read: the belt goes round her middle by shape alone)
       dispose(): void { none.dispose(); },
     };
@@ -694,6 +695,9 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
     // (her live waistband's numbers, as the bake measured them the builder's way, each line at its own belly: liveWaist.ts)
     waist: look.waist,
     hemOver: look.hemOver,
+    hemSpan: look.hemSpan,
+    // (a crop top's hem laid off her skin's slip, as the builder lays it: shapedBody.ts `hemSlipAt`)
+    hemSlip: look.hemOver && look.manifest.shirtHem?.slip ? { unitsPerMetre: hemUnits(look.manifest.facts) ?? 1 } : null,
     // (her shirt's cover, when her hem runs live: liveDrape.ts)
     hemCover: look.manifest.drape ? look.drapeCover : null,
     // (front panels that ride her skin get their own place on her, her skin's motion smoothed: shapedBody.ts `panelAt`)
@@ -1016,6 +1020,7 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
   skin.material = materials.fine;
   // HER LIVE WAISTBAND (liveWaist.ts): its top drawn for her belly as made, and again whenever her belly changes below
   const setWaistBelly = (belly: number) => (materials as Partial<SkinMaterials>).setWaistBelly?.(belly);
+  const setHemSpan = (standing: number) => (materials as Partial<SkinMaterials>).setHemSpan?.(standing);
   setWaistBelly(body.belly);
   skin.castShadow = false;
   skin.receiveShadow = false;
@@ -2863,6 +2868,9 @@ if (uHideHead > 0.5) {
       } else if (sitT > 0) sitT = Math.max(0, sitT - frame.dt);
       sitPhase(sitT, sitNow);
       const sitS = sitNow.legs;
+      // (her shirt's hem spans the groove of her seat as far as she stands on her feet, as the builder's does: seated or
+      //  lying, none: liveHem.ts)
+      setHemSpan(1 - sitS);
       // HER OWN LOOKS WHILE SHE SITS (SIT_LOOK): the glance over her shoulder at the seat going down; the bow before
       // she gets up, held as she leans forward and lifted with her hips as she rises; idle glances on a long visit
       {

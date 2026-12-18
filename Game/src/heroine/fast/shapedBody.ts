@@ -71,6 +71,8 @@ const BAND_STRETCH_SMOOTHING = 24;
  */
 const PANEL_SHIFT_CELL = 0.015;
 const PANEL_SHIFT_BLUR = 2;
+/** Her shirt's hem slip (`measureHemSlip`) is worked out for her points within this far of the hem as baked (metres). */
+const HEM_SLIP_NEAR = 0.1;
 
 /** What a shaped body is made from. */
 export interface ShapedBodySource {
@@ -100,6 +102,13 @@ export interface ShapedBodySource {
   readonly waist?: Int16Array | null;
   /** How far over her painted shirt's hem each point is, metres (liveHem.ts), when her look draws it live: handed to her shader as `hemOver`. */
   readonly hemOver?: Float32Array | null;
+  /** Her shirt's hem's span across the groove of her seat, six numbers a point (liveHem.ts `unpackHemSpan`): handed to her shader as `hemLift` and `hemFace`. */
+  readonly hemSpan?: Float32Array | null;
+  /**
+   * HER SHIRT'S HEM LAID OFF HER SKIN'S SLIP (liveHem.ts `slip`; `measureHemSlip`): her model's units a metre, when her
+   * look asks for it (a crop top's), else null. Each point near the hem is handed to her shader as `hemSlip`.
+   */
+  readonly hemSlip?: { readonly unitsPerMetre: number } | null;
   /**
    * Her PAINTED SHIRT'S cover, one byte a point (the bake's drape.bin), when her look's hem runs live (liveDrape.ts):
    * handed to her shader with the live drape's `hang` as `hemCut` (outfitMaterial.ts HEM_GLSL), where her shirt's paint
@@ -118,6 +127,69 @@ export interface ShapedBodySource {
  * (as baked, moved by her skin's smoothed motion), how much (0 riding her skin .. 1 on her shape now).
  */
 export type PanelsNow = (x: number, y: number, z: number) => number;
+
+/**
+ * HER SKIN'S MOTION SINCE THE BAKE, SMOOTHED (the front panels' `measurePanelShift`, her shirt's hem slip
+ * `measureHemSlip`): each of the grid's points' motion (its place now less as baked) spread onto the eight corners round
+ * where it was as baked, then blurred: each cube a quarter of each neighbour and half itself, along each of the three ways
+ * in turn, PANEL_SHIFT_BLUR times (the grid has a spare cube all round, never written: so the cubes at its edge are left
+ * as they are). Read a point back as its corners' sums over their weights, by its own weights (`offsets` from `corner`).
+ */
+function blurredMotion(g: MotionGrid, P: Float32Array, R: Float32Array): { readonly sum: Float32Array; readonly mass: Float32Array; readonly offsets: readonly number[] } {
+  const { points, corner, weight, nx, ny, nz } = g;
+  const step = [1, nx, nx * ny];
+  const cornerAt = (c: number) => (c & 1 ? 1 : 0) + (c & 2 ? nx : 0) + (c & 4 ? nx * ny : 0);
+  const offsets = [0, 1, 2, 3, 4, 5, 6, 7].map(cornerAt);
+  let sum = g.sum, mass = g.mass, sum2 = g.sum2, mass2 = g.mass2;
+  sum.fill(0); mass.fill(0);
+  for (let k = 0; k < points.length; k++) {
+    const o = points[k] * 3, dx = P[o] - R[o], dy = P[o + 1] - R[o + 1], dz = P[o + 2] - R[o + 2];
+    for (let c = 0; c < 8; c++) {
+      const w = weight[k * 8 + c], q = corner[k] + offsets[c];
+      sum[q * 3] += dx * w; sum[q * 3 + 1] += dy * w; sum[q * 3 + 2] += dz * w; mass[q] += w;
+    }
+  }
+  for (let pass = 0; pass < PANEL_SHIFT_BLUR; pass++) {
+    for (let axis = 0; axis < 3; axis++) {
+      const d = step[axis];
+      for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) {
+        const row = nx * (y + ny * z);
+        for (let x = 1; x < nx - 1; x++) {
+          const q = row + x, b = q - d, a = q + d;
+          mass2[q] = 0.5 * mass[q] + 0.25 * (mass[b] + mass[a]);
+          sum2[q * 3] = 0.5 * sum[q * 3] + 0.25 * (sum[b * 3] + sum[a * 3]);
+          sum2[q * 3 + 1] = 0.5 * sum[q * 3 + 1] + 0.25 * (sum[b * 3 + 1] + sum[a * 3 + 1]);
+          sum2[q * 3 + 2] = 0.5 * sum[q * 3 + 2] + 0.25 * (sum[b * 3 + 2] + sum[a * 3 + 2]);
+        }
+      }
+      let swap = sum; sum = sum2; sum2 = swap; swap = mass; mass = mass2; mass2 = swap;
+    }
+  }
+  return { sum, mass, offsets };
+}
+
+/** A grid her skin's motion is smoothed on (`blurredMotion`): see PanelGrid, whose first ten fields these are. */
+type MotionGrid = Pick<PanelGrid, 'points' | 'corner' | 'weight' | 'nx' | 'ny' | 'nz' | 'sum' | 'mass' | 'sum2' | 'mass2'>;
+
+/** Her grid's points and their corners and weights round where they were as baked, cubes `cell` a side (`blurredMotion`). */
+function motionGrid(R: Float32Array, chosen: readonly number[], cell: number): MotionGrid {
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (const v of chosen) {
+    const x = R[v * 3], y = R[v * 3 + 1], z = R[v * 3 + 2];
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); z0 = Math.min(z0, z); x1 = Math.max(x1, x); y1 = Math.max(y1, y); z1 = Math.max(z1, z);
+  }
+  const pad = PANEL_SHIFT_BLUR + 2;
+  const nx = Math.ceil((x1 - x0) / cell) + 2 * pad, ny = Math.ceil((y1 - y0) / cell) + 2 * pad, nz = Math.ceil((z1 - z0) / cell) + 2 * pad;
+  const points = Uint32Array.from(chosen), corner = new Uint32Array(points.length), weight = new Float32Array(points.length * 8);
+  points.forEach((v, k) => {
+    const gx = (R[v * 3] - x0) / cell + pad, gy = (R[v * 3 + 1] - y0) / cell + pad, gz = (R[v * 3 + 2] - z0) / cell + pad;
+    const ix = Math.floor(gx), iy = Math.floor(gy), iz = Math.floor(gz), fx = gx - ix, fy = gy - iy, fz = gz - iz;
+    corner[k] = ix + nx * (iy + ny * iz);
+    for (let c = 0; c < 8; c++) weight[k * 8 + c] = (c & 1 ? fx : 1 - fx) * (c & 2 ? fy : 1 - fy) * (c & 4 ? fz : 1 - fz);
+  });
+  const cubes = nx * ny * nz;
+  return { points, corner, weight, nx, ny, nz, sum: new Float32Array(cubes * 3), mass: new Float32Array(cubes), sum2: new Float32Array(cubes * 3), mass2: new Float32Array(cubes) };
+}
 
 /**
  * The grid the front panels' share of her skin's motion is smoothed on (shapedBody.ts `measurePanelShift`): its points,
@@ -237,6 +309,19 @@ export class ShapedBody {
   private panelAt: Float32Array | null = null;
   /** The points it is smoothed over (her trunk, round the panels' picture: `setPanelRegion`) and the grid it uses. */
   private panelRegion: PanelGrid | null = null;
+  /**
+   * HER SHIRT'S HEM, LAID AS THE BUILDER LAYS IT OFF HER SKIN'S SLIP (liveHem.ts `slip`): for each point near the hem,
+   * how far it has moved UP OR DOWN since the bake that her skin round it has not (her model's units: its motion's
+   * height less that motion smoothed over about 2 cm, `blurredMotion`), 0 elsewhere; null when her look asks for none.
+   * WHY (2026-12-17, her crop tees at 100 and 200 %: "M5 and M6's crop edge is still a little wavy"): the builder draws
+   * a painted top's hem at each pixel from where the point would be had her skin moved smoothly (Char_B skinSlip.ts:
+   * "the slip is where a point went that her skin did not"), and the bake's picture has the hem at 10 %, riding each
+   * point exactly; over a big belly the builder moves neighbouring points up and down unevenly, and the edge came out in
+   * teeth. Told her shader, the hem's height at each point is the builder's again.
+   */
+  private hemSlipAt: Float32Array | null = null;
+  /** ...the points near the hem and the grid it is smoothed on. */
+  private hemSlipGrid: MotionGrid | null = null;
   /** For each point of those triangles, the first point in the same place (liveBand.ts `samePlace`): summed as one. */
   private bandOne: Int32Array | null = null;
   /** ...and those points. */
@@ -267,6 +352,15 @@ export class ShapedBody {
       this.bandWeight = new Float32Array(n);
     }
     if (source.hemCover && source.hemCover.length === n) this.hemHang = new Float32Array(n);
+    // (her shirt's hem's slip: the points within HEM_SLIP_NEAR of the hem, on a grid of PANEL_SHIFT_CELL cubes)
+    if (source.hemSlip && source.hemOver && source.hemOver.length === n) {
+      const near: number[] = [];
+      for (let v = 0; v < n; v++) if (Math.abs(source.hemOver[v]) < HEM_SLIP_NEAR) near.push(v);
+      if (near.length) {
+        this.hemSlipAt = new Float32Array(n);
+        this.hemSlipGrid = motionGrid(source.position, near, PANEL_SHIFT_CELL * source.hemSlip.unitsPerMetre);
+      }
+    }
     // (the front panels' place, and how much of her motion they are on her shape now there: as baked and none, until
     //  her shape changes and the region is known)
     if (source.panelRest) {
@@ -319,39 +413,9 @@ export class ShapedBody {
   private measurePanelShift(): void {
     const g = this.panelRegion, at = this.panelAt;
     if (!g || !at) return;
-    const P = this.position, R = this.source.position, { points, corner, weight, nx, ny, nz } = g;
+    const P = this.position, R = this.source.position, { points, corner, weight } = g;
     // (`at` holds four numbers a point: its place, and how much of her motion shapes the panels are laid on there)
-    const step = [1, nx, nx * ny];
-    const cornerAt = (c: number) => (c & 1 ? 1 : 0) + (c & 2 ? nx : 0) + (c & 4 ? nx * ny : 0);
-    const offsets = [0, 1, 2, 3, 4, 5, 6, 7].map(cornerAt);
-    let sum = g.sum, mass = g.mass, sum2 = g.sum2, mass2 = g.mass2;
-    sum.fill(0); mass.fill(0);
-    // each point's motion since the bake, spread onto the eight corners round it
-    for (let k = 0; k < points.length; k++) {
-      const o = points[k] * 3, dx = P[o] - R[o], dy = P[o + 1] - R[o + 1], dz = P[o + 2] - R[o + 2];
-      for (let c = 0; c < 8; c++) {
-        const w = weight[k * 8 + c], q = corner[k] + offsets[c];
-        sum[q * 3] += dx * w; sum[q * 3 + 1] += dy * w; sum[q * 3 + 2] += dz * w; mass[q] += w;
-      }
-    }
-    // blurred: each cube a quarter of each neighbour and half itself, along each of the three ways in turn (the grid has
-    // a spare cube all round, never written: so the cubes at its edge are left as they are)
-    for (let pass = 0; pass < PANEL_SHIFT_BLUR; pass++) {
-      for (let axis = 0; axis < 3; axis++) {
-        const d = step[axis];
-        for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) {
-          const row = nx * (y + ny * z);
-          for (let x = 1; x < nx - 1; x++) {
-            const q = row + x, b = q - d, a = q + d;
-            mass2[q] = 0.5 * mass[q] + 0.25 * (mass[b] + mass[a]);
-            sum2[q * 3] = 0.5 * sum[q * 3] + 0.25 * (sum[b * 3] + sum[a * 3]);
-            sum2[q * 3 + 1] = 0.5 * sum[q * 3 + 1] + 0.25 * (sum[b * 3 + 1] + sum[a * 3 + 1]);
-            sum2[q * 3 + 2] = 0.5 * sum[q * 3 + 2] + 0.25 * (sum[b * 3 + 2] + sum[a * 3 + 2]);
-          }
-        }
-        let swap = sum; sum = sum2; sum2 = swap; swap = mass; mass = mass2; mass2 = swap;
-      }
-    }
+    const { sum, mass, offsets } = blurredMotion(g, P, R);
     // read back at each point: its place now, less the smoothed motion; where the look lays them on her shape as it is
     // now (`now`), less less of it, or none: there the panels are on her shape now (still a place for each point, so they
     // ride her breathing). Where is read off the place with all the smoothed motion taken off (smooth: no unevenness).
@@ -504,6 +568,20 @@ export class ShapedBody {
       for (let k = 0; k < n; k++) over[k] = s.hemOver[order[k]];
       geometry.setAttribute('hemOver', new THREE.BufferAttribute(over, 1));
     }
+    // HER SHIRT'S HEM SLIP (`measureHemSlip`), written by `fill`
+    if (this.hemSlipAt) geometry.setAttribute('hemSlip', new THREE.BufferAttribute(new Float32Array(n), 1));
+    // HER SHIRT'S HEM SPANNING THE GROOVE OF HER SEAT (liveHem.ts; never changed): each point's move across it and the
+    // facing the spanned band is lit with there; her shader moves her by them as far as she stands
+    if (s.hemOver && s.hemSpan) {
+      const lift = new Float32Array(n * 3), face = new Float32Array(n * 3);
+      for (let k = 0; k < n; k++) {
+        const o = order[k] * 6;
+        lift[k * 3] = s.hemSpan[o]; lift[k * 3 + 1] = s.hemSpan[o + 1]; lift[k * 3 + 2] = s.hemSpan[o + 2];
+        face[k * 3] = s.hemSpan[o + 3]; face[k * 3 + 1] = s.hemSpan[o + 4]; face[k * 3 + 2] = s.hemSpan[o + 5];
+      }
+      geometry.setAttribute('hemLift', new THREE.BufferAttribute(lift, 3));
+      geometry.setAttribute('hemFace', new THREE.BufferAttribute(face, 3));
+    }
     // HER LIVE WAISTBAND's six numbers for each point (liveWaist.ts): how far under each of its lines -- the first four
     // in `waistKeys`, the fifth and the baked one in `waistMore` -- as 16-bit numbers her shader reads as -1..1 (never
     // changed: her shader blends them by her belly)
@@ -631,7 +709,25 @@ export class ShapedBody {
     this.normalFix = extra && s.triangles ? this.renormal(extra, s.triangles) : null;
     this.measureBandStretch();
     this.measurePanelShift();
+    this.measureHemSlip();
     for (const level of this.levels.values()) this.fill(level);
+  }
+
+  /**
+   * HER SHIRT'S HEM SLIP (`hemSlipAt`) for her shape now: each point near the hem, how far up or down it has moved since
+   * the bake, less that motion smoothed. A few milliseconds, as her shape changes.
+   */
+  private measureHemSlip(): void {
+    const g = this.hemSlipGrid, at = this.hemSlipAt;
+    if (!g || !at) return;
+    const P = this.position, R = this.source.position, { points, corner, weight } = g;
+    const { sum, mass, offsets } = blurredMotion(g, P, R);
+    for (let k = 0; k < points.length; k++) {
+      let ay = 0, am = 0;
+      for (let c = 0; c < 8; c++) { const w = weight[k * 8 + c], q = corner[k] + offsets[c]; ay += sum[q * 3 + 1] * w; am += mass[q] * w; }
+      const o = points[k] * 3;
+      at[points[k]] = (P[o + 1] - R[o + 1]) - (am > 1e-12 ? ay / am : 0);
+    }
   }
 
   /**
@@ -745,6 +841,13 @@ export class ShapedBody {
     if (level.detail < FRESH_NORMALS_BELOW && !level.live) freshNormals(P, N, level.triangles);
     position.needsUpdate = true;
     normal.needsUpdate = true;
+    // her shirt's hem slip for this level's points (`measureHemSlip`)
+    const hemSlip = level.geometry.getAttribute('hemSlip') as THREE.BufferAttribute | undefined;
+    if (hemSlip && this.hemSlipAt) {
+      const A = hemSlip.array as Float32Array, at = this.hemSlipAt;
+      for (let k = 0; k < order.length; k++) A[k] = at[order[k]];
+      hemSlip.needsUpdate = true;
+    }
     // the front panels' place for this level's points (`measurePanelShift`)
     const panelRest = level.geometry.getAttribute('panelRest') as THREE.BufferAttribute | undefined;
     if (panelRest && this.panelAt) {

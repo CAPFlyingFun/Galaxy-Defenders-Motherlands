@@ -1,6 +1,6 @@
 {
  "library": "GDM clothing library",
- "made": "2026-12-15",
+ "made": "2026-12-17",
  "bodies": {
   "female": "bodies/female.json",
   "male": "bodies/male.json"
@@ -15,16 +15,6 @@
    "neck": null,
    "palette": true,
    "bytes": 2787047
-  },
-  {
-   "name": "All pink (Joshua's export)",
-   "id": "blazePink",
-   "body": "female",
-   "folder": "Female/All-Pink-Joshuas-Export",
-   "family": null,
-   "neck": null,
-   "palette": false,
-   "bytes": 2367956
   },
   {
    "name": "Anime Space Heroine",
@@ -174,7 +164,7 @@
    "family": null,
    "neck": null,
    "palette": false,
-   "bytes": 4744147
+   "bytes": 4719109
   },
   {
    "name": "Crimson crop jacket",
@@ -194,7 +184,7 @@
    "family": null,
    "neck": null,
    "palette": false,
-   "bytes": 4393240
+   "bytes": 4373800
   },
   {
    "name": "Fantasy Star Knight",
@@ -214,7 +204,7 @@
    "family": null,
    "neck": null,
    "palette": false,
-   "bytes": 4335132
+   "bytes": 4412160
   },
   {
    "name": "Gold & black catsuit (high neck)",
@@ -307,16 +297,6 @@
    "bytes": 2382171
   },
   {
-   "name": "Plain black catsuit (Joshua's export)",
-   "id": "blazeCatsuit",
-   "body": "female",
-   "folder": "Female/Plain-Black-Catsuit-Joshuas-Export",
-   "family": null,
-   "neck": null,
-   "palette": false,
-   "bytes": 2783130
-  },
-  {
    "name": "Shadow Operative catsuit",
    "id": "shadowSuit",
    "body": "female",
@@ -394,7 +374,7 @@
    "family": null,
    "neck": null,
    "palette": false,
-   "bytes": 4898277
+   "bytes": 4874147
   },
   {
    "name": "Utility Romper (casual M4)",
@@ -404,7 +384,7 @@
    "family": null,
    "neck": null,
    "palette": false,
-   "bytes": 4255023
+   "bytes": 4227793
   },
   {
    "name": "Zip Top & Leggings (casual M3)",
@@ -414,7 +394,7 @@
    "family": null,
    "neck": null,
    "palette": false,
-   "bytes": 5097199
+   "bytes": 5069142
   },
   {
    "name": "Black & neon (his own)",
@@ -423,8 +403,8 @@
    "folder": "Male/Black-And-Neon-His-Own",
    "family": null,
    "neck": null,
-   "palette": false,
-   "bytes": 2054322
+   "palette": true,
+   "bytes": 2068081
   },
   {
    "name": "Black suit (any colour)",

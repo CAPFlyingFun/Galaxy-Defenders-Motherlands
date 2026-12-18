@@ -52,13 +52,12 @@ the heroine lab and reads the pieces off it:
 
 ## What is in it
 
-**45 outfits: 41 hers, 4 his** (every one GDM's Settings offers; each catsuit in its three necklines). The library
-is about 87 MB: 21 outfits carry their own drawn colour picture, 24 point at GDM's.
+**43 outfits: 39 hers, 4 his** (every one of hers GDM's Settings offers, each catsuit in its three necklines; his first
+four). The library is about 84 MB: 21 outfits carry their own drawn colour picture, 22 point at GDM's.
 
 | Folder | Name | Palette | Live parts flattened | 3D pieces |
 |---|---|---|---|---|
 | `Female/ARCH-Research-Suit-M1` | A.R.C.H. Research Suit (M1) | yes | sideBand, emblem | pouches, holsters, boots, belt |
-| `Female/All-Pink-Joshuas-Export` | All pink (Joshua's export) |  |  | pouches, holsters, sneakers, belt |
 | `Female/Anime-Space-Heroine` | Anime Space Heroine |  | prints | hip panels, collar, shoulder plates, bracers, gloves, holsters, boots, knee guards, belt |
 | `Female/Black-And-Gold-Catsuit-High-Neck` | Black & gold catsuit (high neck) |  | twoTone, metalSheen | pouches, holsters, boots, belt |
 | `Female/Black-And-Gold-Catsuit-Low-Neck` | Black & gold catsuit (low neck) |  | twoTone, metalSheen | pouches, holsters, boots, belt |
@@ -87,7 +86,6 @@ is about 87 MB: 21 outfits carry their own drawn colour picture, 24 point at GDM
 | `Female/Gray-And-Red-Suit` | Gray & red suit |  |  | pouches, shoulder plates, bracers, holsters, boots, belt |
 | `Female/Green-And-Gold-Armoured-Catsuit` | Green & gold armoured catsuit |  | frontPanels, prints | pouches, shoulder plates, holsters, boots, knee guards, belt |
 | `Female/Pink-And-Black-Twopiece` | Pink & black two-piece |  |  | pouches, holsters, sneakers, belt |
-| `Female/Plain-Black-Catsuit-Joshuas-Export` | Plain black catsuit (Joshua's export) |  |  | pouches, holsters, cleavageBridge, sneakers, belt |
 | `Female/Shadow-Operative-Catsuit` | Shadow Operative catsuit |  | knit, darkened | pouches, bracers, holsters, boots, belt |
 | `Female/Silver-Catsuit-High-Neck` | Silver catsuit (high neck) |  | metalSheen | pouches, holsters, boots, belt |
 | `Female/Silver-Catsuit-Low-Neck` | Silver catsuit (low neck) |  | metalSheen | pouches, holsters, boots, belt |
@@ -108,7 +106,9 @@ is about 87 MB: 21 outfits carry their own drawn colour picture, 24 point at GDM
 sets J1 Tech Tee & Utility Pants, J2 Training Tank Set, J3 Zip Top & Cargo Pants, J4 Utility Romper, J5 Casual Jacket
 Set, J6 Field Casual. (J1, the A.R.C.H. Engineer Suit, is his `Black-Suit-Any-Colour`.)
 
-Not in the library: `blaze` (the old all-pink two-piece, not offered in Settings).
+Not in the library: `blaze` (the old all-pink two-piece), and since GDM v0.2.212 its plain pink and plain black
+catsuit (Joshua's exports), which GDM no longer offers: `make_clothing_library.py` takes out any outfit Settings no
+longer offers.
 
 ## The folder
 
@@ -207,6 +207,10 @@ does. TOTL's change to that is Trello card 02.05-B.
   where it is at her baked belly (10 %): GDM moves it under her bump as she grows; here it stays as at 10 %.
 - **Knit and print depth.** GDM tilts the light by the knit's and prints' height pictures; their colour is in the
   library's picture, their depth is not.
+- **Painted shirts' hems** (casual M1-M6, John's own): their stitched band, seam and fold are in the library's picture
+  as GDM draws them at her baked belly. GDM also lays the shirt's hem FLAT across the groove of her seat behind her as
+  the builder does (`span.bin`: her points moved while she stands), and keeps the crop tees' (M5, M6) edge a clean line
+  over a big belly (her skin's slip); neither is in the library: on another game's body the hem follows her skin.
 - **Capes and hip panels** hang as at rest: GDM swings them with her thighs.
 - **Her guns and clips** are the game's, not the outfit's: left out. Holsters and pouches are in (kinds `holster`,
   `pouches`): a game that does not want them hides them by kind.

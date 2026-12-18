@@ -2985,8 +2985,42 @@ use the game's single copy of three.js.
   come back exactly), so a re-bake rewrites only itself; a point under `HELD_IN` 0.5 thousandths outside the body's box
   is held onto its edge (J2: one point, 0.13: a re-bake moves John's points up to 0.6 thousandths, his breath and the
   builder's crease worker never caught at quite the same moment); further out it says to run `share` for the body.
-  NOT DONE: the builder's 3D SPAN across the groove of her seat (its hem band's own sheet); the clothing library and the
-  TOTL exports still have the old hems (re-run their scripts).
+  THEN, THE LAST THREE (Joshua, same day: "Fix the last 3 things you mentioned and then push if good"):
+  (5) THE SPAN ACROSS THE GROOVE OF HER SEAT (liveHem.ts, `span.bin`): the builder lays its band FLAT across a groove of
+  hers (Char_B hemBand.ts `HEM_SPAN`), so behind her the hem goes straight across the top of her cleft; the game drew it on
+  her skin, which went down into it (a dark line down through the band). Nothing baked again: the bake page's span mode
+  (`?hem_span=1`, bakeLook.ts `bakeHemSpan`; `scripts/make_hem_span.py <looks>`) opens the room as a bake does, lays the
+  builder's band with its span and without (its lift 0, so the span is the only difference: the probe's `hemBand({ span,
+  points: true })`), and writes for each point it moves the MOVE and the facing the band is lit with (a count, then a
+  Uint32 and six Float32s a point, her model's own units; the band's points without the span measured 0 off her own
+  shaped points, look.json `hemSpan.frameGapCm`). EVERY TWIN OF A MOVED POINT IS MOVED WITH IT (her texture layout's seam
+  runs down the groove: one place is two points, the band took one, and a hole tore open at the top of her cleft). The
+  game (shapedBody.ts `hemLift`, `hemFace` on every level; outfitMaterial.ts `shirtHemSpan`) moves her own points by it
+  before her bones carry them, turning their facing to the band's (all of it from 4 mm moved), AS FAR AS SHE STANDS ON
+  HER FEET (FastHeroine `setHemSpan(1 - sitS)`; the builder's `stand`: seated, none), and ONLY THE SHIRT: a point more
+  than 6 mm under the hem is moved less and less, none from 16 mm (`SPAN_UNDER`: the builder's band reaches under the
+  hem and is cut there per pixel, her skin going on down into the groove). Written for M1-M4 (1,020 points, 4.3 cm at the
+  most), John's own tee, J1 and J3 (682, 3.1 cm); the builder lays no span on the crop tees, J5's jacket, J6's henley or
+  J2's code-painted tank (J2 keeps a small dip at the top of his cleft). Pictured from behind at 10, 100 and 200 %,
+  walking and running, beside the builder's room: straight across.
+  (6) THE CROP TEES' EDGE (M5, M6: look.json `shirtHem.slip`, written by the bake for a top with no length): the builder
+  draws a painted top's hem at each pixel from where the point would be HAD HER SKIN MOVED SMOOTHLY (fabricMaterial.ts
+  `fabricCutAt`, her rest place plus her slip; skinSlip.ts), and the baked picture's edge rides each point as baked: over
+  a big belly, which the builder shapes unevenly point to point, it came out in teeth. Now each point near the hem (10 cm)
+  is told how far it has slipped up or down since the bake that her skin round it has not (shapedBody.ts `hemSlipAt`,
+  `measureHemSlip`: its motion's height less that motion smoothed on the front panels' grid, `blurredMotion`, now shared;
+  measured at 100 / 200 %: 2 mm at the 90th percentile, 1.2 cm at the most), its height over the hem moved by it
+  (`hemSlip`), and her picture read across the baked edge to the line's side (outfitMaterial.ts `shirtHemSlip`: 3 mm past
+  the baked edge, found by how its height and the picture's place change from one pixel to the next, no further than
+  4 cm; `#define vMapUv`, `vRoughnessMapUv`, `vMetalnessMapUv`, so everything read by her picture's place after it reads
+  there). Pictured at 10, 100 and 200 % with her live body, beside the builder's room: a clean line where it was torn.
+  A shirt with a length (M1-M4, his) still rides her skin as baked. LESSON: a dev server started before a code change
+  can serve the old code to a page it had served before: restart it after editing (`pkill -f "vite --port 5173"`).
+  (7) THE CLOTHING LIBRARY: Mary's M1-M6 and John's own drawn again (`make_clothing_library.py <looks>`: their new hems;
+  John's own now with his palette mask); the plain pink and plain black catsuit, which GDM no longer offers, taken out of
+  it (the script now drops any outfit Settings no longer offers). The span and the slip are not in it (TOTL's body has
+  neither: its README says so). The TOTL EXPORTS are unchanged: Mary wears M1 (the research catsuit) and John his black
+  suit, one-pieces with no shirt hem.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

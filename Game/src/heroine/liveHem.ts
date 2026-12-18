@@ -33,8 +33,17 @@
 //     numbers (outfitMaterial.ts `SHIRT_HEM_GLSL`). The number is the builder's own
 //     on every point, blended the same way, so the drawn hem lies on the baked
 //     hem's edge; and as her belly grows it rides her skin as the baked paint does.
-// What is NOT drawn (its 3D part): the band's span flat across the groove of her
-// seat, and the 0.8 mm it stands off her.
+// ITS SPAN ACROSS THE GROOVE OF HER SEAT (Joshua, 2026-12-17: "Fix the last 3
+// things you mentioned"; the builder's HEM_SPAN): the builder lays its band flat
+// across a groove of hers, as cloth spans it, so behind her the shirt's hem goes
+// straight across the top of her cleft. The game drew it on her skin, which went
+// down into the groove: a dark line down through the band. Now the bake page reads
+// the builder's own band with its span and without it, and writes, for each of her
+// points it lifts, the MOVE across the groove and the facing the band is lit with
+// there (`span.bin`; bake/bakeLook.ts `bakeHemSpan`, scripts/make_hem_span.py).
+// The game moves her own points by it (outfitMaterial.ts `shirtHemSpan`) as far
+// as she stands on her feet, as the builder does: seated, none.
+// What is NOT drawn: the 0.8 mm the band stands off her.
 // ============================================================================
 
 /** The hem as the game draws it (look.json `shirtHem`; the builder's own numbers, metres and radians). */
@@ -47,6 +56,21 @@ export interface ShirtHemLook {
   readonly seam: readonly [number, number];
   /** Its fold: over this much of its bottom, turned under by at most this many radians. */
   readonly roll: readonly [number, number];
+  /**
+   * A CROP TOP'S HEM (no length), LAID OFF HER SKIN'S SLIP as the builder lays it (Char_B skinSlip.ts): the builder draws
+   * a painted top's hem where her points would be had her skin moved smoothly, so over a big belly, which it shapes
+   * unevenly point to point, the edge stays a clean line. The game moves each point's height over the hem by how far it
+   * has moved up or down since the bake that her skin round it has not (shapedBody.ts `hemSlipAt`), and reads her picture
+   * across the baked edge to the line's side (outfitMaterial.ts `shirtHemSlip`). A shirt with a length rides her skin
+   * as baked, as before (the builder's is the higher of a level line and her skin's at a big belly).
+   */
+  readonly slip?: boolean;
+}
+
+/** Her model's units a metre, as the bake measured them for the hem (look.json `facts.liveHem`), else her own (1.11142 hers). */
+export function hemUnits(facts: Readonly<Record<string, unknown>> | undefined): number | null {
+  const u = (facts?.liveHem as { bindUnitsPerMetre?: unknown } | undefined)?.bindUnitsPerMetre;
+  return typeof u === 'number' && u > 0 ? u : null;
 }
 
 /**
@@ -69,5 +93,23 @@ export function unpackHem(bytes: ArrayBuffer, count: number): Float32Array | nul
   if (bytes.byteLength !== count * 2) return null;
   const raw = new Int16Array(bytes), out = new Float32Array(count);
   for (let i = 0; i < count; i++) out[i] = raw[i] * HEM_STEP;
+  return out;
+}
+
+/**
+ * span.bin -> each of her points' move across a groove (three numbers) and the facing the spanned band is lit with
+ * there (three more), six a point in her model's own units, 0 where nothing is moved; or null if it is not one for
+ * this many points. The file: a count, then for each moved point its number (Uint32) and its six numbers (Float32).
+ */
+export function unpackHemSpan(bytes: ArrayBuffer, count: number): Float32Array | null {
+  if (bytes.byteLength < 4) return null;
+  const view = new DataView(bytes), n = view.getUint32(0, true);
+  if (bytes.byteLength !== 4 + n * 28) return null;
+  const out = new Float32Array(count * 6);
+  for (let k = 0; k < n; k++) {
+    const o = 4 + k * 28, v = view.getUint32(o, true);
+    if (v >= count) return null;
+    for (let c = 0; c < 6; c++) out[v * 6 + c] = view.getFloat32(o + 4 + c * 4, true);
+  }
   return out;
 }

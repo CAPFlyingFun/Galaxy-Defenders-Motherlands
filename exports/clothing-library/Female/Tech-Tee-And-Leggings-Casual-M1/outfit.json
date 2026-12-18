@@ -7,20 +7,20 @@
  "gdm": {
   "look": "maryCasualTee",
   "bakedAs": "maryCasualTee",
-  "builderVersion": "0.9.79",
-  "bakedAt": "2026-11-29T01:33:45.091Z",
+  "builderVersion": "0.9.95",
+  "bakedAt": "2026-12-18T00:12:02.240Z",
   "bellyAsBaked": 10
  },
  "pictures": {
   "colour": {
    "file": "colour.webp",
    "size": 4096,
-   "drawnLikeStored": 0.99692
+   "drawnLikeStored": 0.99691
   },
   "surface": {
    "file": "surface.webp",
    "size": 2048,
-   "drawnLikeStored": 0.99727
+   "drawnLikeStored": 0.99728
   },
   "normal": {
    "gdm": "Game/public/heroines/maryCasualTee/normal.webp",
@@ -32,10 +32,11 @@
   }
  },
  "palette": null,
+ "twoTone": null,
  "appearance": {
   "skinMask": "skin-mask.png",
   "skinAsBaked": "#e3b4a4",
-  "skinTexels": 368589,
+  "skinTexels": 368596,
   "head": "mary",
   "faceMask": "Game/public/faces/mary.png",
   "faceMaskJson": "Game/public/faces/mary.json"

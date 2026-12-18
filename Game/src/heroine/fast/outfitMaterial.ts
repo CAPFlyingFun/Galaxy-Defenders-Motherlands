@@ -23,6 +23,7 @@
 import * as THREE from 'three';
 import type { BakedLook } from './bakedLook';
 import { freeMaterial } from './bodyFile';
+import { hemUnits } from '../liveHem';
 import { sizedPicture } from '../../core/textureSizes';
 import { WAIST_RANGE, WAIST_SOFTEST, WAIST_UNDER, waistWeights } from '../liveWaist';
 import { EMBLEM_GLSL, EMBLEM_PICTURE, type EmblemFrame, type EmblemStyle } from './emblem';
@@ -67,6 +68,11 @@ export interface SkinMaterials {
   toneNow(): { readonly on: THREE.Color; readonly top: THREE.Color; readonly lineY: number; readonly armBones: readonly number[]; readonly lineAt: (belly: number) => number } | null;
   /** Her two tones drawn or left off (the clothing library's export draws her colour without them); drawn by default. */
   setToneShown(shown: boolean): void;
+  /**
+   * HER SHIRT'S HEM SPANNING THE GROOVE OF HER SEAT (liveHem.ts): how far she stands on her feet, 0..1 (seated, none), as
+   * the builder spans it; nothing when the look has no span.
+   */
+  setHemSpan(standing: number): void;
   dispose(): void;
 }
 
@@ -302,6 +308,21 @@ const SHIRT_HEM_FOLD = [
 ];
 
 /**
+ * HER SHIRT'S HEM SPAN (liveHem.ts): her points under the hem are moved across the groove of her seat fully to this far
+ * under it, and none from this far (metres). Her points round there are about a centimetre apart, so every triangle the
+ * hem's line crosses is moved whole.
+ */
+const SPAN_UNDER = [0.006, 0.016] as const;
+/**
+ * A CROP TOP'S HEM LAID OFF HER SKIN'S SLIP (liveHem.ts `slip`): her points near the line are drawn from her
+ * picture this far (metres) to the right side of the hem's edge as baked, so they are all the shirt's or all her skin's
+ * (the baked edge's own soft pixels left behind), and no further than this from where they are.
+ */
+const LEVEL_GAP = 0.003, LEVEL_REACH = 0.04;
+/** A number as GLSL writes it (always with its point). */
+const glslFloat = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
+
+/**
  * Roughness under this in her surface picture is her bare skin or the soft edge of a cloth on it (her skin reads under
  * 0.58, her knits 0.72 and up): the live waistband draws only there. At skinTexture.ts's own 0.58 the edge pixels, half
  * skin and half cloth, were half drawn, and a pale hairline was left along her top's hem and the baked leggings' edge.
@@ -481,6 +502,12 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
     shirtHemBand: { value: new THREE.Vector4(shirtHem.band, shirtHem.shade, shirtHem.seam[0], shirtHem.seam[1]) },
     shirtHemRoll: { value: new THREE.Vector2(shirtHem.roll[0], shirtHem.roll[1]) },
   } : null;
+  // ITS SPAN ACROSS THE GROOVE OF HER SEAT (liveHem.ts): how far she stands on her feet, 0..1 (`setHemSpan`): her points
+  // are moved across the groove that much, and lit as the band is there
+  const shirtHemSpan = shirtHemUniforms && look.hemSpan ? { shirtHemSpanOn: { value: 1 } } : null;
+  // A CROP TOP'S HEM LAID OFF HER SKIN'S SLIP (liveHem.ts `slip`): her model's units a metre, to turn how far her
+  // points have slipped up or down since the bake (shapedBody.ts `hemSlipAt`) into metres over the hem
+  const shirtHemSlip = shirtHemUniforms && shirtHem?.slip ? { shirtHemUnits: { value: hemUnits(look.manifest.facts) ?? unitsPerMetre } } : null;
   /** Where her skin was as baked, and which way it faced: the knit, the prints and the live band are laid on by these. */
   const laidOn = !!knitUniforms || prints.length > 0 || !!toneUniforms || !!bandUniforms || !!emblemUniforms || !!panelUniforms;
   // (DEV only: test pages set the knit's numbers by hand)
@@ -703,10 +730,66 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
           Object.assign(shader.uniforms, shirtHemUniforms);
           shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nattribute float hemOver;\nvarying float vHemOver;\nvarying vec3 vHemUp;')
-            .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvHemOver = hemOver;')
+            .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\n' + (shirtHemSlip ? 'vHemOver = hemOver + hemSlip / shirtHemUnits;\nvHemBaked = hemOver;' : 'vHemOver = hemOver;'))
             .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n{ vec3 hemUpO = vec3(0.0, 1.0, 0.0);\n#ifdef USE_SKINNING\n  hemUpO = (skinMatrix * vec4(hemUpO, 0.0)).xyz;\n#endif\n  vHemUp = normalMatrix * hemUpO; }');
           shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', '#include <common>\nuniform vec4 shirtHemBand;\nuniform vec2 shirtHemRoll;\nvarying float vHemOver;\nvarying vec3 vHemUp;');
+          // (A CROP TOP'S HEM LAID OFF HER SKIN'S SLIP, as the builder draws a painted top's: Char_B fabricMaterial.ts
+          //  `fabricCutAt`, her rest place plus her slip, skinSlip.ts. Her picture's hem rides each of her points as baked,
+          //  and over a big belly the builder moves her points up and down unevenly (up to a centimetre apart), so its edge
+          //  came out in teeth. Each point's height over the hem is told how far it has slipped up or down since the bake
+          //  (shapedBody.ts `hemSlipAt`), so the line is the builder's; and her picture is read across the baked edge to
+          //  that side of it: from LEVEL_GAP past the baked edge, found by how its height and the picture's place change
+          //  from one pixel to the next (no further than LEVEL_REACH). Her colour, roughness and everything read by her
+          //  picture's place after it are read there, so the shirt and her skin keep their own looks on either side of
+          //  the line; the band, seam and fold follow it too.)
+          if (shirtHemSlip) {
+            Object.assign(shader.uniforms, shirtHemSlip);
+            shader.vertexShader = shader.vertexShader
+              .replace('#include <common>', '#include <common>\nuniform float shirtHemUnits;\nattribute float hemSlip;\nvarying float vHemBaked;');
+            shader.fragmentShader = shader.fragmentShader
+              .replace('#include <common>', '#include <common>\nvarying float vHemBaked;')
+              .replace('void main() {', [
+                'void main() {',
+                '  vec2 hemPickUv = vMapUv;',
+                '  {',
+                '    vec2 hemG = vec2(dFdx(vHemBaked), dFdy(vHemBaked));',
+                '    float hemG2 = dot(hemG, hemG);',
+                '    vec2 hemUx = dFdx(vMapUv), hemUy = dFdy(vMapUv);',
+                '    // (how far up or down the baked heights each side needs to be, metres: none where it is that side already)',
+                '    float hemToShirt = max(vHemBaked, ' + glslFloat(LEVEL_GAP) + ') - vHemBaked, hemToSkin = min(vHemBaked, ' + glslFloat(-LEVEL_GAP) + ') - vHemBaked;',
+                '    vec2 hemShirtUv = vMapUv, hemSkinUv = vMapUv;',
+                '    if (hemG2 > 1e-14) {',
+                '      vec2 hemS = hemG * (hemToShirt / hemG2), hemK = hemG * (hemToSkin / hemG2);',
+                '      if (hemToShirt < ' + glslFloat(LEVEL_REACH) + ') hemShirtUv += hemUx * hemS.x + hemUy * hemS.y;',
+                '      if (-hemToSkin < ' + glslFloat(LEVEL_REACH) + ') hemSkinUv += hemUx * hemK.x + hemUy * hemK.y;',
+                '    }',
+                '    // (her skin or the shirt by the live line, soft over three quarters of a pixel: her picture is read along a line',
+                '    //  across the baked edge there)',
+                '    float hemA = max(fwidth(vHemOver) * 0.75, 1e-7);',
+                '    hemPickUv = mix(hemSkinUv, hemShirtUv, smoothstep(-hemA, hemA, vHemOver));',
+                '  }',
+                '#define vMapUv hemPickUv',
+                '#define vRoughnessMapUv hemPickUv',
+                '#define vMetalnessMapUv hemPickUv',
+              ].join('\n'));
+          }
+          // (THE SPAN: her point moved across the groove of her seat, before her bones carry it; and its facing turned to
+          //  the band's there, by how far it is moved (all of it from 4 mm), so the span is lit as flat cloth. Added after
+          //  every other line on her shape, so her knit and panels keep to her skin as it is. ONLY THE SHIRT SPANS: the
+          //  builder's band reaches a little under the hem (its triangles straddle it) and is cut there per pixel, her skin
+          //  under it going on down into the groove; here her own skin is moved, so a point more than SPAN_UNDER[0] under
+          //  the hem is moved less and less, none from SPAN_UNDER[1]: every triangle the hem crosses is moved whole (its
+          //  edge straight across), and the leggings under it go down into the groove as the builder's skin does)
+          if (shirtHemSpan) {
+            Object.assign(shader.uniforms, shirtHemSpan);
+            shader.vertexShader = shader.vertexShader
+              .replace('#include <common>', '#include <common>\nattribute vec3 hemLift;\nattribute vec3 hemFace;\nuniform float shirtHemSpanOn;')
+              // (after every declaration: `hemOver` is declared above)
+              .replace('void main() {', 'float hemSpanAt() { return shirtHemSpanOn * smoothstep(' + glslFloat(-SPAN_UNDER[1]) + ', ' + glslFloat(-SPAN_UNDER[0]) + ', hemOver); }\nvoid main() {')
+              .replace('#include <morphnormal_vertex>', '#include <morphnormal_vertex>\n{ float hemSpanW = hemSpanAt() * clamp(length(hemLift) / 0.004, 0.0, 1.0);\n  if (hemSpanW > 0.0 && dot(hemFace, hemFace) > 0.25) objectNormal = normalize(mix(objectNormal, normalize(hemFace), hemSpanW)); }')
+              .replace('#include <skinning_vertex>', 'transformed += hemLift * hemSpanAt();\n#include <skinning_vertex>');
+          }
         }
         // (the palette: its mask, read by her colour picture's own place, and how far the accent moves)
         if (paletteUniforms) {
@@ -753,7 +836,7 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + metal.join('\n'));
       };
       // (three.js keeps one compiled shader per key: this one is its own)
-      material.customProgramCacheKey = () => `cloth-shine-${own.cloth}-${own.trim}-${own.darken}-${own.metal}-${tone ? (toneMask ? 'tone-edges' : 'tone') : ''}-${!!knitUniforms}-${own.knitOn ?? ''}-${(own.prints ?? []).map((p) => p.on + p.file + (p.depth ?? 0)).join('|')}-${bandUniforms ? 'band2' : ''}-${waistUniforms ? 'waist7' : ''}-${hemUniforms ? 'hem1' : ''}-${shirtHemUniforms ? 'shirthem1' : ''}-${emblemUniforms ? 'emblem1' : ''}-${panels ? `panels1-${panels.roughness}-${panels.metalness}` : ''}-${paletteUniforms ? 'palette1' : ''}-v5`;
+      material.customProgramCacheKey = () => `cloth-shine-${own.cloth}-${own.trim}-${own.darken}-${own.metal}-${tone ? (toneMask ? 'tone-edges' : 'tone') : ''}-${!!knitUniforms}-${own.knitOn ?? ''}-${(own.prints ?? []).map((p) => p.on + p.file + (p.depth ?? 0)).join('|')}-${bandUniforms ? 'band2' : ''}-${waistUniforms ? 'waist7' : ''}-${hemUniforms ? 'hem1' : ''}-${shirtHemUniforms ? `shirthem1${shirtHemSpan ? '-span1' : ''}${shirtHemSlip ? '-slip1' : ''}` : ''}-${emblemUniforms ? 'emblem1' : ''}-${panels ? `panels1-${panels.roughness}-${panels.metalness}` : ''}-${paletteUniforms ? 'palette1' : ''}-v5`;
     }
     if (withDetail && look.manifest.bodyFiles) flatUnderCloth(material);
     return material;
@@ -794,6 +877,9 @@ export function makeSkinMaterials(fileMaterial: THREE.Material, look: BakedLook,
       const armBones: number[] = [];
       armUniforms.toneArm.value.forEach((v, i) => { if (v > 0) armBones.push(i); });
       return { on: toneUniforms.toneOn.value.clone(), top: toneUniforms.toneTop.value.clone(), lineY: toneHidden ? toneHidden.lineY : toneUniforms.toneLineY.value, armBones, lineAt: toneLineAt };
+    },
+    setHemSpan(standing: number): void {
+      if (shirtHemSpan) shirtHemSpan.shirtHemSpanOn.value = Math.max(0, Math.min(1, standing));
     },
     setToneShown(shown: boolean): void {
       if (!toneUniforms || !armUniforms) return;

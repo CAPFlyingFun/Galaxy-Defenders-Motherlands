@@ -26,7 +26,8 @@
     "shape": "shape-changes.bin",
     "pieces": null,
     "hemOver": "hem.bin",
-    "palette": "palette.png"
+    "palette": "palette.png",
+    "hemSpan": "span.bin"
   },
   "shirtHem": {
     "band": 0.02,
@@ -101,5 +102,16 @@
     "surface": "surface.ktx2",
     "albedoSmall": "albedo-small.webp",
     "packedAt": "2026-12-18T00:44:43+00:00"
+  },
+  "hemSpan": {
+    "points": 682,
+    "mostCm": 3.082,
+    "fromShape": 341,
+    "twins": 42,
+    "frameGapCm": {
+      "median": 0,
+      "most": 0
+    },
+    "madeAt": "2026-12-18T02:06:44+00:00"
   }
 }

@@ -7,20 +7,20 @@
  "gdm": {
   "look": "maryCasualCrop",
   "bakedAs": "maryCasualCrop",
-  "builderVersion": "0.9.79",
-  "bakedAt": "2026-11-29T01:25:33.002Z",
+  "builderVersion": "0.9.95",
+  "bakedAt": "2026-12-18T00:14:33.358Z",
   "bellyAsBaked": 10
  },
  "pictures": {
   "colour": {
    "file": "colour.webp",
    "size": 4096,
-   "drawnLikeStored": 0.96423
+   "drawnLikeStored": 0.96345
   },
   "surface": {
    "file": "surface.webp",
    "size": 2048,
-   "drawnLikeStored": 0.96167
+   "drawnLikeStored": 0.96054
   },
   "normal": {
    "gdm": "Game/public/heroines/maryCasualCrop/normal.webp",
@@ -32,10 +32,11 @@
   }
  },
  "palette": null,
+ "twoTone": null,
  "appearance": {
   "skinMask": "skin-mask.png",
   "skinAsBaked": "#e3b4a4",
-  "skinTexels": 379770,
+  "skinTexels": 379758,
   "head": "mary",
   "faceMask": "Game/public/faces/mary.png",
   "faceMaskJson": "Game/public/faces/mary.json"

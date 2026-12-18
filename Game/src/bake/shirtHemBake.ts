@@ -24,7 +24,7 @@ interface LayerLike {
  * band on. Its layer (0 first), and the stitched band the builder gives it: its template's own, or, for a shirt with a
  * LENGTH, `SHIRT_HEM_BAND` (Char_B paintTemplates.ts `templateCut`); none for a crop tee unless it asks.
  */
-export function drawnShirtOf(clothes: unknown): { readonly layer: number; readonly band: number } | null {
+export function drawnShirtOf(clothes: unknown): { readonly layer: number; readonly band: number; readonly slip: boolean } | null {
   const layers = ((clothes as { layers?: readonly (LayerLike | null)[] } | null)?.layers ?? []);
   for (let i = layers.length - 1; i >= 0; i--) {
     const l = layers[i], p = l?.template?.params;
@@ -32,7 +32,8 @@ export function drawnShirtOf(clothes: unknown): { readonly layer: number; readon
     const params = p as CoverageParams;
     if (!isCutTop(params) || hasNoHem(params)) continue;
     const own = p.band?.hem;
-    return { layer: i, band: own ?? (p.length !== null && p.length !== undefined ? SHIRT_HEM_BAND : 0) };
+    const long = p.length !== null && p.length !== undefined;
+    return { layer: i, band: own ?? (long ? SHIRT_HEM_BAND : 0), slip: !long };
   }
   return null;
 }
@@ -52,8 +53,8 @@ export function withoutPaintedHemBand(clothes: unknown, layer: number): unknown 
 }
 
 /** The builder's numbers for a hem whose stitched band is this deep (Char_B topCut.ts, paintTemplates.ts, fabricPanel.ts, hemBand.ts). */
-export function shirtHemLook(band: number): ShirtHemLook {
-  return { band, shade: BAND_SHADE, seam: [CUT_SEAM.dark, CUT_SEAM.halfWidth], roll: [HEM_BAND.roll.m, HEM_BAND.roll.rad] };
+export function shirtHemLook(band: number, slip = false): ShirtHemLook {
+  return { band, shade: BAND_SHADE, seam: [CUT_SEAM.dark, CUT_SEAM.halfWidth], roll: [HEM_BAND.roll.m, HEM_BAND.roll.rad], ...(slip ? { slip: true } : {}) };
 }
 
 /**

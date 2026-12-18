@@ -47,6 +47,7 @@ import type { HeroineLook } from '../heroineLook';
 import type { LiveBand } from '../liveBand';
 import { bakedWaist, type LiveWaist, type WaistNumbers } from '../liveWaist';
 import { UNDER_BELLY_FOLLOW } from '@charb/sarahlab/paintTemplates';
+import { SHIRT_HEM_BAND } from '@charb/sarahlab/topCut';
 import { turnBetween, type LegPlace, type MaskPainter } from '../paintMask';
 import { RADIANS, any, armStripe, band, kneeRing, painter, sideBand, through, LEG_PATH } from './suitShapes';
 import { fillCleavage } from './catsuit';
@@ -192,12 +193,13 @@ function casualLook(
   side?: { readonly on: number; readonly trunk: LiveBand['trunk'] },
   waist?: LiveWaist['keys'],
   /**
-   * Its shirt's hem: 'baked' the builder's own hem as it bakes (since builder v0.9.75 PAINTED, a stitched band inside
-   * it; before, its drape baked as a piece, v0.2.162); 'band' a band the game makes as it makes her belt (`hemBand`,
-   * v0.2.163); 'live' the builder's drape run live (`liveDrape`). 'band' and 'live' need the builder's drape, which it
-   * no longer hangs on a painted shirt (paintTemplates.ts PAINTED_SHIRT_DRAPE 'off'): see below.
+   * Its shirt's hem: 'drawn' (since v0.2.213) the builder's v0.9.95 hem with its stitched band, seam and fold drawn by
+   * the game for each pixel (`liveHem`, liveHem.ts); 'baked' the builder's own hem as it bakes (since builder v0.9.75
+   * PAINTED, a stitched band inside it; before, its drape baked as a piece, v0.2.162); 'band' a band the game makes as it
+   * makes her belt (`hemBand`, v0.2.163); 'live' the builder's drape run live (`liveDrape`). 'band' and 'live' need the
+   * builder's drape, which it no longer hangs on a painted shirt (paintTemplates.ts PAINTED_SHIRT_DRAPE 'off'): see below.
    */
-  hem: 'baked' | 'band' | 'live' = 'baked',
+  hem: 'drawn' | 'baked' | 'band' | 'live' = 'drawn',
 ): HeroineLook {
   // (a live waistband: his leggings, the first layer, baked at the least of his heights, and NOT following her belly
   //  in the builder's room as it bakes -- v0.9.74's `follow` -- whatever size she is baked at; the game moves their top
@@ -205,9 +207,20 @@ function casualLook(
   const liveWaist: LiveWaist | null = waist ? { layer: 0, keys: waist } : null;
   const low = liveWaist ? bakedWaist(liveWaist) : null;
   const saved = clothes.layers.filter((layer) => layer !== null);
-  const layers = low ? saved.map((layer, i) => i !== 0 || !layer.template ? layer : {
+  const lowered = low ? saved.map((layer, i) => i !== 0 || !layer.template ? layer : {
     ...layer, template: { ...layer.template, params: { ...layer.template.params, riseFront: low[0], riseSide: low[1], riseBack: low[2], lowBowl: low[3], follow: null } },
   }) : saved;
+  // A CROP TEE'S HEM GETS THE STITCHED BAND TOO (v0.2.213; Joshua, 2026-12-17: "update all the painted shirts for both of
+  // them with the bottom hem"): the builder gives a shirt with a LENGTH a 2 cm stitched band at its hem and a crop tee
+  // none (Char_B topCut.ts TEE_BANDS.hem 0); his M5 and M6 are crop tees, so theirs is asked for here, as a template's
+  // own band is (`band.hem`, the builder's SHIRT_HEM_BAND). Nothing else of his save is changed.
+  // (read as plain layers here: his six saves' own types, mapped, made the type checker work for minutes)
+  type Layer = { readonly template?: { readonly id: string; readonly params: Record<string, unknown> } | null } & Record<string, unknown>;
+  const layers = (hem === 'drawn' ? (lowered as unknown as readonly Layer[]).map((layer, i): Layer => {
+    const params = layer.template?.params as { top?: string; band?: { hem?: number } } | undefined;
+    if (i !== 1 || !layer.template || params?.top !== 'cropTee' || params.band?.hem !== undefined) return layer;
+    return { ...layer, template: { ...layer.template, params: { ...layer.template.params, band: { ...(params.band ?? {}), hem: SHIRT_HEM_BAND } } } };
+  }) : lowered) as typeof lowered;
   const top = layers[1];
   const fill = neck !== null && top ? [{ choice: top.choice, detail: top.detail, template: null, mask: '' }] : [];
   const all = [...layers, ...fill, ...painted.map((p) => coded(p.colour))];
@@ -250,7 +263,11 @@ function casualLook(
     //   shirt's own shade (Char_B CLAUDE.md "A painted shirt's hem, painted"). Baked, it is paint like the rest of the
     //   shirt: it rides her skin as her belly grows, as the builder's skin line does. The game's band needs the drape's
     //   level line (bakeLook.ts `levelShirtHem`) and is kept for 'band' if the builder ever hangs one again.
-    ...(hem === 'band' ? { noTunicDrape: true, hemBand: true } : hem === 'live' ? { noTunicDrape: true, liveDrape: true } : {}),
+    // - 'drawn' SINCE v0.2.213 (Joshua, 2026-12-17, of builder v0.9.95's hem: "update all the painted shirts for both
+    //   of them with the bottom hem"): the builder's hem as v0.9.95 draws it, level at her small bellies, its stitched
+    //   band, its seam and its fold drawn by the game for each pixel from the builder's own numbers (liveHem.ts): a bake
+    //   keeps the paint, but its millimetre seam blurs away from a few metres off, where the builder's never does.
+    ...(hem === 'drawn' ? { liveHem: true } : hem === 'band' ? { noTunicDrape: true, hemBand: true } : hem === 'live' ? { noTunicDrape: true, liveDrape: true } : {}),
     ...(side ? { liveBand: { colour: painted[side.on].colour, layer: first + side.on, trunk: side.trunk } } : {}),
     ...(liveWaist ? { liveWaist } : {}),
     // (the room's unnamed sheet over her crotch, in her skin's colour, is left out: heroineLook.ts)
@@ -304,7 +321,7 @@ export const MARY_CASUAL_TEE_LOOK: HeroineLook = casualLook(CASUAL_EXPORTS.M1, 0
       leg: (p, knee) => any(outerLeg(p, 0.13, 0.95, () => 0.005), kneeRing(p, knee, { wide: 0.045, tall: 0.06, half: 0.004, lift: 0.005 })),
     }),
   },
-], { on: 0, trunk: sidePanel(0.005, 0.004) }, undefined, 'baked');
+], { on: 0, trunk: sidePanel(0.005, 0.004) }, undefined, 'drawn');
 
 /**
  * M2 EXPLORER TANK SET. The board's charcoal side panels on his burgundy tank (live, under its armholes), and on the
@@ -314,7 +331,7 @@ export const MARY_CASUAL_TANK_LOOK: HeroineLook = casualLook(CASUAL_EXPORTS.M2, 
   { colour: T.charcoal, paint: painter({}) },
   { colour: T.lightGrey, paint: painter({ leg: (p) => any(thighCurve(p, 0.007), shinCurve(p, 0.007)) }) },
   { colour: T.tankBurgundy, paint: painter({ leg: (p) => outerLeg(p, 0.13, 0.95, () => 0.004) }) },
-], { on: 0, trunk: sidePanel(0.03, 0.018, 0.74) }, undefined, 'baked');
+], { on: 0, trunk: sidePanel(0.03, 0.018, 0.74) }, undefined, 'drawn');
 
 /**
  * M3 ZIP TOP & LEGGINGS (the henley). The board's violet shoulders and sleeves (down to his violet sleeve bands) and
@@ -334,7 +351,7 @@ export const MARY_CASUAL_HENLEY_LOOK: HeroineLook = casualLook(CASUAL_EXPORTS.M3
       leg: (p) => Math.min(outerLeg(p, 0.13, 0.9, through([[0.13, 0.011], [0.47, 0.017], [0.9, 0.01]])), before(p, 0.91, 0.01)),
     }),
   },
-], { on: 0, trunk: sidePanel(0.028, 0.018) }, undefined, 'baked');
+], { on: 0, trunk: sidePanel(0.028, 0.018) }, undefined, 'drawn');
 
 /**
  * M4 UTILITY ROMPER (the polo and shorts). The board's orange: shoulders and sleeves (down to his orange sleeve bands),
@@ -358,7 +375,7 @@ export const MARY_CASUAL_POLO_LOOK: HeroineLook = casualLook(CASUAL_EXPORTS.M4, 
       leg: (p) => Math.min(outerLeg(p, -0.05, 0.2, () => 0.02), before(p, 0.23, 0.015)),
     }),
   },
-], { on: 0, trunk: sidePanel(0.026, 0.02) }, undefined, 'baked');
+], { on: 0, trunk: sidePanel(0.026, 0.02) }, undefined, 'drawn');
 
 /**
  * M5 CASUAL JACKET SET (the dark crop tee). The board's jacket colours: white over her shoulders and down the outside

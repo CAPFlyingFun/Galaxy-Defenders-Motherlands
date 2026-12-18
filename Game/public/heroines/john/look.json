@@ -1,11 +1,11 @@
 {
   "version": 1,
   "look": "john",
-  "bakedAt": "2026-12-16T14:02:40.180Z",
+  "bakedAt": "2026-12-18T00:04:45.154Z",
   "builderVersion": "0.9.95",
   "belly": 50,
   "vertexCount": 123023,
-  "barefootHeightMetres": 1.7593092892413527,
+  "barefootHeightMetres": 1.7593630123269535,
   "navel": -3,
   "motion": {
     "walkBob": 100,
@@ -25,7 +25,20 @@
     "surface": "surface.webp",
     "shape": "shape-changes.bin",
     "pieces": "pieces.bin",
+    "hemOver": "hem.bin",
     "palette": "palette.png"
+  },
+  "shirtHem": {
+    "band": 0.02,
+    "shade": 0.1,
+    "seam": [
+      0.2,
+      0.0005
+    ],
+    "roll": [
+      0.0025,
+      0.6
+    ]
   },
   "facts": {
     "drawnInTheRoom": [
@@ -44,11 +57,11 @@
     ],
     "lowestPointOverTheFloorMetres": 0.0019189883587634338,
     "solesOverTheFloorMetres": 0.018545025080202837,
-    "crownOverTheFloorMetres": 1.7778543143215555,
+    "crownOverTheFloorMetres": 1.7779080374071563,
     "pointsTheBuilderMoved": 102509,
     "movedMostGeometryUnits": 0.036989296306057746,
     "pointsWithChangedBones": 3791,
-    "restSkinSpread": 0.14445927871316744,
+    "restSkinSpread": 0.1311651050588051,
     "captureMissing": {
       "position": 0,
       "normal": 0
@@ -63,22 +76,16 @@
     "upperLidsAsBaked": 0.2,
     "liveBandPoints": 0,
     "liveWaistPoints": 0,
+    "liveHem": {
+      "bindUnitsPerMetre": 1,
+      "hemYRestUnits": 0.88901,
+      "unitsPerMetre": 1,
+      "trunkPoints": 83078,
+      "pointsWithin3cm": 1822
+    },
     "albedoCoveredTexels": 7837332,
     "textureIslands": 330,
     "islandsShrunkTo": 0.8254819869995118
-  },
-  "packed": {
-    "albedo": "albedo.ktx2",
-    "surface": "surface.ktx2",
-    "albedoSmall": "albedo-small.webp",
-    "packedAt": "2026-12-16T14:23:39+00:00"
-  },
-  "palette": {
-    "accent": "#39ff14",
-    "key": "#ff00ff",
-    "size": 2048,
-    "covered": 56295,
-    "madeAt": "2026-12-16T14:43:55+00:00"
   },
   "bodyFiles": {
     "folder": "male",
@@ -88,5 +95,18 @@
     "skinHeightWebp": "skinHeight.webp",
     "shape": "shape.bin",
     "madeAt": "2026-12-17T20:49:27+00:00"
+  },
+  "palette": {
+    "accent": "#39ff14",
+    "key": "#ff00ff",
+    "size": 2048,
+    "covered": 56295,
+    "madeAt": "2026-12-18T00:24:38+00:00"
+  },
+  "packed": {
+    "albedo": "albedo.ktx2",
+    "surface": "surface.ktx2",
+    "albedoSmall": "albedo-small.webp",
+    "packedAt": "2026-12-18T00:40:33+00:00"
   }
 }

@@ -98,6 +98,8 @@ export interface ShapedBodySource {
   readonly band?: Float32Array | null;
   /** Her look's LIVE WAISTBAND numbers, six a point (liveWaist.ts), when it has one: handed to her shader as `waistKeys`, `waistMore`. */
   readonly waist?: Int16Array | null;
+  /** How far over her painted shirt's hem each point is, metres (liveHem.ts), when her look draws it live: handed to her shader as `hemOver`. */
+  readonly hemOver?: Float32Array | null;
   /**
    * Her PAINTED SHIRT'S cover, one byte a point (the bake's drape.bin), when her look's hem runs live (liveDrape.ts):
    * handed to her shader with the live drape's `hang` as `hemCut` (outfitMaterial.ts HEM_GLSL), where her shirt's paint
@@ -494,6 +496,13 @@ export class ShapedBody {
       const bandAt = new Float32Array(n * 3);
       for (let k = 0; k < n; k++) { const o = order[k]; bandAt[k * 3] = s.band[o * 2]; bandAt[k * 3 + 1] = s.band[o * 2 + 1]; bandAt[k * 3 + 2] = 1; }
       geometry.setAttribute('bandAt', new THREE.BufferAttribute(bandAt, 3));
+    }
+    // HOW FAR OVER HER SHIRT'S HEM each point is, metres (liveHem.ts; never changed): her shader draws the hem's band, its
+    // seam and its fold from it, blended over each triangle as the builder's shader blends its own number
+    if (s.hemOver) {
+      const over = new Float32Array(n);
+      for (let k = 0; k < n; k++) over[k] = s.hemOver[order[k]];
+      geometry.setAttribute('hemOver', new THREE.BufferAttribute(over, 1));
     }
     // HER LIVE WAISTBAND's six numbers for each point (liveWaist.ts): how far under each of its lines -- the first four
     // in `waistKeys`, the fifth and the baked one in `waistMore` -- as 16-bit numbers her shader reads as -1..1 (never

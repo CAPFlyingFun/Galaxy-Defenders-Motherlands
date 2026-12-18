@@ -164,6 +164,21 @@ function tankPainter(inset: number): MaskPainter {
   };
 }
 
+/**
+ * HOW FAR OVER THE TANK'S HEM each point of him is, in his skin's own units (minus under it; not finite off his trunk),
+ * by the same numbers its painters' hem is drawn by, so its zero is the painted hem's edge: the game draws the hem's
+ * stitched band, seam and fold from it (heroineLook.ts `hemOf`, liveHem.ts; v0.2.213).
+ */
+function tankHemOver(surface: PaintSurface): Float32Array {
+  const over = new Float32Array(surface.count).fill(Infinity);
+  const place: LegPlace = { along: 0, turn: 0, radius: 0 }, L = surface.legLength;
+  for (let v = 0; v < surface.count; v++) {
+    // (his trunk, his arm's skin up by it counted with it, as the painters count it)
+    if (surface.trunkPlace(v, place, true)) over[v] = (place.along - hemAt(place.turn)) * 0.7 * L;
+  }
+  return over;
+}
+
 /** The blue binding's layer: the whole tank. */
 export const paintTankBinding: MaskPainter = tankPainter(0);
 /** The tank's own black: a binding's width in from its neck and armholes. */
@@ -218,4 +233,8 @@ export const JOHN_J2_LOOK: HeroineLook = {
   ...BASE,
   clothes: { ...(BASE.clothes as object), layers: [BASE_LAYERS[0], layerOf(BINDING), layerOf(TANK_TOP), ...BASE_LAYERS.slice(3)] },
   maskPainters: [null, paintTankBinding, paintTank],
+  // ITS HEM DRAWN LIVE (v0.2.213, liveHem.ts; Joshua, 2026-12-17: "update all the painted shirts for both of them with
+  // the bottom hem"): the builder's 2 cm stitched band, its seam and its fold, by the tank's own hem (`tankHemOver`)
+  liveHem: true,
+  hemOf: { band: 0.02, over: tankHemOver },
 };

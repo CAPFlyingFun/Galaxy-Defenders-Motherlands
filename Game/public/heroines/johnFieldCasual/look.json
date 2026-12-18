@@ -1,11 +1,11 @@
 {
   "version": 1,
   "look": "johnFieldCasual",
-  "bakedAt": "2026-12-16T14:48:32.558Z",
+  "bakedAt": "2026-12-18T00:20:27.203Z",
   "builderVersion": "0.9.95",
   "belly": 50,
   "vertexCount": 123023,
-  "barefootHeightMetres": 1.75931893438116,
+  "barefootHeightMetres": 1.7593869175969952,
   "navel": -3,
   "motion": {
     "walkBob": 100,
@@ -24,7 +24,20 @@
     "normal": "normal.webp",
     "surface": "surface.webp",
     "shape": "shape-changes.bin",
-    "pieces": null
+    "pieces": null,
+    "hemOver": "hem.bin"
+  },
+  "shirtHem": {
+    "band": 0.02,
+    "shade": 0.1,
+    "seam": [
+      0.2,
+      0.0005
+    ],
+    "roll": [
+      0.0025,
+      0.6
+    ]
   },
   "facts": {
     "drawnInTheRoom": [
@@ -35,11 +48,11 @@
     "extraPieces": [],
     "lowestPointOverTheFloorMetres": 0.0025450246666956743,
     "solesOverTheFloorMetres": 0.0025450246666956743,
-    "crownOverTheFloorMetres": 1.7618639590478558,
+    "crownOverTheFloorMetres": 1.7619319422636908,
     "pointsTheBuilderMoved": 102509,
     "movedMostGeometryUnits": 0.03698923769385536,
     "pointsWithChangedBones": 3791,
-    "restSkinSpread": 0.14235250522283172,
+    "restSkinSpread": 0.12102440571213641,
     "captureMissing": {
       "position": 0,
       "normal": 0
@@ -54,15 +67,16 @@
     "upperLidsAsBaked": 0.2,
     "liveBandPoints": 0,
     "liveWaistPoints": 0,
+    "liveHem": {
+      "bindUnitsPerMetre": 1,
+      "hemYRestUnits": 0.83313,
+      "unitsPerMetre": 1,
+      "trunkPoints": 83078,
+      "pointsWithin3cm": 3340
+    },
     "albedoCoveredTexels": 7837332,
     "textureIslands": 330,
     "islandsShrunkTo": 0.8254819869995118
-  },
-  "packed": {
-    "albedo": "albedo.ktx2",
-    "surface": "surface.ktx2",
-    "albedoSmall": "albedo-small.webp",
-    "packedAt": "2026-12-16T15:22:14+00:00"
   },
   "bodyFiles": {
     "folder": "male",
@@ -72,5 +86,11 @@
     "skinHeightWebp": "skinHeight.webp",
     "shape": "shape.bin",
     "madeAt": "2026-12-17T20:49:27+00:00"
+  },
+  "packed": {
+    "albedo": "albedo.ktx2",
+    "surface": "surface.ktx2",
+    "albedoSmall": "albedo-small.webp",
+    "packedAt": "2026-12-18T00:47:41+00:00"
   }
 }

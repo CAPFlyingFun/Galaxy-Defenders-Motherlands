@@ -1,11 +1,11 @@
 {
   "version": 1,
   "look": "maryCasualHenley",
-  "bakedAt": "2026-11-29T01:29:12.188Z",
-  "builderVersion": "0.9.79",
+  "bakedAt": "2026-12-18T00:00:56.250Z",
+  "builderVersion": "0.9.95",
   "belly": 10,
   "vertexCount": 115710,
-  "barefootHeightMetres": 1.7004827921804953,
+  "barefootHeightMetres": 1.7003796373085023,
   "navel": 20,
   "motion": {
     "walkBob": 200,
@@ -29,15 +29,29 @@
     "surface": "surface.webp",
     "shape": "shape-changes.bin",
     "pieces": "pieces.bin",
-    "band": "band.bin"
+    "band": "band.bin",
+    "hemOver": "hem.bin"
   },
   "band": {
     "colour": "#2b2c31"
+  },
+  "shirtHem": {
+    "band": 0.02,
+    "shade": 0.1,
+    "seam": [
+      0.2,
+      0.0005
+    ],
+    "roll": [
+      0.0025,
+      0.6
+    ]
   },
   "facts": {
     "drawnInTheRoom": [
       "Mesh_0_1 | Material_0 | 201755 triangles | HER SKIN | skinned, 115710 points, attrs skinIndex/position/normal/uv/skinWeight/_cloth_cover/jiggle/babyPush/fabricPaint/fabricRest/fabricRestNormal/fabricAux/fabricSlip/fabricDetail/fabricDetailN/fabricRegionTint, 20 shapes, map yes, vertexColors false, colour #ffffff, rough 1, side 2, patched true",
       "finger-fills | finger-fills | 7897 triangles | skinned, 4251 points, attrs position/normal/color/skinIndex/skinWeight, 0 shapes, map no, vertexColors true, colour #ffffff, rough 0.4, side 2, patched false",
+      "hemBand | MeshStandardMaterial | 9690 triangles | skinned, 14167 points, attrs position/normal/fabricRest/fabricRestNormal/hemPlace/hemSpan/hemUp/skinIndex/skinWeight/jiggle/babyPush, 0 shapes, map no, vertexColors false, colour #ffffff, rough 0.9, side 0, patched true",
       "sneakerL | MeshStandardMaterial | 16942 triangles | skinned, 9202 points, attrs position/uv/color/skinIndex/skinWeight/normal, 0 shapes, map yes, vertexColors true, colour #ffffff, rough 0.85, side 2, patched false",
       "sneakerR | MeshStandardMaterial | 16942 triangles | skinned, 9202 points, attrs position/uv/color/skinIndex/skinWeight/normal, 0 shapes, map yes, vertexColors true, colour #ffffff, rough 0.85, side 2, patched false",
       "sarahVulva | Material_0 | 10496 triangles | skinned, 6191 points, attrs position/normal/uv/skinIndex/skinWeight/jiggle/babyPush/color/fabricPaint/fabricRest/fabricRestNormal/fabricAux/fabricSlip/fabricDetail/fabricDetailN/fabricRegionTint, 20 shapes, map yes, vertexColors false, colour #ffffff, rough 1, side 2, patched true",
@@ -52,11 +66,11 @@
     ],
     "lowestPointOverTheFloorMetres": -5.970725671000876e-05,
     "solesOverTheFloorMetres": 0.016072440185366462,
-    "crownOverTheFloorMetres": 1.7165552323658617,
-    "pointsTheBuilderMoved": 51667,
-    "movedMostGeometryUnits": 0.1516127931794345,
+    "crownOverTheFloorMetres": 1.7164520774938687,
+    "pointsTheBuilderMoved": 53592,
+    "movedMostGeometryUnits": 0.1508127128387085,
     "pointsWithChangedBones": 13408,
-    "restSkinSpread": 0.16278815865188703,
+    "restSkinSpread": 0.16343655759112347,
     "captureMissing": {
       "position": 0,
       "normal": 0
@@ -69,17 +83,18 @@
       "mostMm": 2.3980917547362655
     },
     "upperLidsAsBaked": 0.15,
-    "liveBandPoints": 14137,
+    "liveBandPoints": 14131,
     "liveWaistPoints": 0,
+    "liveHem": {
+      "bindUnitsPerMetre": 1.11142,
+      "hemYRestUnits": 0.09142,
+      "unitsPerMetre": 1.11142,
+      "trunkPoints": 85123,
+      "pointsWithin3cm": 3678
+    },
     "albedoCoveredTexels": 7537150,
     "textureIslands": 317,
     "islandsShrunkTo": 0.8150525093078614
-  },
-  "packed": {
-    "albedo": "albedo.ktx2",
-    "surface": "surface.ktx2",
-    "albedoSmall": "albedo-small.webp",
-    "packedAt": "2026-11-29T03:01:53+00:00"
   },
   "bodyFiles": {
     "folder": "female",
@@ -89,5 +104,11 @@
     "skinHeightWebp": "skinHeight.webp",
     "shape": "shape.bin",
     "madeAt": "2026-12-17T20:52:51+00:00"
+  },
+  "packed": {
+    "albedo": "albedo.ktx2",
+    "surface": "surface.ktx2",
+    "albedoSmall": "albedo-small.webp",
+    "packedAt": "2026-12-18T00:34:35+00:00"
   }
 }

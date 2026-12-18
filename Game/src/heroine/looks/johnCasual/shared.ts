@@ -131,7 +131,7 @@ const either = (a: MaskPainter, b: MaskPainter): MaskPainter => (surface) => {
  * (none for a top with a low neck, `fill: null`), `top` on layer 3 and `over` on the layers above (a jacket). `palette`:
  * the accent colour a palette changes (looks/palettes.ts), the colour of its main trim, or none.
  */
-export function johnCasualLook(o: { bottom: Piece | null; top: Piece; over?: readonly Piece[]; fill?: Fill | null; palette?: string | null }): HeroineLook {
+export function johnCasualLook(o: { bottom: Piece | null; top: Piece; over?: readonly Piece[]; fill?: Fill | null; palette?: string | null; liveHem?: boolean }): HeroineLook {
   const fill = o.fill === undefined ? { neckFront: SHIRT.neckFront } : o.fill;
   const over = o.over ?? [];
   if (over.length > 3) throw new Error('[johnCasual] at most three pieces over the top');
@@ -156,5 +156,7 @@ export function johnCasualLook(o: { bottom: Piece | null; top: Piece; over?: rea
     // (the room's unnamed sheet over the crotch, in the skin's colour, is left out: heroineLook.ts)
     onlyNamedPieces: true,
     ...(o.palette ? { palette: { accent: o.palette } } : {}),
+    // (his shirt's hem drawn live, as builder v0.9.95 draws it: liveHem.ts; not on a one-piece, J4)
+    liveHem: o.liveHem ?? true,
   };
 }

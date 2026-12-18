@@ -56,6 +56,8 @@ import { HEM_PAINT_ROWS } from '@charb/sarahlab/tunicDrape';
 import { AUX_ATTRIBUTE } from '@charb/sarahlab/fabricMaterial';
 import { PAINT_LAYER_COUNT } from '@charb/sarahlab/bodyPaint';
 import { hemKnitOf, shirtWearOf, type HemKnit } from '../heroine/shirtHem';
+import { packHem, HEM_FAR, type ShirtHemLook } from '../heroine/liveHem';
+import { drawnShirtOf, hemHeights, shirtHemLook, withoutPaintedHemBand } from './shirtHemBake';
 import { fabricFamily, pickHex, type FabricPick } from '@charb/sarahlab/fabricLibrary';
 import { UNITS_PER_METRE as ROOM_UNITS_PER_METRE } from '@charb/sarahlab/units';
 import { readBindJoints } from '@charb/view/HumanRig';
@@ -461,10 +463,73 @@ async function paintDiff(key: string, look: (typeof LOOKS)[string]): Promise<voi
   (window as unknown as Record<string, unknown>).gdmBake = { done: true, look: key, paintDiff: result, files: {} };
 }
 
+// ============================================================================
+// THE BUILDER'S ROOM AS IT DRAWS A LOOK (?room_view=1; a dev tool, Joshua, 2026-12-17: "update all the painted shirts
+// for both of them with the bottom hem"). Nothing is baked: the room is opened for the look as a bake opens it, lit
+// plainly, and `window.gdmRoomView.shot(view, belly)` draws it from her front, three-quarter, side or back at her hem's
+// height and gives the picture back, so what the builder itself draws (its live hem band among it) can be set beside
+// what the game draws of the bake.
+// ============================================================================
+async function roomView(key: string, look: (typeof LOOKS)[string]): Promise<void> {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(420, 420, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  document.getElementById('app')!.appendChild(renderer.domElement);
+  const room = await openBuilderRoom({
+    renderer, look, lightSkin: false,
+    prepareScene: (scene) => {
+      // (plain lights, about as the heroine lab's: a sky light and a key light from the front and above)
+      scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3530, 1.4));
+      const key = new THREE.DirectionalLight(0xffffff, 2.2);
+      key.position.set(1.5, 4, 3);
+      scene.add(key);
+    },
+    onProgress: (stage) => say(`The room for "${key}": ${stage}…`),
+  });
+  for (let k = 0; k < 30; k++) room.step(1 / 30);
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.01 * ROOM_UNITS, 50 * ROOM_UNITS);
+  const turns: Record<string, number> = { front: 0, three: 0.7, side: Math.PI / 2, back: Math.PI };
+  (window as unknown as Record<string, unknown>).gdmRoomView = {
+    shot(view: string, belly: number, distance = 1.25, height = 0.95): string {
+      room.setSlider(SARAH_LAB_FIELD.bump, belly);
+      for (let k = 0; k < 45; k++) room.step(1 / 30);
+      const a = turns[view] ?? 0, r = distance * ROOM_UNITS;
+      // (her feet at the room's origin, facing +Z: the camera `distance` metres off, aimed at `height` (her hips'))
+      camera.position.set(Math.sin(a) * r, (height + 0.05) * ROOM_UNITS, Math.cos(a) * r);
+      camera.lookAt(0, height * ROOM_UNITS, 0);
+      renderer.setClearColor(0x1c2230);
+      renderer.render(room.scene, camera);
+      return renderer.domElement.toDataURL('image/png');
+    },
+  };
+  say(`The room for "${key}" is open`);
+}
+
+/**
+ * THE LOOK AS IT IS BAKED. With a live hem (heroineLook.ts `liveHem`, liveHem.ts) the stitched band of her drawn shirt
+ * is left out of its paint (the game draws it, its seam and its fold): every bake of it -- her pictures, and the palette's
+ * and face's masks, which are set against her pictures -- is of the same clothes. `shirt`: that shirt's layer and the
+ * band the game is to draw (null for a look without a live hem, or a shirt painted by code: `hemOf`).
+ */
+function asBaked(key: string, look: (typeof LOOKS)[string]): { readonly look: (typeof LOOKS)[string]; readonly shirt: { readonly layer: number; readonly band: number } | null } {
+  if (!look.liveHem || look.hemOf) return { look, shirt: null };
+  const shirt = drawnShirtOf(look.clothes);
+  if (!shirt) throw new Error(`"${key}" asks for a live hem, but wears no drawn shirt`);
+  return { look: { ...look, clothes: withoutPaintedHemBand(look.clothes, shirt.layer) }, shirt };
+}
+
 async function start(): Promise<void> {
   const asked = new URLSearchParams(location.search);
   const key = lookKey(asked.get('look'));
-  const look = LOOKS[key];
+  const asDesigned = LOOKS[key];
+  // (only the builder's room as it draws the look, its own hem band and all, to picture: see above)
+  if (asked.get('room_view') === '1') { await roomView(key, asDesigned); return; }
+  const { look, shirt } = asBaked(key, asDesigned);
+  // (a drawn shirt's live hem: the room's own probe tells the bake its hem's height, `paintCutState`. The room puts its
+  //  probe on the page only when the page's address asks, Char_B SarahLabScene.ts BAKE_ROOM, and that is all the word
+  //  changes in the room)
+  if (shirt && !asked.has('bakeroom')) history.replaceState(null, '', `${location.pathname}${location.search}&bakeroom`);
   // (only its palette mask: see above)
   if (asked.get('palette_mask') === '1') { await bakePaletteMask(key, look); return; }
   // (only its head's face mask: see above)
@@ -588,6 +653,40 @@ async function start(): Promise<void> {
     skin.getVertexPosition(i, point).applyMatrix4(skin.matrixWorld).toArray(skinWorld, i * 3);
     if (point.y > top) top = point.y;
     if (point.y < bottom) bottom = point.y;
+  }
+
+  // ---- 3a''. A PAINTED SHIRT'S LIVE HEM (liveHem.ts): how far over its hem each point of her skin is, metres --------
+  // (by the builder's own numbers on her skin as the room drew her picture just now: its rest height and its slip off
+  //  her frame, less the hem's height, which the room's probe tells; or, for a shirt painted by code, by its own `hemOf`)
+  let hemOver: Float32Array | null = null, shirtHem: ShirtHemLook | null = null;
+  const hemFacts: Record<string, number> = {};
+  if (look.liveHem) {
+    say(`Baking "${key}": her shirt's live hem…`);
+    // (her rest places' units a metre: her skeleton's bind scale, as the room's own `unitsPerMetre` is)
+    const bindScale = new THREE.Vector3();
+    new THREE.Matrix4().copy(skin.skeleton.boneInverses[0]).invert().decompose(new THREE.Vector3(), new THREE.Quaternion(), bindScale);
+    hemFacts.bindUnitsPerMetre = +bindScale.x.toFixed(5);
+    if (look.hemOf) {
+      // (a shirt painted by code: its painters' own measure, in her skin's units, made metres; none off her trunk)
+      const raw = look.hemOf.over(measureSkin(skin, !look.paintWithoutShapes));
+      hemOver = Float32Array.from(raw, (x) => (Number.isFinite(x) ? x / bindScale.x : HEM_FAR));
+      shirtHem = shirtHemLook(look.hemOf.band);
+    } else if (shirt) {
+      const probe = (globalThis as unknown as { __sarahLabCloth?: { paintCutState?: () => { frame: { unitsPerMetre: number }; cut: { hemY: number | null } } | null } }).__sarahLabCloth;
+      const state = probe?.paintCutState?.();
+      if (!state || state.cut.hemY === null) throw new Error('the room told no hem for her drawn shirt (its probe, `paintCutState`)');
+      const got = hemHeights(skin, state.cut.hemY, state.frame.unitsPerMetre);
+      if (!got) throw new Error('her skin has no slip for her drawn shirt (`fabricRest`, `fabricSlip`)');
+      hemOver = got.over;
+      shirtHem = shirtHemLook(shirt.band);
+      hemFacts.hemYRestUnits = +state.cut.hemY.toFixed(5); hemFacts.unitsPerMetre = +state.frame.unitsPerMetre.toFixed(5); hemFacts.trunkPoints = got.trunk;
+    }
+    if (!hemOver || hemOver.length !== count) throw new Error(`her shirt's hem was measured on ${hemOver?.length ?? 0} points, her shape has ${count}`);
+    // (for a person: how many of her points lie within 3 cm of it)
+    let near = 0;
+    for (let i = 0; i < count; i++) if (Math.abs(hemOver[i]) < 0.03 && hemOver[i] < HEM_FAR) near++;
+    hemFacts.pointsWithin3cm = near;
+    say(`Baking "${key}": her shirt's live hem: ${near.toLocaleString()} of her points within 3 cm of it, its band ${((shirtHem?.band ?? 0) * 100).toFixed(1)} cm…`);
   }
 
   // ---- 3a. her LIVE BAND, if the look has one (liveBand.ts): where each point of her skin near it is from it -----------
@@ -784,11 +883,13 @@ async function start(): Promise<void> {
     //  style on him, fastHair.ts. A male look with no head of its own gets none: the default head is HER ponytail.)
     hair: head.hair.style === HAIR_STYLE_NONE || (male && !look.body.head) ? null : { style: head.hair.style, colour: head.hair.colour, length: head.hair.length },
     body: look.body.model,
-    files: { albedo: 'albedo.webp', normal: 'normal.webp', surface: 'surface.webp', shape: 'shape.bin', pieces: extra.pieces.length ? 'pieces.bin' : null, ...(band ? { band: 'band.bin' } : {}), ...(waist ? { waist: 'waist.bin' } : {}), ...(drapeCover ? { drape: 'drape.bin' } : {}) },
+    files: { albedo: 'albedo.webp', normal: 'normal.webp', surface: 'surface.webp', shape: 'shape.bin', pieces: extra.pieces.length ? 'pieces.bin' : null, ...(band ? { band: 'band.bin' } : {}), ...(hemOver ? { hemOver: 'hem.bin' } : {}), ...(waist ? { waist: 'waist.bin' } : {}), ...(drapeCover ? { drape: 'drape.bin' } : {}) },
     // (the live band's colour: the game draws it, liveBand.ts)
     ...(look.liveBand ? { band: { colour: look.liveBand.colour } } : {}),
     // (the live waistband: the leggings' colour and shine as baked, and the bellies his lines are for: liveWaist.ts)
     ...(look.liveWaist && waistLooks ? { waist: { ...waistLooks, bellies: look.liveWaist.keys.map((k) => k.belly) } } : {}),
+    // (a painted shirt's live hem: the builder's numbers for its band, seam and fold, liveHem.ts)
+    ...(shirtHem ? { shirtHem } : {}),
     // (a painted shirt's hem band: where its paint ends over her hip joints and its colour, beltGear.ts `hem`)
     ...(hemBand ? { hem: hemBand } : {}),
     // (a hem run live: which layer the shirt is, its length and knit, and what is under it: liveDrape.ts)
@@ -802,6 +903,7 @@ async function start(): Promise<void> {
       faceSlidersPastTheirEnds: beyond, upperLidsAsBaked: lids,
       liveBandPoints: band?.index.length ?? 0,
       liveWaistPoints: waist?.index.length ?? 0,
+      ...(hemOver ? { liveHem: hemFacts } : {}),
       albedoCoveredTexels: albedo.coveredCount, textureIslands: layout.islands, islandsShrunkTo: layout.scale,
     },
   };
@@ -813,6 +915,7 @@ async function start(): Promise<void> {
     'look.json': new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' }),
   };
   if (band) blobs['band.bin'] = new Blob([packBand(band) as BlobPart], { type: 'application/octet-stream' });
+  if (hemOver) blobs['hem.bin'] = new Blob([packHem(hemOver) as BlobPart], { type: 'application/octet-stream' });
   if (waist) blobs['waist.bin'] = new Blob([packWaist(waist) as BlobPart], { type: 'application/octet-stream' });
   if (drapeCover) blobs['drape.bin'] = new Blob([drapeCover as BlobPart], { type: 'application/octet-stream' });
   if (extra.pieces.length) blobs['pieces.bin'] = new Blob([packPieces(extra.pieces) as BlobPart], { type: 'application/octet-stream' });

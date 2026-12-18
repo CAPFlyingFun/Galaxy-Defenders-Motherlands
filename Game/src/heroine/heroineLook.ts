@@ -118,6 +118,21 @@ export interface HeroineLook {
    */
   readonly liveDrape?: boolean;
   /**
+   * A PAINTED SHIRT'S HEM DRAWN LIVE, AS THE BUILDER DRAWS IT (liveHem.ts; v0.2.213, Joshua, 2026-12-17: "update all the
+   * painted shirts for both of them with the bottom hem"): its stitched band, its seam (never thinner than a pixel) and
+   * its fold, drawn by her skin's shader for each pixel from how far over the hem it is. The bake leaves the stitched band
+   * out of her picture and writes that height for each of her points (hem.bin, look.json `shirtHem`), for her drawn shirt
+   * (bake/shirtHemBake.ts `drawnShirtOf`) or, for a shirt painted by code, by `hemOf`.
+   */
+  readonly liveHem?: boolean;
+  /**
+   * For a shirt PAINTED BY CODE with a live hem (`liveHem`; John's J2 tank): how far over its hem each point of her skin
+   * is, in her skin's own units, the painters' (minus under it; not finite where the shirt has no hem: her arms, her
+   * neck), measured on the surface its painters paint -- its zero where its painter's hem is -- and the depth (metres)
+   * of the stitched band the game draws inside it. The bake turns it into metres (bakeLook.ts).
+   */
+  readonly hemOf?: { readonly band: number; readonly over: (surface: import('./paintMask').PaintSurface) => Float32Array };
+  /**
    * MARKS ON HER SKIN that the builder cannot draw, painted onto her baked skin picture by the game's bake
    * (bake/skinMarks.ts): freckles, and warmth in her cheeks. Mary's (looks/maryHead.ts). Costs nothing in play: they
    * are part of the picture she already wears.

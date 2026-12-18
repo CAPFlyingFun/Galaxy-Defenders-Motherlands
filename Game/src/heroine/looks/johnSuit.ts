@@ -113,6 +113,8 @@ const NEON = painter({
 function johnSuitLook(suit: string, neon: string, palette = false): HeroineLook {
   return {
     ...JOHN_LOOK,
+    // (a catsuit: no shirt, so no shirt's hem drawn live, liveHem.ts)
+    liveHem: false,
     clothes: {
       ...(JOHN_LOOK.clothes as object),
       // (the outfit's NAME stays his own: one the builder does not know makes it put its default clothes on)

@@ -313,7 +313,8 @@ use the game's single copy of three.js.
   ACCENTS, `sarahlab/accents.ts`, stripes, rings, panels, piping, two tones and a leg line drawn per pixel and kept with a
   save, which JOHN'S NEW OUTFITS ARE MADE OF (v0.2.211); v0.9.80-89 the game skins and BODY DETAIL through clothes; it
   imports `meshoptimizer` now: Game/vite.config.ts and tsconfig.json point it at the game's copy). ONLY JOHN'S LOOKS
-  RE-BAKED ON IT (his word: "may have you update hers later"): hers are as baked on v0.9.79 until he says. Before that
+  RE-BAKED ON IT (his word: "may have you update hers later"), and since v0.2.213 HER SIX CASUAL SETS (his: "update all
+  the painted shirts for both of them with the bottom hem"); her other looks are as baked on v0.9.79 until he says. Before that
   v0.9.79 (copied 2026-11-28 from its `main` 0380150 at Joshua's word, "Grab the latest CCBS version": THE
   POSE LIBRARY, sixteen fixed poses for any body by role, `actor/poseLibrary.ts`, `bodyAngles.ts`, and THE POSE BUILDER,
   Beyond Extinction's editor brought into the builder, `sarahlab/poseBuilderPanel.ts`, `poseStore.ts`, `ccbs-poses.json`;
@@ -2959,6 +2960,33 @@ use the game's single copy of three.js.
   heroines 339 (each outfit about 8 MB, nearly all its own colour picture), builder files 68, island 47, bodies 25.
   AFTER A RE-BAKE: bake_heroine.py -> make_ktx2.py (an outfit's own albedo and surface only now) -> share_body_files.py
   (for its body) -> make_tone_mask.py / make_palette_mask.py if it has them -> make_outfit_thumbs.py.
+- v0.2.213: EVERY PAINTED SHIRT'S HEM DRAWN LIVE, THE BUILDER'S WAY, ON BOTH OF THEM (Joshua, 2026-12-17: "did you grab
+  the latest CCBS? If so, can you update all the painted shirts for both of them with the bottom hem?"). The builder is
+  v0.9.95, the newest (its `main` 470622d). ITS HEM (Char_B sarahlab/hemBand.ts, fabricMaterial.ts) is drawn PER PIXEL
+  from how far each point is over the hem: a stitched band of the shirt's own colour 0.1 darker (`SHIRT_HEM_BAND` 2 cm),
+  a seam line at its top kept at least a pixel wide (`CUT_SEAM`), and a fold at its bottom edge (`HEM_BAND.roll`, the
+  surface turned under). A bake keeps only paint, so baked, that band came out as soft paint with no seam: on John's
+  black tee over black tights nothing showed at all, and Mary's six were still v0.9.79's hem (a crest at her front).
+  NOW: (1) THE BAKE (bakeLook.ts 3a'', bake/shirtHemBake.ts): the shirt's painted band is left out of her picture
+  (`withoutPaintedHemBand`: its template's band.hem 0) and the bake writes `hem.bin`, every point's height over the hem
+  in metres (Int16 at 0.01 mm; her arms, and anything over 30 cm away, HEM_FAR), read off the builder's own room
+  (its probe `paintCutState()`: the hem's height in her rest units; `hemHeights`: the point's `fabricRest.y` +
+  `fabricSlip.y` less it, the builder's own sum), with look.json `shirtHem` (band, shade, seam, roll); the bake page
+  sets `&bakeroom` in its address so the room puts that probe up. A shirt the builder does not cut (J2's code-painted
+  tank) gives its own (`HeroineLook.hemOf`: j2.ts `tankHemOver`). (2) THE GAME (heroine/liveHem.ts, bakedLook.ts,
+  shapedBody.ts attribute `hemOver` on every detail level, outfitMaterial.ts `SHIRT_HEM_COLOUR`, `SHIRT_HEM_FOLD`):
+  the band, the seam and the fold drawn per pixel as the builder draws them, the fold's up along her skinned hips
+  (`vHemUp`). It rides her skin as her belly grows, as the paint does. (3) WHICH: `HeroineLook.liveHem`: Mary's six casual
+  sets (casualSets.ts `hem: 'drawn'`, now the default; the crop tees M5 and M6 given the band too), John's own black and
+  neon (john.ts), J1, J2, J3, J5 (its jacket, the top layer, its own 4 cm band) and J6 (its henley given the band); not
+  his suits or J4 (one-pieces). RE-BAKED on v0.9.95, those twelve (her six had last been baked on v0.9.79: their shape
+  moved up to 3.5 mm, the builder's own changes); her other looks NOT. (4) share_body_files.py `--join <outfit> ...`: a
+  re-baked outfit joins its body's shared files as they are (its shape written as changes from the body's; checked to
+  come back exactly), so a re-bake rewrites only itself; a point under `HELD_IN` 0.5 thousandths outside the body's box
+  is held onto its edge (J2: one point, 0.13: a re-bake moves John's points up to 0.6 thousandths, his breath and the
+  builder's crease worker never caught at quite the same moment); further out it says to run `share` for the body.
+  NOT DONE: the builder's 3D SPAN across the groove of her seat (its hem band's own sheet); the clothing library and the
+  TOTL exports still have the old hems (re-run their scripts).
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

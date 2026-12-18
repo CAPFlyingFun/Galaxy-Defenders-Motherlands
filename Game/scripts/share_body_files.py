@@ -30,8 +30,10 @@ bake's own pictures, which the scripts read (this one, make_tone_mask.py, make_p
 and the BUILD leaves them out of the site (vite.config.ts `pwa`: the game reads the packed albedo.ktx2, and if that
 ever fails its albedo-small.webp).
 
-RUN IT after re-baking any outfit (after make_ktx2.py), for the body it is on:
-    python3 scripts/share_body_files.py            (both bodies)
+RUN IT after re-baking any outfit (after make_ktx2.py):
+    python3 scripts/share_body_files.py --join <outfit> ...   (v0.2.213: just those outfits join the body's files as
+                                                              they are; nothing else is rewritten. The usual way)
+    python3 scripts/share_body_files.py            (both bodies' files made again from every outfit)
     python3 scripts/share_body_files.py female     (her outfits only)
 It is safe to run again: an outfit already sharing is read back through the body's current files first. It checks
 every outfit's shape against what it had (to 0.02 mm) and stops before writing anything if one does not match.
@@ -66,6 +68,8 @@ ERODE_COLOUR, ERODE_NORMAL = 3, 1
 SHAPE_SIZES = {'position': 6, 'normal': 3, 'uv': 4, 'skinIndex': 4, 'skinWeight': 4}
 # the most a point may be off its own place once its changes are added back (the body file's units: about metres)
 SHAPE_TOLERANCE = 2e-5
+# `--join`: the furthest a re-baked outfit's point may lie outside the body's box and still be held onto its edge
+HELD_IN = 5e-4
 
 
 # ---- the shape files (the same format as Game/src/heroine/fast/shapeFile.ts) -------------------------------------
@@ -317,6 +321,90 @@ def share(body: str) -> None:
     print(f'  {len(looks)} outfits now share public/bodies/{body}/')
 
 
+# ---- one or a few outfits joining the body's files as they are -------------------------------------------------------
+def join(names: list[str]) -> None:
+    """
+    RE-BAKED OUTFITS JOIN THE BODY'S FILES AS THEY ARE (v0.2.213): each named outfit's own shape is written as changes
+    from the body's shape already there, and it is pointed at the body's skin relief and depth, which are not made again.
+    So re-baking a few outfits rewrites those few and nothing else (`share` remakes the body's files from every outfit,
+    and so every outfit's changes and every phone's copy of them). Stops, writing nothing for that outfit, if its texture
+    places or bones differ from the body's, or a point of it lies outside the body's box (then run `share` for the body).
+    Says how well its bare skin's relief matches the body's (the body's is drawn on its bare skin in the game).
+    """
+    for name in names:
+        folder = os.path.join(HEROINES, name)
+        manifest = json.load(open(os.path.join(folder, 'look.json')))
+        body = BODY_OF.get(manifest.get('body', 'v2-body'))
+        out = os.path.join(BODIES, body)
+        base = unpack_full(open(os.path.join(out, 'shape.bin'), 'rb').read())
+        # the body's files as its other outfits name them (the same `madeAt`, so a phone's copy of them stays good)
+        shared = None
+        for other in sorted(os.listdir(HEROINES)):
+            path = os.path.join(HEROINES, other, 'look.json')
+            if other != name and os.path.exists(path):
+                m = json.load(open(path))
+                if m.get('bodyFiles', {}).get('folder') == body:
+                    shared = m['bodyFiles']
+                    break
+        if shared is None:
+            sys.exit(f'{name}: no other outfit of the {body} body shares its files yet: run `share` for it')
+        data = open(os.path.join(folder, manifest['files']['shape']), 'rb').read()
+        shape = apply_changes(data, base) if data[:2] == b'\x1f\x8b' or read_gdms(data)[0]['version'] == 2 else unpack_full(data)
+        for part in ('uv', 'skinIndex', 'skinWeight'):
+            if shape['count'] != base['count'] or not np.array_equal(shape[part], base[part]):
+                sys.exit(f'{name}: its {part} is not the body\'s, so it cannot share its shape: nothing written for it')
+        lo, size = np.array(base['box'][0]), np.array(base['box'][1])
+        places = positions_of(shape)
+        # A re-bake moves her points a little from bake to bake (up to about 0.6 thousandths on John: the breath and
+        # the builder's crease worker are never caught at quite the same moment). A point just past the body's box
+        # (under HELD_IN outside it) is held onto its edge: far less than can be seen, and it saves remaking the body's
+        # files and every one of its outfits' changes for it. Further out, the body's files must be made again.
+        outside = np.maximum(lo - places, places - (lo + size)).max(axis=1)
+        if outside.max() > HELD_IN:
+            sys.exit(f'{name}: a point of it lies {outside.max() * 1000:.2f} thousandths outside the body\'s box: '
+                     f'run `share` for {body}: nothing written for it')
+        held = int((outside > 0).sum())
+        places = np.clip(places, lo, lo + size)
+        steps = np.round((places - lo) / size * 65535)
+        mine = dict(shape)
+        mine['box'] = base['box']
+        mine['position'] = steps.astype(np.uint16).reshape(-1)
+        changes = pack_changes(mine, base)
+        back = apply_changes(changes, base)
+        off = np.abs(positions_of({**back, 'box': base['box']}) - places).max()
+        if off > SHAPE_TOLERANCE or not np.array_equal(back['normal'], shape['normal']):
+            sys.exit(f'{name}: its shape did not come back the same ({off:.6f} off): nothing written for it')
+        # its bare skin's relief against the body's (the game draws the body's there)
+        bare = bare_mask(folder, 2048, ERODE_NORMAL)
+        own = load_rgb(os.path.join(folder, 'normal.webp'), 2048).astype(np.int16)
+        body_normal = load_rgb(os.path.join(out, 'normal.webp'), 2048).astype(np.int16)
+        within = (np.abs(own - body_normal).max(axis=2)[bare] <= 3).mean() * 100 if bare.any() else 100.0
+        with open(os.path.join(folder, 'shape-changes.bin'), 'wb') as f:
+            f.write(changes)
+        manifest['files']['shape'] = 'shape-changes.bin'
+        packed = manifest.get('packed')
+        if packed:
+            packed.pop('normal', None)
+            packed.pop('skinHeight', None)
+        manifest['bodyFiles'] = dict(shared)
+        with open(os.path.join(folder, 'look.json'), 'w') as f:
+            json.dump(manifest, f, indent=2)
+            f.write('\n')
+        for gone in ('shape.bin', 'skinHeight.webp', 'skinHeight.ktx2', 'normal.ktx2'):
+            path = os.path.join(folder, gone)
+            if os.path.exists(path):
+                os.remove(path)
+        held_text = (f'; {held} point{"s" if held != 1 else ""} {outside.max() * 1000:.2f} thousandths at most outside the body\'s box held onto '
+                     f'its edge' if held else '')
+        print(f'{name}: joins public/bodies/{body}/ (changes {len(changes) / 1e3:.0f} KB, every point back within '
+              f'{off * 1000:.3f} thousandths; its bare skin\'s relief within 3 of 255 of the body\'s on {within:.1f} %'
+              f'{held_text})')
+
+
 if __name__ == '__main__':
-    for which in (sys.argv[1:] or ['female', 'male']):
-        share(which)
+    # (`--join <outfit> ...`: those outfits join the body's files as they are; otherwise the bodies named, or both)
+    if sys.argv[1:2] == ['--join']:
+        join(sys.argv[2:])
+    else:
+        for which in (sys.argv[1:] or ['female', 'male']):
+            share(which)

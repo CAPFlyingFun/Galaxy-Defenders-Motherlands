@@ -1,11 +1,11 @@
 {
   "version": 1,
   "look": "johnTechTee",
-  "bakedAt": "2026-12-16T17:21:40.889Z",
+  "bakedAt": "2026-12-18T00:16:58.218Z",
   "builderVersion": "0.9.95",
   "belly": 50,
   "vertexCount": 123023,
-  "barefootHeightMetres": 1.7593862290100264,
+  "barefootHeightMetres": 1.7593879785537558,
   "navel": -3,
   "motion": {
     "walkBob": 100,
@@ -25,7 +25,20 @@
     "surface": "surface.webp",
     "shape": "shape-changes.bin",
     "pieces": null,
+    "hemOver": "hem.bin",
     "palette": "palette.png"
+  },
+  "shirtHem": {
+    "band": 0.02,
+    "shade": 0.1,
+    "seam": [
+      0.2,
+      0.0005
+    ],
+    "roll": [
+      0.0025,
+      0.6
+    ]
   },
   "facts": {
     "drawnInTheRoom": [
@@ -37,11 +50,11 @@
     "extraPieces": [],
     "lowestPointOverTheFloorMetres": 0.0025450246666956743,
     "solesOverTheFloorMetres": 0.0025450246666956743,
-    "crownOverTheFloorMetres": 1.7619312536767222,
+    "crownOverTheFloorMetres": 1.7619330032204517,
     "pointsTheBuilderMoved": 102509,
     "movedMostGeometryUnits": 0.03698923769385536,
     "pointsWithChangedBones": 3791,
-    "restSkinSpread": 0.1210521228815912,
+    "restSkinSpread": 0.12146813199734649,
     "captureMissing": {
       "position": 0,
       "normal": 0
@@ -56,22 +69,16 @@
     "upperLidsAsBaked": 0.2,
     "liveBandPoints": 0,
     "liveWaistPoints": 0,
+    "liveHem": {
+      "bindUnitsPerMetre": 1,
+      "hemYRestUnits": 0.88901,
+      "unitsPerMetre": 1,
+      "trunkPoints": 83078,
+      "pointsWithin3cm": 1822
+    },
     "albedoCoveredTexels": 7837332,
     "textureIslands": 330,
     "islandsShrunkTo": 0.8254819869995118
-  },
-  "packed": {
-    "albedo": "albedo.ktx2",
-    "surface": "surface.ktx2",
-    "albedoSmall": "albedo-small.webp",
-    "packedAt": "2026-12-16T17:28:38+00:00"
-  },
-  "palette": {
-    "accent": "#86cc2e",
-    "key": "#ff00ff",
-    "size": 2048,
-    "covered": 91926,
-    "madeAt": "2026-12-16T17:33:57+00:00"
   },
   "bodyFiles": {
     "folder": "male",
@@ -81,5 +88,18 @@
     "skinHeightWebp": "skinHeight.webp",
     "shape": "shape.bin",
     "madeAt": "2026-12-17T20:49:27+00:00"
+  },
+  "palette": {
+    "accent": "#86cc2e",
+    "key": "#ff00ff",
+    "size": 2048,
+    "covered": 91913,
+    "madeAt": "2026-12-18T00:25:44+00:00"
+  },
+  "packed": {
+    "albedo": "albedo.ktx2",
+    "surface": "surface.ktx2",
+    "albedoSmall": "albedo-small.webp",
+    "packedAt": "2026-12-18T00:41:52+00:00"
   }
 }

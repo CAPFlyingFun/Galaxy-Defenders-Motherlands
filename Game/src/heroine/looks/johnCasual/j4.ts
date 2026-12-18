@@ -59,7 +59,9 @@ function withZipOverGap(look: HeroineLook, zip: Accent): HeroineLook {
 }
 
 export const JOHN_J4_LOOK: HeroineLook = withZipOverGap(johnCasualLook({
-  // (a one-piece: it is his top, and there is nothing under it but the gap at his chest, filled in its own colour)
+  // (a one-piece: it is his top, and there is nothing under it but the gap at his chest, filled in its own colour; it
+  //  has no shirt's hem to draw live, liveHem.ts)
+  liveHem: false,
   bottom: null,
   top: {
     fabric: fabric('athletic', C.suit),

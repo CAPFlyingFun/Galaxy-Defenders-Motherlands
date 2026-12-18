@@ -9,6 +9,7 @@
 // ============================================================================
 import type { HeroineLook } from '../../heroineLook';
 import { accent, fabric, johnCasualLook, SHIRT, template, tights } from './shared';
+import { SHIRT_HEM_BAND } from '@charb/sarahlab/topCut';
 
 /** THE COLOURS (GAME TUNING, read off the board). */
 export const J6_COLOURS = Object.freeze({
@@ -48,7 +49,9 @@ export const JOHN_J6_LOOK: HeroineLook = johnCasualLook({
     fabric: fabric('jersey', C.henley),
     // the builder's henley (its placket down from the neck), its sleeves pushed up to his forearms; its hem its own
     // (`top: 'cropTee'`, the kind the builder draws a crop tee's hem by), under his belt, as the board's is tucked
-    template: template('henley', { ...SHIRT, top: 'cropTee', length: null, hemFront: HEM.front, hemBack: HEM.back, sleeve: 0.76, neckFront: 0.9 }),
+    // (and a 2 cm stitched band at its hem, drawn live with its seam and fold: v0.2.213, liveHem.ts. The builder gives a
+    //  shirt with a LENGTH one and a crop tee none, Char_B topCut.ts; asked for here as a template's own band is)
+    template: template('henley', { ...SHIRT, top: 'cropTee', length: null, hemFront: HEM.front, hemBack: HEM.back, sleeve: 0.76, neckFront: 0.9, band: { hem: SHIRT_HEM_BAND } }),
     accents: [
       // grey piping along the raglan seams, from his armpit up to beside his collar, front and back
       accent('sideStripe', { colour: C.grey, around: 78, aroundEnd: 24, from: 0.74, to: 0.97, widthCm: 0.45 }),

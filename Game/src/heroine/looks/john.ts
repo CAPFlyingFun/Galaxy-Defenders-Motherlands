@@ -57,6 +57,10 @@ export const JOHN_LOOK: HeroineLook = {
   // playing what character"): his collar's and cuffs' neon trim is the accent a palette changes; its mask
   // (scripts/make_palette_mask.py john) says where it is, and his gear follows it (gear.ts `johnGear`).
   palette: { accent: '#39ff14' },
+  // HIS SHIRT'S HEM DRAWN LIVE (liveHem.ts; v0.2.213, Joshua, 2026-12-17: "update all the painted shirts for both of them
+  // with the bottom hem"): its stitched band, seam and fold drawn by the game as builder v0.9.95 draws them. Baked, his
+  // black tee's hem did not show at all over his black tights.
+  liveHem: true,
   // his eyes as baked: straight ahead, his upper lids a little lowered (johnHead.ts)
   bakedFace: { upperLids: JOHN_UPPER_LIDS },
   clothes: {

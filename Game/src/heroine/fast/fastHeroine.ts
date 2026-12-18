@@ -618,7 +618,7 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
         barefootHeightMetres: BAREFOOT_HEIGHT_METRES, navel: painted!.navel, normalScale: [1, 1], hair: painted!.hair,
         files: { albedo: '', normal: '', surface: '', shape: '', pieces: null },
       },
-      albedo: none, normal: none, surface: none, shape, band: null, waist: null, drapeCover: null, pieces: [], piecePictures: new Map(), megabytes: 0,
+      albedo: none, normal: none, surface: none, shape, band: null, waist: null, drapeCover: null, hemOver: null, pieces: [], piecePictures: new Map(), megabytes: 0,
       cpuPicture: null, isPacked: false,   // (no picture of her to read: the belt goes round her middle by shape alone)
       dispose(): void { none.dispose(); },
     };
@@ -693,6 +693,7 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
     band: look.band && smoothBand(look.band, fullIndex, look.shape.position),
     // (her live waistband's numbers, as the bake measured them the builder's way, each line at its own belly: liveWaist.ts)
     waist: look.waist,
+    hemOver: look.hemOver,
     // (her shirt's cover, when her hem runs live: liveDrape.ts)
     hemCover: look.manifest.drape ? look.drapeCover : null,
     // (front panels that ride her skin get their own place on her, her skin's motion smoothed: shapedBody.ts `panelAt`)

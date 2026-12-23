@@ -904,6 +904,25 @@ export class Chamber {
   /** The barrier starts down out of the doorway's lintel (Scene 3); the doorway is shut to walking from now on. */
   startSeal(): void { this.sealing = true; this.doorOpen = false; this.barrierMesh.visible = true; }
   get sealed(): boolean { return this.barrier >= 1; }
+  /** The story lowers it itself (Lena's rescue): 0 up .. 1 shut; at 1 it slams (`onSealed`). `startSeal` first. */
+  setBarrier(down: number): void { this.barrierHeld = true; this.barrier = Math.max(0, Math.min(1, down)); this.layBarrier(); }
+  private barrierHeld = false;
+  /** How much room is left under it, metres. */
+  get barrierGap(): number { return Math.max(0, (1 - this.barrier) * this.door.height); }
+  /** Once the story has let go of it, the barrier comes down as it did (`startSeal`). */
+  private layBarrier(): void {
+    const h = this.barrier * (this.door.height + 0.05);
+    this.barrierMesh.scale.y = Math.max(0.001, h);
+    this.barrierMesh.position.y = this.door.height - h / 2;
+    if (this.barrier >= 1 && this.sealing) { this.sealing = false; this.onSealed?.(); }
+  }
+  /** A great block falls at (x, z): resolves as it lands; it lies there, in the way, from then on. */
+  dropBlock(x: number, z: number): Promise<void> {
+    this.dropStones(x, z, 3);
+    this.shed(2);
+    return new Promise((done) => { this.landing = { left: 0.8, done }; });
+  }
+  private landing: { left: number; done: () => void } | null = null;
 
   /** The arch's slab starts sinking into the floor (Scene 3); the arch opens once it is low enough. */
   openArch(): void { this.sinking = true; }
@@ -948,13 +967,11 @@ export class Chamber {
     if (on < 1) for (let k = 0; k < this.friezeCount; k++) if (this.friezeLit[k] > 0) this.friezePaint(k);
 
     // THE BARRIER: down out of the lintel; MUCH quicker once he is near it (he cannot reach it: never a fail)
-    if (this.sealing && this.barrier < 1) {
+    if (this.landing && (this.landing.left -= dt) <= 0) { const { done } = this.landing; this.landing = null; done(); }
+    if (this.sealing && this.barrier < 1 && !this.barrierHeld) {
       const near = Math.hypot(john.x - this.doorAt.x, john.z - this.doorAt.z) < 5.5;
       this.barrier = Math.min(1, this.barrier + dt * (near && fastAllowed ? 2.4 : 0.115));
-      const h = this.barrier * (this.door.height + 0.05);
-      this.barrierMesh.scale.y = Math.max(0.001, h);
-      this.barrierMesh.position.y = this.door.height - h / 2;
-      if (this.barrier >= 1) { this.sealing = false; this.onSealed?.(); }
+      this.layBarrier();
     }
     // THE ARCH'S SLAB sinks into the floor; the arch opens once it is under his knees
     if (this.sinking && this.archSunk < 1) {

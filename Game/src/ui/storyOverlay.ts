@@ -31,6 +31,8 @@
 
 import './storyOverlay.css';
 import { scannerCanvas, type Inscription } from '../story/glyphs';
+import type { ScanReport } from '../story/contracts';
+import { SignalPicture } from '../story/cinema/signalPicture';
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent: HTMLElement, text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -225,6 +227,17 @@ export class StoryOverlay {
       onClose();
     };
     this.displayClose = close;
+  }
+
+  /** A REPORT on the scanner's display (contracts.ts `ScanReport`): its symbols if it has any, or the signal drawing itself. */
+  showReport(report: ScanReport, ins: Inscription | null = null, seconds = 9, onClose: () => void = () => undefined): void {
+    this.showDisplay(report.title, ins, report.lines, seconds, onClose, report.warn);
+    if (!report.signal) return;
+    const picture = new SignalPicture(report.signal), began = performance.now();
+    picture.canvas.className = 'st-display-picture';
+    this.display.insertBefore(picture.canvas, this.display.children[1] ?? null);
+    const draw = (): void => { if (this.display.hidden || !picture.canvas.isConnected) return; picture.draw((performance.now() - began) / 1000); requestAnimationFrame(draw); };
+    draw();
   }
 
   /** Is the scanner's display open? */

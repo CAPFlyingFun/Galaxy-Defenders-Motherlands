@@ -40,6 +40,8 @@ export class StandInMember implements CastMember {
     this.figure.run(path.map((p) => ({ x: p.x, z: p.z })));
     return new Promise((done) => { this.arrive = done; });
   }
+  follow(spot: (() => StandSpot) | null): void { this.stop(); this.withSpot = spot; if (!spot) this.figure.halt(); }
+  private withSpot: (() => StandSpot) | null = null;
   stop(): void { if (this.figure.mode === 'run') this.figure.halt(); this.arrive?.(false); this.arrive = null; }
   face(to: number | GroundSpot): void { this.faceTo = typeof to === 'number' ? to : Math.atan2(to.x - this.x, to.z - this.z); }
   lookAt(point: StoryPoint | null): void { this.look = point; }
@@ -64,6 +66,11 @@ export class StandInMember implements CastMember {
       const turn = Math.atan2(Math.sin(this.faceTo - f.yaw), Math.cos(this.faceTo - f.yaw));
       f.yaw += turn * (1 - Math.exp(-dt / 0.25));
     }
+    if (this.withSpot) {
+      const to = this.withSpot(), went = Math.hypot(to.x - f.x, to.z - f.z);
+      f.x = to.x; f.z = to.z; f.yaw = to.yaw;
+      f.stepping = dt > 0 ? Math.min(1, went / dt / 1.2) : 0;
+    } else f.stepping = 0;
     const was = f.mode;
     f.update(dt, player, camera);
     if (was === 'run' && f.mode !== 'run') { const done = this.arrive; this.arrive = null; done?.(true); }

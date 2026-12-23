@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { CameraRig } from '../../camera/cameraRig';
 import type { CharacterId, ChapterStep, StandSpot } from '../contracts';
-import { StoryStage, type StageGame, type StageParts } from '../stage';
+import { StoryStage, type StageParts } from '../stage';
 import { Underground } from '../../world/prologue/underground';
 import { Flashlight } from '../../world/prologue/flashlight';
 import { createFlashlightProp, type FlashlightProp } from '../../world/prologue/flashlightProp';
@@ -81,7 +81,14 @@ export class UndergroundStage extends StoryStage {
     rig.faceAtOnce(this.startAt.yaw);
   }
 
-  override join(game: StageGame): void { super.join(game); }
+  /** HIS FLASHLIGHT OUT OF HIS HAND (the barrier slams): it rolls to a stop at `to`, still lit; resolves there. */
+  dropLamp(to: StandSpot, seconds = 1.4): Promise<void> {
+    this.lampHeld = false;
+    this.game?.body.holdLight?.(null);
+    return this.lamp.rollTo(this.parts.scene, to, seconds);
+  }
+  /** ...and in his hand again. */
+  pickUpLamp(): void { this.lampHeld = true; }
 
   override get lightOn(): boolean | null { return this.lampHeld ? this.flashlight.on : null; }
   override toggleLight(): void {
@@ -117,6 +124,7 @@ export class UndergroundStage extends StoryStage {
       this.eyeLook.set(0, 0, 1).transformDirection(lamp.matrixWorld);
       this.flashlight.update(dt, this.lens, this.lens, this.eyeLook, rockAt);
     }
+    if (!this.lampHeld) this.lamp.update(dt);
     this.lamp.setLit(this.flashlight.lit);
     this.place.update(dt, this.at, camera.position);
   }

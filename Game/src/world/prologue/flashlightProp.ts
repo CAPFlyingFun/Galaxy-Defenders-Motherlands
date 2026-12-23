@@ -67,6 +67,10 @@ export interface FlashlightProp {
   readonly grip: TorchGrip;
   /** Light the lens (on) or show it as dark glass (off). */
   setLit(on: boolean): void;
+  /** Out of his hand: it falls from where it is and rolls to a stop at `to`, its lens turned that way; resolves there. */
+  rollTo(scene: THREE.Object3D, to: { readonly x: number; readonly z: number; readonly yaw: number }, seconds: number): Promise<void>;
+  /** Once a frame while it is out of his hand. */
+  update(dt: number): void;
   dispose(): void;
 }
 
@@ -114,6 +118,7 @@ export function createFlashlightProp(): FlashlightProp {
   object.userData.grip = grip;
   const lensMaterial = materials[3] as THREE.MeshBasicMaterial;
   let lit = false;
+  let rolling: { left: number; done: () => void } | null = null;
 
   return {
     object,
@@ -123,6 +128,15 @@ export function createFlashlightProp(): FlashlightProp {
       if (on === lit) return;
       lit = on;
       lensMaterial.color.setHex(on ? LENS_LIT : LENS_OFF);
+    },
+    rollTo(scene, to, seconds): Promise<void> {
+      scene.attach(object);
+      object.matrix.compose(new THREE.Vector3(to.x, t.headRadius, to.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), to.yaw), new THREE.Vector3(1, 1, 1));
+      object.updateMatrixWorld(true);
+      return new Promise((done) => { rolling = { left: seconds, done }; });
+    },
+    update(dt): void {
+      if (rolling && (rolling.left -= dt) <= 0) { const { done } = rolling; rolling = null; done(); }
     },
     dispose(): void {
       object.removeFromParent();

@@ -15,6 +15,11 @@ line, shot and beat); `docs/plan/OPENING_DEMO_BUILD_PLAN.md` (the plan and his f
 - `story/cast/` — `castList.ts` (who wears which model), `standInMember.ts` (the simple figures behind the shared interface).
 - `story/chapters/` — the scripts, as `ChapterStep`s with `run` and `skip`. Today they still hold the rough demo's flow.
 
+- SIMPLE VERSIONS OF WHAT PASSES BETWEEN PARTS, each to be made right by its owner behind the same call:
+  `CastMember.follow` (3), `chamber.setBarrier` / `barrierGap` / `dropBlock`, `tunnel.shed`, `FlashlightProp.rollTo` (2; used
+  through `UndergroundStage.dropLamp` / `pickUpLamp`), `CaveSounds.signal`, `SignalPicture`, `StoryOverlay.showReport`,
+  `ShotCamera` (5), `StoryPlayer.hold` / `reach` / `mouth` / `pose` (the lead).
+
 ## Who owns what (change ONLY your own files; new files go in your own folders)
 
 | | Owns (under `Game/src/`) |

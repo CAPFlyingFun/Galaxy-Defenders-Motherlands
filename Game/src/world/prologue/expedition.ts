@@ -146,6 +146,8 @@ export class Member {
   halt(): void { this.path = []; this.mode = 'idle'; }
   /** How fast they go along a path, m/s (null: the run out, and they are GONE at its end; set: they stop there and stand). */
   pace: number | null = null;
+  /** Walking though moved by another (0 .. 1: how much of a walk's swing). */
+  stepping = 0;
 
   update(dt: number, john: THREE.Vector3, camera: THREE.Vector3): void {
     if (this.mode === 'gone') return;
@@ -172,12 +174,13 @@ export class Member {
       swing = Math.sin(this.stride) * (0.45 + 0.55 * quick);
       lean = 0.22 * quick;
     }
+    if (this.mode === 'idle' && this.stepping > 0.05) { this.stride += dt * 5; swing = Math.sin(this.stride) * 0.45 * this.stepping; }
     this.root.position.set(this.x, this.mode === 'run' ? Math.abs(Math.cos(this.stride)) * 0.06 : 0, this.z);
     this.root.rotation.y = this.yaw;
     // LEGS AND ARMS: a run's swing, or standing with a little shift of weight
     const idle = this.mode === 'idle';
-    this.legL.rotation.x = idle ? 0.03 * Math.sin(t * 0.4) : 0.75 * swing;
-    this.legR.rotation.x = idle ? -0.03 * Math.sin(t * 0.4) : -0.75 * swing;
+    this.legL.rotation.x = idle ? 0.03 * Math.sin(t * 0.4) + 0.75 * swing : 0.75 * swing;
+    this.legR.rotation.x = idle ? -0.03 * Math.sin(t * 0.4) - 0.75 * swing : -0.75 * swing;
     this.spine.rotation.x = lean + (idle ? 0.015 * Math.sin(t * 1.6) : 0);
     this.hips.rotation.z = idle ? 0.025 * Math.sin(t * 0.4) : 0;
     const holds = this.spec.holds;

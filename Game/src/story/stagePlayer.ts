@@ -7,12 +7,13 @@
 import * as THREE from 'three';
 import type { CameraRig } from '../camera/cameraRig';
 import type { Hand } from '../core/contracts';
-import type { GroundSpot, StandSpot, StoryPlayer, StoryPoint } from './contracts';
+import type { CastProp, GroundSpot, StandSpot, StoryPlayer, StoryPoint } from './contracts';
 import type { StageGame } from './stage';
 
 /** What it needs of a body past the game's own contract (the fast heroine has it; the simple stand-in body does not). */
 export interface StageBody {
   readonly poses?: { to(pose: string | null, seconds?: number): void };
+  mouth?(out: THREE.Vector3, forward?: THREE.Vector3): THREE.Vector3;
   readonly hands?: {
     hasGun(hand: Hand): boolean;
     flatPose?(hand: Hand, at: THREE.Vector3, into: THREE.Vector3, up: THREE.Vector3, out: THREE.Matrix4): unknown;
@@ -28,6 +29,7 @@ interface Walk { readonly to: GroundSpot; readonly speed: number; readonly done:
 
 export class StagePlayer implements StoryPlayer {
   readonly eye = new THREE.Vector3();
+  readonly mouth = new THREE.Vector3();
   /** Where the story walks them now (main.ts steps them there), or null. */
   walking: Walk | null = null;
   private game: StageGame | null = null;
@@ -65,6 +67,9 @@ export class StagePlayer implements StoryPlayer {
   }
   pose(id: string | null, seconds = 0.6): void { this.game?.body.poses?.to(id, seconds); }
   reach(side: 1 | -1, point: StoryPoint | null): void { this.hands[side === 1 ? 'left' : 'right'].point = point; }
+  /** What each hand holds for the story (the props themselves: THE LEAD'S, to come). */
+  readonly held: Record<Hand, CastProp> = { left: 'none', right: 'none' };
+  hold(prop: CastProp, side: 1 | -1 = -1): void { this.held[side === 1 ? 'left' : 'right'] = prop; }
   setView(yaw: number, pitch = 0): void {
     this.view = { yaw, pitch };
     this.game?.rig.faceAtOnce(yaw, pitch);
@@ -112,7 +117,10 @@ export class StagePlayer implements StoryPlayer {
 
   /** Once the game's camera is placed: where the eyes are and the way the view looks. */
   see(rig: CameraRig): void {
-    this.game?.body.eye(this.eye);
+    const body = this.game?.body;
+    if (!body) return;
+    body.eye(this.eye);
+    if (body.mouth) { body.mouth(this.mouth, this.into); this.mouth.addScaledVector(this.into, 0.04); } else this.mouth.copy(this.eye).setY(this.eye.y - 0.08);
     this.view0 = rig.viewYaw;
   }
 

@@ -62,6 +62,8 @@ export interface CastMember {
   place(at: StandSpot): void;
   /** Go along these spots (the last is where they stop). Resolves true there, false if told to do something else first. */
   walk(path: readonly GroundSpot[], pace?: CastPace): Promise<boolean>;
+  /** Go with a moving spot, each frame just there, their legs walking as it moves (Lena on John's shoulder); null: on their own. */
+  follow(spot: (() => StandSpot) | null): void;
   /** Stop where they are. */
   stop(): void;
   /** Their body turned this way (eased), or toward a spot. */
@@ -180,8 +182,12 @@ export interface StoryPlayer {
   place(at: StandSpot): void;
   /** A pose of the library laid over them (heroine/poses/library), eased over `seconds`; null: off. */
   pose(id: string | null, seconds?: number): void;
-  /** Their right hand on this point (Lena's hand, a wall), or null: let go. */
+  /** Their right (-1) or left (+1) hand on this point (Lena's hand, a wall, their own mouth with a mug), or null: let go. */
   reach(side: 1 | -1, point: StoryPoint | null): void;
+  /** A thing in that hand (default the right), or 'none'. */
+  hold(prop: CastProp, side?: 1 | -1): void;
+  /** Just in front of their lips now (world): where a mug is raised to. */
+  readonly mouth: THREE.Vector3;
   /** The view turned this way when the player gets it back (first person: their eyes). */
   setView(yaw: number, pitch?: number): void;
 }

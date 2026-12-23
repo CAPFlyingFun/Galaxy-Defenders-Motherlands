@@ -657,6 +657,9 @@ export class Tunnel {
   /** The crack's blue light, 0 (out) .. 1 (as it is): the story turns it down when the chamber's lights go out. */
   setGlow(level: number): void { this.glowLevel = Math.max(0, level); }
 
+  /** Grit falls from the roof round (x, z) for so long (a tremor). `strength` 0 .. 1. */
+  shed(_x: number, _z: number, _seconds: number, _strength = 0.5): void { /* (THE UNDERGROUND AGENT'S) */ }
+
   /** Once a frame: the chamber's light in the crack moves a little (it is alive). */
   update(dt: number): void {
     this.time += dt;

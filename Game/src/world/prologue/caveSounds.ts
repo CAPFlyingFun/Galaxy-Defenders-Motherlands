@@ -24,6 +24,7 @@
 // While the game is paused the whole sound context is paused with it (audio/sound.ts), so nothing here needs to know.
 // ============================================================================
 
+import type { SignalPattern } from '../../story/contracts';
 import type { Sound } from '../../audio/sound';
 
 export class CaveSounds {
@@ -119,6 +120,17 @@ export class CaveSounds {
     osc.connect(gain).connect(out);
     osc.start(when);
     osc.stop(when + long + 0.02);
+  }
+
+  /**
+   * THE SIGNAL, once through (story/contracts.ts `THE_SIGNAL`: three pulses, a gap, one), each beat in one of its voices:
+   * the scanner's blip, the deep mechanical pulse in the black, the coffee machine's beep, her terminal's.
+   */
+  signal(pattern: SignalPattern, voice: 'scanner' | 'deep' | 'coffee' | 'terminal'): void {
+    const r = this.ready();
+    if (!r) return;
+    const [from, to, long, level] = voice === 'deep' ? [58, 40, 0.34, 0.5] : voice === 'coffee' ? [1900, 1900, 0.1, 0.05] : voice === 'terminal' ? [660, 660, 0.12, 0.05] : [980, 940, 0.12, 0.08];
+    pattern.beats.forEach((on, k) => { if (on) this.tone1(r.ctx, r.out, r.ctx.currentTime + 0.02 + k * pattern.beat, from, to, long, level); });
   }
 
   /** THE STRUCTURE'S HUM at `level` (0 off .. 1 full): low, and higher and louder as it rises. */

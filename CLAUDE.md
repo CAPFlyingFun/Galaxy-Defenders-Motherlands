@@ -3067,7 +3067,17 @@ use the game's single copy of three.js.
   read the mesh's inverse place, not the skeleton's); John's own place for it kept (gear.ts `JOHN_EMBLEM`).
   TESTS: `scripts/sim_story.ts` (the engine and Scene 1 with no browser: 154 checks), `scripts/play_demo.py` (A PLAYER THAT
   ONLY FOLLOWS THE SCREEN plays all of it, writes down every line, objective and hand-back, and times the frames),
-  `scripts/story_test.py` (one browser at a time: it waits its turn). TODO_RESULTS
+  `scripts/story_test.py` (one browser at a time: it waits its turn). RESULTS: the whole demo played to its end card four times in the software browser (twice on the
+  built game: John's half by a player who talks to nobody; Scene 4 in third person with every talk, and in first person with
+  none), no errors, every line with its voice; about 6.5 minutes of story time for John and 1.4 for Mary, walking included.
+  The most in a frame: John's scenes 50 draws and 136,000 triangles (the place itself 55,000 at most), Mary's 65 draws and
+  345,000 (she alone is 111,000: over the brief's 130,000). The island, the town and the Fishers' home load and draw as before.
+  Late fix: EXAMINE at the broken mechanism now leans in over its dials while John says what it is, and gives the view back on
+  them (tapped from the side, he had described something the player was not looking at).
+  KNOWN LIMITS: not yet seen or HEARD on a phone (the test browser is silent and draws 1-4 frames a second); nobody's mouth or
+  eyes move; no footsteps; the follow camera can pass through a member of the team; Mary's front locks hang over one eye from
+  some sides; people's shadows do not fall on the rock; while somebody is talking to John he goes no faster than 1.7 m/s
+  (LISTENING, ours to tune); the edges of Dana's white collar are a little ragged close up.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

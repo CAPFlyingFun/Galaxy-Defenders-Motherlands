@@ -139,7 +139,7 @@ const symbols: John = {
 /** 4. The broken mechanism, examined. */
 const mechanism: John = {
   id: 'mechanism', scene: 2, says: [EXAMINED],
-  start: (w) => atMechanism(w.underground.chamber, 1.3),
+  start: (w) => atMechanism(w.underground.chamber, 0.8),   // (within reach of it: the prompt is there as the player starts here)
   async run(story, w) {
     const { chamber } = w.underground;
     // (whoever has not been talked to still can be, until it is examined)
@@ -159,8 +159,16 @@ const mechanism: John = {
     await story.until(() => examined);
     story.withdraw('mechanism');
     talksOver();
-    await story.wait(0.8);
-    await story.play(EXAMINED);
+    // HE LEANS IN OVER IT while he says what it is: tapped from a couple of metres off, the player may be looking right past
+    // it. The view comes back on it, so the next thing to do (COMPARE) is in front of them.
+    const dials = chamber.mechanismAt;
+    await story.cinematic('the mechanism', async () => {
+      story.player.face(dials);
+      story.player.lookAt(dials);
+      void story.camera.play(overTheDials(chamber));
+      await story.wait(0.8);
+      await story.play(EXAMINED);
+    }, { back: 0.8, view: () => ({ yaw: toward(story.player, dials), pitch: -0.42 }) });
   },
   skip(story, w) { cameOver(story, w.underground.chamber); },
 };
@@ -494,6 +502,12 @@ function spotAt(ch: Chamber, round: number, r: number): GroundSpot {
 function atMechanism(ch: Chamber, more = 0): StandSpot {
   const m = ch.mechanismAt, out = toward(ch.centre, m), d = 1.35 + more, p = { x: m.x + Math.sin(out) * d, z: m.z + Math.cos(out) * d };
   return { ...p, yaw: toward(p, m) };
+}
+/** THE DIALS CLOSE: from the side he works it from, over it and a little to one side, easing in. */
+function overTheDials(ch: Chamber): Shot {
+  const m = ch.mechanismAt, out = toward(ch.centre, m), ox = Math.sin(out), oz = Math.cos(out);
+  const over = (far: number, up: number): THREE.Vector3 => new THREE.Vector3(m.x + ox * far + oz * 0.22, m.y + up, m.z + oz * far - ox * 0.22);
+  return { from: over(0.86, 0.86), to: over(0.7, 0.74), look: m, seconds: 5, fov: 46, glide: 0.7, drift: 0.006 };
 }
 /** Inside the doorway, this far short of it and this far to the left of the way out, facing out. */
 function beforeDoor(ch: Chamber, short: number, left = 0): StandSpot {

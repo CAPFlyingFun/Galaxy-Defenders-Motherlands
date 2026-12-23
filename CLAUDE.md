@@ -3284,6 +3284,12 @@ use the game's single copy of three.js.
 ## Standing rules (Joshua's)
 
 - Work on `claude-work`. `main` moves only when Joshua approves a batch.
+- TWO BRANCHES ON GITHUB, `main` AND `claude-work` (Joshua, 2026-12-23: "from now on, only work on your branch and can push as
+  often as you need to back it up… only need two branches, a main and work branch from you… if I had ChatGPT, it would also
+  have its own branch, or Replit"). Claude pushes nothing else: no wip, backup, trial or helper branches. A helper agent's own
+  branch and worktree stay on the build machine, are merged into `claude-work`, and it is `claude-work` that is pushed, as
+  often as wanted. Something to keep for later goes in `claude-work` switched off, or in `docs/`. Never touch another tool's
+  branch. (Branches named in the notes above, `backup-v129`, `wip-131` and the like, are from before this and may be gone.)
 - Before a push, ask "good to push or wait?" as a normal chat message (never a popup).
 - After a push, wait for its build/deploy to succeed AND 5 minutes before pushing again.
 - Previews: keep one local preview running and reuse the same browser page for all screenshots; screenshot only

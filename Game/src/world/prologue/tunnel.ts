@@ -1,52 +1,55 @@
 // ============================================================================
-// tunnel.ts -- SCENE 1 OF THE PROLOGUE: THE PASSAGE BENEATH THE ISLAND (a BLOCKOUT).
+// tunnel.ts -- SCENE 1 OF THE PROLOGUE: THE PASSAGE BENEATH THE ISLAND.
 //
-// Joshua's opening demo, Draft 1 (2026-11-22), Scene 1, "Beneath the Island": "A flashlight flickers on. Ancient
-// passageways stretch ahead. Roots hang from overhead cracks, and geometric markings cover the stone walls." John
-// walks it to rejoin the expedition, scanning markings on the way; at its far end is the chamber (Scene 2, the next
-// version).
+// Joshua's opening demo, Scene 1, "Beneath the Island": "A flashlight flickers on. Ancient passageways stretch ahead.
+// Roots hang from overhead cracks, and geometric markings cover the stone walls." John walks it to rejoin the expedition,
+// scanning markings on the way; it ends in a narrow crack, blue light spilling through it, into the chamber (chamber.ts).
 //
-// A BLOCKOUT, as agreed (Joshua, 2026-11-22: plain shapes and real light first, the art once the flow plays well):
-// everything here is made in code, with no files to download.
+// ALL MADE IN CODE, nothing to download (2026-12-23; before that a blockout of plain faceted arches):
 //
 //   THE PATH      a winding line on the ground (PATH below), about 100 m, its width and height changing along it.
-//                 Smoothed into a curve and cut into "rings" every half metre.
-//   THE WALLS     each ring an ARCH: a flat floor and walls that rise nearly straight and round over at the top (a
-//                 "superellipse", fatter than a half circle, so a man fits along it standing). Rough rock: each point
-//                 pushed OUTWARD by a little noise, never in, so the arch's smooth shape is the nearest the rock ever
-//                 comes, and what stops him (`TunnelWalls`) can trust it. Faceted (flat shading), in strata of brown
-//                 and grey stone.
-//   THE ENDS      a rock face behind where he starts (the rock he has been "staring at for twenty minutes"). The far
-//                 end is OPEN (2026-11-28, Scenes 2 and 3): the passage narrows into a CRACK about 10 m long, glowing
-//                 the chamber's moving blue, and the crack comes out through a carved doorway into the chamber itself
-//                 (chamber.ts). Before, a rock face with a glowing slit closed it and the scene ended there.
-//   ROOTS         hanging from cracks in the roof, in clumps.
-//   MARKINGS      panels of carved symbols set into the walls (story/glyphs.ts). Three can be SCANNED (the story's
-//                 own); the rest are only seen. A scannable one glows faintly in A.R.C.H. teal when he is near
-//                 enough to scan it, more while it is being scanned.
+//                 Smoothed into a curve and cut into "rings" every half metre: what stops him, what the camera and the beam
+//                 keep to, is worked out on these.
+//   THE ROCK      round every ring an ARCH: walls that rise nearly straight and round over at the top (a "superellipse").
+//                 The rock is drawn standing back from that smooth arch, never in front of it, so the arch is the nearest it
+//                 ever comes and the walls that stop him can trust it: level beds of uneven thickness broken along their
+//                 length (rockNoise.ts `beds`), each its own tone, damp running down it here and there.
+//   WORKED ARCHES old ribs of cut stone, a little proud of the rock, some of their blocks gone: someone made this place.
+//   THE FLOOR     packed earth, pools lying in it, scree and fallen stone along the foot of the walls (outside his lane).
+//   ROOTS         hanging in bundles from cracks in the roof, a few creeping down the walls.
+//   MARKINGS      tablets of paler stone set in the walls, the symbols cut into them (carvings.ts). Three can be SCANNED
+//                 (the story's own); the rest are only seen. As the scanner reads one, the symbols light behind a bright
+//                 line that sweeps across them.
+//   THE CRACK     the last 10 m: the passage pinches to a cleft a man edges through, then opens to the doorway.
 //
-// What else the game asks of it: where he can stand (`walls`, given to his movement), how far along the passage he
-// is (`progressAt`, the story's triggers), where the camera may go (`keepClear`: never into the rock), and how near the
-// rock the flashlight points (`rayLength`).
+// DRAWN IN LENGTHS of about 12 m, each one thing to draw: the ones behind the camera or lost in the dark are not drawn
+// (`showFrom`).
 //
-// Units are metres; Y up; the floor is flat at y = 0 (his feet need no ground-height lookups here).
+// What else the game asks of it: where he can stand (`walls`, given to his movement), how far along the passage he is
+// (`progressAt`, the story's triggers), and whether a point is in the open (`insideAt`: the camera, the beam).
+//
+// Units are metres; Y up; the floor is flat at y = 0 where he walks (his feet need no ground-height lookups here).
 // ============================================================================
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Walls } from '../../input/playerMotion';
 import type { GroundPoint } from '../collision';
 import { HEROINE_RADIUS } from '../collision';
-import { inscriptionCanvas, inscriptionGlowCanvas, type Inscription } from '../../story/glyphs';
+import { drawInscription, type Inscription } from '../../story/glyphs';
+import { CAVE } from './caveLight';
+import { carvingPicture, placeIn, type Carving } from './carvings';
+import type { CaveDust } from './dust';
+import { beds, hash3, noise3, rock, type Bed } from './rockNoise';
+import { look, StonePile, type Look } from './stoneKit';
+import { MOST_GLOWS, placeLight, stoneMaterial, type PlaceLight } from './stoneMaterial';
 
 /** A point the passage goes through: where (x, z), its half width and its height (metres). */
 interface PathPoint { readonly x: number; readonly z: number; readonly hw: number; readonly h: number }
 
 /**
- * THE PASSAGE, start to end. It starts at a dead end (behind where John stands), narrows and widens, squeezes under
- * roots in the middle, and opens out toward the chamber's gap at the end; then the last three points (2026-11-28) are the
- * CRACK into the chamber: it narrows to under 2 m across (he still fits: his body is kept 0.45 m round, playerMotion)
- * and ends at the chamber's doorway. GAME TUNING (the layout is a blockout).
+ * THE PASSAGE, start to end. It starts at a dead end (behind where John stands), narrows and widens, squeezes under roots
+ * in the middle, and opens out toward its end; then the last three points are the way through the CRACK to the chamber's
+ * doorway (its width there: CRACK). GAME TUNING.
  */
 const PATH: readonly PathPoint[] = [
   { x: 0, z: -3, hw: 1.9, h: 3.0 },
@@ -58,26 +61,42 @@ const PATH: readonly PathPoint[] = [
   { x: 4, z: 69, hw: 2.3, h: 3.5 },
   { x: 9, z: 82, hw: 2.7, h: 3.9 },
   { x: 13, z: 91, hw: 3.0, h: 4.3 },
-  // (the crack: Scene 1 ends at its mouth, the chamber's light through it)
-  { x: 14.6, z: 94.6, hw: 1.9, h: 3.7 },
-  { x: 15.8, z: 97.3, hw: 1.0, h: 2.9 },
-  { x: 17.0, z: 100.0, hw: 0.95, h: 2.9 },
+  { x: 14.6, z: 94.6, hw: 3.0, h: 4.3 },
+  { x: 15.8, z: 97.3, hw: 3.0, h: 4.3 },
+  { x: 17.0, z: 100.0, hw: 3.0, h: 4.3 },
 ];
 /** Which of PATH's points is the passage's old end, where the crack begins (Scene 1's "passage's end"). */
 const CRACK_POINT = 8;
+/**
+ * THE CRACK, by how far into it (a share of its length): half width, height, and the arch's shape there (3 straight walls and
+ * a flat roof, under 2 a cleft pinched at the top). He is kept 0.45 m round (playerMotion), so where it is narrowest he
+ * walks its middle line.
+ */
+const CRACK: readonly { readonly at: number; readonly hw: number; readonly h: number; readonly power: number }[] = [
+  { at: 0, hw: 3.0, h: 4.3, power: 3 }, { at: 0.24, hw: 1.55, h: 4.0, power: 2.4 }, { at: 0.42, hw: 0.72, h: 3.6, power: 1.75 },
+  { at: 0.68, hw: 0.64, h: 3.4, power: 1.7 }, { at: 0.84, hw: 1.05, h: 3.2, power: 2.4 }, { at: 0.95, hw: 1.2, h: 3.2, power: 3 }, { at: 1, hw: 1.2, h: 3.2, power: 3 },
+];
 
-/** How far apart the rings are along the passage (metres). */
+/** How far apart the rings are along the passage (metres), for walking, the camera and the beam. */
 const RING_STEP = 0.5;
-/** Points round each arch, floor to floor. */
-const ARCH_POINTS = 18;
+/** The drawn rock: how far apart its points are along the passage (metres), and how many go round each arch. */
+const DRAWN_STEP = 0.24;
+const DRAWN_ROUND = 44;
+/** One drawn length of the passage (metres), and how far off the dark has swallowed it. */
+const LENGTH = 12;
+const LOST_FROM = 46;
 /** The arch's shape: 2 is a half ellipse; higher, its walls stand straighter and its roof is flatter. */
 const ARCH_POWER = 3;
-/** How far the rock may stand OUT past the smooth arch (metres): its roughness. */
-const ROCK_OUT = 0.32;
+/** How far the rock may stand back past the smooth arch (metres): its roughness. */
+const ROCK_OUT = 0.52;
 /** How far short of the smooth arch his middle stops (beyond his own size), so he never brushes the rock. */
 const WALL_ROOM = 0.12;
-/** The camera keeps this far inside the rock (metres). */
-const CAMERA_ROOM = 0.22;
+/** The worked arches: how far along each is (metres), clear of every marking. */
+const RIBS = [11, 19, 35.6, 46, 57, 69.4, 80, 90.2] as const;
+const RIB = { wide: 0.56, proud: 0.05, deep: 0.42 } as const;
+/** One reading of the scanner sweeps a marking in this long (the story's SCAN_SECONDS), seconds; and its glow then dies in this long. */
+const SWEEP_SECONDS = 2.4;
+const AFTERGLOW = 1.3;
 
 /** One marking panel, as the story knows it. */
 export interface Marking {
@@ -91,7 +110,7 @@ export interface Marking {
   /** How far along the passage it is (metres from the start). */
   readonly s: number;
   readonly inscription: Inscription;
-  /** Set how much it glows, 0 (not at all) .. 1 (being scanned). */
+  /** Set how much it glows, 0 (not at all) .. 1; over 0.5 the scanner is reading it: the light sweeps across it. */
   setGlow(amount: number): void;
 }
 
@@ -120,38 +139,32 @@ const MARKINGS: readonly { id: string; s: number; side: 1 | -1; y: number; w: nu
   { id: 'decor6', s: 85, side: 1, y: 1.4, w: 1.2, h: 0.7, scannable: false, worn: 0.4, ins: { rows: [[101, 101, 205, 101], [312, 101, 418, 101]], known: new Set(), reconstructed: 0 } },
 ];
 
-// ---- A little noise (rock roughness) ---------------------------------------------------------------------------------
+/** Where each marking lies in the carvings' picture (points), in MARKINGS' order. */
+const PICTURE = { w: 1024, h: 800 } as const;
+const CELLS: readonly (readonly [number, number, number, number])[] = [
+  [0, 0, 512, 286], [512, 0, 512, 292], [0, 292, 384, 296],
+  [0, 592, 288, 176], [288, 592, 256, 160], [544, 592, 266, 160], [812, 592, 212, 118], [384, 292, 320, 188], [704, 292, 320, 186],
+];
 
-/** A repeatable 0..1 number for a whole-numbered spot in space. */
-export function hash3(x: number, y: number, z: number): number {
-  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(z | 0, 2147483647);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-/** Smooth "value noise", 0..1: the hashed numbers at the corners round (x, y, z), blended smoothly. */
-function noise3(x: number, y: number, z: number): number {
-  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
-  const fx = x - xi, fy = y - yi, fz = z - zi;
-  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
-  const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-  const c = (dx: number, dy: number, dz: number): number => hash3(xi + dx, yi + dy, zi + dz);
-  return lerp(
-    lerp(lerp(c(0, 0, 0), c(1, 0, 0), u), lerp(c(0, 1, 0), c(1, 1, 0), u), v),
-    lerp(lerp(c(0, 0, 1), c(1, 0, 1), u), lerp(c(0, 1, 1), c(1, 1, 1), u), v), w);
-}
-/** Three layers of it, big lumps to small (0..1). */
-export function rock(x: number, y: number, z: number): number {
-  return 0.55 * noise3(x * 0.7, y * 0.7, z * 0.7) + 0.3 * noise3(x * 1.9, y * 1.9, z * 1.9) + 0.15 * noise3(x * 4.3, y * 4.3, z * 4.3);
-}
+const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 
-/** The arch's smooth wall at height `y` (0 at the floor): how far out from the middle it is. */
-function wallOut(hw: number, h: number, y: number): number {
+/** The smooth arch's wall at height `y` (0 at the floor): how far out from the middle it is. */
+function wallOut(hw: number, h: number, y: number, power = ARCH_POWER): number {
   const k = Math.min(1, Math.max(0, y / h));
-  return hw * Math.pow(1 - Math.pow(k, ARCH_POWER), 1 / ARCH_POWER);
+  return hw * Math.pow(1 - Math.pow(k, power), 1 / power);
 }
+
+/** The rock's own tones, dark beds to pale ones (its colour in white light). */
+const TONES = [[0.115, 0.108, 0.106], [0.15, 0.135, 0.122], [0.205, 0.176, 0.146], [0.24, 0.202, 0.158], [0.275, 0.246, 0.205]] as const;
+const TABLET = look([0.33, 0.3, 0.255], 0.62);
+const RIB_TONE = [0.235, 0.214, 0.186] as const;
+
+/** Where a point of the passage is, by how far along it, how far to the left of its middle line, and how high. */
+interface Along { x: number; z: number; tx: number; tz: number; hw: number; h: number; power: number }
 
 export class Tunnel {
-  /** Everything to draw: walls, floor, ends, roots, markings, the glow. */
+  /** Everything to draw: the rock in lengths, the carvings, the light in the crack. */
   readonly group = new THREE.Group();
   /** What stops him (given to his movement, input/playerMotion.ts). */
   readonly walls: Walls;
@@ -170,21 +183,31 @@ export class Tunnel {
   /** The crack's half width and height at its end (the chamber's doorway is cut to fit round it). */
   readonly endHalfWidth: number;
   readonly endHeight: number;
+  /** What falls from its roof (underground.ts gives it). */
+  dust: CaveDust | null = null;
+  /** The lights its stone is lit by, besides the flashlight. */
+  readonly light: PlaceLight;
 
-  // The rings (one per RING_STEP along the passage): middle, direction along, half width, height, distance along.
+  // The rings (one per RING_STEP along the passage): middle, direction along, half width, height, the arch's shape, distance along.
   private readonly px: number[] = [];
   private readonly pz: number[] = [];
   private readonly tx: number[] = [];
   private readonly tz: number[] = [];
   private readonly hw: number[] = [];
   private readonly ht: number[] = [];
+  private readonly power: number[] = [];
   private readonly sAt: number[] = [];
   /** The ring nearest him last frame: every search starts near it. */
   private hint = 0;
+  /** The drawn lengths, and from where to where each runs (metres along). */
+  private readonly lengths: { readonly mesh: THREE.Mesh; readonly from: number; readonly to: number }[] = [];
   private readonly glowLight: THREE.PointLight;
   /** How strong the crack's blue light is, 0..1 (the story turns it down when the lights go out). */
   private glowLevel = 1;
   private time = 0;
+  /** Each marking's glow: what the story asks, the scanner's sweep across it, and how lit it is now. */
+  private readonly glows: { asked: number; reading: number; sweep: number; lit: number }[] = [];
+  private readonly glowNumbers = Array.from({ length: MOST_GLOWS }, () => new THREE.Vector2(0, 2));
   private readonly disposables: { dispose(): void }[] = [];
 
   constructor() {
@@ -202,49 +225,31 @@ export class Tunnel {
       curve.getTangent(t, along);
       // (the width and height between the path's own points, by how far between them this ring is)
       const f = t * (PATH.length - 1), k = Math.min(PATH.length - 2, Math.floor(f)), m = f - k;
-      const smooth = m * m * (3 - 2 * m);
+      const part = m * m * (3 - 2 * m);
       this.px.push(point.x); this.pz.push(point.z);
       const flat = Math.hypot(along.x, along.z) || 1;
       this.tx.push(along.x / flat); this.tz.push(along.z / flat);
-      this.hw.push(PATH[k].hw + (PATH[k + 1].hw - PATH[k].hw) * smooth);
-      this.ht.push(PATH[k].h + (PATH[k + 1].h - PATH[k].h) * smooth);
+      this.hw.push(mix(PATH[k].hw, PATH[k + 1].hw, part));
+      this.ht.push(mix(PATH[k].h, PATH[k + 1].h, part));
+      this.power.push(ARCH_POWER);
       this.sAt.push(u * total);
       if (t >= crackT && crackFrom === total) crackFrom = u * total;
     }
     this.length = total;
     this.crackFrom = crackFrom;
+    // (the crack's own shape)
+    for (let i = 0; i <= rings; i++) {
+      const into = (this.sAt[i] - crackFrom) / (total - crackFrom);
+      if (into <= 0) continue;
+      const k = Math.max(0, CRACK.findIndex((c) => c.at >= into) - 1), a = CRACK[k], b = CRACK[k + 1], m = smooth(a.at, b.at, into);
+      this.hw[i] = mix(a.hw, b.hw, m); this.ht[i] = mix(a.h, b.h, m); this.power[i] = mix(a.power, b.power, m);
+    }
     const startRing = Math.round(2.5 / RING_STEP);
     this.start = { x: this.px[startRing], z: this.pz[startRing], yaw: Math.atan2(this.tx[startRing], this.tz[startRing]) };
 
-    // 2. THE STONE (one material for walls, floor and ends: lit, rough, faceted, coloured per point)
-    const stone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0, flatShading: true });
-    this.disposables.push(stone);
-    const walls = this.buildWalls();
-    const floor = this.buildFloor();
-    const ends = this.buildEnds();
-    const solid = new THREE.Mesh(mergeGeometries([walls, floor, ends]), stone);
-    walls.dispose(); floor.dispose(); ends.dispose();
-    solid.receiveShadow = true;
-    solid.castShadow = false;
-    solid.name = 'tunnel rock';
-    this.group.add(solid);
-    this.disposables.push(solid.geometry);
-
-    // 3. ROOTS, in clumps from cracks in the roof
-    const roots = this.buildRoots();
-    const rootMaterial = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 0.85, flatShading: true });
-    const rootMesh = new THREE.Mesh(roots, rootMaterial);
-    rootMesh.castShadow = true;
-    rootMesh.receiveShadow = true;
-    rootMesh.name = 'tunnel roots';
-    this.group.add(rootMesh);
-    this.disposables.push(roots, rootMaterial);
-
-    // 4. THE MARKINGS
-    this.markings = MARKINGS.map((m) => this.buildMarking(m));
-
-    // 5. THE WAY ON: the crack's far end opens into the chamber (chamber.ts builds the doorway round it). A blue light
-    //    just inside the crack's end: the chamber's light, washing its walls (it moves a little: the place is alive).
+    // 2. ITS LIGHTS: the beam's own bounce off the rock, and the chamber's blue along the crack
+    this.light = { ...placeLight(), uSecondAt: CAVE.uBounceAt, uSecondColour: CAVE.uBounceColour };
+    this.light.uSecondShape.value.set(-2, -1, 9, 1.25);
     const end = this.ringCount - 1;
     const ex = this.px[end], ez = this.pz[end], etx = this.tx[end], etz = this.tz[end];
     this.endAt = { x: ex, z: ez };
@@ -252,9 +257,44 @@ export class Tunnel {
     this.endHalfWidth = this.hw[end];
     this.endHeight = this.ht[end];
     this.gapAt.set(ex, 1.4, ez);
+    const mouth = this.pointAt(mix(crackFrom, total, 0.3), { x: 0, z: 0, tx: 0, tz: 0 });
+    this.light.uLineFrom.value.set(mouth.x, 1.3, mouth.z);
+    this.light.uLineTo.value.set(ex, 1.7, ez);
+    this.light.uLineShape.value.set(13, 1.35, 0.3);
+    // (and one of three.js's own just inside the crack's end, for John and the team as they come through)
     this.glowLight = new THREE.PointLight(0x4fa6ff, 6, 14, 2);
     this.glowLight.position.set(ex - etx * 1.2, 1.6, ez - etz * 1.2);
     this.group.add(this.glowLight);
+
+    // 3. THE ROCK, in lengths
+    const stone = stoneMaterial('passage', this.light);
+    this.disposables.push(stone);
+    for (let from = 0; from < total - 0.01; from += LENGTH) {
+      let to = Math.min(total, from + LENGTH);
+      if (total - to < LENGTH * 0.4) to = total;
+      const pile = new StonePile();
+      if (from === 0) this.deadEnd(pile);
+      this.rock(pile, from, to);
+      this.floor(pile, from, to);
+      this.ribs(pile, from, to);
+      this.rubble(pile, from, to);
+      this.roots(pile, from, to);
+      for (const [k, m] of MARKINGS.entries()) if (m.s >= from && m.s < to) this.tablet(pile, k);
+      const mesh = new THREE.Mesh(pile.build(), stone);
+      mesh.name = `passage ${Math.round(from)} m`;
+      this.group.add(mesh);
+      this.lengths.push({ mesh, from, to });
+      this.disposables.push(mesh.geometry);
+      if (to === total) break;
+    }
+
+    // 4. THE MARKINGS: the symbols cut into the tablets
+    this.markings = MARKINGS.map((m, k) => {
+      this.glows.push({ asked: 0, reading: 0, sweep: 2, lit: 0 });
+      const { at, facing } = this.markingPlace(k), glow = this.glows[k];
+      return { id: m.id, scannable: m.scannable, at, facing, s: m.s, inscription: m.ins, setGlow: (amount: number) => { glow.asked = amount; if (amount > 0.5) glow.reading = 0.3; } };
+    });
+    this.carve();
 
     this.walls = { move: (x, z, sx, sz, out) => this.move(x, z, sx, sz, out) };
   }
@@ -263,234 +303,244 @@ export class Tunnel {
 
   // ---- Building -----------------------------------------------------------------------------------------------------
 
-  /** How much the rock is smoothed near a scannable marking (so the panel lies on the wall): 0 flat .. 1 rough. */
+  /** The passage at `s` metres along: its middle, its way, its width, height and shape. */
+  private readonly here: Along = { x: 0, z: 0, tx: 0, tz: 1, hw: 1, h: 1, power: 3 };
+  private along(s: number, out: Along = this.here): Along {
+    this.pointAt(s, out);
+    const f = Math.min(this.ringCount - 1.001, Math.max(0, s / RING_STEP)), i = Math.floor(f), k = f - i;
+    out.hw = mix(this.hw[i], this.hw[i + 1], k); out.h = mix(this.ht[i], this.ht[i + 1], k); out.power = mix(this.power[i], this.power[i + 1], k);
+    return out;
+  }
+  /** A spot `lat` metres left of the middle line, `y` up. (Left is the way along turned a quarter.) */
+  private spot(p: Along, lat: number, y: number, out: THREE.Vector3): THREE.Vector3 { return out.set(p.x + p.tz * lat, y, p.z - p.tx * lat); }
+
+  /** How much the rock is smoothed near a marking (so its tablet lies in the wall): 0 flat .. 1 rough. */
   private roughnessNear(s: number, side: number, y: number): number {
     let rough = 1;
     for (const m of MARKINGS) {
-      if (m.side !== side) continue;
-      const along = Math.abs(s - m.s) - m.w / 2, up = Math.abs(y - m.y) - m.h / 2;
-      const away = Math.max(along, up);
-      // (flat over the panel, rough again within half a metre of its edge)
-      rough = Math.min(rough, Math.max(0.05, Math.min(1, away / 0.5)));
+      if (m.side !== side || Math.abs(s - m.s) > 2.5) continue;
+      const along = Math.abs(s - m.s) - m.w / 2 - 0.05, up = Math.abs(y - m.y) - m.h / 2 - 0.05;
+      rough = Math.min(rough, smooth(0, 0.45, Math.max(along, up)));
     }
     return rough;
   }
 
-  /** The stone's colour at a point: strata of brown and grey, darker near the floor. */
-  private stoneColour(x: number, y: number, z: number, out: THREE.Color): THREE.Color {
-    const n = rock(x * 0.8 + 11, y * 0.8, z * 0.8);
-    const band = 0.5 + 0.5 * Math.sin(y * 6.5 + n * 5);
-    const light = 0.24 + 0.16 * band + 0.1 * (n - 0.5);
-    const floorDark = y < 0.35 ? 0.8 + y * 0.57 : 1;
-    // (a brown-grey, a little warmer in the lighter bands; kept fairly grey, as the flashlight is warm already)
-    out.setRGB(light * 1.07 * floorDark, light * 1.0 * floorDark, light * 0.9 * floorDark);
-    return out;
+  /** The rock at `s` along and `k` (0..1) round the arch from the right foot over the roof to the left: how it lies there. */
+  private readonly bedL: Bed = { back: 0, id: 0 };
+  private readonly bedR: Bed = { back: 0, id: 0 };
+  private readonly bed: Bed = { back: 0, id: 0 };
+  private rockAt(p: Along, s: number, k: number, out: THREE.Vector3): Bed {
+    const theta = -0.05 + (Math.PI + 0.1) * k, c = Math.cos(theta), sn = Math.sin(theta);
+    const lat = -(Math.sign(c) || 1) * p.hw * Math.pow(Math.abs(c), 2 / p.power);
+    const y = (sn >= 0 ? 1 : -1) * p.h * Math.pow(Math.abs(sn), 2 / p.power);
+    // (each wall has its own beds; over the roof one runs into the other)
+    const left = smooth(-0.3, 0.3, lat / p.hw);
+    beds(s, y, 0.46, 5, this.bedL); beds(s, y, 0.52, 9, this.bedR);
+    const back = this.bed.back = mix(this.bedR.back, this.bedL.back, left);
+    this.bed.id = left > 0.5 ? this.bedL.id : this.bedR.id;
+    const rough = Math.min(1, Math.max(0.3, p.hw / 1.5)) * this.roughnessNear(s, lat > 0 ? 1 : -1, y);
+    const out0 = ROCK_OUT * rough * (0.68 * back + 0.42 * rock(p.x + p.tz * lat, y * 1.3, p.z - p.tx * lat));
+    // (out from the arch's middle: never in)
+    const ox = lat / p.hw, oy = (y - p.h * 0.35) / p.h, l = Math.hypot(ox, oy) || 1;
+    this.spot(p, lat + (ox / l) * out0, y + (oy / l) * out0, out);
+    return this.bed;
   }
 
-  private buildWalls(): THREE.BufferGeometry {
-    const positions: number[] = [], colours: number[] = [], index: number[] = [];
-    const colour = new THREE.Color();
-    const across = ARCH_POINTS + 1;
-    for (let i = 0; i < this.ringCount; i++) {
-      const cx = this.px[i], cz = this.pz[i], lx = this.tz[i], lz = -this.tx[i];   // (left is the tangent turned a quarter)
-      const hw = this.hw[i], h = this.ht[i], s = this.sAt[i];
-      for (let j = 0; j <= ARCH_POINTS; j++) {
-        // round the arch from the RIGHT floor (theta 0) over the roof to the LEFT floor (theta pi), a little below the
-        // floor at each end so no crack shows where wall meets floor
-        const theta = -0.06 + (Math.PI + 0.12) * (j / ARCH_POINTS);
-        const c = Math.cos(theta), sn = Math.sin(theta);
-        const side = Math.sign(c) || 1;
-        // (the superellipse: its walls stand straighter than a half ellipse's)
-        const lat = -side * hw * Math.pow(Math.abs(c), 2 / ARCH_POWER);   // (theta 0 is the right: minus "left")
-        const y = (sn >= 0 ? 1 : -1) * h * Math.pow(Math.abs(sn), 2 / ARCH_POWER);
-        // OUT by the rock's roughness, along the way out from the arch's middle (never in)
-        const ox = lat / hw, oy = (y - h * 0.35) / h;
-        const ol = Math.hypot(ox, oy) || 1;
-        const wx = cx + lx * lat, wz = cz + lz * lat;
-        const out = ROCK_OUT * rock(wx, y, wz) * this.roughnessNear(s, lat > 0 ? 1 : -1, y);
-        const px = wx + lx * (ox / ol) * out, pz = wz + lz * (ox / ol) * out, py = y + (oy / ol) * out;
-        positions.push(px, py, pz);
-        this.stoneColour(px, py, pz, colour);
-        colours.push(colour.r, colour.g, colour.b);
-      }
-    }
-    for (let i = 0; i < this.ringCount - 1; i++) {
-      for (let j = 0; j < ARCH_POINTS; j++) {
-        const a = i * across + j, b = a + 1, c = a + across, d = c + 1;
-        // (wound to face INTO the passage: it is seen from inside; up the arch x along the passage points in)
-        index.push(a, b, c, b, d, c);
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
-    g.setIndex(index);
-    g.computeVertexNormals();
-    return g;
+  /** The rock's colour, its damp and how open it lies, at a point of the wall. */
+  private paintRock(out: Look, x: number, y: number, z: number, id: number, back: number): void {
+    const n = noise3(x * 0.55, y * 0.55, z * 0.55), t = Math.min(3.999, Math.max(0, id * 3.4 + n * 1.1)), k = Math.floor(t), a = TONES[k], b = TONES[k + 1], m = t - k;
+    // (soil has washed down over the foot of it)
+    const soil = smooth(0.75, 0.05, y + 0.5 * (n - 0.5));
+    out.tint[0] = mix(mix(a[0], b[0], m), 0.125, soil * 0.7); out.tint[1] = mix(mix(a[1], b[1], m), 0.1, soil * 0.7); out.tint[2] = mix(mix(a[2], b[2], m), 0.076, soil * 0.7);
+    out.tint[3] = (0.42 + 0.58 * smooth(-0.05, 0.7, y)) * (1 - 0.42 * back);
+    // (damp: down the face in broad streaks)
+    const damp = smooth(0.56, 0.74, noise3(x * 0.42 + 9, y * 0.1, z * 0.42));
+    out.info[0] = 1; out.info[1] = 0.12 + 0.75 * damp; out.info[2] = 0; out.info[3] = 0;
   }
 
-  private buildFloor(): THREE.BufferGeometry {
-    // A strip along the passage, flat at y = 0, a little wider than the walls (they stand out past it, over it)
-    const positions: number[] = [], colours: number[] = [], index: number[] = [];
-    const colour = new THREE.Color();
-    const ACROSS = 6;
-    for (let i = 0; i < this.ringCount; i++) {
-      const cx = this.px[i], cz = this.pz[i], lx = this.tz[i], lz = -this.tx[i];
-      const half = this.hw[i] + ROCK_OUT + 0.05;
-      for (let k = 0; k <= ACROSS; k++) {
-        const lat = -half + (2 * half * k) / ACROSS;
-        const x = cx + lx * lat, z = cz + lz * lat;
-        positions.push(x, 0, z);
-        // (darker, packed earth and grit)
-        const n = rock(x * 1.3, 0, z * 1.3);
-        const v = 0.15 + 0.1 * n;
-        colour.setRGB(v * 1.07, v, v * 0.9);
-        colours.push(colour.r, colour.g, colour.b);
-      }
-    }
-    for (let i = 0; i < this.ringCount - 1; i++) {
-      for (let k = 0; k < ACROSS; k++) {
-        const a = i * (ACROSS + 1) + k, b = a + 1, c = a + ACROSS + 1, d = c + 1;
-        // (facing up: along the passage x across to the left points up)
-        index.push(a, c, b, b, c, d);
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
-    g.setIndex(index);
-    g.computeVertexNormals();
-    return g;
+  private rock(pile: StonePile, from: number, to: number): void {
+    const n = Math.max(1, Math.round((to - from) / DRAWN_STEP)), p: Along = { ...this.here };
+    // (`u` runs back along the passage, `v` round the arch, so the sheet faces in. It is not dressed, so its `uv` is free to
+    //  carry how far each point stands back and which bed it is in to its paint)
+    pile.sheet(n, DRAWN_ROUND, (i, j, out, uv) => {
+      const s = to - ((to - from) * i) / n, r = this.rockAt(this.along(s, p), s, j / DRAWN_ROUND, out);
+      uv.set(r.back, r.id);
+    }, (x, y, z, out, back, id) => this.paintRock(out, x, y, z, id, back));
   }
 
-  /** The rock face closing the START (a lumpy fan across the arch, bulging a little into the passage). */
-  private buildEnds(): THREE.BufferGeometry {
-    const positions: number[] = [], colours: number[] = [], index: number[] = [];
-    const colour = new THREE.Color();
-    const face = (ring: number, inward: number): void => {
-      const cx = this.px[ring], cz = this.pz[ring], lx = this.tz[ring], lz = -this.tx[ring];
-      const tx = this.tx[ring] * inward, tz = this.tz[ring] * inward;
-      const hw = this.hw[ring] + ROCK_OUT, h = this.ht[ring] + ROCK_OUT;
-      const base = positions.length / 3;
-      const RINGS = 5;
-      // (the middle first, then rings of points out to the arch's edge)
-      positions.push(cx + tx * 0.35, h * 0.4, cz + tz * 0.35);
-      this.stoneColour(cx, h * 0.4, cz, colour); colours.push(colour.r, colour.g, colour.b);
-      for (let r = 1; r <= RINGS; r++) {
-        const k = r / RINGS;
-        for (let j = 0; j <= ARCH_POINTS; j++) {
-          const theta = -0.06 + (Math.PI + 0.12) * (j / ARCH_POINTS);
-          const c = Math.cos(theta), sn = Math.sin(theta);
-          const lat = -(Math.sign(c) || 1) * hw * Math.pow(Math.abs(c), 2 / ARCH_POWER) * k;
-          const y = h * 0.4 + ((sn >= 0 ? 1 : -1) * h * Math.pow(Math.abs(sn), 2 / ARCH_POWER) - h * 0.4) * k;
-          const x0 = cx + lx * lat, z0 = cz + lz * lat;
-          // (bulging in toward the middle, lumpy)
-          const bulge = (1 - k * k) * 0.35 + (rock(x0, y, z0) - 0.5) * 0.4 * (1 - k * 0.6);
-          const x = x0 + tx * bulge, z = z0 + tz * bulge;
-          positions.push(x, Math.max(-0.05, y), z);
-          this.stoneColour(x, y, z, colour); colours.push(colour.r, colour.g, colour.b);
-        }
-      }
-      const across = ARCH_POINTS + 1;
-      for (let j = 0; j < ARCH_POINTS; j++) {
-        const a = base + 1 + j, b = a + 1;
-        if (inward > 0) index.push(base, b, a); else index.push(base, a, b);
-      }
-      for (let r = 1; r < RINGS; r++) {
-        for (let j = 0; j < ARCH_POINTS; j++) {
-          const a = base + 1 + (r - 1) * across + j, b = a + 1, c = a + across, d = c + 1;
-          if (inward > 0) index.push(a, b, c, b, d, c); else index.push(a, c, b, b, c, d);
-        }
-      }
-    };
-    face(0, 1);
-    // (the far end is open since 2026-11-28: the crack comes out into the chamber)
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
-    g.setIndex(index);
-    g.computeVertexNormals();
-    return g;
+  /** Packed earth, a little hollowed, pools lying in it; scree heaped along the foot of the walls. */
+  private floor(pile: StonePile, from: number, to: number): void {
+    const n = Math.max(1, Math.round((to - from) / 0.34)), ACROSS = 14, p: Along = { ...this.here };
+    pile.sheet(ACROSS, n, (i, j, out) => {
+      const s = from + ((to - from) * j) / n;
+      this.along(s, p);
+      const half = p.hw + ROCK_OUT * 0.8 + 0.1, lat = half * (1 - (2 * i) / ACROSS);
+      this.spot(p, lat, 0, out);
+      const heap = smooth(p.hw - 0.42, p.hw + 0.3, Math.abs(lat)) * Math.min(1, p.hw / 1.5);
+      out.y = -0.035 * noise3(out.x * 0.9, 1, out.z * 0.9) + heap * (0.1 + 0.3 * noise3(out.x * 1.4, 4, out.z * 1.4));
+    }, (x, y, z, out) => {
+      const t = rock(x * 1.1, 2, z * 1.1);
+      out.tint[0] = 0.115 + 0.1 * t; out.tint[1] = 0.096 + 0.084 * t; out.tint[2] = 0.075 + 0.066 * t;
+      out.tint[3] = y > 0.02 ? 0.62 : 0.95;
+      out.info[0] = 0.9; out.info[1] = y > 0.02 ? 0.1 : 0.15 + 0.85 * smooth(0.5, 0.68, noise3(x * 0.38 + 3, 7, z * 0.38)); out.info[2] = 0; out.info[3] = 0;
+    });
   }
 
-  /** Clumps of roots from the roof: each a thin, tapering, slightly bent tube, longest where the roof is low. */
-  private buildRoots(): THREE.BufferGeometry {
-    const parts: THREE.BufferGeometry[] = [];
-    const random = (n: number): number => hash3(n, 17, 3);
-    let n = 0;
-    // (a clump every few metres, more of them in the low middle stretch)
-    for (let s = 4; s < this.length - 4; s += 3 + random(n++) * 4) {
-      const ring = Math.min(this.ringCount - 1, Math.round(s / RING_STEP));
-      const cx = this.px[ring], cz = this.pz[ring], lx = this.tz[ring], lz = -this.tx[ring];
-      const hw = this.hw[ring], h = this.ht[ring];
-      const many = 2 + Math.floor(random(n++) * (h < 3 ? 5 : 3));
-      const crackLat = (random(n++) - 0.5) * hw * 0.9;
+  /** The rock he has "been staring at for twenty minutes": the passage's start, choked with fallen blocks. */
+  private deadEnd(pile: StonePile): void {
+    const p = this.along(0, { ...this.here }), v = new THREE.Vector3();
+    // (a face right across, a little inside the first length, bulging toward him)
+    pile.sheet(14, 8, (i, j, out) => {
+      const lat = (p.hw + 0.7) * (1 - (2 * i) / 14), y = -0.1 + ((p.h + 0.7) * j) / 8;
+      const bulge = 0.75 * (1 - Math.pow(Math.abs(lat) / (p.hw + 0.7), 2)) * (1 - 0.6 * (j / 8)) + 0.55 * rock(lat * 1.4, y * 1.4, 77);
+      this.spot(p, lat, y, out);
+      out.x += p.tx * (bulge - 0.15); out.z += p.tz * (bulge - 0.15);
+    }, (x, y, z, out) => this.paintRock(out, x, y, z, hash3(Math.floor(y * 2.2), 5, 5), 0.3), { flip: true });
+    for (let k = 0; k < 26; k++) {
+      const c = (n: number): number => hash3(k, n, 501), r = 0.14 + 0.36 * c(1) * c(1), lat = (c(2) * 2 - 1) * (p.hw + 0.1), up = Math.max(0, 1.25 - c(3) * 1.6);
+      this.spot(p, lat, up * c(4), v);
+      const ahead = 0.5 + 0.75 * c(5) * (1 - up * 0.4);
+      const tone = TONES[1 + Math.floor(c(6) * 3.9)];
+      pile.lump(v.x + p.tx * ahead, Math.max(r * 0.35, v.y), v.z + p.tz * ahead, r, 0.8, (n) => hash3(k, n, 502), look(tone, 1, 0.1, 0, 0, 0.8), r > 0.3);
+    }
+  }
+
+  /** The worked arches: a band of cut blocks round the passage, some of them fallen out. */
+  private ribs(pile: StonePile, from: number, to: number): void {
+    const p: Along = { ...this.here }, ROUND = 40;
+    for (const [n, s0] of RIBS.entries()) {
+      if (s0 < from || s0 >= to) continue;
+      const half = RIB.wide / 2, line = [[-half, RIB.deep], [-half, 0.03], [-half + 0.03, 0], [half - 0.03, 0], [half, 0.03], [half, RIB.deep]] as const;
+      const at = this.along(s0, { ...this.here }), long = (2 * at.h + at.hw * 1.3) / ROUND;
+      // (whole blocks gone: the band stands back there)
+      const gone = (j: number): number => { const b = Math.floor((j * long) / 0.86); return hash3(b, n, 611) > 0.7 ? 0.16 + 0.2 * hash3(b, n, 612) : 0; };
+      pile.sheet(line.length - 1, ROUND, (i, j, out, uv) => {
+        this.along(s0 + line[i][0], p);
+        const k = j / ROUND, theta = -0.04 + (Math.PI + 0.08) * k, c = Math.cos(theta), sn = Math.sin(theta);
+        const lat = -(Math.sign(c) || 1) * p.hw * Math.pow(Math.abs(c), 2 / p.power), y = (sn >= 0 ? 1 : -1) * p.h * Math.pow(Math.abs(sn), 2 / p.power);
+        const back = line[i][1] - RIB.proud + Math.max(gone(j), gone(j - 0.5)) * (i > 0 && i < line.length - 1 ? 1 : 0) + 0.02 * noise3(lat * 5, y * 5, s0);
+        const ox = lat / p.hw, oy = (y - p.h * 0.35) / p.h, l = Math.hypot(ox, oy) || 1;
+        this.spot(p, lat + (ox / l) * back, y + (oy / l) * back, out);
+        uv.set(line[i][0] + n * 3.1, j * long);
+      }, (_x, y, _z, out) => {
+        const worn = 0.85 + 0.15 * noise3(y * 3, s0, 2);
+        out.tint[0] = RIB_TONE[0] * worn; out.tint[1] = RIB_TONE[1] * worn; out.tint[2] = RIB_TONE[2] * worn; out.tint[3] = 0.5 + 0.5 * smooth(-0.05, 0.5, y);
+        out.info[0] = 0.7; out.info[1] = 0.1; out.info[2] = 1; out.info[3] = 0;
+      }, { flip: true });
+      // (and lie at its foot)
+      for (let k = 0; k < 3; k++) {
+        const side = k % 2 ? 1 : -1, c = (q: number): number => hash3(k + n * 7, q, 633), v = new THREE.Vector3();
+        const q = this.along(s0 + (c(1) - 0.5) * 2.2, { ...this.here });
+        this.spot(q, side * (q.hw - 0.08 - 0.12 * c(2)), 0, v);
+        const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((c(3) - 0.5) * 0.5, c(4) * 6, (c(5) - 0.5) * 0.7)).setPosition(v.x, 0.12, v.z);
+        pile.block(0.3 + 0.2 * c(6), 0.24, 0.26 + 0.12 * c(7), m, look(RIB_TONE, 0.8, 0.1, 0, 0, 0.8), 0.025);
+      }
+    }
+  }
+
+  /** Fallen stone along the foot of the walls, thick in some places, thin in others; never in his lane. */
+  private rubble(pile: StonePile, from: number, to: number): void {
+    const p: Along = { ...this.here }, v = new THREE.Vector3();
+    const many = Math.round((to - from) * 9);
+    for (let k = 0; k < many; k++) {
+      const c = (n: number): number => hash3(k + Math.round(from) * 131, n, 77);
+      const s = from + (to - from) * c(1), side = c(2) < 0.5 ? -1 : 1;
+      if (c(3) > 0.35 + 0.75 * noise3(s * 0.35, side, 4)) continue;
+      this.along(s, p);
+      const wide = Math.min(1, p.hw / 1.6), r = (0.035 + 0.24 * Math.pow(c(4), 3.2)) * wide;
+      this.spot(p, side * (p.hw - 0.4 * wide * (1 - r * 2) + 0.55 * wide * c(5) * c(5)), 0, v);
+      const tone = TONES[1 + Math.floor(c(6) * 3.99) % 4];
+      pile.lump(v.x, r * 0.3 + 0.06 * c(8), v.z, r, 0.62 + 0.3 * c(7), (n) => hash3(k, n, 78), look(tone, 1, 0.1, 0, 0, 0.78), r > 0.17);
+    }
+  }
+
+  /** Roots, in bundles from cracks in the roof: a few thick ones, more thin ones, and some that have crept down the wall. */
+  private roots(pile: StonePile, from: number, to: number): void {
+    const p: Along = { ...this.here }, bark = look([0.15, 0.098, 0.062], 0.5, 0.05), thin = look([0.21, 0.15, 0.1], 0.3, 0.05);
+    for (let slot = Math.floor(from / 4.2); slot * 4.2 < to; slot++) {
+      const c0 = (n: number): number => hash3(slot, n, 17), s0 = slot * 4.2 + 1.2 + 2.4 * c0(1);
+      if (s0 < Math.max(4, from) || s0 >= to || s0 > this.crackFrom + 1 || c0(2) < 0.2 || RIBS.some((r) => Math.abs(r - s0) < 0.8)) continue;
+      this.along(s0, p);
+      const low = p.h < 3, many = 5 + Math.floor(c0(3) * (low ? 9 : 6)), crack = (c0(4) - 0.5) * 1.3 * p.hw;
       for (let r = 0; r < many; r++) {
-        const lat = crackLat + (random(n++) - 0.5) * 0.6;
-        const top = wallOut(hw, h, 0) > Math.abs(lat) ? h * Math.pow(1 - Math.pow(Math.abs(lat) / hw, ARCH_POWER), 1 / ARCH_POWER) : h * 0.6;
-        const x = cx + lx * lat + this.tx[ring] * (random(n++) - 0.5) * 0.8;
-        const z = cz + lz * lat + this.tz[ring] * (random(n++) - 0.5) * 0.8;
-        // (never so long that his head walks into it: a root ends at least 2.1 m up, or in a low roof at 0.4 m long)
-        const long = Math.max(0.25, Math.min(0.4 + random(n++) * 1.3, top - 2.1));
-        const bend = new THREE.Vector3((random(n++) - 0.5) * 0.25, 0, (random(n++) - 0.5) * 0.25);
-        const points = [0, 0.33, 0.66, 1].map((k) => new THREE.Vector3(x + bend.x * k * k, top + 0.15 - long * k, z + bend.z * k * k));
-        const path = new THREE.CatmullRomCurve3(points);
-        const tube = new THREE.TubeGeometry(path, 5, 0.03 + random(n++) * 0.025, 5, false);
-        // (tapering: each ring of the tube drawn in toward its line, more toward the tip)
-        const pos = tube.attributes.position as THREE.BufferAttribute;
-        const centre = new THREE.Vector3();
-        for (let v = 0; v < pos.count; v++) {
-          const ringOf = Math.floor(v / 6);
-          const k = ringOf / 5;
-          path.getPointAt(Math.min(1, k), centre);
-          const taper = 1 - k * 0.85;
-          pos.setXYZ(v, centre.x + (pos.getX(v) - centre.x) * taper, centre.y + (pos.getY(v) - centre.y) * taper, centre.z + (pos.getZ(v) - centre.z) * taper);
+        const c = (n: number): number => hash3(slot * 40 + r, n, 19), fine = r > 2;
+        const s = s0 + (c(1) - 0.5) * 1.5, lat = Math.max(-0.93, Math.min(0.93, (crack + (c(2) - 0.5) * 0.7) / p.hw)) * p.hw;
+        this.along(s, p);
+        const top = p.h * Math.pow(1 - Math.pow(Math.min(0.99, Math.abs(lat) / p.hw), p.power), 1 / p.power) + 0.35;
+        // (over his way they end above his head; by the wall they may hang lower)
+        const clear = Math.abs(lat) > p.hw - 0.5 ? 1.0 : 2.12, long = Math.max(0.5, Math.min(0.55 + c(3) * (fine ? 1.7 : 1.3), top - clear)), sway = 0.1 + 0.22 * c(4), a = c(5) * 6.28;
+        const line: THREE.Vector3[] = [], steps = fine ? 5 : 8;
+        for (let k = 0; k <= steps; k++) {
+          const t = k / steps, v = this.spot(p, lat, top - long * t, new THREE.Vector3()), w = sway * t * (1 + 0.5 * Math.sin(t * 7 + a));
+          v.x += Math.cos(a) * w + 0.035 * Math.sin(t * 9 + r); v.z += Math.sin(a) * w + 0.035 * Math.cos(t * 8 + r);
+          line.push(v);
         }
-        tube.deleteAttribute('uv');
-        tube.computeVertexNormals();
-        parts.push(tube);
+        const thick = fine ? 0.005 + 0.006 * c(6) : 0.016 + 0.024 * c(6);
+        pile.tube(line, (t) => thick * (1 - 0.82 * t) * (1 + 0.25 * Math.sin(t * 13 + r)), fine ? 3 : 5, fine ? thin : bark);
+      }
+      // (one that has crept down the wall, held to it)
+      if (c0(6) > 0.45) {
+        const side = crack > 0 ? 1 : -1, line: THREE.Vector3[] = [], down = 0.55 + 0.3 * c0(7);
+        for (let k = 0; k <= 9; k++) {
+          const t = k / 9, s = s0 + (t - 0.2) * 1.7 * (c0(8) - 0.5) + 0.12 * Math.sin(t * 8 + slot), y = p.h * (0.97 - down * t);
+          this.along(Math.min(this.length, Math.max(0, s)), p);
+          line.push(this.spot(p, side * (wallOut(p.hw, p.h, y, p.power) + 0.03), y, new THREE.Vector3()));
+        }
+        pile.tube(line, (t) => 0.034 * (1 - 0.75 * t) * (1 + 0.2 * Math.sin(t * 17)), 5, bark);
       }
     }
-    const merged = mergeGeometries(parts);
-    for (const p of parts) p.dispose();
-    return merged;
   }
 
-  private buildMarking(m: (typeof MARKINGS)[number]): Marking {
-    const ring = Math.min(this.ringCount - 1, Math.round(m.s / RING_STEP));
-    const cx = this.px[ring], cz = this.pz[ring], lx = this.tz[ring], lz = -this.tx[ring];
-    // (on the smooth wall at its height, a couple of centimetres proud of it; the rock is smoothed there)
-    const lat = m.side * (wallOut(this.hw[ring], this.ht[ring], m.y) - 0.02);
-    const at = new THREE.Vector3(cx + lx * lat, m.y, cz + lz * lat);
-    const facing = new THREE.Vector3(-lx * m.side, 0, -lz * m.side);
-    // THE CARVING (story/glyphs.ts), and, for one that can be scanned, the same symbols in white to glow with
-    const pixels = 256;
-    const carved = new THREE.CanvasTexture(inscriptionCanvas(m.ins, Math.round(pixels * m.w / m.h), pixels, m.worn, m.s * 31));
-    carved.colorSpace = THREE.SRGBColorSpace;
-    carved.anisotropy = 4;
-    const material = new THREE.MeshStandardMaterial({ map: carved, transparent: true, roughness: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-    this.disposables.push(carved, material);
-    if (m.scannable) {
-      // (the same symbols, worn the same, in white on black: only they glow)
-      const source = carved.image as HTMLCanvasElement;
-      const glow = new THREE.CanvasTexture(inscriptionGlowCanvas(m.ins, source.width, source.height, m.worn, m.s * 31));
-      glow.colorSpace = THREE.SRGBColorSpace;
-      material.emissiveMap = glow;
-      material.emissive = new THREE.Color(0x5ee8c8);
-      material.emissiveIntensity = 0;
-      this.disposables.push(glow);
+  /** Where marking `k` is: its tablet's middle, on the smooth wall, and the way it faces (in). */
+  private markingPlace(k: number): { at: THREE.Vector3; facing: THREE.Vector3 } {
+    const m = MARKINGS[k], p = this.along(m.s, { ...this.here });
+    const at = this.spot(p, m.side * wallOut(p.hw, p.h, m.y), m.y, new THREE.Vector3()), facing = new THREE.Vector3(-p.tz * m.side, 0, p.tx * m.side);
+    // (the wall leans in over it, and the passage bends: brought out until no part of the wall stands before it)
+    let most = 0;
+    const v = new THREE.Vector3(), q: Along = { ...this.here };
+    for (let i = -4; i <= 4; i++) for (const y of [m.y - m.h / 2, m.y + m.h / 2 + 0.05]) {
+      this.along(m.s + (i / 4) * (m.w / 2 + 0.1), q);
+      this.spot(q, m.side * wallOut(q.hw, q.h, y), y, v);
+      most = Math.max(most, (v.x - at.x) * facing.x + (v.z - at.z) * facing.z);
     }
-    const panel = new THREE.Mesh(new THREE.PlaneGeometry(m.w, m.h), material);
-    panel.position.copy(at);
-    panel.lookAt(at.x + facing.x, at.y, at.z + facing.z);
-    panel.receiveShadow = true;
-    panel.name = `marking ${m.id}`;
-    this.group.add(panel);
-    this.disposables.push(panel.geometry);
-    return {
-      id: m.id, scannable: m.scannable, at, facing, s: m.s, inscription: m.ins,
-      setGlow: (amount: number) => { material.emissiveIntensity = Math.max(0, Math.min(1.6, amount * 1.6)); },
-    };
+    at.addScaledVector(facing, most + 0.02);
+    return { at, facing };
+  }
+  /** Its tablet: a slab of paler stone set in the rock, its face a hand's thickness proud, its edges knocked off. */
+  private tablet(pile: StonePile, k: number): void {
+    const m = MARKINGS[k], { at, facing } = this.markingPlace(k), turn = new THREE.Matrix4().makeRotationY(Math.atan2(facing.x, facing.z));
+    pile.block(m.w + 0.1, m.h + 0.1, 0.5, turn.setPosition(at.x - facing.x * 0.25, at.y, at.z - facing.z * 0.25), TABLET, 0.045);
+  }
+  /** The symbols on every tablet: one picture, one thing to draw. */
+  private carve(): void {
+    const cells: Carving[] = MARKINGS.map((m, k) => {
+      const [x, y, w, h] = CELLS[k];
+      return {
+        x, y, w, h, worn: m.worn,
+        draw: (g, cx, cy, cw, ch) => {
+          drawInscription(g, m.ins, cx + cw * 0.05, cy + ch * 0.07, cw * 0.9, ch * 0.86, m.worn, m.s * 31);
+          // (a line cut round them, a little inside the tablet's edge)
+          g.strokeStyle = 'rgba(255, 255, 255, 0.55)'; g.lineWidth = Math.max(2, cw * 0.007);
+          g.strokeRect(cx + cw * 0.022, cy + ch * 0.036, cw * 0.956, ch * 0.928);
+        },
+      };
+    });
+    const picture = carvingPicture(PICTURE.w, PICTURE.h, cells), pile = new StonePile(), panels: number[] = [], uv = new THREE.Vector2();
+    MARKINGS.forEach((m, k) => {
+      const { at, facing } = this.markings[k], across = new THREE.Vector3(facing.z, 0, -facing.x);
+      const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => {
+        const a = (u - 0.5) * m.w, x = at.x + across.x * a + facing.x * 0.004, z = at.z + across.z * a + facing.z * 0.004;
+        placeIn(cells[k], PICTURE, u, v, uv);
+        panels.push(u, v, k);
+        return pile.point(x, at.y + (v - 0.5) * m.h, z, facing.x, 0, facing.z, TABLET, uv.x, uv.y);
+      });
+      pile.face(corners[0], corners[1], corners[3], corners[2]);
+    });
+    const material = stoneMaterial('carved', this.light, { carvings: picture, glows: { value: this.glowNumbers } });
+    const mesh = new THREE.Mesh(pile.build(new Float32Array(panels)), material);
+    mesh.name = 'passage carvings';
+    this.group.add(mesh);
+    this.disposables.push(picture, material, mesh.geometry);
   }
 
   // ---- Where he is, and where he can go -------------------------------------------------------------------------------
@@ -500,10 +550,10 @@ export class Tunnel {
    * or past either end of the passage), the distance across from the passage's middle line (left +), and the
    * passage's half width and height there.
    */
-  private nearest(x: number, z: number, from: number | null): { i: number; t: number; lat: number; along: number; hw: number; h: number; d: number } {
+  private nearest(x: number, z: number, from: number | null): { i: number; t: number; lat: number; along: number; hw: number; h: number; power: number; d: number } {
     const last = this.ringCount - 2;
     const lo = from === null ? 0 : Math.max(0, from - 24), hi = from === null ? last : Math.min(last, from + 24);
-    let best = { i: lo, t: 0, lat: 0, along: 0, hw: this.hw[lo], h: this.ht[lo], d: Infinity };
+    let best = { i: lo, t: 0, lat: 0, along: 0, hw: this.hw[lo], h: this.ht[lo], power: this.power[lo], d: Infinity };
     for (let i = lo; i <= hi; i++) {
       const ax = this.px[i], az = this.pz[i], bx = this.px[i + 1], bz = this.pz[i + 1];
       const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
@@ -516,7 +566,7 @@ export class Tunnel {
         best = {
           i, t: i === 0 && raw < 0 ? raw : i === last && raw > 1 ? raw : t,
           lat: (x - qx) * lx + (z - qz) * lz, along: 0,
-          hw: this.hw[i] + (this.hw[i + 1] - this.hw[i]) * t, h: this.ht[i] + (this.ht[i + 1] - this.ht[i]) * t, d,
+          hw: this.hw[i] + (this.hw[i + 1] - this.hw[i]) * t, h: this.ht[i] + (this.ht[i + 1] - this.ht[i]) * t, power: this.power[i] + (this.power[i + 1] - this.power[i]) * t, d,
         };
         // (past the start or the end: how far past, along the passage)
         best.along = best.t < 0 ? best.t * Math.sqrt(len2) : best.t > 1 ? (best.t - 1) * Math.sqrt(len2) : 0;
@@ -572,7 +622,8 @@ export class Tunnel {
     let nx = x + stepX, nz = z + stepZ;
     const n = this.nearest(nx, nz, this.hint);
     const i = n.i, lx = this.tz[i], lz = -this.tx[i];
-    const room = Math.max(0.2, n.hw - HEROINE_RADIUS - WALL_ROOM);
+    // (in the crack there is hardly any: he edges along its middle line)
+    const room = Math.max(0.08, n.hw - HEROINE_RADIUS - WALL_ROOM);
     const endRoom = HEROINE_RADIUS + 0.35;
     // the middle line's point he is beside
     const qx = nx - lx * n.lat, qz = nz - lz * n.lat;
@@ -610,61 +661,50 @@ export class Tunnel {
     if (s < room + 0.4 || s > this.length - room - 0.4) return { ok: false, i: n.i };
     const hw = n.hw - room, h = n.h - room;
     if (hw <= 0 || h <= 0) return { ok: false, i: n.i };
-    const k = Math.pow(Math.abs(n.lat) / hw, ARCH_POWER) + Math.pow(Math.max(0, y) / h, ARCH_POWER);
+    const k = Math.pow(Math.abs(n.lat) / hw, n.power) + Math.pow(Math.max(0, y) / h, n.power);
     return { ok: k <= 1, i: n.i };
   }
 
-  /**
-   * THE CAMERA KEPT IN THE PASSAGE (cameraRig.ts `keepClear`): looking from `from` (by her, inside) to where the camera
-   * wants to be (`to`), the camera comes in along that line to just short of the first rock in the way.
-   */
-  keepClear(from: THREE.Vector3, to: THREE.Vector3): void {
-    const STEPS = 10;
-    let lastIn = 0, ring = this.hint;
-    // (the point it looks from must itself be in the passage: under a low roof the camera's pivot, above her head,
-    //  can be in the rock; it comes down until it is not)
-    for (let k = 0; k < 24 && !this.inside(from.x, from.y, from.z, CAMERA_ROOM, ring).ok && from.y > CAMERA_ROOM + 0.1; k++) from.y -= 0.1;
-    const probe = (k: number): boolean => {
-      const r = this.inside(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, from.z + (to.z - from.z) * k, CAMERA_ROOM, ring);
-      ring = r.i;
-      return r.ok;
-    };
-    for (let s = 1; s <= STEPS; s++) {
-      if (probe(s / STEPS)) { lastIn = s / STEPS; continue; }
-      // (between the last point inside and this one: halve the gap a few times to find the rock's edge)
-      let a = lastIn, b = s / STEPS;
-      for (let h = 0; h < 6; h++) { const m = (a + b) / 2; if (probe(m)) a = m; else b = m; }
-      to.set(from.x + (to.x - from.x) * a, from.y + (to.y - from.y) * a, from.z + (to.z - from.z) * a);
-      return;
-    }
+  /** How high the roof is over (x, z), metres. */
+  roofAt(x: number, z: number): number {
+    const n = this.nearest(x, z, this.hint);
+    return n.h * Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, Math.abs(n.lat) / n.hw), n.power)), 1 / n.power);
   }
 
-  /**
-   * How far a line from `origin` along `dir` (one unit long) goes before it meets rock (metres, at most `most`): how
-   * near the wall the flashlight is pointed (flashlight.ts dims itself close to rock).
-   */
-  rayLength(origin: THREE.Vector3, dir: THREE.Vector3, most: number): number {
-    const STEP = 0.4;
-    let ring = this.hint;
-    for (let d = STEP; d <= most; d += STEP) {
-      const r = this.inside(origin.x + dir.x * d, origin.y + dir.y * d, origin.z + dir.z * d, 0, ring);
-      ring = r.i;
-      if (!r.ok) return d;
-    }
-    return most;
-  }
+  // ---- The story's parts ----------------------------------------------------------------------------------------------
 
   /** The crack's blue light, 0 (out) .. 1 (as it is): the story turns it down when the chamber's lights go out. */
   setGlow(level: number): void { this.glowLevel = Math.max(0, level); }
 
-  /** Grit falls from the roof round (x, z) for so long (a tremor). `strength` 0 .. 1. */
-  shed(_x: number, _z: number, _seconds: number, _strength = 0.5): void { /* (THE UNDERGROUND AGENT'S) */ }
+  /** Grit and fine dust fall from the roof round (x, z) for so long (a tremor). `strength` 0 .. 1. */
+  shed(x: number, z: number, seconds: number, strength = 0.5): void {
+    this.dust?.sift(x, z, Math.max(1.6, this.roofAt(x, z)) + 0.1, 1.5, seconds, Math.round(60 + 260 * strength));
+  }
 
-  /** Once a frame: the chamber's light in the crack moves a little (it is alive). */
+  /** Drawn from a camera this far along (metres), or in the chamber (`null`: only what shows through the doorway). */
+  showFrom(s: number | null): void {
+    for (const part of this.lengths) part.mesh.visible = s === null ? part.to > this.length - 11 : part.to > s - LOST_FROM && part.from < s + LOST_FROM;
+  }
+
+  /** Once a frame: the chamber's light in the crack moves a little (it is alive); the markings glow as they are read. */
   update(dt: number): void {
     this.time += dt;
-    const flicker = 0.75 + 0.15 * Math.sin(this.time * 1.7) + 0.1 * Math.sin(this.time * 4.3 + 1);
-    this.glowLight.intensity = 6 * flicker * this.glowLevel;
+    const flicker = (0.75 + 0.15 * Math.sin(this.time * 1.7) + 0.1 * Math.sin(this.time * 4.3 + 1)) * this.glowLevel;
+    this.glowLight.intensity = 6 * flicker;
+    this.light.uLineColour.value.setRGB(0.09, 0.36, 1).multiplyScalar(5.2 * flicker);
+    this.glows.forEach((g, k) => {
+      // (over 0.5 the scanner is reading it: the light sweeps across; then it dies away slowly; near it, a soft glow)
+      if (g.reading > 0) {
+        if (g.sweep >= 2) { g.sweep = 0; g.lit = 1; }
+        g.reading -= dt;
+        g.sweep = Math.min(1.05, g.sweep + dt / SWEEP_SECONDS);
+        if (g.reading <= 0) g.sweep = 2;
+      } else {
+        const want = g.asked * 0.55;
+        g.lit = want > g.lit ? Math.min(want, g.lit + dt * 2) : Math.max(want, g.lit - dt / AFTERGLOW);
+      }
+      this.glowNumbers[k].set(g.lit, g.sweep);
+    });
   }
 
   dispose(): void {

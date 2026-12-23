@@ -1,60 +1,93 @@
 // ============================================================================
 // underground.ts -- THE PROLOGUE'S WHOLE PLACE BENEATH THE ISLAND: the passage, the chamber, and what lies past it.
 //
-// Joshua's opening demo, Draft 1: Scene 1 is the passage (tunnel.ts), Scenes 2 and 3 the chamber at its end
-// (chamber.ts; the team in it are the story's cast: story/cast/) and, once the new archway opens, the ledge over the enormous tunnel
-// (abyss.ts, made only then). They are ONE place, walked through without a cut: the passage's crack comes out through
-// the chamber's doorway. This joins them for the game:
+// Joshua's opening demo: Scene 1 is the passage (tunnel.ts), Scenes 2 and 3 the chamber at its end (chamber.ts; the team in
+// it are the story's cast: story/cast/) and, once the new archway opens, the ledge over the enormous tunnel (abyss.ts). They
+// are ONE place, walked through without a cut: the passage's crack comes out through the chamber's doorway. This joins them
+// for the game:
 //
 //   WALLS        where he can step: the passage's own walls in the passage and its crack, the chamber's in the chamber
 //                and on the ledge (each knows its own; at the doorway the chamber hands him to the crack and back).
 //   THE CAMERA   kept inside the rock (`keepClear`): a point is in the open if it is in the passage OR the chamber's
-//                space, and the camera is brought in to the first rock on its way out from him.
+//                space, and the camera is brought in to the first rock on its way out from him. The camera that FOLLOWS him
+//                also comes down as it comes in, and to one side when it is very near, so that he stays in the picture.
 //   THE BEAM     how far the flashlight's beam goes before it meets rock (`rayLength`), the same space.
-//   THE AIR      the black fog thins in the big chamber and more out over the drop, so the far side reads; the faint
-//                ambient light rises a little in the chamber (its work lamp and the structure light it too).
+//   THE AIR      by where the CAMERA is, a shot of the story's as much as the game's own: black and thick in the passage,
+//                thin in the great chamber, a blue haze over the drop. And only what can be seen from there is drawn.
 //   THE WAY      for the arrows on the floor, the minimap and the distance: along the passage while he is in it, then
 //                straight across the chamber (it is open: a straight line does not go through rock).
-//   LIGHTS OUT   the end of Scene 3: everything that glows, together (`setLights`).
+//   LIGHTS OUT   the end of Scene 3: everything that glows, together (`setLights`); the tiny lights row by row (`lightsOut`).
 // ============================================================================
 
 import * as THREE from 'three';
 import type { Walls } from '../../input/playerMotion';
 import type { GroundPoint } from '../collision';
-import { Tunnel } from './tunnel';
+import { Abyss } from './abyss';
+import { CAVE } from './caveLight';
 import { Chamber, CHAMBER } from './chamber';
-import type { Abyss } from './abyss';
+import { CaveDust } from './dust';
+import { dropStoneTiles } from './stoneTiles';
+import { Tunnel } from './tunnel';
 
-/** The black fog's thickness (FogExp2 density) in the passage, the chamber and out over the drop. GAME TUNING. */
-const FOG = { passage: 0.045, chamber: 0.024, ledge: 0.006 } as const;
-/** The faint light from everywhere (the hemisphere light): in the passage, and in the chamber while its lights are on. */
-const AMBIENT = { passage: 0.07, chamber: 0.16 } as const;
+/** THE AIR in each part, by where the camera is: how thick (FogExp2 density), what the distance fades to, and how strong the faint light from everywhere is. GAME TUNING. */
+const AIR = {
+  passage: { thick: 0.042, colour: new THREE.Color(0, 0, 0), faint: 0.095 },
+  chamber: { thick: 0.0135, colour: new THREE.Color(0.0011, 0.002, 0.0042), faint: 0.17 },
+  ledge: { thick: 0.0062, colour: new THREE.Color(0.0058, 0.0145, 0.031), faint: 0.13 },
+} as const;
+/** The stone takes the faint light more than a body does: the rock of a real place throws light about, this one does not. */
+const STONE_FAINT = 1.9;
+/** The air changes over this long as the camera moves from one part to the next, seconds; at once if it jumps this far (metres): a cut. */
+const AIR_SECONDS = 0.7;
+const CUT_FROM = 2.5;
+
+/**
+ * THE CAMERA THAT FOLLOWS HIM, in here: over his head it is `over` metres up and `rise` more for each metre behind him (so near
+ * him it is low, just over his shoulder, and he never drops out of the bottom of the picture), at most as high as the game's
+ * own; nearer than `beside`, it slides `side` metres to one side of him, past his head.
+ */
+const FOLLOW = { over: 1.72, rise: 0.26, room: 0.22, beside: 2.4, side: 0.46, low: 2.05, seconds: 0.3, outSpeed: 9 } as const;
 
 /** Where he is: the passage (and its crack), the chamber, or out on the ledge. */
 export type UndergroundZone = 'passage' | 'chamber' | 'ledge';
+
+const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export class Underground {
   readonly group = new THREE.Group();
   readonly tunnel: Tunnel;
   readonly chamber: Chamber;
+  /** What falls and hangs in the air, anywhere down here. */
+  readonly dust: CaveDust;
   /** Who stands in the room, as circles on the floor (the story's cast: story/stages/undergroundStage.ts). */
   crowd: ((out: { x: number; z: number; r: number }[]) => void) | null = null;
   /** The team are all out through the doorway (the barrier may come down fast). */
   teamOut: () => boolean = () => false;
   /** The lamps and screens the team carry, 0 .. 1, with the place's lights. */
   lampsOf: ((on: number) => void) | null = null;
-  /** The enormous tunnel past the arch: made when the arch begins to open (`openArch`). */
-  abyss: Abyss | null = null;
+  /** The enormous tunnel past the arch. Built with the rest, behind the splash (building it as the arch opens would be a hitch in the middle of the scene); drawn only once the arch opens. */
+  readonly abyss: Abyss;
+  /** SCENE 3'S LAST SHOT, places that hold up (pictured): from close by him on the ledge, back and up over the drop until his torch is a dot. `look` where it looks at first, `lookTo` at the end. */
+  readonly pullBack: { readonly from: THREE.Vector3; readonly to: THREE.Vector3; readonly look: THREE.Vector3; readonly lookTo: THREE.Vector3 };
   readonly walls: Walls;
-  /** The scene's fog and its faint all-round light (main.ts gives them), set by where he is. */
+  /** The scene's fog and its faint all-round light (the stage gives them), set by where the camera is. */
   fog: THREE.FogExp2 | null = null;
   ambient: THREE.HemisphereLight | null = null;
   /** How strongly the place's lights are on, 0 .. 1 (`setLights`). */
   private lights = 1;
-  private fogNow: number = FOG.passage;
-  private ambientNow: number = AMBIENT.passage;
+  private thickNow: number = AIR.passage.thick;
+  private faintNow: number = AIR.passage.faint;
   private readonly people: { x: number; z: number; r: number }[] = [];
   private readonly probe = new THREE.Vector3();
+  /** The camera's place (the game's own object: read as the picture is drawn, once a shot has been laid over it), and where it was last. */
+  private eye: THREE.Vector3 | null = null;
+  private readonly eyeWas = new THREE.Vector3(1e6, 0, 0);
+  /** (seconds since the air was last set, and the last frame's own length) */
+  private step = 0;
+  private frame = 0;
+  private readonly john = new THREE.Vector3(1e6, 0, 0);
+  /** The following camera: how high it is, how far behind, and to which side (-1 .. 1), eased. */
+  private readonly behind = { up: 0, far: 0, side: 1, side0: 1 };
 
   constructor() {
     this.tunnel = new Tunnel();
@@ -62,8 +95,18 @@ export class Underground {
       { x: this.tunnel.endAt.x, z: this.tunnel.endAt.z, dirX: this.tunnel.endDir.x, dirZ: this.tunnel.endDir.z },
       { half: this.tunnel.endHalfWidth, height: this.tunnel.endHeight },
     );
-    this.group.add(this.tunnel.group, this.chamber.group);
+    this.dust = new CaveDust(this.chamber.light);
+    this.tunnel.dust = this.chamber.dust = this.dust;
+    const ch = this.chamber, origin = new THREE.Vector3().copy(ch.centre).addScaledVector(ch.archOut, CHAMBER.radius + CHAMBER.wallThick);
+    this.abyss = new Abyss(origin, ch.archOut, ch.archSide, CHAMBER.arch);
+    this.pullBack = this.abyss.pullBack;
+    this.group.add(this.tunnel.group, ch.group, this.abyss.group, this.dust.points);
     this.walls = { move: (x, z, sx, sz, out) => this.move(x, z, sx, sz, out) };
+    // THE AIR AND WHAT IS DRAWN are set as the picture is about to be drawn: the story lays its shots over the game's camera
+    // after `update`, and the fog must be the shot's, not the fog where the game's camera waits. (three.js brings every
+    // object's place up to date first thing as it draws: this rides on that.)
+    const own = this.group.updateMatrixWorld.bind(this.group);
+    this.group.updateMatrixWorld = (force?: boolean) => { this.see(); own(force); };
   }
 
   /** Where he starts: Scene 1 at the passage's dead end; a test start in a later scene just inside the doorway. */
@@ -73,9 +116,10 @@ export class Underground {
 
   /** Which part of the place (x, z) is in. */
   zoneAt(x: number, z: number): UndergroundZone {
-    if (!this.chamber.inRealm(x, z)) return 'passage';
-    const c = this.chamber.centre;
-    return Math.hypot(x - c.x, z - c.z) > CHAMBER.radius + 0.4 ? 'ledge' : 'chamber';
+    const c = this.chamber.centre, dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz);
+    if (d < CHAMBER.radius - 0.1) return 'chamber';
+    if (this.chamber.archOpen && dx * this.chamber.archOut.x + dz * this.chamber.archOut.z > CHAMBER.radius * 0.8) return 'ledge';
+    return 'passage';
   }
 
   /** Inside the chamber proper (past its doorway, not in the crack): the story's "he has rejoined the expedition". */
@@ -114,24 +158,67 @@ export class Underground {
     return this.chamber.insideAt(x, y, z, room) || this.tunnel.insideAt(x, y, z, room);
   }
 
-  /**
-   * THE CAMERA KEPT OUT OF THE ROCK (cameraRig.ts `keepClear`): looking from `from` (by him, in the open) to where the
-   * camera wants to be (`to`), it comes in along that line to just short of the first rock in the way. (As the
-   * passage's own did; now over the whole place.)
-   */
-  keepClear(from: THREE.Vector3, to: THREE.Vector3): void {
-    const ROOM = 0.22, STEPS = 12;
-    // (the point it looks from must itself be in the open: under a low roof it comes down until it is)
-    for (let k = 0; k < 24 && !this.open(from.x, from.y, from.z, ROOM) && from.y > ROOM + 0.1; k++) from.y -= 0.1;
-    let lastIn = 0;
-    const p = this.probe;
-    const ok = (k: number): boolean => this.open(p.set(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, from.z + (to.z - from.z) * k).x, p.y, p.z, ROOM);
-    for (let s = 1; s <= STEPS; s++) {
-      if (ok(s / STEPS)) { lastIn = s / STEPS; continue; }
-      let a = lastIn, b = s / STEPS;
+  /** How far from `from` along `dir` (one long) the way is in the open, at most `most` metres. */
+  private clearFor(from: THREE.Vector3, dir: THREE.Vector3, most: number, room: number): number {
+    const p = this.probe, ok = (d: number): boolean => { p.copy(from).addScaledVector(dir, d); return this.open(p.x, p.y, p.z, room); };
+    const steps = Math.max(1, Math.min(24, Math.ceil(most / 0.4))), each = most / steps;
+    let last = 0;
+    for (let k = 1; k <= steps; k++) {
+      if (ok(k * each)) { last = k * each; continue; }
+      let a = last, b = k * each;
       for (let h = 0; h < 6; h++) { const m = (a + b) / 2; if (ok(m)) a = m; else b = m; }
-      to.set(from.x + (to.x - from.x) * a, from.y + (to.y - from.y) * a, from.z + (to.z - from.z) * a);
+      return a;
+    }
+    return most;
+  }
+
+  /**
+   * THE CAMERA KEPT OUT OF THE ROCK (cameraRig.ts `keepClear`, and the story's shots): looking from `from` (by him, in the open)
+   * to where the camera wants to be (`to`), it comes in along that line to just short of the first rock in the way.
+   *
+   * THE CAMERA THAT FOLLOWS HIM is asked for the same way, from a point hanging over his head, higher than anyone's eyes (that is
+   * how it is told from a shot, which looks at someone). Brought straight in under a low roof it ended up over his head,
+   * looking past him: see FOLLOW for what it does instead.
+   */
+  private readonly way = new THREE.Vector3();
+  private readonly across = new THREE.Vector3();
+  keepClear(from: THREE.Vector3, to: THREE.Vector3): void {
+    const way = this.way.subVectors(to, from), most = way.length();
+    if (most < 1e-3) return;
+    way.multiplyScalar(1 / most);
+    if (from.y < 2.02 || Math.hypot(from.x - this.john.x, from.z - this.john.z) > 1.2) {
+      to.copy(from).addScaledVector(way, this.clearFor(from, way, most, FOLLOW.room));
       return;
+    }
+    const b = this.behind, F = FOLLOW, k = 1 - Math.exp(-this.frame / F.seconds), high = from.y;
+    if (b.up === 0) { b.up = high; b.far = most; }
+    // HOW HIGH: under the roof here, and no higher over him than suits how far back it can go. (Where a lower camera could go
+    // much further back, through a doorway under its lintel, it is lower.)
+    const roof = this.zoneAt(from.x, from.z) === 'passage' ? this.tunnel.roofAt(from.x, from.z) - 0.32 : high;
+    const fits = (up: number): number => { from.y = up; return this.clearFor(from, way, most, F.room); };
+    let up = Math.min(high, roof), far = fits(up);
+    const natural = Math.min(up, F.over + F.rise * far), farN = fits(natural), low = Math.min(natural, F.low), farLow = fits(low);
+    if (farLow > farN + 1.2) { up = low; } else { up = natural; }
+    b.up = this.frame > 0 ? b.up + (up - b.up) * k : up;
+    b.up = Math.min(b.up, roof);
+    far = fits(b.up);
+    // HOW FAR: in at once (never through rock), out again gently
+    b.far = Math.min(far, b.far + F.outSpeed * this.frame + 1e-4);
+    // TO ONE SIDE, very near him: whichever side has the room, keeping to the side it is on while that has enough
+    const beside = F.side * (1 - smooth(0.9, F.beside, b.far));
+    to.copy(from).addScaledVector(way, b.far);
+    if (beside > 0.01) {
+      const l = Math.hypot(way.x, way.z);
+      if (l > 0.05) {
+        // (his right, seen from behind: `way` runs back from him)
+        this.across.set(way.z / l, 0, -way.x / l);
+        const right = this.clearFor(to, this.across, F.side, F.room), left = this.clearFor(to, this.across.negate(), F.side, F.room);
+        if (b.side0 > 0 ? right < left - 0.15 && right < F.side * 0.7 : left < right - 0.15 && left < F.side * 0.7) b.side0 = -b.side0;
+        b.side += (b.side0 - b.side) * k;
+        const want = b.side * beside, can = want > 0 ? Math.min(want, right) : -Math.min(-want, left);
+        // (`across` is his left now)
+        to.addScaledVector(this.across, -can);
+      }
     }
   }
 
@@ -175,23 +262,10 @@ export class Underground {
 
   // ---- The story's parts ----------------------------------------------------------------------------------------------
 
-  /** The arch begins to open (Scene 3): the enormous tunnel beyond it is made now (it was not needed before). */
-  async openArch(): Promise<void> {
-    if (!this.abyss) {
-      const { Abyss } = await import('./abyss');
-      const ch = this.chamber;
-      const origin = new THREE.Vector3().copy(ch.centre).addScaledVector(ch.archOut, CHAMBER.radius + CHAMBER.wallThick);
-      this.abyss = new Abyss(origin, ch.archOut, ch.archSide, this.stoneMaterial(), CHAMBER.arch);
-      this.group.add(this.abyss.group);
-    }
-    this.chamber.openArch();
-  }
-
-  /** (the chamber's rock material, for the cliff and ledge: the same stone) */
-  private stoneMaterial(): THREE.Material {
-    let found: THREE.Material | null = null;
-    this.chamber.group.traverse((n) => { if (!found && n.name === 'chamber stone') found = (n as THREE.Mesh).material as THREE.Material; });
-    return found ?? new THREE.MeshStandardMaterial({ color: 0x3a3632, flatShading: true });
+  /** The arch begins to open (Scene 3), the enormous tunnel beyond it. `now`: open at once (a checkpoint come back to). */
+  openArch(now = false): Promise<void> {
+    this.chamber.openArch(now);
+    return Promise.resolve();
   }
 
   /** Everything that glows, together, 0 (out) .. 1 (on): the chamber, the crack's light, the expedition's lamps, past the arch. */
@@ -200,24 +274,55 @@ export class Underground {
     this.chamber.lights = this.lights;
     this.tunnel.setGlow(this.lights);
     this.lampsOf?.(this.lights);
-    this.abyss?.setLights(this.lights);
+    this.abyss.setLights(this.lights);
   }
 
-  /** Once a frame: where he is sets the air; the chamber, the expedition and what lies past the arch move. */
+  /** The tiny lights below go out row by row, from the furthest toward him, over `seconds`; resolves once they are out. */
+  lightsOut(seconds: number): Promise<void> { return this.abyss.lightsOut(seconds); }
+
+  /** Once a frame: the clock, the chamber, the crack's light, what lies past the arch, the dust. `camera`: its place (kept: read again as the picture is drawn). */
   update(dt: number, john: THREE.Vector3, camera: THREE.Vector3): void {
+    CAVE.uTime.value += dt;
+    this.step += dt;
+    this.frame = dt;
+    this.eye = camera;
+    this.john.copy(john);
     this.tunnel.update(dt);
     this.chamber.update(dt, john, this.teamOut());
-    this.abyss?.update(dt);
-    // THE AIR, eased as he goes from one part to the next (by the camera's place: it is what sees)
-    const zone = this.zoneAt(camera.x, camera.z);
-    const wantFog = zone === 'ledge' ? FOG.ledge : zone === 'chamber' ? FOG.chamber : FOG.passage;
-    const wantAmbient = zone === 'passage' ? AMBIENT.passage : AMBIENT.passage + (AMBIENT.chamber - AMBIENT.passage) * this.lights;
-    const k = 1 - Math.exp(-dt / 0.8);
-    this.fogNow += (wantFog - this.fogNow) * k;
-    this.ambientNow += (wantAmbient * Math.max(0.15, this.lights) - this.ambientNow) * k;
-    if (this.fog) this.fog.density = this.fogNow;
-    if (this.ambient) this.ambient.intensity = this.ambientNow;
+    this.abyss.update(dt);
+    this.dust.update();
   }
+
+  /** As the picture is drawn: the air where the camera is, and only what can be seen from there. */
+  private see(): void {
+    const eye = this.eye;
+    if (!eye) return;
+    const ch = this.chamber, t = this.tunnel, zone = this.zoneAt(eye.x, eye.z);
+    const s = zone === 'passage' ? t.sOf(eye.x, eye.z) : 0;
+    // (through the crack the air thins toward the chamber's)
+    const into = zone === 'passage' ? smooth(t.crackFrom - 4, t.length - 1, s) : zone === 'chamber' ? 1 : 0;
+    const a = zone === 'ledge' ? AIR.ledge : AIR.passage, b = zone === 'ledge' ? AIR.ledge : AIR.chamber;
+    const thick = a.thick + (b.thick - a.thick) * into, faint = (a.faint + (b.faint - a.faint) * into) * Math.max(0.12, zone === 'passage' ? 0.5 + 0.5 * this.lights : this.lights);
+    const k = eye.distanceTo(this.eyeWas) > CUT_FROM ? 1 : 1 - Math.exp(-this.step / AIR_SECONDS);
+    this.eyeWas.copy(eye);
+    this.step = 0;
+    this.thickNow += (thick - this.thickNow) * k;
+    this.faintNow += (faint - this.faintNow) * k;
+    const colour = CAVE.uAirColour.value;
+    colour.lerp(this.airWant.copy(a.colour).lerp(b.colour, into).multiplyScalar(this.lights * 0.9 + 0.1), k);
+    CAVE.uAirDensity.value = this.thickNow;
+    if (this.fog) { this.fog.density = this.thickNow; this.fog.color.copy(colour); }
+    if (this.ambient) {
+      this.ambient.intensity = this.faintNow;
+      CAVE.uSkyLight.value.copy(this.ambient.color).multiplyScalar(this.faintNow * STONE_FAINT);
+      CAVE.uGroundLight.value.copy(this.ambient.groundColor).multiplyScalar(this.faintNow * STONE_FAINT * 2.4);
+    }
+    // WHAT IS DRAWN
+    t.showFrom(zone === 'passage' ? s : zone === 'chamber' ? null : Infinity);
+    ch.room.visible = zone !== 'passage' || s > t.crackFrom - 16;
+    this.abyss.group.visible = zone === 'ledge' || (zone === 'chamber' && ch.archSunk > 0);
+  }
+  private readonly airWant = new THREE.Color();
 
   /** The place from above for the minimap: the passage's two walls, and the chamber's round floor. */
   mapAreas(): number[][] {
@@ -229,7 +334,9 @@ export class Underground {
   dispose(): void {
     this.tunnel.dispose();
     this.chamber.dispose();
-    this.abyss?.dispose();
+    this.abyss.dispose();
+    this.dust.dispose();
+    dropStoneTiles();
     this.group.removeFromParent();
   }
 }

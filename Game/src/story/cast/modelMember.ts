@@ -55,6 +55,8 @@ export interface ModelSpec {
   readonly height: number;
   readonly accent: number;
   readonly holds: CastProp;
+  /** Everyone on the set, them too: some of them keep an eye on the others. */
+  readonly others: readonly CastMember[];
 }
 
 export class ModelMember implements CastMember {
@@ -104,8 +106,8 @@ export class ModelMember implements CastMember {
   private readonly headNow = new THREE.Vector3(0, 1.6, 0);
   private readonly hands: Record<Side, THREE.Vector3> = { 1: new THREE.Vector3(0.3, 0.9, 0), [-1]: new THREE.Vector3(-0.3, 0.9, 0) } as Record<Side, THREE.Vector3>;
   private aside = 0; private up = 0;
-  /** Their own next look: at the player, at what they hold, or a way off ahead (`aside`, `up`), until it runs out. */
-  private glance = { at: 'way' as 'way' | 'player' | 'prop', aside: 0, up: 0, left: 0 };
+  /** Their own next look: at the player, at what they hold, at one of the others, or a way off ahead (`aside`, `up`), until it runs out. */
+  private glance = { at: 'way' as 'way' | 'player' | 'prop' | 'other', other: null as CastMember | null, aside: 0, up: 0, left: 0 };
   /** The beat of their words: how far it is now, where it goes, and when the next one comes; one for each hand. */
   private beat = { now: 0, to: 0, side: 0, sideTo: 0, tilt: 0, tiltTo: 0, left: 0 };
   /** How much each thing is on now, eased (0 .. 1). */
@@ -113,9 +115,8 @@ export class ModelMember implements CastMember {
   private seen = 0; private drawn = true;
   private readonly player = new THREE.Vector3();
 
-  constructor(spec: ModelSpec, private readonly model: CastModel, private readonly parts: PropParts) {
+  constructor(private readonly spec: ModelSpec, private readonly model: CastModel, private readonly parts: PropParts) {
     this.id = spec.id;
-    this.accent = spec.accent;
     this.rig = model.rig;
     this.manner = MANNERS[spec.id] ?? PLAIN;
     this.scale = spec.height / model.height;
@@ -140,7 +141,6 @@ export class ModelMember implements CastMember {
     this.holdOn = 1;
     this.work(0.016);
   }
-  private readonly accent: number;
 
   get shown(): boolean { return this.root.visible; }
   set shown(on: boolean) { this.root.visible = on; }
@@ -187,7 +187,7 @@ export class ModelMember implements CastMember {
     this.prop = prop;
     // (a tablet lies on the left arm, the right hand free for it; anything else in the right)
     this.propSide = prop === 'tablet' ? 1 : -1;
-    this.propThing = this.parts.make(prop, this.accent, this.propSide);
+    this.propThing = this.parts.make(prop, this.spec.accent, this.propSide);
     if (!this.propThing) return;
     // (hung from the hand once, in the palm's own frame: castProps.ts)
     const { along, normal, middle } = this.rig.palmFrame(this.propSide);
@@ -275,6 +275,10 @@ export class ModelMember implements CastMember {
     if (this.talking > 0 && this.poseNow === 'stand') {
       const to = Math.atan2(this.player.x - this.x, this.player.z - this.z), off = wrap(to - (want ?? this.yaw));
       if (Math.abs(off) > 0.6) want = to - Math.sign(off) * 0.45;
+    } else if (this.glance.at === 'other' && this.glance.other && !this.look && this.poseNow === 'stand') {
+      // (one of the others, further round than a neck goes: half round to them, and back after)
+      const to = Math.atan2(this.glance.other.x - this.x, this.glance.other.z - this.z), off = wrap(to - (want ?? this.yaw));
+      if (Math.abs(off) > NECK.aside) want = to - Math.sign(off) * 0.95;
     }
     if (want !== null) this.turnTo(want, TURN_STANDING, dt);
     // (a turn on the spot is stepped, not swivelled)
@@ -390,11 +394,14 @@ export class ModelMember implements CastMember {
       if ((gl.left -= dt) <= 0) {
         const any = Math.random(), wide = this.path.length || this.withSpot ? 0.25 : 1;
         gl.at = near < 3.6 && any < m.notices ? 'player' : this.prop !== 'none' && any > 1 - m.reads ? 'prop' : 'way';
+        // (never the same one twice running: one person, then the next)
+        if (gl.at === 'way' && wide === 1 && Math.random() < m.minds && (gl.other = this.nextOther(gl.other))) gl.at = 'other';
         gl.aside = (Math.random() * 2 - 1) * m.look.aside * RAD * wide;
         gl.up = (Math.random() * (m.look.up + m.look.down) - m.look.down) * RAD * wide;
         gl.left = m.look.from + Math.random() * (m.look.to - m.look.from);
       }
       if (gl.at === 'player') at = AT.copy(this.player);
+      else if (gl.at === 'other' && gl.other?.shown) at = gl.other.head(AT);
       else if (gl.at === 'prop' && this.prop !== 'none') { this.hand(this.propSide, AT); at = AT; }
       else { aside = gl.aside; up = gl.up; }
     }
@@ -409,6 +416,13 @@ export class ModelMember implements CastMember {
     const quick = ease(dt, 1 / m.quick);
     this.aside += (aside - this.aside) * quick;
     this.up += (up - this.up) * quick;
+  }
+
+  /** The next of the others after `last`, round and round (none if they are alone). */
+  private nextOther(last: CastMember | null): CastMember | null {
+    const all = this.spec.others, n = all.length, from = last ? all.indexOf(last) : -1;
+    for (let k = 1; k <= n; k++) { const one = all[(from + k) % n]; if (one !== this && one.shown) return one; }
+    return null;
   }
 
   /** THE ARMS' GOALS: what they hold, talking, a gesture. */

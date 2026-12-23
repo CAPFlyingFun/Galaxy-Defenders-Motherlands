@@ -38,8 +38,8 @@ export interface CastModel {
 
 type Group = 'body' | 'kit' | 'hair' | 'emblem';
 /** Points gathered for one group, piece by piece. */
-interface Heap { position: number[]; normal: number[]; uv: number[]; color: number[]; joints: number[]; weights: number[]; index: number[]; material: THREE.MeshStandardMaterial | null }
-const heap = (): Heap => ({ position: [], normal: [], uv: [], color: [], joints: [], weights: [], index: [], material: null });
+interface Heap { mark: number[]; position: number[]; normal: number[]; uv: number[]; color: number[]; joints: number[]; weights: number[]; index: number[]; material: THREE.MeshStandardMaterial | null }
+const heap = (): Heap => ({ mark: [], position: [], normal: [], uv: [], color: [], joints: [], weights: [], index: [], material: null });
 
 export async function loadCastModel(url: string): Promise<CastModel> {
   const loader = new GLTFLoader();
@@ -78,7 +78,7 @@ export async function loadCastModel(url: string): Promise<CastModel> {
     m.copy(binds[shared]).invert().multiply(fromBone);
     turn.getNormalMatrix(m);
     const at = g.getAttribute('position'), facing = g.getAttribute('normal'), uv = g.getAttribute('uv'), colour = g.getAttribute('color'), joints = g.getAttribute('skinIndex'), weights = g.getAttribute('skinWeight');
-    // (the badge's pieces: each its half of one picture)
+    // (the badge's pieces: each its half of one picture, `badge`)
     let half = 0;
     // (a piece's skin may list the bones in its own order: by name, onto the body's)
     const mine = skin?.bones.map((b) => number.get(b.name) ?? 0) ?? [];
@@ -88,7 +88,8 @@ export async function loadCastModel(url: string): Promise<CastModel> {
       n.fromBufferAttribute(facing, i).applyMatrix3(turn).normalize();
       to.position.push(p.x, p.y, p.z);
       to.normal.push(n.x, n.y, n.z);
-      if (kind !== 'kit') to.uv.push(kind === 'emblem' ? (uv.getX(i) + half) / 2 : uv.getX(i), uv.getY(i));
+      if (kind !== 'kit') to.uv.push(uv.getX(i), uv.getY(i));
+      if (kind === 'emblem') to.mark.push(half);
       if (kind === 'kit') { const c = material.color; to.color.push(c.r * (colour ? colour.getX(i) : 1), c.g * (colour ? colour.getY(i) : 1), c.b * (colour ? colour.getZ(i) : 1)); }
       // (a hair's fourth number is how much of it is there: the hairline is cut by it)
       if (kind === 'hair') to.color.push(colour ? colour.getX(i) : 1, colour ? colour.getY(i) : 1, colour ? colour.getZ(i) : 1, colour && colour.itemSize > 3 ? colour.getW(i) : 1);
@@ -124,6 +125,7 @@ export async function loadCastModel(url: string): Promise<CastModel> {
     g.setAttribute('position', new THREE.Float32BufferAttribute(h.position, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(h.normal, 3));
     if (h.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(h.uv, 2));
+    if (h.mark.length) g.setAttribute('mark', new THREE.Float32BufferAttribute(h.mark, 1));
     if (h.color.length) g.setAttribute('color', new THREE.Float32BufferAttribute(h.color, kind === 'hair' ? 4 : 3));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(h.joints, 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(h.weights, 4));
@@ -139,9 +141,10 @@ export async function loadCastModel(url: string): Promise<CastModel> {
     return out;
   };
   const bodyMaterial = heaps.body.material!;
+  softened(bodyMaterial, 'body');
   const body = mesh('body', bodyMaterial)!;
   for (const map of [bodyMaterial.map, bodyMaterial.normalMap, bodyMaterial.roughnessMap]) if (map) made.push(map);
-  mesh('kit', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 }));
+  mesh('kit', softened(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 }), 'kit'));
   if (heaps.hair.material) {
     // (the file has every card twice, once for each side, so that any game lights both sides alike. Here each is kept once
     //  and drawn from both sides, its shine worked out from the same way up: half the triangles, the same hair)
@@ -149,15 +152,13 @@ export async function loadCastModel(url: string): Promise<CastModel> {
     const hair = heaps.hair.material;
     hair.vertexColors = true;
     hair.side = THREE.DoubleSide;
-    hair.onBeforeCompile = (shader) => { shader.fragmentShader = `#undef DOUBLE_SIDED\n${shader.fragmentShader}`; };
-    hair.customProgramCacheKey = () => 'cast hair';
-    mesh('hair', hair);
+    mesh('hair', softened(hair, 'hair', (shader) => { shader.fragmentShader = `#undef DOUBLE_SIDED\n${shader.fragmentShader}`; }));
     if (hair.map) made.push(hair.map);
   }
   const small: THREE.Object3D[] = [];
   if (marks.length) {
     const picture = badge(marks);
-    const badgeMesh = mesh('emblem', new THREE.MeshStandardMaterial({ map: picture, transparent: true, depthWrite: false, roughness: 0.4, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+    const badgeMesh = mesh('emblem', softened(new THREE.MeshStandardMaterial({ map: picture, transparent: true, depthWrite: false, roughness: 0.4, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'emblem', oneMarkOnly));
     if (badgeMesh) small.push(badgeMesh);
     made.push(picture);
   }
@@ -170,14 +171,57 @@ export async function loadCastModel(url: string): Promise<CastModel> {
   const stand = clipPose(idle, 0);
   for (const [name, by] of stand.turns) byName.get(name)?.quaternion.copy(by);
   if (stand.root) top.position.copy(stand.root);
-  const rig = new CastRig(byName, clipPose(run, 0.25).turns, open);
-  // (as tall as the skin stands now, by the points that are really drawn: a file may keep some that no triangle uses)
+  // HOW TALL THEY STAND, AND THE FLOOR UNDER THEM, by the points that are really drawn (a file may keep some that no triangle
+  // uses). A file's clips may hold a character a little off the floor (its soles are thicker than the feet the clip was
+  // made on): everything is brought down by that, so 0 is the floor for every one of them.
   figure.updateMatrixWorld(true);
-  let height = 0;
-  for (const i of new Set(heaps.body.index)) height = Math.max(height, body.getVertexPosition(i, p).y);
+  let height = 0, floor = Infinity;
+  figure.traverse((part) => {
+    const skin = part as THREE.SkinnedMesh;
+    if (!skin.isSkinnedMesh || (skin !== body && skin.name !== 'cast kit')) return;
+    for (const i of new Set(skin.geometry.index!.array)) {
+      const { y } = skin.getVertexPosition(i, p);
+      if (skin === body) height = Math.max(height, y);
+      floor = Math.min(floor, y);
+    }
+  });
+  height -= floor;
+  top.position.y -= floor;
+  const rig = new CastRig(byName, clipPose(run, 0.25).turns, open);
   let triangles = 0;
   for (const h of Object.values(heaps)) triangles += h.index.length / 3;
-  return { figure, rig, clips: new ClipSet(rig, gltf.animations), height, body, small, triangles, dispose: () => { figure.removeFromParent(); for (const d of made) d.dispose(); } };
+  return { figure, rig, clips: new ClipSet(rig, gltf.animations, floor), height, body, small, triangles, dispose: () => { figure.removeFromParent(); for (const d of made) d.dispose(); } };
+}
+
+/** HOW BRIGHT A PERSON CAN GET: light over `from` counts less and less, and never comes to more than `from` + `more`. */
+const BRIGHT = { from: 0.28, more: 0.42 } as const;
+type Compiled = Parameters<THREE.Material['onBeforeCompile']>[0];
+
+/**
+ * NO FACE BURNT WHITE: John's torch, made to light a wall fifteen metres off, is on their face at one metre whenever he looks
+ * at them. An eye (and a good camera) would close to it: their brightest light is eased down here, its colour kept.
+ */
+function softened<M extends THREE.Material>(material: M, name: string, more?: (shader: Compiled) => void): M {
+  material.onBeforeCompile = (shader) => {
+    more?.(shader);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `{
+      float top = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
+      if (top > ${BRIGHT.from}) outgoingLight *= (${BRIGHT.from} + (1.0 - exp(-(top - ${BRIGHT.from}) / ${BRIGHT.more})) * ${BRIGHT.more}) / top;
+    }
+    #include <opaque_fragment>`);
+  };
+  material.customProgramCacheKey = () => `cast ${name}`;
+  return material;
+}
+
+/** THE BADGE: each piece shows its own half of the picture (`mark`), and nothing where it runs on past the edge of it. */
+function oneMarkOnly(shader: Compiled): void {
+  shader.vertexShader = `attribute float mark;\nvarying float vMark;\n${shader.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMark = mark;');
+  shader.fragmentShader = `varying float vMark;\n${shader.fragmentShader}`.replace('#include <map_fragment>', `{
+      vec2 on = step(vec2(0.0), vMapUv) * step(vMapUv, vec2(1.0)), at = clamp(vMapUv, 0.0, 1.0);
+      vec4 shown = texture2D(map, vec2((at.x + vMark) * 0.5, at.y));
+      diffuseColor *= vec4(shown.rgb, shown.a * on.x * on.y);
+    }`);
 }
 
 /** Triangles on the same three places as one before are left out (a card's other side). */

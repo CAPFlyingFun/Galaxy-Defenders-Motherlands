@@ -58,9 +58,9 @@ type John = StoryStep<PrologueWorld>;
 
 /** The structure's energy: asleep, more with each scan, at the warning, and with every symbol lit. */
 const ENERGY = { asleep: 0.18, scan: 0.08, warned: 0.75, full: 1 } as const;
-/** Where the team stand in Scene 2: Lena close in to the column, Theo by the camp turned to the wall. Then, once the mechanism
+/** Where the team stand in Scene 2: Marcus back from the column where he sees everyone, Lena close in to it, Theo by the camp turned to the wall. Then, once the mechanism
  *  is found, Lena and Marcus come round to see, one either side of the way there; the light passes them in this order. */
-const PLACES = { lenaClose: 3.35, lenaComes: [-1.35, 4.5], marcusComes: [-2.35, 5.0] } as const;
+const PLACES = { marcus: [0.42, 5.4], lenaClose: 3.35, lenaComes: [-1.35, 4.5], marcusComes: [-2.35, 5.0] } as const;
 /** The light round the wall: how long it takes, and how the camera stands to each face (metres in front of it, how high). */
 const PASSING = { seconds: 8.4, hold: 0.42, front: 1.15, eye: 1.2, lens: 44 } as const;
 
@@ -524,7 +524,8 @@ function asTheyStand(story: StoryDirector, w: PrologueWorld): void {
   const ch = w.underground.chamber, [marcus, lena, theo] = TEAM.map((id) => story.cast.get(id));
   setEnergy(w, ENERGY.asleep);
   if (!w.flashlight.on) w.flashlight.set(true);
-  marcus?.place(ch.spots[0]);
+  const back = spotAt(ch, ...PLACES.marcus);
+  marcus?.place({ ...back, yaw: toward(back, ch.centre) });
   const close = spotAt(ch, roundOf(ch, ch.spots[1]), PLACES.lenaClose);
   lena?.place({ ...close, yaw: toward(close, ch.centre) });
   theo?.place({ ...ch.spots[2], yaw: toward(ch.centre, ch.spots[2]) + 0.35 });

@@ -37,8 +37,16 @@ const CAST: Readonly<Partial<Record<CharacterId, CastEntry>>> = {
 export class Cast implements CastFactory {
   private readonly standIns = new MemberParts();
   private readonly props = new PropParts();
+  /** Everyone made so far: they look at each other. */
+  private readonly made: CastMember[] = [];
 
   async make(id: CharacterId): Promise<CastMember> {
+    const member = await this.madeAs(id);
+    this.made.push(member);
+    return member;
+  }
+
+  private async madeAs(id: CharacterId): Promise<CastMember> {
     const entry = CAST[id];
     if (!entry) throw new Error(`No cast member "${id}"`);
     const name = SPEAKERS[id].name;
@@ -46,7 +54,7 @@ export class Cast implements CastFactory {
       // (fetched only by a scene with someone in it)
       const [{ loadCastModel }, { ModelMember }] = await Promise.all([import('./castModel'), import('./modelMember')]);
       const model = await loadCastModel(`${import.meta.env.BASE_URL}cast/${entry.model}`);
-      return new ModelMember({ id, name, height: entry.height, accent: entry.accent, holds: entry.props }, model, this.props);
+      return new ModelMember({ id, name, height: entry.height, accent: entry.accent, holds: entry.props, others: this.made }, model, this.props);
     } catch (error) {
       console.warn(`${name} is a stand-in: ${entry.model} could not be used.`, error);
       const [jacket, trousers, hair] = entry.standIn;

@@ -26,17 +26,18 @@ export interface Manner {
   readonly lean: number; readonly back: number;
   /** A look lasts this long (seconds, shortest and longest), goes this far aside, and this far up and down (degrees). */
   readonly look: { readonly from: number; readonly to: number; readonly aside: number; readonly up: number; readonly down: number };
-  /** How quickly the head gets there (bigger is quicker), how often it goes to the player when he is near, and to what they hold. */
-  readonly quick: number; readonly notices: number; readonly reads: number;
+  /** How quickly the head gets there (bigger is quicker), how often it goes to the player when he is near, to what they hold, and
+   *  to one of the others, wherever they are in the room. */
+  readonly quick: number; readonly notices: number; readonly reads: number; readonly minds: number;
   /** Talking: how big the hands' beats are (0: none), how quick, and how much the head goes with it (degrees). */
   readonly talk: { readonly hands: number; readonly quick: number; readonly head: number };
 }
 
 export const MANNERS: Readonly<Partial<Record<CharacterId, Manner>>> = {
-  marcus: { apart: 0.05, ahead: 0, toes: 6, shift: 0.02, shiftSeconds: 11, rests: 0, lean: 0, back: -2, look: { from: 2.6, to: 4.8, aside: 55, up: 6, down: 8 }, quick: 4.5, notices: 0.45, reads: 0.4, talk: { hands: 0.6, quick: 0.9, head: 3.2 } },
-  lena: { apart: 0.0, ahead: 0.16, toes: 3, shift: 0.05, shiftSeconds: 5, rests: 0.04, lean: 7, back: 6, look: { from: 0.6, to: 1.7, aside: 42, up: 28, down: 22 }, quick: 9, notices: 0.25, reads: 0.3, talk: { hands: 1, quick: 1.5, head: 5 } },
-  theo: { apart: -0.06, ahead: 0, toes: 2, shift: 0.008, shiftSeconds: 17, rests: 0, lean: 0, back: 1, look: { from: 4, to: 7.5, aside: 38, up: 26, down: 4 }, quick: 1.9, notices: 0.2, reads: 0, talk: { hands: 0, quick: 0.7, head: 2 } },
-  dana: { apart: 0.0, ahead: 0.05, toes: 5, shift: 0.045, shiftSeconds: 8, rests: 0.05, lean: 0, back: 0, look: { from: 1.8, to: 3.8, aside: 45, up: 6, down: 10 }, quick: 5.5, notices: 0.6, reads: 0.25, talk: { hands: 0.7, quick: 1.1, head: 4 } },
+  marcus: { apart: 0.05, ahead: 0, toes: 6, shift: 0.02, shiftSeconds: 11, rests: 0, lean: 0, back: -2, look: { from: 2.6, to: 4.8, aside: 55, up: 6, down: 8 }, quick: 4.5, notices: 0.45, reads: 0.4, minds: 0.7, talk: { hands: 0.6, quick: 0.9, head: 3.2 } },
+  lena: { apart: 0.0, ahead: 0.16, toes: 3, shift: 0.05, shiftSeconds: 5, rests: 0.04, lean: 7, back: 6, look: { from: 0.6, to: 1.7, aside: 42, up: 28, down: 22 }, quick: 9, notices: 0.25, reads: 0.3, minds: 0.06, talk: { hands: 1, quick: 1.5, head: 5 } },
+  theo: { apart: -0.06, ahead: 0, toes: 2, shift: 0.008, shiftSeconds: 17, rests: 0, lean: 0, back: 1, look: { from: 4, to: 7.5, aside: 38, up: 26, down: 4 }, quick: 1.9, notices: 0.2, reads: 0, minds: 0.05, talk: { hands: 0, quick: 0.7, head: 2 } },
+  dana: { apart: 0.0, ahead: 0.05, toes: 5, shift: 0.045, shiftSeconds: 8, rests: 0.05, lean: 0, back: 0, look: { from: 1.8, to: 3.8, aside: 45, up: 6, down: 10 }, quick: 5.5, notices: 0.6, reads: 0.25, minds: 0.3, talk: { hands: 0.7, quick: 1.1, head: 4 } },
 };
 /** Anyone without an entry of their own. */
 export const PLAIN: Manner = MANNERS.dana!;

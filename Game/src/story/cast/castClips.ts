@@ -56,7 +56,8 @@ export class ClipSet {
   private readonly sum: Float32Array;
   private readonly root = new THREE.Vector3();
 
-  constructor(private readonly rig: CastRig, clips: readonly THREE.AnimationClip[]) {
+  /** `floor`: how high over the floor the clips hold them (castModel.ts): brought down by it. */
+  constructor(private readonly rig: CastRig, clips: readonly THREE.AnimationClip[], floor: number) {
     const joints = rig.joints.length;
     this.sum = new Float32Array(joints * 4);
     const bank = (clip: THREE.AnimationClip, keys: number, speed: number): Bank => {
@@ -70,8 +71,8 @@ export class ClipSet {
           const sign = t[0] * rest.x + t[1] * rest.y + t[2] * rest.z + t[3] * rest.w < 0 ? -1 : 1;
           for (let c = 0; c < 4; c++) turns[(k * joints + j) * 4 + c] = t[c] * sign;
         });
-        const at = read.get('root.position')?.(time) ?? [rig.restAt.x, rig.restAt.y, rig.restAt.z];
-        for (let c = 0; c < 3; c++) root[k * 3 + c] = at[c];
+        const at = read.get('root.position')?.(time) ?? [rig.restAt.x, rig.restAt.y + floor, rig.restAt.z];
+        for (let c = 0; c < 3; c++) root[k * 3 + c] = at[c] - (c === 1 ? floor : 0);
       }
       return { keys, seconds: clip.duration, speed, turns, root };
     };

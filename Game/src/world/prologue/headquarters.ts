@@ -17,7 +17,7 @@
 //   THE WALL      a big display on the north wall: A.R.C.H. FIELD OPERATIONS and the expedition's last check-in.
 //   THE RACK      on the north wall by Mary's desk, her belt and guns hanging on it (beltRack.ts, 2026-12-23): PUT ON
 //                 BELT, TAKE OFF BELT.
-//   A COLLEAGUE   a stand-in (expedition.ts' figures, with hair and a tablet), by the middle desks.
+//   DANA          one of the story's cast (story/cast/), by the middle desks: `colleagueStand`.
 //
 // What the game asks of it: where Mary can stand (`walls`: inside the room, round the desks and the counter), where
 // the camera may go (`keepClear`: inside the walls, under the ceiling, `ceiling`), its lights (`light`), and its parts
@@ -29,7 +29,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Walls } from '../../input/playerMotion';
 import type { GroundPoint } from '../collision';
 import { HEROINE_RADIUS } from '../collision';
-import { Member, MemberParts } from './expedition';
 import { seeded } from '../../story/glyphs';
 import { BeltRack } from './beltRack';
 
@@ -165,8 +164,12 @@ export class Headquarters {
   /** What the story has done here (for the minimap's dots). */
   readonly done = { reports: false, coffee: false };
   private readonly blocks: Block[] = [];
-  private readonly colleague: Member;
-  private readonly parts = new MemberParts();
+  /** Dana's spot by the middle desks, the way she stands, and what she looks at (the wall display). */
+  readonly colleagueStand: { readonly x: number; readonly z: number; readonly yaw: number };
+  readonly colleagueLook = new THREE.Vector3(-0.6, 1.8, HALF_Z);
+  /** Who stands in the room, as circles on the floor (the story's cast: story/stages/headquartersStage.ts). */
+  crowd: ((out: { x: number; z: number; r: number }[]) => void) | null = null;
+  private readonly people: { x: number; z: number; r: number }[] = [];
   private readonly screens: THREE.MeshBasicMaterial;
   private readonly disposables: { dispose(): void }[] = [];
   private time = 0;
@@ -315,9 +318,7 @@ export class Headquarters {
 
     // ---- THE COLLEAGUE: a stand-in by the middle desks, with a tablet, looking at the wall display ----------------
     this.colleagueAt = new THREE.Vector3(0.6, 0, 0.6);
-    this.colleague = new Member({ id: 'colleague', name: 'COLLEAGUE', jacket: 0x3d5a80, trousers: 0x2b2c31, holds: 'tablet', hair: 0x2a1d14 }, this.parts, this.colleagueAt.x, this.colleagueAt.z, -2.4);
-    this.colleague.look = new THREE.Vector3(-0.6, 1.8, HALF_Z);
-    this.group.add(this.colleague.root);
+    this.colleagueStand = { x: this.colleagueAt.x, z: this.colleagueAt.z, yaw: -2.4 };
 
     // Mary starts just in from the door on the west side, looking in (east, +x): far enough in that the camera has
     // room behind her when it moves there
@@ -331,9 +332,6 @@ export class Headquarters {
     key.color.set(0xffe0b2); key.intensity = 2.3;
     keyDir.set(1, 0.42, -0.42).normalize();
   }
-
-  /** The colleague turns to Mary and moves a hand while speaking, for `seconds`. */
-  talk(seconds: number): void { this.colleague.talking = seconds; }
 
   /** Where to stand to talk to the colleague. */
   get colleagueSpot(): { x: number; z: number } { return { x: this.colleagueAt.x - 1.2, z: this.colleagueAt.z - 0.6 }; }
@@ -349,8 +347,11 @@ export class Headquarters {
       // (out of it the shorter way)
       if (ox < oz) px += Math.sign(dx || 1) * ox; else pz += Math.sign(dz || 1) * oz;
     }
-    const cx = px - this.colleagueAt.x, cz = pz - this.colleagueAt.z, d = Math.hypot(cx, cz), keep = r + 0.3;
-    if (d < keep && d > 1e-6) { px = this.colleagueAt.x + (cx / d) * keep; pz = this.colleagueAt.z + (cz / d) * keep; }
+    this.crowd?.(this.people);
+    for (const p of this.people) {
+      const cx = px - p.x, cz = pz - p.z, d = Math.hypot(cx, cz), keep = r + p.r;
+      if (d < keep && d > 1e-6) { px = p.x + (cx / d) * keep; pz = p.z + (cz / d) * keep; }
+    }
     out.x = px; out.z = pz;
     return out;
   }
@@ -372,9 +373,8 @@ export class Headquarters {
     return [{ x: this.terminal.at.x, z: this.terminal.at.z, done: this.done.reports }, { x: this.coffee.at.x, z: this.coffee.at.z, done: this.done.coffee }];
   }
 
-  update(dt: number, mary: THREE.Vector3, camera: THREE.Vector3): void {
+  update(dt: number): void {
     this.time += dt;
-    this.colleague.update(dt, mary, camera);
     // (the screens' faint flicker of a refresh, now and then)
     const k = 0.92 + 0.08 * Math.sin(this.time * 0.7);
     this.screens.color.setScalar(k);
@@ -383,7 +383,6 @@ export class Headquarters {
   dispose(): void {
     this.group.removeFromParent();
     for (const d of this.disposables) d.dispose();
-    this.parts.dispose();
     this.rack.dispose();
   }
 }

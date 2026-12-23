@@ -23,7 +23,8 @@
 // ============================================================================
 
 import * as THREE from 'three';
-import type { StoryDirector, ScanReport } from '../storyDirector';
+import type { ChapterStep } from '../contracts';
+import type { StoryDirector, ScanReport } from '../engine/storyDirector';
 import type { PrologueWorld } from './johnPrologue';
 import { ComparePanel, type CompareRow } from '../../ui/comparePanel';
 import { COLUMN_SYMBOLS } from '../../world/prologue/chamber';
@@ -45,27 +46,28 @@ const COMPARE: readonly CompareRow[] = [
   { symbol: COLUMN_SYMBOLS[2], choices: [523, 109, 101] },
 ];
 
-/** The expedition's speakers, by the name the lines give (for their stand-ins to turn and gesture). */
-const SPEAKERS: Record<string, string> = { 'EXPEDITION LEADER': 'leader', RESEARCHER: 'researcher' };
-
-/** Scenes 2 and 3, from `from` (2, or 3 for a test start). */
-export async function playTheChamber(story: StoryDirector, w: PrologueWorld, from: number): Promise<void> {
-  const ug = w.underground, ch = ug.chamber, ex = ug.expedition;
-  // (the one speaking turns to John and moves a hand)
-  story.onSay = (who, seconds) => { const id = SPEAKERS[who]; if (id) ex.talk(id, seconds); };
-  if (from <= 2) await sceneTwo(story, w);
-  else {
-    // (a test start at the seal: the chamber as Scene 2 leaves it)
-    story.locked = false;
-    story.overlay.fade(0, 0.3);
-    w.flashlight.set(true);
-    ch.energy = 0.9;
-    for (let k = 0; k < 3; k++) ch.lightSymbol(k);
-    for (let k = 0; k < ch.friezeSymbols; k++) ch.lightFrieze(k);
-    w.sounds.setHum(0.9);
-  }
-  await sceneThree(story, w);
-}
+/** SCENES 2 AND 3, step by step (the chapter's first steps are johnPrologue.ts'). */
+export const CHAMBER_STEPS: readonly ChapterStep<PrologueWorld>[] = [
+  {
+    id: 'chamber', scene: 2,
+    start: (w) => w.underground.startFor(2),
+    run: (story, w) => sceneTwo(story as StoryDirector, w),
+    skip: (story, w) => {
+      // (the chamber as Scene 2 leaves it: everything lit, the hum up)
+      const ch = w.underground.chamber;
+      for (const id of COLUMN) story.markScanned(id);
+      ch.energy = 0.9;
+      for (let k = 0; k < 3; k++) ch.lightSymbol(k);
+      for (let k = 0; k < ch.friezeSymbols; k++) ch.lightFrieze(k);
+      w.sounds.setHum(0.9);
+    },
+  },
+  {
+    id: 'seal', scene: 3,
+    start: (w) => w.underground.startFor(3),
+    run: (story, w) => sceneThree(story as StoryDirector, w),
+  },
+];
 
 /** Energy rising (or falling) to `to` over `seconds`, the hum with it. */
 async function energyTo(story: StoryDirector, w: PrologueWorld, to: number, seconds: number): Promise<void> {
@@ -85,18 +87,20 @@ function spotBefore(at: THREE.Vector3, facing: THREE.Vector3): { x: number; z: n
 
 async function sceneTwo(story: StoryDirector, w: PrologueWorld): Promise<void> {
   const ch = w.underground.chamber;
-  // a test start in the chamber: up out of the black (the passage's opening is Scene 1's)
-  if (w.startScene === 2) { story.overlay.fade(0, 0.4); w.flashlight.set(true); story.locked = false; }
+  // (come back to here: up out of the black; walked in from the passage, there is none)
+  story.overlay.fade(0, 0.4);
+  if (!w.flashlight.on) w.flashlight.set(true);
+  story.locked = false;
   ch.energy = 0.18;
   w.sounds.setHum(0.18);
   story.overlay.showChip('07:51  ·  THE CHAMBER', 4.5);
   await story.wait(0.9);
   // (mine) the expedition greet him
-  await story.say('EXPEDITION LEADER', 'There he is. Took you long enough.');
+  await story.say('MARCUS', 'There he is. Took you long enough.');
   await story.say('JOHN', 'You said you found another rock.');
-  await story.say('EXPEDITION LEADER', 'I said we found something.');
-  await story.say('RESEARCHER', 'Same symbols as your wall. All the way round the room.');
-  await story.say('EXPEDITION LEADER', 'Scan the three on the column. Then tell me what you make of it.');
+  await story.say('MARCUS', 'I said we found something.');
+  await story.say('LENA', 'Same symbols as your wall. All the way round the room.');
+  await story.say('MARCUS', 'Scan the three on the column. Then tell me what you make of it.');
 
   // ---- OBJECTIVE: INVESTIGATE THE CENTRAL STRUCTURE. 1. Scan the three symbols --------------------------------------
   story.objective('INVESTIGATE THE CENTRAL STRUCTURE', 'Scan the symbols on the column · 0 / 3');
@@ -131,7 +135,7 @@ async function sceneTwo(story: StoryDirector, w: PrologueWorld): Promise<void> {
   story.onScanned = was;
   // (mine)
   await story.say('JOHN', 'The stone’s warm. Like something’s running inside it.');
-  await story.say('RESEARCHER', 'There’s a mechanism on the far side. Something cracked it.');
+  await story.say('LENA', 'There’s a mechanism on the far side. Something cracked it.');
 
   // ---- 2. Examine the damaged control mechanism --------------------------------------------------------------------
   story.objectiveLine('Examine the damaged control mechanism');
@@ -182,7 +186,7 @@ async function sceneTwo(story: StoryDirector, w: PrologueWorld): Promise<void> {
   // (the draft's own words)
   await story.say('JOHN', 'They repeat around the room, but they’re not identical.');
   await story.say('JOHN', 'Almost like… instructions.');
-  await story.say('RESEARCHER', 'Instructions for what?');   // (mine)
+  await story.say('LENA', 'Instructions for what?');   // (mine)
 
   // ---- THE SCANNER'S WARNING (the draft's own words) -------------------------------------------------------------------
   story.overlay.closeDisplay();
@@ -194,7 +198,7 @@ async function sceneTwo(story: StoryDirector, w: PrologueWorld): Promise<void> {
   ], 8, () => undefined, true);
   const rising = energyTo(story, w, 0.75, 4.5);
   // (mine)
-  await story.say('EXPEDITION LEADER', 'John… what did you do?');
+  await story.say('MARCUS', 'John… what did you do?');
   await story.say('JOHN', 'I didn’t touch anything!');
   await rising;
 
@@ -216,7 +220,8 @@ async function sceneTwo(story: StoryDirector, w: PrologueWorld): Promise<void> {
 }
 
 async function sceneThree(story: StoryDirector, w: PrologueWorld): Promise<void> {
-  const ug = w.underground, ch = ug.chamber, ex = ug.expedition, t = ug.tunnel;
+  const ug = w.underground, ch = ug.chamber, t = ug.tunnel;
+  story.overlay.fade(0, 0.3);
   story.overlay.showChip('07:58  ·  THE SEAL', 4);
   // ---- THE CHAMBER SHAKES: thrown off balance a moment --------------------------------------------------------------
   w.sounds.rumble(6, 1);
@@ -234,11 +239,14 @@ async function sceneThree(story: StoryDirector, w: PrologueWorld): Promise<void>
   //  middle line, out of sight round its bend)
   const lane = [-0.4, 0, 0.4];
   const crack = (s: number) => { const p = t.pointAt(s, { x: 0, z: 0, tx: 0, tz: 0 }); return { x: p.x, z: p.z }; };
-  ex.runOut(ex.where().map((_p, k) => [
+  (['marcus', 'lena', 'theo'] as const).forEach((id, k) => {
+    const member = story.cast.get(id);
+    if (member) void member.walk([
     { x: door.x - outX * 2.4 + sideX * lane[k], z: door.z - outZ * 2.4 + sideZ * lane[k] },
     { x: door.x + sideX * lane[k] * 0.6, z: door.z + sideZ * lane[k] * 0.6 },
     crack(t.length - 3), crack(t.length - 6.5 - k),
-  ]));
+    ], 'run').then(() => { member.shown = false; });
+  });
   ch.startSeal();
   ch.onSealed = () => {
     w.sounds.slam(1);
@@ -247,7 +255,7 @@ async function sceneThree(story: StoryDirector, w: PrologueWorld): Promise<void>
     ch.dropStones(door.x - outX * 2, door.z - outZ * 2, 3);
   };
   w.sounds.grind(8, 0.85);
-  void story.say('EXPEDITION LEADER', 'Everyone — back to the entrance!', { seconds: 2.4 });   // (the draft's words)
+  void story.say('MARCUS', 'Everyone — back to the entrance!', { seconds: 2.4 });   // (the draft's words)
   await story.wait(1.0);
   story.locked = false;
   story.objective('REACH THE EXIT', 'The barrier is coming down');
@@ -264,7 +272,7 @@ async function sceneThree(story: StoryDirector, w: PrologueWorld): Promise<void>
   // ---- SEALED IN. HIS CALLS GET ONLY STATIC, AND A BROKEN "…lower passage…" -----------------------------------------
   await story.say('JOHN', 'Can anyone hear me? The entrance is sealed. I’m still inside.', { radio: true });   // (mine)
   w.sounds.brokenRadio(3.6);
-  await story.say('EXPEDITION LEADER', '…John… —ear me? …lower passage… —', { radio: true, seconds: 3.6 });   // ("…lower passage…": the draft's)
+  await story.say('MARCUS', '…John… —ear me? …lower passage… —', { radio: true, seconds: 3.6 });   // ("…lower passage…": the draft's)
   await story.say('JOHN', 'Say again! Which passage?', { radio: true });   // (mine)
   w.sounds.brokenRadio(2.4);
   await story.wait(2.6);
@@ -325,19 +333,13 @@ async function sceneThree(story: StoryDirector, w: PrologueWorld): Promise<void>
   await story.wait(6.5);
 
   // ---- ON TO MARY (Scene 4), or the end of what is built ------------------------------------------------------------
-  const next = w.toHeadquarters;
-  if (next) {
+  {
     story.overlay.showCard('PROLOGUE COMPLETE', [
       'John is sealed beneath the island.',
       'Next: Day 10 · A.R.C.H. Headquarters (Mary)',
     ], [
-      { label: 'Continue', act: () => { story.overlay.hideCard(); w.sounds.setPulse(false); next(); } },
+      { label: 'Continue', act: () => { story.overlay.hideCard(); w.sounds.setPulse(false); w.toHeadquarters(); } },
       { label: 'Play again', act: () => w.playAgain() },
-    ], true);
-  } else {
-    story.overlay.showCard('PROLOGUE COMPLETE', ['John is sealed beneath the island.'], [
-      { label: 'Play again', act: () => w.playAgain() },
-      { label: 'Keep exploring', act: () => { story.overlay.hideCard(); story.overlay.showTitle(null); story.overlay.fade(0, 1); w.sounds.setPulse(false); story.locked = false; w.flashlight.set(true); } },
     ], true);
   }
 }

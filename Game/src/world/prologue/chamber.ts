@@ -35,7 +35,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { drawGlyph, inscriptionGlowCanvas, seeded, type Inscription } from '../../story/glyphs';
-import type { Scannable } from '../../story/storyDirector';
+import type { Scannable } from '../../story/contracts';
 import { HEROINE_RADIUS } from '../collision';
 import { rock, hash3 } from './tunnel';
 

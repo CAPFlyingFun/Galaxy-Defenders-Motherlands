@@ -2,7 +2,7 @@
 // underground.ts -- THE PROLOGUE'S WHOLE PLACE BENEATH THE ISLAND: the passage, the chamber, and what lies past it.
 //
 // Joshua's opening demo, Draft 1: Scene 1 is the passage (tunnel.ts), Scenes 2 and 3 the chamber at its end
-// (chamber.ts, the expedition in it: expedition.ts) and, once the new archway opens, the ledge over the enormous tunnel
+// (chamber.ts; the team in it are the story's cast: story/cast/) and, once the new archway opens, the ledge over the enormous tunnel
 // (abyss.ts, made only then). They are ONE place, walked through without a cut: the passage's crack comes out through
 // the chamber's doorway. This joins them for the game:
 //
@@ -23,7 +23,6 @@ import type { Walls } from '../../input/playerMotion';
 import type { GroundPoint } from '../collision';
 import { Tunnel } from './tunnel';
 import { Chamber, CHAMBER } from './chamber';
-import { Expedition } from './expedition';
 import type { Abyss } from './abyss';
 
 /** The black fog's thickness (FogExp2 density) in the passage, the chamber and out over the drop. GAME TUNING. */
@@ -38,7 +37,12 @@ export class Underground {
   readonly group = new THREE.Group();
   readonly tunnel: Tunnel;
   readonly chamber: Chamber;
-  readonly expedition: Expedition;
+  /** Who stands in the room, as circles on the floor (the story's cast: story/stages/undergroundStage.ts). */
+  crowd: ((out: { x: number; z: number; r: number }[]) => void) | null = null;
+  /** The team are all out through the doorway (the barrier may come down fast). */
+  teamOut: () => boolean = () => false;
+  /** The lamps and screens the team carry, 0 .. 1, with the place's lights. */
+  lampsOf: ((on: number) => void) | null = null;
   /** The enormous tunnel past the arch: made when the arch begins to open (`openArch`). */
   abyss: Abyss | null = null;
   readonly walls: Walls;
@@ -58,8 +62,7 @@ export class Underground {
       { x: this.tunnel.endAt.x, z: this.tunnel.endAt.z, dirX: this.tunnel.endDir.x, dirZ: this.tunnel.endDir.z },
       { half: this.tunnel.endHalfWidth, height: this.tunnel.endHeight },
     );
-    this.expedition = new Expedition(this.chamber.spots, this.chamber.centre);
-    this.group.add(this.tunnel.group, this.chamber.group, this.expedition.group);
+    this.group.add(this.tunnel.group, this.chamber.group);
     this.walls = { move: (x, z, sx, sz, out) => this.move(x, z, sx, sz, out) };
   }
 
@@ -87,7 +90,7 @@ export class Underground {
   private move(x: number, z: number, sx: number, sz: number, out: GroundPoint): GroundPoint {
     const ch = this.chamber;
     // (the expedition stand in his way while they stand)
-    this.expedition.obstacles(this.people);
+    this.crowd?.(this.people);
     ch.people.length = 0;
     for (const p of this.people) ch.people.push(p);
     const nowIn = ch.inRealm(x, z), nextIn = ch.inRealm(x + sx, z + sz);
@@ -196,15 +199,14 @@ export class Underground {
     this.lights = Math.max(0, Math.min(1, level));
     this.chamber.lights = this.lights;
     this.tunnel.setGlow(this.lights);
-    this.expedition.setLamps(this.lights);
+    this.lampsOf?.(this.lights);
     this.abyss?.setLights(this.lights);
   }
 
   /** Once a frame: where he is sets the air; the chamber, the expedition and what lies past the arch move. */
   update(dt: number, john: THREE.Vector3, camera: THREE.Vector3): void {
     this.tunnel.update(dt);
-    this.chamber.update(dt, john, this.expedition.allOut || !this.expedition.group.visible);
-    this.expedition.update(dt, john, camera);
+    this.chamber.update(dt, john, this.teamOut());
     this.abyss?.update(dt);
     // THE AIR, eased as he goes from one part to the next (by the camera's place: it is what sees)
     const zone = this.zoneAt(camera.x, camera.z);
@@ -227,7 +229,6 @@ export class Underground {
   dispose(): void {
     this.tunnel.dispose();
     this.chamber.dispose();
-    this.expedition.dispose();
     this.abyss?.dispose();
     this.group.removeFromParent();
   }

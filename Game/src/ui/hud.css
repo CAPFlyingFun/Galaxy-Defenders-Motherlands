@@ -485,6 +485,9 @@
 .gd-rail-light { top: calc(var(--safe-top) + 100px); font-size: 16px; }
 .gd-rail-light small { font-size: 8px; }
 .gd-rail-light.is-on { border-color: rgba(255, 215, 122, 0.9); background: rgba(255, 215, 122, 0.22); color: #fff3d0; }
+/* A CINEMATIC MOMENT (the story has the player and the picture): every control fades away and takes no touch, then back */
+.gd-hud.is-story > * { transition: opacity 0.35s ease; }
+.gd-hud.is-cinematic > * { opacity: 0 !important; visibility: hidden; transition: opacity 0.35s ease, visibility 0s 0.35s; }
 /* THE STORY'S SCREEN (v0.2.153): no guns in the prologue, so none of their buttons */
 .gd-hud.is-story .gd-fire, .gd-hud.is-story .gd-rail-holster, .gd-hud.is-story .gd-rail-reload,
 .gd-hud.is-story .gd-rail-aim, .gd-hud.is-story .gd-hands, .gd-hud.is-story .gd-ammo { display: none !important; }

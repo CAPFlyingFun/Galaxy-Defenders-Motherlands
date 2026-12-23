@@ -104,6 +104,9 @@ export class StoryOverlay {
     if (text !== this.distanceShown) { this.distanceShown = text; this.objectiveLabel.textContent = text; }
   }
 
+  /** A cinematic moment: the objective and hints fade away with the game's buttons (the subtitles stay). */
+  setCinematic(on: boolean): void { this.root.classList.toggle('is-cinematic', on); }
+
   /** The screen faded to black (1) or clear (0), over `seconds`. */
   fade(to: number, seconds: number): void {
     this.fadeLayer.style.transition = `opacity ${seconds}s ease`;

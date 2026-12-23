@@ -142,6 +142,10 @@ export class Member {
 
   /** Run along these points (Scene 3) and then be gone. */
   run(path: { x: number; z: number }[]): void { this.path = path.slice(); this.mode = 'run'; this.talking = 0; }
+  /** Stop where they are and stand. */
+  halt(): void { this.path = []; this.mode = 'idle'; }
+  /** How fast they go along a path, m/s (null: the run out, and they are GONE at its end; set: they stop there and stand). */
+  pace: number | null = null;
 
   update(dt: number, john: THREE.Vector3, camera: THREE.Vector3): void {
     if (this.mode === 'gone') return;
@@ -151,18 +155,22 @@ export class Member {
     if (this.mode === 'run') {
       // ALONG THE PATH, turning to face the way they go
       const to = this.path[0];
-      if (!to) { this.mode = 'gone'; this.root.visible = false; return; }
+      if (!to) {
+        if (this.pace !== null) { this.mode = 'idle'; return; }
+        this.mode = 'gone'; this.root.visible = false; return;
+      }
       const dx = to.x - this.x, dz = to.z - this.z, d = Math.hypot(dx, dz);
-      const step = RUN_SPEED * this.speedMul * dt;
+      const step = (this.pace ?? RUN_SPEED) * this.speedMul * dt;
       if (d <= step) { this.x = to.x; this.z = to.z; this.path.shift(); }
       else { this.x += (dx / d) * step; this.z += (dz / d) * step; }
       const want = Math.atan2(dx, dz);
       let turn = want - this.yaw;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       this.yaw += turn * Math.min(1, dt * 10);
-      this.stride += dt * 9.5 * this.speedMul;
-      swing = Math.sin(this.stride);
-      lean = 0.22;
+      const quick = Math.min(1, (this.pace ?? RUN_SPEED) / RUN_SPEED);
+      this.stride += dt * (4.5 + 5 * quick) * this.speedMul;
+      swing = Math.sin(this.stride) * (0.45 + 0.55 * quick);
+      lean = 0.22 * quick;
     }
     this.root.position.set(this.x, this.mode === 'run' ? Math.abs(Math.cos(this.stride)) * 0.06 : 0, this.z);
     this.root.rotation.y = this.yaw;

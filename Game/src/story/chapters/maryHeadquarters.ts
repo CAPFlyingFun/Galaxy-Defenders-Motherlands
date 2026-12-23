@@ -15,25 +15,30 @@
 // `storyPregnancy`: pregnancy off, her belly 10%, until Day 13). main.ts puts that on her for this chapter only.
 // ============================================================================
 
-import type { StoryDirector } from '../storyDirector';
+import type { ChapterStep } from '../contracts';
+import type { StoryDirector } from '../engine/storyDirector';
+import type { HeadquartersStage } from '../stages/headquartersStage';
 import type { Headquarters } from '../../world/prologue/headquarters';
 import type { CaveSounds } from '../../world/prologue/caveSounds';
 
 /** What the script works with in the scene. */
 export interface HeadquartersWorld {
+  readonly stage: HeadquartersStage;
   readonly hq: Headquarters;
   readonly sounds: CaveSounds;
-  /** Where Mary stands now. */
-  mary(): { x: number; z: number };
   /** The demo again from the start (nothing kept). */
   playAgain(): void;
   /** "The camera moves behind her": the view to third person (follow), if it is not already. */
   behindHer(): void;
 }
 
-export async function playHeadquarters(story: StoryDirector, w: HeadquartersWorld): Promise<void> {
+/** MARY'S CHAPTER, step by step. */
+export const MARY_HEADQUARTERS: readonly ChapterStep<HeadquartersWorld>[] = [
+  { id: 'morning', scene: 4, run: (story, w) => playHeadquarters(story as StoryDirector, w) },
+];
+
+async function playHeadquarters(story: StoryDirector, w: HeadquartersWorld): Promise<void> {
   const hq = w.hq;
-  story.onSay = (who, seconds) => { if (who === 'COLLEAGUE') hq.talk(seconds); };
   // ---- DAY 10 | 08:16 | A.R.C.H. HEADQUARTERS. Morning sun, terminals, a coffee machine. -----------------------------
   story.locked = true;
   story.overlay.fade(1, 0);
@@ -46,11 +51,11 @@ export async function playHeadquarters(story: StoryDirector, w: HeadquartersWorl
   story.overlay.fade(0, 1.4);
   await story.wait(1.6);
   // ---- A colleague (the draft's own words) ---------------------------------------------------------------------------
-  await story.say('COLLEAGUE', 'You’re here early.');
+  await story.say('DANA', 'You’re here early.');
   await story.say('MARY', 'Couldn’t sleep.');
   // (mine) nothing from John yet: she does not know
   await story.say('MARY', 'Anything from the expedition?');
-  await story.say('COLLEAGUE', 'Not since yesterday morning. They check in at noon.');
+  await story.say('DANA', 'Not since yesterday morning. They check in at noon.');
 
   // ---- The camera moves behind her and the player takes over. OBJECTIVE: Check the latest expedition reports --------
   w.behindHer();
@@ -66,7 +71,7 @@ export async function playHeadquarters(story: StoryDirector, w: HeadquartersWorl
       hq.done.reports = true;
       w.sounds.scanner('start');
       story.overlay.showDisplay('A.R.C.H. · EXPEDITION REPORTS · DAY 9', null, [
-        '06:30  Team of six enters the subsurface site',
+        '06:30  Team of four enters the subsurface site',
         '07:42  Passage survey: inscriptions not in the original survey',
         '07:51  Chamber reached · central structure logged',
         '07:58  Check-in: partial, broken signal',
@@ -99,7 +104,7 @@ export async function playHeadquarters(story: StoryDirector, w: HeadquartersWorl
       talked = true;
       story.removeThing('colleague');
       void (async () => {
-        await story.say('COLLEAGUE', 'He’ll call. You know John, he loses track of time down there.');   // (mine)
+        await story.say('DANA', 'He’ll call. You know John, he loses track of time down there.');   // (mine)
         await story.say('MARY', 'That’s what worries me.');   // (mine)
       })();
     },

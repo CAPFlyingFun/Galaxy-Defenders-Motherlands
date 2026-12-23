@@ -14,6 +14,9 @@
   color: #eaf2ff;
 }
 .st-root [hidden] { display: none !important; }
+/* A CINEMATIC MOMENT (the story has the player: storyDirector.ts `withControl`): what is not the story fades away */
+.st-objective, .st-hint { transition: opacity 0.35s ease; }
+.st-root.is-cinematic .st-objective, .st-root.is-cinematic .st-hint { opacity: 0; }
 
 /* THE FADE: the whole screen black (the scene opens in the dark) */
 .st-fade {

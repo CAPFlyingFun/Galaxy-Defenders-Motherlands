@@ -1290,6 +1290,9 @@ export class Hud {
    */
   setStoryMode(on: boolean): void { this.root.classList.toggle('is-story', on); }
 
+  /** A CINEMATIC MOMENT of the story (2026-12-23): every control fades out and takes no touch, then fades back in. */
+  setCinematic(on: boolean): void { this.root.classList.toggle('is-cinematic', on); }
+
   /** 🔦 LIGHT: hidden (null), or shown lit (true) or not (false). */
   setLight(on: boolean | null): void {
     if (on === this.lightShown) return;

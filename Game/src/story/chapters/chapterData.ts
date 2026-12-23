@@ -24,19 +24,21 @@
 // chapter plays is put on (and kept) as ever; the chapter's own is back at its next start.
 // ============================================================================
 
+import type { ChapterId } from '../contracts';
+
 /** Mary's pregnancy as a chapter has it: on or off, and her belly (percent, as Settings' slider). */
 export interface StoryPregnancy { readonly on: boolean; readonly belly: number }
 
 /** A chapter of the story. */
 export interface ChapterData {
-  readonly id: string;
+  readonly id: ChapterId;
   /** Who is played. */
   readonly who: 'john' | 'mary';
   /** The day of John's expedition it happens on (Day 1 he leaves; the prologue is Days 9 and 10). */
   readonly day: number;
   /** Mary's pregnancy in it; if not given, `storyPregnancy(day)`. */
   readonly pregnancy?: StoryPregnancy;
-  /** What Mary wears in it (a look's name, heroine/looks); if not given, the outfit chosen in Settings. */
+  /** What the one played wears in it (a look's name, heroine/looks); if not given, the outfit chosen in Settings. */
   readonly outfit?: string;
 }
 
@@ -49,13 +51,14 @@ export function storyPregnancy(day: number): StoryPregnancy {
   return day < PREGNANCY_FROM_DAY ? { on: false, belly: PREGNANCY_START_BELLY } : { on: true, belly: PREGNANCY_START_BELLY };
 }
 
-/** THE CHAPTERS so far (the opening demo, Draft 1). Later chapters are added here, with their day. */
+/** THE CHAPTERS so far (the opening demo, Draft 2). Later chapters are added here, with their day. */
 export const CHAPTERS = {
-  /** Scenes 1-3: John beneath the island (Mary is not in them). */
-  johnPrologue: { id: 'johnPrologue', who: 'john', day: 9 },
+  /** Scenes 1-3: John beneath the island (Mary is not in them), in his Cavern Explorer suit (J2, navy with sky blue:
+   *  Joshua's pick, 2026-12-23). */
+  johnPrologue: { id: 'johnPrologue', who: 'john', day: 9, outfit: 'johnCave' },
   /** Scene 4: Mary at A.R.C.H. headquarters, the morning after. Not pregnant yet (Day 10); in her A.R.C.H. research suit. */
   maryHeadquarters: { id: 'maryHeadquarters', who: 'mary', day: 10, outfit: 'maryResearchSuit' },
-} as const satisfies Record<string, ChapterData>;
+} as const satisfies Record<ChapterId, ChapterData>;
 
 /** Mary's pregnancy in a chapter: its own, or the rule for its day. */
 export function chapterPregnancy(chapter: ChapterData): StoryPregnancy {

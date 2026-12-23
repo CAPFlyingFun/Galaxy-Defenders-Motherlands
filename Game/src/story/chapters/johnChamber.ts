@@ -37,7 +37,7 @@ import { THE_SIGNAL } from '../contracts';
 import type { StoryDirector } from '../engine/storyDirector';
 import type { StoryStep } from '../engine/chapterRunner';
 import { offerTalk } from '../engine/interactions';
-import { faceClose, lookBack, pullBack } from '../cinema/shots';
+import { faceClose, lookBack } from '../cinema/shots';
 import { place, staged } from '../cinema/stagedShot';
 import { Picture } from '../cinema/picture';
 import type { Chamber } from '../../world/prologue/chamber';
@@ -72,6 +72,9 @@ const HELP = { reach: 2.1, away: 1.5, patience: 6 } as const;
 const CARRY = { speed: 0.92, stop: 1.25, gap: 0.98, beside: 0.5 } as const;
 /** ON BY HIMSELF: after so long with no headway, or this far the wrong way, for so many metres; the third time, all the way. */
 const HIMSELF = { patience: 1.6, again: 0.9, wrongWay: 0.7, leg: 2.4, tries: 3 } as const;
+
+/** Once round the signal, its silence too. */
+const ROUND = THE_SIGNAL.beats.length * THE_SIGNAL.beat + THE_SIGNAL.rest;
 
 // ---- THE STEPS ------------------------------------------------------------------------------------------------------------
 
@@ -276,7 +279,7 @@ const fall: John = {
     const lena = story.cast.get('lena');
     if (!lena) return;
     const { chamber } = w.underground;
-    void chamber.dropBlock(...blockSpot(chamber));
+    void chamber.dropBlock(...blockSpot(chamber), true);
     void lena.pose('helped', 0);
     lena.follow(besideHim(story));
   },
@@ -373,10 +376,8 @@ const arch: John = {
     await story.until(() => chamber.archOpen && outOf(chamber, player) > 0.9);
   },
   async skip(story, w) {
-    const { chamber } = w.underground;
-    await w.underground.openArch();
-    story.quest.begin(ANOTHER_WAY, chamber.ledgeEdgeAt);
-    await story.until(() => chamber.archOpen);
+    await w.underground.openArch(true);
+    story.quest.begin(ANOTHER_WAY, w.underground.chamber.ledgeEdgeAt);
   },
 };
 
@@ -395,11 +396,11 @@ const ledge: John = {
     // AN UNKNOWN SIGNAL: it draws itself on the scanner's display, and is heard
     w.sounds.scanner('start');
     story.overlay.showReport(SIGNAL_REPORT, null, 11);
-    const beating = beat(story, w, 'scanner');
+    const quiet = signalOnScanner(story, w);
     await story.play(SIGNAL);
     await story.wait(1.4);
     await story.play(NOT_OURS);
-    beating();
+    quiet();
   },
   skip(story) { story.quest.finish(); },
 };
@@ -411,7 +412,8 @@ const lightsOut: John = {
   async run(story, w) {
     // (he sees them go: the view is the player's, he stands where he is)
     const claim = story.control.claim('the lights', 'held');
-    const dark = lightsTo(story, w, 0, 6.5);
+    // (row by row from the furthest, toward him; then the old place's own light, behind him)
+    const dark = w.underground.lightsOut(5.5).then(() => lightsTo(story, w, 0, 1.6));
     await story.wait(3.4);
     story.overlay.closeDisplay();
     claim.release();
@@ -419,13 +421,14 @@ const lightsOut: John = {
     // BLACK. A low mechanical pulse: three, a gap, one. THE TITLE.
     const held = story.control.claim('the title', 'cinematic');
     await story.wait(1.4);
-    beat(story, w, 'deep');
-    await story.wait(4.2);
+    w.sounds.setPulse(true);
+    await story.wait(ROUND + 0.2);
+    // (it lands on the pulse as it comes round again)
     story.overlay.showTitle([...TITLE]);
-    await story.wait(6.5);
+    await story.wait(ROUND + 5.5);
     story.overlay.showCard('PROLOGUE COMPLETE', ['John is sealed beneath the island.', 'Next: Day 10 · A.R.C.H. Headquarters (Mary)'], [
-      { label: 'Continue', act: () => { story.overlay.hideCard(); held.release(); w.toHeadquarters(); } },
-      { label: 'Play again', act: () => w.playAgain() },
+      { label: 'Continue', act: () => { w.sounds.setPulse(false); story.overlay.hideCard(); held.release(); w.toHeadquarters(); } },
+      { label: 'Play again', act: () => { w.sounds.setPulse(false); w.playAgain(); } },
     ], true);
   },
 };
@@ -962,8 +965,10 @@ async function smallerAndSmaller(story: StoryDirector, w: PrologueWorld): Promis
   await player.walkTo(edge, 1.15);
   player.face(edge.yaw);
   await story.wait(0.8);
-  const back = camera.play(pullBack(player, { way: 24, begin: 1.6, to: 54, up: 9, fov: 60, seconds: 10 }));
-  await story.wait(4.6);
+  // (the place's own way out over the drop: places that hold up; from his face, to one small light)
+  const { from, to, look, lookTo } = w.underground.pullBack;
+  const back = camera.play({ from, to, look, lookTo, fov: 46, fovTo: 62, seconds: 11, drift: 0.01 });
+  await story.wait(5.2);
   void story.play(WHAT_PLACE);
   await back;
   await story.wait(1.4);
@@ -994,10 +999,9 @@ async function oneMoreDay(story: StoryDirector, w: PrologueWorld, dark: Promise<
   await dark;
 }
 
-/** THE SIGNAL, heard again and again in one of its voices until the returned way is called. */
-function beat(story: StoryDirector, w: PrologueWorld, voice: 'scanner' | 'deep'): () => void {
-  const long = THE_SIGNAL.beats.length * THE_SIGNAL.beat + THE_SIGNAL.rest;
+/** THE SIGNAL on his scanner, heard again and again until the returned way is called. */
+function signalOnScanner(story: StoryDirector, w: PrologueWorld): () => void {
   let on = true, next = story.now;
-  void story.until(() => { if (on && story.now >= next) { next = story.now + long; w.sounds.signal(THE_SIGNAL, voice); } return !on; });
+  void story.until(() => { if (on && story.now >= next) { next = story.now + ROUND; w.sounds.signal(THE_SIGNAL, 'scanner'); } return !on; });
   return () => { on = false; };
 }

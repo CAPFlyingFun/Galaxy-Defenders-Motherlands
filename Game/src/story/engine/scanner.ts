@@ -36,9 +36,6 @@ export class FieldScanner {
   private readonly reports = new Map<string, ScanReport>();
   private scan: { readonly item: Scannable; done: number } | null = null;
   private readonly toward = new THREE.Vector3();
-  /** (the older calls': what a scan says, and who is told of it) */
-  reportFor: ((id: string) => ScanReport) | null = null;
-  onScanned: ((id: string) => void) | null = null;
 
   constructor(private readonly parts: ScannerParts) {}
 
@@ -102,7 +99,6 @@ export class FieldScanner {
     this.stop();
     flags.set(scannedFlag(item.id));
     sounds.scanner('done');
-    screen.showReport(this.reports.get(item.id) ?? this.reportFor?.(item.id) ?? NO_REPORT, item.inscription, DISPLAY_SECONDS);
-    this.onScanned?.(item.id);
+    screen.showReport(this.reports.get(item.id) ?? NO_REPORT, item.inscription, DISPLAY_SECONDS);
   }
 }

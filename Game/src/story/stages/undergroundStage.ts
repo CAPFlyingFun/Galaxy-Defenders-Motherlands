@@ -61,6 +61,8 @@ export class UndergroundStage extends StoryStage {
     renderer.toneMappingExposure = 1.15;
     this.flashlight = new Flashlight(scene);
     this.lamp = createFlashlightProp();
+    // (its own walls know the floor, and the ledge's pull-back may go below it)
+    this.shots.lowest = -Infinity;
     const from = this.start.from;
     this.startAt = from && from.step && from.player.x !== 0 ? from.player : this.place.startFor(this.start.scene ?? 1);
     this.arrows = new GroundArrows(this.place.tunnel);
@@ -127,6 +129,9 @@ export class UndergroundStage extends StoryStage {
     if (!this.lampHeld) this.lamp.update(dt);
     this.lamp.setLit(this.flashlight.lit);
     this.place.update(dt, this.at, camera.position);
+    // (which place he is heard in: its air and its echo)
+    const { x, z } = this.game!.feet, c = this.place.chamber, past = (x - c.centre.x) * c.archOut.x + (z - c.centre.z) * c.archOut.z;
+    this.sounds.setPlace(c.archOpen && past > c.radius + 0.5 ? 'ledge' : c.inRealm(x, z) ? 'chamber' : 'passage');
   }
 
   /** The arrows along the passage while he is in it (to the doorway, for a place in the chamber), then straight across. */

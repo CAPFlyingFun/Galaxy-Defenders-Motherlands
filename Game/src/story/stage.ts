@@ -32,7 +32,8 @@ import { StoryDirector } from './engine/storyDirector';
 import { clearStory, dropSceneFromAddress, saveChapterStart, type StoryStart } from './engine/checkpoints';
 import { runChapter } from './engine/chapterRunner';
 import { ShotCamera } from './cinema/storyCamera';
-import { SilentVoices } from './cinema/voices';
+import { StoryVoices } from './cinema/voices';
+import { bodiesOf } from './cinema/shotBodies';
 import { Cast } from './cast/castList';
 import { StagePlayer, type StageBody } from './stagePlayer';
 import { CHAPTERS, chapterPregnancy, type ChapterData, type StoryPregnancy } from './chapters/chapterData';
@@ -78,6 +79,8 @@ export abstract class StoryStage {
   protected readonly at = new THREE.Vector3();
   private readonly shakeBy = new THREE.Vector3();
   private fadedFor: ControlMode = 'free';
+  /** The game's camera has been turned to the player's way already (a shot gliding back lands on it). */
+  private viewGiven = false;
 
   // ---- the place's own ------------------------------------------------------------------------------------------------
   /** Where the played one can step. */
@@ -105,10 +108,12 @@ export abstract class StoryStage {
     this.chapter = CHAPTERS[parts.start.chapter];
     this.sounds = parts.sounds;
     this.player = new StagePlayer(this.chapter.who);
-    this.story = new StoryDirector({ host: parts.uiHost, sounds: parts.sounds, voices: new SilentVoices(), camera: this.shots, player: this.player });
+    this.story = new StoryDirector({ host: parts.uiHost, sounds: parts.sounds, voices: new StoryVoices(parts.sounds, this.shots.now), camera: this.shots, player: this.player });
     // (black from the very first picture: every chapter opens in the dark)
     this.story.overlay.fade(1, 0);
     this.shots.onActive = (on) => this.game?.body.setFirstPerson(!on && this.game.rig.mode === 'first');
+    // (the game's camera is turned to the player's way BEFORE the picture glides to it, or the view jumps as they get it)
+    this.shots.onHandBack = () => { this.player.giveBackView(); this.viewGiven = true; };
     this.story.control.onMode = (mode, before) => this.onControl(mode, before);
   }
 
@@ -142,6 +147,9 @@ export abstract class StoryStage {
     game.hud.setLight(this.lightOn);
     this.story.overlay.liftAbove();
     this.shots.keepClear = (from, to) => game.rig.keepClear?.(from, to);
+    // (who the story's camera keeps out of, a big belly too; and the ceiling)
+    this.shots.bodies = bodiesOf(this.player, this.story.cast, () => game.body.hands?.bellyAhead() ?? 0);
+    this.shots.highest = game.rig.cameraCeiling ?? Infinity;
   }
 
   beforeFirstPicture(): void { /* (a place's own: what must go up to the graphics chip with the first picture) */ }
@@ -167,7 +175,8 @@ export abstract class StoryStage {
 
   /** WHAT THE PLAYER MAY DO NOW: `still` no step of their own, `view` they may turn the view, `most` how fast. */
   get still(): boolean { const m = this.story.control.mode; return m === 'held' || m === 'cinematic' || this.busyHands; }
-  get viewFree(): boolean { return this.story.control.mode !== 'cinematic'; }
+  /** (theirs again as soon as the picture is on its way back: their head follows it, so the eyes are where it lands) */
+  get viewFree(): boolean { return this.story.control.mode !== 'cinematic' || this.shots.handingBack; }
   get speedMost(): number { return this.story.control.speedMost; }
   /** No running, crouching or anything but walking about (HELP LENA). */
   get walkOnly(): boolean { return this.story.control.mode === 'walk'; }
@@ -222,7 +231,8 @@ export abstract class StoryStage {
     if (cinematic === was) return;
     this.game?.hud.setCinematic(cinematic);
     this.story.overlay.setCinematic(cinematic);
-    if (!cinematic) this.player.giveBackView();
+    this.castMaker.setNames(!cinematic);
+    if (!cinematic) { if (!this.viewGiven) this.player.giveBackView(); this.viewGiven = false; }
   }
 
   dispose(): void {

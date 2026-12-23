@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import type { Hand, HeroineHands } from '../core/contracts';
 import { shapeIn } from '../world/home/homeProps';
+import { makeMug as mugOfCoffee } from '../world/prologue/hqMug';
 import type { GripShape } from '@charb/actor/handGrip';
 import type { CastProp } from './contracts';
 
@@ -47,17 +48,10 @@ function makeSlab(w: number, h: number, d: number, sensor: boolean): Thing {
   return { object: g, at: new THREE.Vector3(0, h * 0.34, 0), radius: d / 2, shape: flatBox(w, h, d), tip: 32 };
 }
 
-/** A MUG OF COFFEE: 9 cm tall, its handle to the side away from the fingers. */
+/** A MUG OF COFFEE: headquarters' own (world/prologue/hqMug.ts; in Scene 4 that one is taken from the counter itself). */
 function makeMug(): Thing {
-  const g = new THREE.Group(), r = 0.041, h = 0.092, china = matte(0xe9e6de, { roughness: 0.35 });
-  const wall = [[0, 0], [r * 0.9, 0], [r, 0.008], [r, h], [r - 0.004, h], [r - 0.004, 0.01], [0, 0.01]].map(([x, y]) => new THREE.Vector2(x, y));
-  g.add(new THREE.Mesh(new THREE.LatheGeometry(wall, 24), china));
-  const coffee = new THREE.Mesh(new THREE.CircleGeometry(r - 0.004, 20), matte(0x2b1609, { roughness: 0.15 }));
-  coffee.rotation.x = -Math.PI / 2; coffee.position.y = h - 0.014;
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0055, 8, 18, Math.PI), china);
-  handle.rotation.set(0, Math.PI / 2, -Math.PI / 2); handle.position.set(0, h * 0.5, r - 0.002);
-  g.add(coffee, handle);
-  return { object: g, at: new THREE.Vector3(0, h * 0.5, 0), radius: r, shape: { kind: 'cylinder', a: [0, 0, 0], b: [0, h, 0], radius: r }, tip: 0 };
+  const mug = mugOfCoffee(), { at, radius, shape } = mug.grip;
+  return { object: mug.object, at, radius, shape: shape!, tip: 0 };
 }
 
 const MAKERS: Record<Exclude<CastProp, 'none'>, () => Thing> = {

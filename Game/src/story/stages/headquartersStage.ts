@@ -65,7 +65,7 @@ export class HeadquartersStage extends StoryStage {
     this.hq.rack.step(dt, this.rackBody, yaw !== null && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.5);
   }
 
-  protected stepPlace(dt: number): void { this.hq.update(dt); }
+  protected stepPlace(dt: number): void { this.hq.update(dt); this.sounds.setPlace('office'); }
 
   protected stepWay(dt: number): void {
     const { x, z } = this.game!.feet, wp = this.story.waypoint;

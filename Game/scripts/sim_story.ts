@@ -224,6 +224,7 @@ class Sim {
       stage: anything(), tunnel, flashlight: light,
       underground: { chamber, startFor: () => chamber.entry, inChamber: (_x: number, z: number) => z > LENGTH + 1, tunnel, setLights: () => undefined, openArch: () => Promise.resolve() },
       sounds: new Proxy({}, { get: (_t, key) => (key === 'rumble' ? () => { this.tremors.push(this.story.now); } : () => undefined) }),
+      hq: { start: { x: 0, z: 1, yaw: 0 }, terminal: { standAt: { x: 0, z: 6, yaw: 0 } } },
       progress: () => this.player.z, john: () => ({ x: this.player.x, z: this.player.z }), playAgain: () => undefined, toHeadquarters: () => undefined,
     } as unknown as PrologueWorld;
   }
@@ -484,8 +485,10 @@ async function checkpointTests(): Promise<void> {
       clean(); told = [];
       const sim = new Sim(), ran: string[] = [], skipped: string[] = [];
       let shownInSkips = -1;
+      // (headquarters' terminal is a page's: its own skips are played in the game, scripts/play_demo.py; here their order)
+      const inBrowser = chapter === 'maryHeadquarters';
       // (their own ids, places and skips; their scripts only written down)
-      const stand = steps.map((s) => ({ ...s, run: async () => { if (shownInSkips < 0) shownInSkips = sim.screen.hints.length + sim.screen.said.length; ran.push(s.id); }, skip: (story: StoryDirector, w: never) => { skipped.push(s.id); return (s as StoryStep<never>).skip?.(story, w); } })) as unknown as readonly StoryStep<PrologueWorld>[];
+      const stand = steps.map((s) => ({ ...s, run: async () => { if (shownInSkips < 0) shownInSkips = sim.screen.hints.length + sim.screen.said.length; ran.push(s.id); }, skip: (story: StoryDirector, w: never) => { skipped.push(s.id); return inBrowser ? undefined : (s as StoryStep<never>).skip?.(story, w); } })) as unknown as readonly StoryStep<PrologueWorld>[];
       sim.run(chapter, stand, { step: step.id, from: { ...whole, chapter, step: step.id, player: { x: 0, z: 30, yaw: 0 } } });
       await sim.play(1);
       const wanted = steps.map((s) => s.id), at = sim.player.placed[0];
@@ -513,11 +516,11 @@ async function checkpointTests(): Promise<void> {
     clean(); told = [];
     const sim = new Sim(), ran: string[] = [];
     const step = (id: string, run: (story: StoryDirector) => Promise<void> = async () => undefined): StoryStep<PrologueWorld> => ({ id, scene: 1, start: () => ({ x: 0, z: 7, yaw: 0 }), run: async (story) => { ran.push(id); await run(story); }, skip: (story) => { story.flags.set(`skipped.${id}`); } });
-    sim.run('johnPrologue', [step('one', async (story) => { story.overlay.fade(1, 0); story.locked = true; void story.play(talk('q', [{ text: 'q1' }])); void sim.camera.play({ from: new THREE.Vector3(), look: new THREE.Vector3() }); await story.wait(0.3); throw new Error('oh'); }), step('two', async (story) => { await story.wait(2); })]);
+    sim.run('johnPrologue', [step('one', async (story) => { story.overlay.fade(1, 0); story.control.claim('script', 'held'); void story.play(talk('q', [{ text: 'q1' }])); void sim.camera.play({ from: new THREE.Vector3(), look: new THREE.Vector3() }); await story.wait(0.3); throw new Error('oh'); }), step('two', async (story) => { await story.wait(2); })]);
     await sim.play(1);
     check('everything is given back and the next step begins', ran.join() === 'one,two' && sim.story.control.mode === 'free' && !sim.camera.active && sim.screen.black === 0 && sim.screen.now === '' && sim.story.flags.has('skipped.one') && sim.player.z >= 7 && told.length === 1, { ran, told, owners: sim.story.control.owners() });
     const end = new Sim();
-    end.run('johnPrologue', [step('a', async () => { throw new Error('1'); }), step('b', async (story) => { story.locked = true; throw new Error('2'); }), step('c')]);
+    end.run('johnPrologue', [step('a', async () => { throw new Error('1'); }), step('b', async (story) => { story.control.claim('script', 'held'); throw new Error('2'); }), step('c')]);
     await end.play(0.5);
     check('two in a row: the story stops there, the player free', end.stopped instanceof Error && end.story.control.mode === 'free' && !ran.includes('c'));
   }

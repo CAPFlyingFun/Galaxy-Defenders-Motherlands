@@ -74,10 +74,11 @@ export class StagePlayer implements StoryPlayer {
 
   // ---- for the stage and the game loop --------------------------------------------------------------------------------
 
-  /** The way the body faces for the story, or null: where it walks, else where it was told. */
+  /** The way the body faces for the story, or null: where it was told (walking too: sideways through a crack), else the way it
+   *  walks. */
   faceYaw(): number | null {
     const f = this.faceTo;
-    if (this.walking || f === null) return null;
+    if (f === null) return null;
     return typeof f === 'number' ? f : Math.atan2(f.x - this.x, f.z - this.z);
   }
 

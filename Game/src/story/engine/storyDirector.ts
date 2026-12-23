@@ -27,9 +27,8 @@
 
 import * as THREE from 'three';
 import { StoryOverlay } from '../../ui/storyOverlay';
-import { SPEAKERS } from '../data/speakers';
 import type {
-  CastMember, CharacterId, ControlClaim, ControlMode, Conversation, GroundSpot, Interaction, Line, Scannable, ScanReport, Shot, Story,
+  CastMember, CharacterId, ControlMode, Conversation, GroundSpot, Interaction, Line, Scannable, ScanReport, Shot, Story,
   StoryCamera, StoryPlayer, Trigger, Voices,
 } from '../contracts';
 import { Conversations, type PlayOptions } from './conversations';
@@ -284,39 +283,4 @@ export class StoryDirector implements Story {
     this.talk.silence();
     this.overlay.dispose();
   }
-
-  // ======================================================================================================================
-  // OLDER CALLS, TO GO ONCE EVERY CHAPTER IS MOVED (johnChamber.ts and maryHeadquarters.ts still use them): this block, to
-  // the end of the class, `StoryThing` under it, and scanner.ts `reportFor` and `onScanned`.
-  // ======================================================================================================================
-
-  /** (now: `play`, `speak`) */
-  say(who: string, text: string, options: { radio?: boolean; seconds?: number } = {}): Promise<void> {
-    const id = (Object.keys(SPEAKERS) as CharacterId[]).find((k) => SPEAKERS[k].name === who) ?? 'scanner';
-    return this.speak({ id: '', who: id, text, via: options.radio ? 'radio' : 'person', ...(options.seconds ? { seconds: options.seconds } : {}) });
-  }
-  /** (now: `quest`) */
-  objective(title: string, line = ''): void { this.overlay.setObjective(title, line); }
-  objectiveLine(line: string): void { this.overlay.setObjectiveLine(line); }
-  objectiveDone(): void { this.overlay.objectiveDone(); }
-  setWaypoint(at: GroundSpot | null): void { this.quest.to(at); }
-  /** (now: `offer`, `withdraw`) */
-  addThing(thing: StoryThing): void { this.offer(thing); }
-  removeThing(id: string): void { this.withdraw(id); }
-  /** (now: `addScannables(items, reports)`, `isScanned`) */
-  get reportFor(): ((id: string) => ScanReport) | null { return this.scanner.reportFor; }
-  set reportFor(says: ((id: string) => ScanReport) | null) { this.scanner.reportFor = says; }
-  get onScanned(): ((id: string) => void) | null { return this.scanner.onScanned; }
-  set onScanned(told: ((id: string) => void) | null) { this.scanner.onScanned = told; }
-  /** (now: `withControl`, `cinematic`) */
-  get locked(): boolean { return this.lock !== null && this.control.stands(this.lock); }
-  set locked(on: boolean) {
-    if (on === this.locked) return;
-    if (on) this.lock = this.control.claim('script', 'held'); else this.lock?.release();
-  }
-  private lock: ControlClaim | null = null;
 }
-
-/** (now: `Interaction`, and `ScanReport` of contracts.ts) */
-export type StoryThing = Interaction;
-export type { ScanReport } from '../contracts';

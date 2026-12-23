@@ -200,7 +200,7 @@ export class Conversations {
     const voice = voices.lengthOf(line.id), told = Math.max(line.seconds ?? 0, voice === null ? 0 : voice + VOICE_TAIL);
     const seconds = told > 0 ? told : readingTime(line.text);
     const saying: Saying = telling.saying = { line, from: now, until: now + seconds, voiced: voice !== null, radio, stopVoice: null };
-    screen.say(speakerName(line.who), line.text, radio);
+    screen.say(speakerName(line.who), line.text, via);
     if (radio) sounds.radioOn();
     saying.stopVoice = voices.play(line, who ? () => who.head(this.mouth) : null);
     who?.talk(seconds);

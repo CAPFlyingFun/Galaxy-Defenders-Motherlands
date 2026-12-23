@@ -131,7 +131,6 @@ class Office {
       this.hand(() => hq.mug.middle(this.at));
       await story.wait(1.1);
       hq.mug.taken = true;
-      player.hold('mug');
       await story.wait(0.25);
       // the camera lifts to Mary
       const chest = this.before(0.27, 0.36, 0.07);
@@ -168,7 +167,6 @@ class Office {
       this.hand(() => this.at.copy(over));
       await story.wait(1.35);
       hq.mug.stand(down, -0.7);
-      player.hold('none');
       this.hand(null);
       await story.wait(0.45);
       player.lookAt(this.danaFace);

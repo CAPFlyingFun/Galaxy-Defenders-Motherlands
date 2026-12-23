@@ -3104,7 +3104,8 @@ async function start(): Promise<void> {
     if (tale?.player.walking) {
       // (THE STORY walks them to its spot: story/stagePlayer.ts)
       const { to, speed } = tale.player.walking, away = Math.hypot(to.x - motion.x, to.z - motion.z);
-      heroine.setSideSteps?.(null);
+      // (told to face one way while walking another, they edge along: sideways through the crack)
+      heroine.setSideSteps?.(tale.faceYaw() !== null ? 1 : null);
       pace.step(dt, 0, limits);
       motion.update(dt, 0, 1, Math.atan2(to.x - motion.x, to.z - motion.z), dt > 0 ? Math.min(speed, away / dt) : 0);
     } else if (busyNow()) {
@@ -3324,7 +3325,7 @@ async function start(): Promise<void> {
     const storyYaw = tale?.faceYaw() ?? null, storyLook = tale?.player.headLook() ?? null, storyWalk = tale?.player.walking ?? null;
     if (tale && !tale.viewFree) { turnInput.view = 'third'; turnInput.look = storyLook?.yaw ?? storyYaw; }
     else if (storyYaw !== null && rig.mode === 'third') turnInput.look = storyYaw;
-    turnInput.hold = storyWalk ? null : storyYaw ?? doorUse.faceYaw() ?? seatedYaw ?? busyFace ?? askedHold ?? (walkSides() ? rig.yaw : null);
+    turnInput.hold = storyYaw ?? (storyWalk ? null : doorUse.faceYaw() ?? seatedYaw ?? busyFace ?? askedHold ?? (walkSides() ? rig.yaw : null));
     // (holding on in first person: her head alone turns, 90 degrees each way, the rest of her square: bodyTurn.ts `grip`)
     turnInput.grip = busyFace !== null || seatedYaw !== null || askedBody !== null;
     turn.step(dt, turnInput);

@@ -64,7 +64,18 @@ pressed and time stopped in the middle of a shot, all handed back right.
 
 THE HAND-BACK IN THE GAME (test browser, the story's clock slowed so that a frame is 10 to 20 ms; the lead's lines below laid on):
 
-HANDBACKS
+| Where, from | View | Takes | Quickest, a frame at 60 | Step onto the game's camera | After it, as the control comes back |
+| --- | --- | --- | --- | --- | --- |
+| Passage, his face / behind him | first | 1.07 / 0.59 s | 5.1 cm, 5.9° / 24 cm, 0.8° | 0.02 / 0.08 cm, 0° | 0.08 cm, 0° |
+| Passage, his face / behind him | third | 1.60 / 0.72 s | 19.7 cm, 3.2° / 17.2 cm, 0.9° | 0.04 / 0.08 cm, 0° | 0 |
+| Chamber, his face / a talk | first | 1.10 / 1.15 s | 5.2 cm, 5.9° / 9.8 cm, 5.5° | 0.08 / 0.06 cm, 0° | 0.07 cm, 0° |
+| Chamber, his face / a talk | third | 0.95 / 0.92 s | 9.8 cm, 5.4° / 13.3 cm, 5.4° | 0 | 0 |
+| Office, her face / a talk | first | 1.09 / 1.17 s | 5.1 cm, 5.9° / 9.8 cm, 5.5° | 0.07 cm, 0° | 0.04 cm, 0° |
+| Office, her face / a talk | third | 1.59 / 1.75 s | 20 cm, 3.2° / 18.2 cm, 2.9° | 0.01 cm, 0° | 0 |
+
+(The chamber's talk in first person was first 18.7 cm a frame, squeezing past Marcus; it goes straight in from the front since,
+measured in the office and in the simulation.) Coming round from behind him the picture never came nearer than 31 cm to the
+middle of his head until it was in front of it.
 
 TWO-SHOTS at 932 x 430, 667 x 375 and 1024 x 768, 0.9 to 2.3 m apart, 1.5 to 1.75 m tall, a 45 cm belly: the speaker's eyes at
 0.24 of the way from the middle to the side and 0.24 up, always their own side; the listener at the other edge.
@@ -80,6 +91,8 @@ a missing file, a missing index and a broken one are silent lines and no error.
 ## Known limits
 
 - NOT HEARD ON A PHONE, and not by a person at all: the sounds were made and balanced by measuring. Joshua's ears come first.
+- John's face is black in the passage: his torch points away from him, and there is no other light. A shot of his face "lit from
+  below" needs the torch tipped up toward it for that moment (the story's or the flashlight's part, not the camera's).
 - NO FOOTSTEPS: nothing tells the story when a foot lands, and steps out of time are worse than none.
 - In play a subtitle fits itself to the controls as each line begins, not while one is being dragged in Edit controls.
 - On a phone as small as 667 x 375 the sticks leave little room: a long line there goes over them, in more and shorter lines.

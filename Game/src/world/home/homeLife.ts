@@ -32,7 +32,7 @@ import type { Mind } from '../../mind/mind';
 import type { HomeLayout } from './homeLayout';
 import type { HomeMindBody } from './homeMindBody';
 import type { HomeChairs } from './homeChairs';
-import { isMeal, makeForkProp, makeProp, makeTapStream, type Prop } from './homeProps';
+import { isMeal, makeForkProp, makeProp, makeTapStream, shapeIn, type Prop } from './homeProps';
 import { EXERCISE, ROUTINES, type ExerciseKind } from '../../heroine/fast/exercisePose';
 import { Cover, type CoverBody } from './homeCover';
 import { NIGHTSTAND } from './homeLayout';
@@ -1653,15 +1653,4 @@ function chairHandFor(o: SmartObject): Hand {
   const side = o.pullsOut!.side;
   const rx = -Math.cos(o.facing), rz = Math.sin(o.facing);
   return -side.x * rx - side.z * rz > 0 ? 'right' : 'left';
-}
-
-/** A grip shape (in a prop's own frame) where the prop is now (world). */
-function shapeIn(s: GripShape, m: THREE.Matrix4): GripShape {
-  const p = (a: readonly number[]): [number, number, number] => { const v = new THREE.Vector3(a[0], a[1], a[2]).applyMatrix4(m); return [v.x, v.y, v.z]; };
-  const scale = new THREE.Vector3().setFromMatrixScale(m).x;
-  if (s.kind === 'sphere') return { kind: 'sphere', centre: p(s.centre), radius: s.radius * scale };
-  if (s.kind === 'cylinder') return { kind: 'cylinder', a: p(s.a), b: p(s.b), radius: s.radius * scale };
-  const q = new THREE.Quaternion().setFromRotationMatrix(m);
-  const ax = s.axes.map((a) => { const v = new THREE.Vector3(a[0], a[1], a[2]).applyQuaternion(q); return [v.x, v.y, v.z] as [number, number, number]; }) as unknown as [[number, number, number], [number, number, number], [number, number, number]];
-  return { kind: 'box', centre: p(s.centre), axes: ax, half: [s.half[0] * scale, s.half[1] * scale, s.half[2] * scale] };
 }

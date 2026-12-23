@@ -41,7 +41,7 @@ import { hairColourAt, hairRamp, hairTone } from '@charb/sarahlab/hairColours';
 
 /** One character's export (GAME TUNING for TOTL's phones: see exports/totl-legacy/README.md for the sizes it gives). */
 export interface TotlSpec {
-  readonly id: 'mary' | 'john';
+  readonly id: string;
   /**
    * Her body's detail, percent of her full triangles: the rest of her, her bust and belly, her head, her hands; and her
    * NAVEL (optional, a woman's: her body file's navel and a ring round it, `NAVEL_RING`), which TOTL's pregnant Mary
@@ -53,6 +53,8 @@ export interface TotlSpec {
   readonly bellies: readonly number[];
   /** Her pictures' size in the files, and the size they are drawn at first (then shrunk, for clean edges). */
   readonly textureSize: number;
+  /** The normal and roughness pictures' own size, where they may be smaller than her colour (left out: `textureSize`). */
+  readonly fineSize?: number;
   readonly renderSize: number;
   /** The clips: a name and her ground speed, metres a second (0: standing). */
   readonly paces: readonly { readonly name: string; readonly speed: number }[];
@@ -60,6 +62,8 @@ export interface TotlSpec {
   readonly clipBellies?: readonly number[];
   /** Her hair: GDM's light hair (far off) or its full hair. */
   readonly hair: 'light' | 'full';
+  /** Her boots' share of their triangles, 0..1 (left out: whole, about 5,600; the opening demo's cast 0.3: scripts/make_cast.py). */
+  readonly gear?: number;
   /**
    * A FAR VERSION (TOTL's zoomed-out camera; Joshua, 2026-12-09: "Consider lower-detail character versions for the
    * zoomed-out tactical camera"): geometry only, on the same skeleton and texture layout as the full one, so a game draws
@@ -199,7 +203,7 @@ export async function exportCharacter(lab: ExportLab, spec: TotlSpec, say: (text
   const emblem = spec.far ? { meshes: [] as THREE.SkinnedMesh[], facts: null } : await emblemMeshes(src, rig, level, shapes, spec.id, accent);
   for (const m of emblem.meshes) root.add(m);
   // (a far version's boots simplified to a fifth: drawn whole they were more triangles than her far body)
-  const boots = await gearMeshes(src, rig, lab.key, accent, spec.far ? FAR_GEAR_SHARE : null);
+  const boots = await gearMeshes(src, rig, lab.key, accent, spec.far ? FAR_GEAR_SHARE : spec.gear ?? null);
 
   // 6. HER CLIPS, at each of `clipBellies` (GDM walks a big belly with a shorter stride, her knees round it: a set of clips
   //    for each; the first set has the plain names, the others `walk@100`...). Her belly is set first: the first exports
@@ -272,7 +276,8 @@ export async function exportCharacter(lab: ExportLab, spec: TotlSpec, say: (text
     madeAt: new Date().toISOString(),
     from: { game: 'Galaxy Defenders: Motherlands', version: VERSION_NUMBER.slice(1), look: src.look.manifest.look, builder: src.look.manifest.builderVersion },
     units: 'metres, Y up, facing +Z',
-    heightMetres: +rig.height.toFixed(3),
+    // (with a height or build laid on her as she was made, hers now: fast/bodyBuild.ts)
+    heightMetres: +(rig.height * lab.heroine.buildRatio).toFixed(3),
     triangles: { body: triangles(body), hair: triangles(hair), emblem: emblem.meshes.reduce((n, m) => n + triangles(m), 0), boots: boots.triangles },
     points: { body: level.order.length },
     lod: spec.lod,
@@ -634,17 +639,18 @@ async function renderPictures(lab: ExportLab, src: HeroineExportSource, spec: To
   }
   const ormHigh = renderUv(lab.renderer, src.skin, materials.fine, 'orm', r);
   if (emblem) materials.setEmblem(emblem.frame);
-  const plain = shrink(plainHigh, r, factor), orm = shrink(ormHigh, r, factor);
+  const fine = spec.fineSize ?? size;
+  const plain = shrink(plainHigh, r, factor), orm = shrink(ormHigh, r, r / fine);
   dilate(plain, size, 6);
-  dilate(orm, size, 6);
+  dilate(orm, fine, 6);
   const maskPng = accent && keyedHigh ? await paletteMask(plainHigh, keyedHigh, r, factor, accent, lab.key, plain) : await blankPng(size);
   // her normal map: her baked one, shrunk (it has its own padding)
-  const normal = await pictureAt(`${bakedLookFolder(src.look.manifest.look)}${src.look.manifest.files.normal}?bake=${encodeURIComponent(src.look.manifest.bakedAt)}`, size);
+  const normal = await pictureAt(`${bakedLookFolder(src.look.manifest.look)}${src.look.manifest.files.normal}?bake=${encodeURIComponent(src.look.manifest.bakedAt)}`, fine);
   return {
     colour: canvasTexture(plain, size, true, 'image/jpeg'),
-    roughnessMetal: canvasTexture(orm, size, false, 'image/png'),
+    roughnessMetal: canvasTexture(orm, fine, false, 'image/png'),
     // (JPEG: a quarter of a PNG's size, and a normal map's gentle slopes keep well in it)
-    normal: canvasTexture(normal, size, false, 'image/jpeg'),
+    normal: canvasTexture(normal, fine, false, 'image/jpeg'),
     maskPng,
   };
 }

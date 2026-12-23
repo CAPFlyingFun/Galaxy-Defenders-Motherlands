@@ -4,3 +4,6 @@ dist
 .DS_Store
 shots/
 clothing-tmp/
+
+# (the opening demo's cast is baked only to be exported: Game/scripts/make_cast.py)
+public/heroines/cast*/

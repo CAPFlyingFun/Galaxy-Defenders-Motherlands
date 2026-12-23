@@ -47,6 +47,17 @@ export interface Prop {
   dispose(): void;
 }
 
+/** A grip shape (in a prop's own frame) where the prop is now (world). */
+export function shapeIn(s: GripShape, m: THREE.Matrix4): GripShape {
+  const p = (a: readonly number[]): [number, number, number] => { const v = new THREE.Vector3(a[0], a[1], a[2]).applyMatrix4(m); return [v.x, v.y, v.z]; };
+  const scale = new THREE.Vector3().setFromMatrixScale(m).x;
+  if (s.kind === 'sphere') return { kind: 'sphere', centre: p(s.centre), radius: s.radius * scale };
+  if (s.kind === 'cylinder') return { kind: 'cylinder', a: p(s.a), b: p(s.b), radius: s.radius * scale };
+  const q = new THREE.Quaternion().setFromRotationMatrix(m);
+  const ax = s.axes.map((a) => { const v = new THREE.Vector3(a[0], a[1], a[2]).applyQuaternion(q); return [v.x, v.y, v.z] as [number, number, number]; }) as unknown as [[number, number, number], [number, number, number], [number, number, number]];
+  return { kind: 'box', centre: p(s.centre), axes: ax, half: [s.half[0] * scale, s.half[1] * scale, s.half[2] * scale] };
+}
+
 // ---- THE MATERIALS (made once, shared by every prop) ---------------------------------------------------------------
 
 const M = {

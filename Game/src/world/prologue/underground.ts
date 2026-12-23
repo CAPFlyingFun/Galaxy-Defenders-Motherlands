@@ -48,7 +48,7 @@ const CUT_FROM = 2.5;
  * him, past his head. In the passage it is no further back than `inPassage`: his light reaches no further, and all behind it
  * is dark.
  */
-const FOLLOW = { over: 1.72, rise: 0.26, room: 0.22, headroom: 0.2, ahead: 1.6, beside: 2.4, side: 0.46, seconds: 0.3, outSpeed: 7, inPassage: 4.4, feelers: 4, feelApart: 0.06, perRadian: 16 } as const;
+const FOLLOW = { over: 1.72, rise: 0.26, room: 0.22, headroom: 0.2, ahead: 1.6, beside: 3.6, side: 0.46, seconds: 0.3, outSpeed: 7, inPassage: 4.4, feelers: 4, feelApart: 0.06, perRadian: 16 } as const;
 
 /** Where he is: the passage (and its crack), the chamber, or out on the ledge. */
 export type UndergroundZone = 'passage' | 'chamber' | 'ledge';

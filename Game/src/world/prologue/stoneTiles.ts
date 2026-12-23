@@ -36,13 +36,13 @@ function layers(x: number, y: number, px: number, py: number, k: number, many: n
   for (let i = 0; i < many; i++) { sum += amount * noise(x, y, px, py, k + i); all += amount; x *= 2; y *= 2; px *= 2; py *= 2; amount *= 0.5; }
   return sum / all;
 }
-/** Broken stone: cells round scattered points. `edge` how far from the nearest crack between two cells, `lean` a face of its own for each cell. */
+/** Broken stone: cells round scattered points, wrapping every `px` by `py`. `edge` how far from the nearest crack between two cells, `lean` a face of its own for each cell. */
 const cell = { edge: 0, lean: 0, id: 0 };
-function cells(x: number, y: number, p: number, k: number): typeof cell {
+function cells(x: number, y: number, px: number, py: number, k: number): typeof cell {
   const xi = Math.floor(x), yi = Math.floor(y);
   let best = 9, second = 9, bx = 0, by = 0, dx = 0, dy = 0;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-    const cx = (((xi + i) % p) + p) % p, cy = (((yi + j) % p) + p) % p;
+    const cx = (((xi + i) % px) + px) % px, cy = (((yi + j) % py) + py) % py;
     const ox = xi + i + at(cx, cy, k) - x, oy = yi + j + at(cx, cy, k + 1) - y;
     const d = ox * ox + oy * oy;
     if (d < best) { second = best; best = d; bx = cx; by = cy; dx = ox; dy = oy; } else if (d < second) second = d;
@@ -60,13 +60,16 @@ function wall(u: number, v: number, out: { h: number; tone: number }): void {
   // (beds of uneven thickness: each a step back or forward, its upper edge worn)
   const bed = v * 9 + (warp - 0.5) * 2.4;
   const b0 = Math.floor(bed), f = bed - b0, n = ((b0 % 9) + 9) % 9;
-  const here = at(n, Math.floor(((u * 4) % 4 + 4) % 4), 40), under = at((n + 8) % 9, Math.floor(((u * 4) % 4 + 4) % 4), 40);
+  // (each broken along it into four lengths)
+  const run = (((u * 4) % 4) + 4) % 4, part = Math.floor(run), into = step(0.8, 1, run - part);
+  const length = (m: number): number => { const a = at(m, part, 40); return a + (at(m, (part + 1) % 4, 40) - a) * into; };
+  const here = length(n), under = length((n + 8) % 9);
   const ledge = under + (here - under) * step(0, 0.16, f);
-  const big = cells(u * 5 + warp * 0.8, v * 6, 30, 60);   // (cells wrapped far outside the picture would seam: see below)
-  const chip = cell.lean;
-  void big;
+  // (chipped faces, each leaning its own way, worn where they meet)
+  cells(u * 5 + warp * 0.8, v * 6, 5, 6, 60);
+  const chip = cell.lean * step(0, 0.16, cell.edge);
   const fine = layers(u * 14, v * 22, 14, 22, 70, 4);
-  const crack = cells(u * 4 + (fine - 0.5) * 0.25, v * 4 + (warp - 0.5) * 0.3, 4, 90).edge;
+  const crack = cells(u * 4 + (fine - 0.5) * 0.25, v * 4 + (warp - 0.5) * 0.3, 4, 4, 90).edge;
   const open = step(0.56, 0.8, noise(u * 3, v * 3, 3, 3, 95));
   const cut = (1 - step(0.0, 0.035 + 0.03 * open, crack)) * open;
   out.h = 0.18 + 0.3 * ledge + 0.5 * chip + 0.34 * fine - 0.3 * cut;
@@ -77,7 +80,7 @@ function wall(u: number, v: number, out: { h: number; tone: number }): void {
 function ground(u: number, v: number, out: { h: number; tone: number }): void {
   const low = layers(u * 3, v * 3, 3, 3, 110, 4);
   const grit = layers(u * 40, v * 40, 40, 40, 130, 3);
-  const pebble = cells(u * 22, v * 22, 22, 150);
+  const pebble = cells(u * 22, v * 22, 22, 22, 150);
   const round = step(0.05, 0.5, pebble.edge) * step(0.62, 0.8, pebble.id);
   const stoneTone = pebble.id;
   out.h = 0.1 + 0.42 * low + 0.26 * grit + 0.4 * round;
@@ -91,6 +94,13 @@ function picture(shape: (u: number, v: number, out: { h: number; tone: number })
     shape(x / N, y / N, p);
     high[y * N + x] = p.h;
     data[(y * N + x) * 4 + 3] = Math.max(0, Math.min(255, p.tone * 255));
+  }
+  // (each height evened with its neighbours': a step from one point to the next would show as a dotted line, seen from near)
+  const rough = high.slice();
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let sum = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) sum += rough[((y + j + N) % N) * N + ((x + i + N) % N)] * (2 - Math.abs(i)) * (2 - Math.abs(j));
+    high[y * N + x] = sum / 16;
   }
   const k = deep * N * 0.5;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {

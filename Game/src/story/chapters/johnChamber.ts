@@ -37,7 +37,7 @@ import { THE_SIGNAL } from '../contracts';
 import type { StoryDirector } from '../engine/storyDirector';
 import type { StoryStep } from '../engine/chapterRunner';
 import { offerTalk } from '../engine/interactions';
-import { faceClose } from '../cinema/shots';
+import { faceClose, overShoulder } from '../cinema/shots';
 import { place, staged } from '../cinema/stagedShot';
 import { Picture, ease } from '../cinema/picture';
 import type { Chamber } from '../../world/prologue/chamber';
@@ -383,9 +383,20 @@ const arch: John = {
     story.shake(0.03, 6.4);
     chamber.shed(6);
     story.quest.to(chamber.archAt);
-    // (said as he sees it, or once it is open)
-    await story.until(() => chamber.archOpen || (chamber.archSunk > 0.35 && Math.cos(player.viewYaw - toward(player, chamber.archAt)) > 0.75));
-    await story.play(NOT_BEFORE);
+    // (said as he sees it; and if he has not turned round to the noise by the time it is open, John does)
+    const sees = (): boolean => Math.cos(player.viewYaw - toward(player, chamber.archAt)) > 0.75;
+    await story.until(() => chamber.archOpen || (chamber.archSunk > 0.35 && sees()));
+    if (sees()) await story.play(NOT_BEFORE);
+    else {
+      const there = chamber.archAt.clone().setY(2.2);
+      await story.cinematic('the archway', async () => {
+        player.face(there);
+        player.lookAt(there);
+        void story.camera.play(overShoulder(() => there, player, { glide: 0.7 }));
+        await story.wait(0.7);
+        await story.play(NOT_BEFORE);
+      }, { back: 0.9, view: () => ({ yaw: toward(player, there), pitch: 0 }) });
+    }
     story.quest.begin(ANOTHER_WAY, chamber.archAt);
     await story.until(() => chamber.archOpen && outOf(chamber, player) > 0.9);
   },
@@ -982,14 +993,15 @@ async function sheIsThrough(story: StoryDirector, w: PrologueWorld): Promise<voi
     lena.lookAt(() => player.eye);
     void lena.pose('reachThrough', 0.35);
   }
-  const beside = inside(1.35, 0.7, 0.42);
+  // (from the floor: her face under the edge of it until the last moment)
+  const beside = inside(1.35, 0.7, 0.24);
   void camera.play(fromHere(beside, beside, lena ? headOf(lena) : inside(-0.6, 0, 0.5), { fov: 40, drift: 0.03 }));
-  const closing = closeTo(story, w, 0.34, 2);
+  const closing = closeTo(story, w, 0.58, 2.6);
   await story.wait(0.25);
   await story.play(COME_ON);
   await closing;
   // THE SLAM. Black.
-  await closeTo(story, w, 0, 0.16);
+  await closeTo(story, w, 0, 0.2);
   story.overlay.fade(1, 0.05);
   for (const member of team(story)) { member.follow(null); member.shown = false; }
   await story.wait(0.5);

@@ -1,9 +1,8 @@
 // ============================================================================
 // standInMember.ts -- A CAST MEMBER MADE OF SIMPLE SHAPES (contracts.ts `CastMember`), over the blockout's figure.
 //
-// (THE FOUNDATION'S SIMPLE VERSION, 2026-12-23: world/prologue/expedition.ts' `Member`, told what to do through the shared
-//  interface, so every script and shot can be written before the real models are in. The expedition agent's light characters
-//  take its place, one entry of castList.ts at a time; it stays as what a character is if a model cannot be loaded.)
+// What a character is if their model cannot be loaded (castList.ts): the same interface as the models (modelMember.ts), so
+// every script and shot plays the same. It does less: a pose is only a bend and a drop, a gesture a moving hand.
 // ============================================================================
 import * as THREE from 'three';
 import type { CastMember, CastPace, CastPose, CastProp, CharacterId, Gesture, GroundSpot, StandSpot, StoryPoint } from '../contracts';
@@ -13,7 +12,6 @@ export class StandInMember implements CastMember {
   readonly figure: Member;
   readonly root: THREE.Object3D;
   private arrive: ((there: boolean) => void) | null = null;
-  private poseNow: CastPose = 'stand';
   private down = 0;
   private wantDown = 0;
   private poseDone: { t: number; seconds: number; done: () => void } | null = null;
@@ -30,7 +28,7 @@ export class StandInMember implements CastMember {
   get yaw(): number { return this.figure.yaw; }
   get shown(): boolean { return this.root.visible; }
   set shown(on: boolean) { this.root.visible = on; }
-  get radius(): number { return this.shown && this.figure.mode === 'idle' ? 0.3 : 0; }
+  get radius(): number { return this.shown && this.figure.mode === 'idle' && !this.withSpot ? 0.3 : 0; }
 
   place(at: StandSpot): void { this.stop(); this.figure.x = at.x; this.figure.z = at.z; this.figure.yaw = at.yaw; this.faceTo = null; this.figure.root.position.set(at.x, 0, at.z); this.figure.root.rotation.y = at.yaw; }
   walk(path: readonly GroundSpot[], pace: CastPace = 'walk'): Promise<boolean> {
@@ -47,14 +45,12 @@ export class StandInMember implements CastMember {
   lookAt(point: StoryPoint | null): void { this.look = point; }
   talk(seconds: number): void { this.figure.talking = seconds; }
   gesture(_kind: Gesture): void { this.figure.talking = Math.max(this.figure.talking, 1.2); }
-  hold(_prop: CastProp): void { /* (as its figure was made) */ }
+  hold(prop: CastProp): void { this.figure.hold(prop); }
   pose(name: CastPose, seconds = 0.6): Promise<void> {
-    this.poseNow = name;
     this.wantDown = name === 'fallen' ? 1 : name === 'helped' || name === 'crouch' || name === 'sit' ? 0.25 : 0;
     this.poseDone?.done();
     return new Promise((done) => { this.poseDone = { t: 0, seconds, done }; });
   }
-  get posed(): CastPose { return this.poseNow; }
   head(out: THREE.Vector3): THREE.Vector3 { return out.set(0, 1.62 - this.down * 1.15, this.down * 0.35).applyAxisAngle(UP, this.yaw).add(this.root.position); }
   hand(side: 1 | -1, out: THREE.Vector3): THREE.Vector3 { return out.set(0.25 * side, 1.0 - this.down * 0.8, 0.3).applyAxisAngle(UP, this.yaw).add(this.root.position); }
 
@@ -80,6 +76,6 @@ export class StandInMember implements CastMember {
     if (p) { p.t += dt; if (p.t >= p.seconds) { this.poseDone = null; p.done(); } }
   }
 
-  dispose(): void { this.root.removeFromParent(); }
+  dispose(): void { this.figure.dispose(); }
 }
 const UP = new THREE.Vector3(0, 1, 0);

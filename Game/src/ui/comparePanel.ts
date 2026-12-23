@@ -1,23 +1,27 @@
 // ============================================================================
 // comparePanel.ts -- THE CHAMBER'S EASY PUZZLE: COMPARE THE SYMBOLS WITH EARLIER FINDS (the prologue's Scene 2).
 //
-// Joshua's opening demo, Draft 1, Scene 2: "compare the symbols with earlier finds (an easy introductory puzzle)".
-// The A.R.C.H. scanner lays the three symbols scanned on the column beside symbols from the passage's walls, and the
-// player picks, for each, the one from the passage that is EXACTLY the same. Each row has three to choose from: the
-// match, a NEAR-MATCH (the same outer shape, different marks inside: the passage's S-109 beside S-101, as the second
-// wall's scan said) and another. A wrong pick only shakes and says "no match" (never a fail); a right one ticks the
-// row and its symbol lights on the column. Three right: done.
+// Joshua's opening demo: "compare the symbols with earlier finds (an easy introductory puzzle)"; Draft 2: "it is an easy
+// puzzle and a wrong pick never fails". The mechanism has three dials, each with one of the column's three symbols. The
+// A.R.C.H. scanner takes them ONE AT A TIME, big, beside three finds from the passage's walls: the match, a NEAR-MATCH (the
+// same outer shape, different marks inside: the passage's S-109 beside S-101, as the second wall's scan said) and another.
+// The right one lights its dial and the next comes up; a wrong one only shakes and says how near it was. Three right: done.
 //
-// It sits where the scanner's display does (over her vitals card, top left, in the story's top layer: no control is
-// drawn over it), and it can be closed (✕) to look round and opened again at the mechanism. Every symbol is drawn by
-// story/glyphs.ts from its number, the same drawing as on the walls.
+// WHERE IT SITS (at 932 x 430, Joshua's iPhone on its side): low, right of the sticks and left of the right-hand buttons,
+// where the subtitles go (nobody speaks while it is open), so the three picks are under the right thumb and the mechanism
+// stays in view over it. Each pick is 88 x 96: about 14 mm of glass. ✕ closes it to look round; COMPARE opens it again where
+// it was. Every symbol is drawn by story/glyphs.ts from its number, the same drawing as on the walls.
 // ============================================================================
 
 import './comparePanel.css';
 import { drawGlyph } from '../story/glyphs';
 
-/** One row: the column's symbol, and the passage symbols to choose from (one of them the same number). */
+/** One dial: the column's symbol, and the passage symbols to choose from (one of them the same number). */
 export interface CompareRow { readonly symbol: number; readonly choices: readonly number[] }
+
+/** How long a right pick is seen before the next dial comes up, and the last one before the panel closes (seconds). */
+const NEXT_AFTER = 0.7, CLOSE_AFTER = 1.1;
+const ASK = 'Which find is exactly the same?';
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent: HTMLElement, text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -27,25 +31,38 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
   return node;
 }
 
-/** A symbol on a small canvas (drawn at twice its size for the phone's sharp screen). */
-function glyphCanvas(seed: number, size: number, colour: string): HTMLCanvasElement {
+/** A symbol on a small canvas (drawn at twice its size for the phone's sharp screen), over a crack if the dial has one. */
+function glyphCanvas(seed: number, size: number, colour: string, cracked = false): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size * 2;
   canvas.style.width = canvas.style.height = `${size}px`;
   const g = canvas.getContext('2d');
-  if (g) { g.strokeStyle = g.fillStyle = colour; drawGlyph(g, seed, size, size, size * 1.5); }
+  if (!g) return canvas;
+  g.strokeStyle = g.fillStyle = colour;
+  drawGlyph(g, seed, size, size, size * 1.5);
+  if (cracked) {
+    g.strokeStyle = 'rgba(120, 200, 255, 0.95)';
+    g.lineWidth = size / 14;
+    g.beginPath();
+    for (const [k, [x, y]] of [[1.12, 0.02], [0.92, 0.5], [1.14, 0.95], [0.9, 1.45], [1.06, 1.98]].entries()) if (k) g.lineTo(x * size, y * size); else g.moveTo(x * size, y * size);
+    g.stroke();
+  }
   return canvas;
 }
 
 export class ComparePanel {
   private readonly root: HTMLElement;
+  private readonly rows: HTMLElement[] = [];
+  private readonly dials: HTMLElement[] = [];
+  private readonly status: HTMLElement;
   private readonly solved: boolean[];
-  /** A row solved (its index, 0..2): the chapter lights that symbol. */
+  private now = 0;
+  private timer = 0;
+  private said = 0;
+  /** A dial solved (its index, 0..2): the chapter lights that symbol. */
   onSolved: ((row: number) => void) | null = null;
   /** A wrong pick (the chapter plays its buzz). */
   onWrong: (() => void) | null = null;
-  /** All three solved. */
-  onDone: (() => void) | null = null;
   /** Closed with ✕ before it was done. */
   onClosed: (() => void) | null = null;
 
@@ -56,50 +73,75 @@ export class ComparePanel {
     // (its touches are its own: none reach the game under it)
     this.root.addEventListener('pointerdown', (event) => event.stopPropagation());
     const head = make('div', 'st-compare-head', this.root);
-    make('div', 'st-compare-title', head, 'A.R.C.H. SCANNER · COMPARE WITH EARLIER FINDS');
+    make('div', 'st-compare-title', head, 'A.R.C.H. SCANNER · EARLIER FINDS');
+    // the three dials, as they sit on the mechanism: the middle one cracked
+    const dials = make('div', 'st-compare-dials', head);
+    rows.forEach((row, r) => {
+      const dial = make('div', 'st-compare-dial', dials);
+      dial.appendChild(glyphCanvas(row.symbol, 24, '#cfe3ea', r === 1));
+      this.dials.push(dial);
+    });
     const close = make('button', 'st-compare-close', head, '✕');
+    close.setAttribute('aria-label', 'Close');
     close.addEventListener('pointerdown', (event) => { event.preventDefault(); this.hide(); this.onClosed?.(); });
-    make('div', 'st-compare-hint', this.root, 'Tap the passage symbol that is exactly the same');
     rows.forEach((row, r) => {
       const line = make('div', 'st-compare-row', this.root);
+      line.hidden = r > 0;
+      this.rows.push(line);
       const mine = make('div', 'st-compare-mine', line);
-      mine.appendChild(glyphCanvas(row.symbol, 40, '#5ee8c8'));
-      make('div', 'st-compare-label', mine, `COLUMN ${r + 1}`);
-      make('div', 'st-compare-arrow', line, '→');
-      const status = make('div', 'st-compare-status', line, '');
+      mine.appendChild(glyphCanvas(row.symbol, 72, '#5ee8c8', r === 1));
+      make('div', 'st-compare-label', mine, `DIAL ${r + 1}`);
+      make('div', 'st-compare-arrow', line, '=');
       for (const choice of row.choices) {
         const button = make('button', 'st-compare-choice', line);
-        button.appendChild(glyphCanvas(choice, 34, '#d9e4f0'));
+        button.appendChild(glyphCanvas(choice, 62, '#e6eef6'));
         make('div', 'st-compare-label', button, `S-${choice}`);
-        // (the choices before the row's status, which says how a pick went)
-        line.insertBefore(button, status);
-        button.addEventListener('pointerdown', (event) => {
-          event.preventDefault();
-          if (this.solved[r]) return;
-          if (choice === row.symbol) {
-            this.solved[r] = true;
-            button.classList.add('is-right');
-            line.classList.add('is-solved');
-            status.textContent = '✓';
-            this.onSolved?.(r);
-            if (this.solved.every(Boolean)) window.setTimeout(() => { this.hide(); this.onDone?.(); }, 900);
-          } else {
-            // (a near-match or another: it shakes, and says so; try again)
-            button.classList.remove('is-wrong');
-            void button.offsetWidth;
-            button.classList.add('is-wrong');
-            status.textContent = choice - (choice % 100) === row.symbol - (row.symbol % 100) ? 'close · not the same' : 'no match';
-            window.setTimeout(() => { if (!this.solved[r]) status.textContent = ''; }, 1500);
-            this.onWrong?.();
-          }
-        });
+        button.addEventListener('pointerdown', (event) => { event.preventDefault(); this.pick(r, row, choice, button); });
       }
     });
+    this.status = make('div', 'st-compare-status', this.root, ASK);
+    this.lay();
+  }
+
+  private pick(r: number, row: CompareRow, choice: number, button: HTMLElement): void {
+    if (this.solved[r]) return;
+    if (choice !== row.symbol) {
+      // (it shakes, and says how near it was; try again)
+      button.classList.remove('is-wrong');
+      void button.offsetWidth;
+      button.classList.add('is-wrong');
+      this.say(Math.floor(choice / 100) === Math.floor(row.symbol / 100) ? 'Close: the same outline, different marks' : 'No match', 1.8);
+      this.onWrong?.();
+      return;
+    }
+    this.solved[r] = true;
+    button.classList.add('is-right');
+    this.rows[r].classList.add('is-solved');
+    this.lay();
+    this.onSolved?.(r);
+    const last = this.done;
+    this.say(last ? 'All three match' : 'Match', last ? 9 : NEXT_AFTER);
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => { if (last) this.hide(); else { this.now = this.solved.indexOf(false); this.lay(); } }, (last ? CLOSE_AFTER : NEXT_AFTER) * 1000);
+  }
+
+  /** What it says under the picks, for a while; then what it asks. */
+  private say(text: string, seconds: number): void {
+    this.status.textContent = text;
+    this.status.classList.add('is-said');
+    window.clearTimeout(this.said);
+    this.said = window.setTimeout(() => { this.status.textContent = ASK; this.status.classList.remove('is-said'); }, seconds * 1000);
+  }
+
+  /** The dial asked now shown, those solved lit. */
+  private lay(): void {
+    this.rows.forEach((row, r) => { row.hidden = r !== this.now; });
+    this.dials.forEach((dial, r) => { dial.classList.toggle('is-now', r === this.now && !this.solved[r]); dial.classList.toggle('is-solved', this.solved[r]); });
   }
 
   get open(): boolean { return !this.root.hidden; }
   get done(): boolean { return this.solved.every(Boolean); }
   show(): void { this.root.hidden = false; }
   hide(): void { this.root.hidden = true; }
-  dispose(): void { this.root.remove(); }
+  dispose(): void { window.clearTimeout(this.timer); window.clearTimeout(this.said); this.root.remove(); }
 }

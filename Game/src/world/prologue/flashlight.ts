@@ -61,6 +61,7 @@ const LENS_CLEAR = 0.05;
  *  back is not black in third person. */
 const SPILL = 1.6;
 const SPILL_REACH = 4.5;
+const SPILL_COLOUR = 0xffd9b0;
 
 export class Flashlight {
   /** On, as the player last set it (a flicker plays over this). */
@@ -77,6 +78,8 @@ export class Flashlight {
   readonly spot = new THREE.Vector3();
   /** How much of its strength it has now, for the rock's nearness (1 far, less close; eased). */
   private nearness = 1;
+  /** The spill lent to something else (`lendSpill`): where that is, asked each frame, and how strong. */
+  private lent: { readonly at: () => THREE.Vector3; readonly strength: number } | null = null;
 
   constructor(parent: THREE.Object3D) {
     // (made "visible" with strength 0: BE's way, so turning it on never rebuilds a shader; and no shadows)
@@ -84,7 +87,7 @@ export class Flashlight {
     this.beam.castShadow = false;
     this.beam.name = 'flashlight';
     parent.add(this.beam, this.beam.target);
-    this.spill = new THREE.PointLight(0xffd9b0, 0, SPILL_REACH, 2);
+    this.spill = new THREE.PointLight(SPILL_COLOUR, 0, SPILL_REACH, 2);
     parent.add(this.spill);
   }
 
@@ -105,6 +108,16 @@ export class Flashlight {
     this.flickerAt = moments.slice();
     this.flickerTime = 0;
     this.flickerLit = startLit;
+  }
+
+  /**
+   * THE SPILL LENT OUT: while it is, this small light is at `at()` (asked every frame), in that colour and strength, whether
+   * the torch is on or not (the scanner's amber on his face). null: his torch's own again. The light itself stays, only its
+   * numbers change, so nothing is built again.
+   */
+  lendSpill(at: (() => THREE.Vector3) | null, colour = 0xffb347, strength = 1.2): void {
+    this.lent = at ? { at, strength } : null;
+    this.spill.color.setHex(at ? colour : SPILL_COLOUR);
   }
 
   /** Lit this moment (on, or lit in a flicker): the lens on the prop glows while it is. */
@@ -147,7 +160,8 @@ export class Flashlight {
     // (dimmer close to the rock, eased)
     const want = Math.max(DIM_MOST, Math.min(1, rockAt(this.beam.position, this.dir, NEAR_FULL) / NEAR_FULL));
     this.nearness += (want - this.nearness) * (1 - Math.exp(-dt / DIM_SECONDS));
-    this.spill.position.set(eye.x - look.x * 0.9, eye.y + 0.35, eye.z - look.z * 0.9);
+    if (this.lent) { this.spill.position.copy(this.lent.at()); this.spill.intensity = this.lent.strength; }
+    else this.spill.position.set(eye.x - look.x * 0.9, eye.y + 0.35, eye.z - look.z * 0.9);
   }
 
   private show(lit: boolean): void {

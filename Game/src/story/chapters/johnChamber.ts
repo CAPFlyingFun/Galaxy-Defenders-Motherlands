@@ -12,7 +12,7 @@
 //   SCENE 3   run         "Everyone, back to the entrance!" Theo, then Marcus, out; the barrier starts down; Lena behind John.
 //             fall        a block lands behind John; the quick look back; HELP LENA.
 //             carry       her arm over his shoulder: the player walks them both to the door as the gap shrinks.
-//             gap         "Give me your hand!" She is through. It slams. Black; the torch rolls to a stop; his hand takes it.
+//             through     "Give me your hand!" She is through. It slams. Black; the torch rolls to a stop; his hand takes it.
 //             alone       his radio, breaking up; then nothing.
 //             arch        a slab sinks across the room. FIND ANOTHER WAY OUT.
 //             ledge       the camera pulls back, and back: his light one small dot over an enormous tunnel. The signal.
@@ -32,7 +32,7 @@
 // chamber built differently behind the same names is played the same.
 // ============================================================================
 import * as THREE from 'three';
-import type { CastMember, CharacterId, GroundSpot, ScanReport, Shot, StandSpot, StoryPoint } from '../contracts';
+import type { CastMember, CharacterId, GroundSpot, ScanReport, Shot, StandSpot, StoryPlayer, StoryPoint } from '../contracts';
 import { THE_SIGNAL } from '../contracts';
 import type { StoryDirector } from '../engine/storyDirector';
 import type { StoryStep } from '../engine/chapterRunner';
@@ -72,6 +72,11 @@ const PASSING = { seconds: 8.4, hold: 0.42, front: 1.15, eye: 1.2, lens: 44 } as
 const RUNNING = { fallAt: 10.2, behind: 2.3, barrier: 0.3, barrierIn: 9, speed: 3.4, falling: 1.15, turnAt: 0.5, clearOf: 1.4 } as const;
 /** HELP LENA: this much further off than he has been, he stops himself; with no help this long, he goes to her himself. */
 const HELP = { reach: 2.1, away: 1.5, patience: 6 } as const;
+/** The poses he takes after the slam (heroine/poses: the builder's own library): on his hands and knees, and up on his knees. */
+const DOWN = 'core-12-all-fours', KNEELING = 'core-11-kneeling-on-heels';
+/** THE ONE SMALL LIGHT that can be lent to a face (flashlight.ts `lendSpill`): his torch's own light come back off what it
+ *  shines on, the scanner's amber and its message, the column's blue, the symbols' green. */
+const LIGHTS = { torch: 0xffd9b0, amber: 0xffa726, message: 0x7fd8e8, column: 0x8fb6ff, symbols: 0x9fe8dc } as const;
 /** THE CARRY: how fast two go on three feet; where they stop short of the doorway; the gap there (room for one, stooping). */
 const CARRY = { speed: 0.92, stop: 1.25, gap: 0.98, beside: 0.5 } as const;
 /** ON BY HIMSELF: after so long with no headway, or this far the wrong way, for so many metres; the third time, all the way. */
@@ -108,7 +113,7 @@ const symbols: John = {
     story.quest.begin(INVESTIGATE, nextSymbol(story, chamber));
     story.addScannables(chamber.symbols, COLUMN_REPORTS);
     story.hint('Three symbols round the column: look at one and tap SCAN', 7);
-    const talksOver = offerTalks(story);
+    const talksOver = offerTalks(story, w);
     const said: Promise<void>[] = [];
     for (let n = 1; n <= COLUMN.length; n++) {
       await story.until(() => story.scannedOf(COLUMN) >= n);
@@ -138,7 +143,7 @@ const mechanism: John = {
   async run(story, w) {
     const { chamber } = w.underground;
     // (whoever has not been talked to still can be, until it is examined)
-    const talksOver = offerTalks(story);
+    const talksOver = offerTalks(story, w);
     comeOver(story, chamber);
     story.quest.line('Examine the damaged control mechanism');
     story.quest.to(atMechanism(chamber));
@@ -332,8 +337,8 @@ const carry: John = {
 };
 
 /** 3. The gap closes. */
-const gap: John = {
-  id: 'gap', scene: 3, checkpoint: false, says: [YOUR_HAND, COME_ON, NO_NO],
+const through: John = {
+  id: 'through', scene: 3, checkpoint: false, says: [YOUR_HAND, COME_ON, NO_NO],
   start: (w) => beforeDoor(w.underground.chamber, CARRY.stop, 0.25),
   async run(story, w) {
     await story.cinematic('the gap closes', async () => {
@@ -443,7 +448,7 @@ const lightsOut: John = {
 };
 
 /** SCENES 2 AND 3 (Scene 1's steps are johnPrologue.ts'). */
-export const CHAMBER_STEPS: readonly John[] = [reveal, symbols, mechanism, compare, warning, run, fall, carry, gap, alone, arch, ledge, lightsOut];
+export const CHAMBER_STEPS: readonly John[] = [reveal, symbols, mechanism, compare, warning, run, fall, carry, through, alone, arch, ledge, lightsOut];
 
 // ---- WHAT THE SCANNER SAYS (PROVISIONAL) ---------------------------------------------------------------------------------
 
@@ -547,9 +552,19 @@ function toWork(story: StoryDirector, ch: Chamber): void {
 }
 
 /** TALK, on whoever has not been talked to yet; the way to take the offers back. */
-function offerTalks(story: StoryDirector): () => void {
+function offerTalks(story: StoryDirector, w: PrologueWorld): () => void {
   const offers = Object.values(TALKS).map((talk) => offerTalk(story, talk, { reach: 2.3, when: () => story.scanner.reading === null }));
-  return () => { for (const over of offers) over(); };
+  // (while one of them has him, his torch is on them and its light comes back on him: the one small light between the two)
+  let over = false, lent = false;
+  const between = new THREE.Vector3(), { player } = story;
+  void story.until(() => {
+    const other = !over && story.control.mode === 'cinematic' ? team(story).sort((a, b) => away(player, a) - away(player, b))[0] : undefined;
+    if (other && !lent) w.flashlight.lendSpill(() => between.set(player.x + (other.x - player.x) * 0.6, player.eye.y - 0.35, player.z + (other.z - player.z) * 0.6), LIGHTS.torch, 0.7);
+    if (!other && lent) w.flashlight.lendSpill(null);
+    lent = other !== undefined;
+    return over;
+  });
+  return () => { over = true; for (const take of offers) take(); };
 }
 
 /** The mechanism is found: Lena goes round to see, and Marcus after her. */
@@ -667,6 +682,9 @@ async function upWithHer(story: StoryDirector, w: PrologueWorld, lena: CastMembe
     // low, from the way out: the two of them, the column blazing behind
     const at = new THREE.Vector3(lena.x + out.x * 2.9 + out.z * 0.8, 0.85, lena.z + out.z * 2.9 - out.x * 0.8);
     void story.camera.play({ from: at, look: () => mid.set((player.x + lena.x) / 2, 0.93, (player.z + lena.z) / 2), fov: 49, drift: 0.02 });
+    // (his torch's light comes back off the floor onto them)
+    const before = new THREE.Vector3(lena.x + out.x * 1.5 + out.z * 0.5, 0.9, lena.z + out.z * 1.5 - out.x * 0.5);
+    w.flashlight.lendSpill(() => before, LIGHTS.torch, 1.1);
     await player.walkTo(beside, 2.8);
     player.face(yaw);
     void story.play(GOT_YOU);
@@ -676,6 +694,7 @@ async function upWithHer(story: StoryDirector, w: PrologueWorld, lena: CastMembe
     await story.wait(1.35);
     lena.follow(besideHim(story));
     await story.wait(0.35);
+    w.flashlight.lendSpill(null);
   }, { back: 0.6, view: () => ({ yaw, pitch: 0 }) });
 }
 
@@ -808,26 +827,41 @@ async function riseOverTheRoom(story: StoryDirector, w: PrologueWorld): Promise<
   for (const member of team(story)) member.lookAt(null);
 }
 
+/** Where he holds a scanner to read it, in his left hand: so far ahead of him and under his eyes, whichever way he turns. */
+function beforeHisChest(player: StoryPlayer, ahead: number, under: number): () => THREE.Vector3 {
+  const at = new THREE.Vector3();
+  return () => at.set(player.x + Math.sin(player.yaw) * ahead + Math.cos(player.yaw) * 0.1, player.eye.y - under, player.z + Math.cos(player.yaw) * ahead - Math.sin(player.yaw) * 0.1);
+}
+/** So far in front of somebody who faces this way, and so far up. */
+const FRONT = new THREE.Vector3();
+const inFrontOf = (yaw: number, far: number, up: number): THREE.Vector3 => FRONT.set(Math.sin(yaw) * far, up, Math.cos(yaw) * far);
+
 /** SCENE 2.5: THE WARNING. The scanner held up in front of him, its amber light on his face; then whoever speaks. */
 async function amberOnHisFace(story: StoryDirector, w: PrologueWorld): Promise<void> {
   const { player, camera } = story, [said, marcusSays, johnSays, lenaSays] = THE_WARNING.lines;
-  const marcus = story.cast.get('marcus'), lena = story.cast.get('lena'), at = new THREE.Vector3(), yaw = player.yaw;
-  // the scanner in his left hand, up before his chest
-  const held = (): THREE.Vector3 => at.set(player.x + Math.sin(yaw) * 0.42 + Math.cos(yaw) * 0.1, player.eye.y - 0.3, player.z + Math.cos(yaw) * 0.42 - Math.sin(yaw) * 0.1);
+  const marcus = story.cast.get('marcus'), lena = story.cast.get('lena'), held = beforeHisChest(player, 0.42, 0.3);
   player.hold('scanner', 1);
   player.reach(1, held);
-  player.face(yaw);
+  player.face(player.yaw);
   player.lookAt(held);
-  w.flashlight.lendSpill(held, 0xffa726, 1.5);
+  w.flashlight.lendSpill(held, LIGHTS.amber, 0.8);
   w.sounds.warning();
   story.overlay.showReport(WARNING_REPORT, null, 8);
   void energyTo(story, w, ENERGY.warned, 6);
   void camera.play(faceClose(player, { from: 30, lift: -0.17, shows: 0.5, push: 0.14, seconds: 6.5 }));
   await story.speak(said);
-  if (marcus) { marcus.face(player); void camera.play(faceClose(marcus, { from: -26, shows: 0.62 })); }
+  // (whoever speaks is lit: the one small light goes with the picture, the column's blue on Marcus, the scanner's on John)
+  if (marcus) {
+    const face = headOf(marcus) as () => THREE.Vector3, lit = new THREE.Vector3();
+    marcus.face(player);
+    w.flashlight.lendSpill(() => lit.copy(face()).add(inFrontOf(marcus.yaw, 0.8, 0.45)), LIGHTS.column, 1);
+    void camera.play(faceClose(marcus, { from: -26, shows: 0.62 }));
+    player.face(marcus);
+    player.lookAt(face);
+  }
   await story.speak(marcusSays);
+  w.flashlight.lendSpill(held, LIGHTS.amber, 0.8);
   void camera.play(faceClose(player, { from: 24, shows: 0.6 }));
-  player.lookAt(marcus ? headOf(marcus) : null);
   await story.speak(johnSays);
   if (lena) { lena.face(player); void camera.play(faceClose(lena, { from: 24, shows: 0.6 })); }
   await story.speak(lenaSays);
@@ -856,6 +890,9 @@ async function lightRoundTheWall(story: StoryDirector, w: PrologueWorld): Promis
   const onward = (p: GroundSpot): number => { const a = roundOf(chamber, p); return a > 0.05 ? a - Math.PI * 2 : a; };
   const start = story.now, shot = passing(chamber, heads.map((h) => ({ round: onward(h.at), r: away(h.at, chamber.centre), head: h.head })));
   void camera.play(shot.shot);
+  // (the symbols' light on each face as they are passed: the small light goes with the camera)
+  const by = new THREE.Vector3();
+  w.flashlight.lendSpill(() => { const p = shot.placeAt(story.now - start); return by.set(p.x, 1.9, p.z); }, LIGHTS.symbols, 1.3);
   // THE LIGHT, a little ahead of the camera; and the other way round from the doorway too, to meet it
   const symbolAt = (round: number): number => { const share = ((round + Math.PI) / (Math.PI * 2)) % 1; return Math.floor(((share + 1) % 1) * count); };
   const lit = new Set<number>();
@@ -872,10 +909,11 @@ async function lightRoundTheWall(story: StoryDirector, w: PrologueWorld): Promis
     return t >= PASSING.seconds;
   });
   for (let k = 0; k < count; k++) if (!lit.has(k)) chamber.lightFrieze(k);
+  w.flashlight.lendSpill(null);
 }
 
 /** The camera of that moment: round the column at each one's distance, low, looking up past their face to the wall. */
-function passing(ch: Chamber, faces: readonly { round: number; r: number; head: () => THREE.Vector3 }[]): { shot: Shot; roundAt(t: number): number } {
+function passing(ch: Chamber, faces: readonly { round: number; r: number; head: () => THREE.Vector3 }[]): { shot: Shot; roundAt(t: number): number; placeAt(t: number): GroundSpot } {
   const n = faces.length, a = new Picture(), b = new Picture(), smooth = (k: number): number => { const c = Math.max(0, Math.min(1, k)); return c * c * (3 - 2 * c); };
   const one = (k: number, out: Picture, aspect: number): Picture => {
     const { round, r, head } = faces[k], p = spotAt(ch, round + 0.1, Math.max(1.75, r - PASSING.front));
@@ -906,7 +944,8 @@ function passing(ch: Chamber, faces: readonly { round: number; r: number; head: 
     out.pitch += Math.sin(Math.PI * u) * 0.1;
     out.roll = 0;
   }, { drift: 0.006, glide: 0.8 });
-  return { shot, roundAt: (t) => { const { k, u } = along(t); return between(k, u).round; } };
+  const now = (t: number): { round: number; r: number } => { const { k, u } = along(t); return between(k, u); };
+  return { shot, roundAt: (t) => now(t).round, placeAt: (t) => { const { round, r } = now(t); return spotAt(ch, round + 0.1, r); } };
 }
 
 /** SCENE 3.3: room for one. Marcus's hand under the slab; John pushes her through; "John, come on!"; and it slams. */
@@ -916,7 +955,8 @@ async function sheIsThrough(story: StoryDirector, w: PrologueWorld): Promise<voi
   const him = beforeDoor(chamber, CARRY.stop, -0.3);
   // down low, to one side of them: the slab, the dark under it, his face and his hand
   void camera.play(fromHere(inside(2.7, 1.45, 0.62), inside(2.35, 1.25, 0.58), marcus ? headOf(marcus) : inside(-0.6, 0, 0.6), { seconds: 3, fov: 42, drift: 0.025 }));
-  void player.walkTo(him, CARRY.speed).then(() => player.face(him.yaw));
+  player.face(him.yaw);
+  void player.walkTo(him, CARRY.speed);
   await story.play(YOUR_HAND);
   if (lena) {
     // she stoops, his hand on her back, and goes under
@@ -961,8 +1001,8 @@ function overHisShoulder(story: StoryDirector, lena: CastMember): Shot {
     const d = Math.max(0.1, away(player, lena)), ux = (lena.x - player.x) / d, uz = (lena.z - player.z) / d, on = 0.1 + 0.3 * k;
     out.at.set(eye.x + ux * on + uz * 0.44, eye.y - 0.12, eye.z + uz * on - ux * 0.44);
     out.fov = 62 - 6 * k;
-    // (her low in the picture, the light over her)
-    place(out, her, { x: -0.08, y: -0.5 }, aspect);
+    // (her low in the picture, over the subtitle; the light over her)
+    place(out, her, { x: -0.08, y: -0.26 }, aspect);
   }, { glide: 0.32, drift: 0.03, seconds: 2.4, anchor: () => eye });
 }
 
@@ -983,31 +1023,37 @@ async function closeTo(story: StoryDirector, w: PrologueWorld, metres: number, s
   await story.until(() => { const k = Math.min(1, (story.now - start) / seconds); barrierTo(w, from + (to - from) * k); return k >= 1; });
 }
 
-/** SCENE 3.3: dust. The torch rolls to a stop and lights a solid wall of stone. His hand picks it up. */
+/** SCENE 3.3: dust. The torch rolls to a stop and lights a solid wall of stone. He is on his hands and knees; his hand takes it. */
 async function inTheDust(story: StoryDirector, w: PrologueWorld): Promise<void> {
-  const { chamber } = w.underground, { player, camera } = story, torch = beforeDoor(chamber, 2.1, -0.35), him = beforeDoor(chamber, 2.75, -0.05);
+  const { chamber } = w.underground, { player, camera } = story, torch = beforeDoor(chamber, 2.0, -0.45), him = beforeDoor(chamber, 2.75, -0.1);
   const inside = (short: number, left: number, y: number): THREE.Vector3 => { const p = beforeDoor(chamber, short, left); return new THREE.Vector3(p.x, y, p.z); };
+  // (thrown down by it, while it is black)
   player.place(him);
   player.face(him.yaw);
-  void camera.play({ from: inside(3.15, 0.65, 0.2), to: inside(2.95, 0.5, 0.26), look: inside(0.6, -0.35, 0.62), seconds: 6, fov: 42, drift: 0.004 });
+  player.pose(DOWN, 0);
+  // from the floor beside him: the slab, the torch in front of it, his arm
+  void camera.play({ from: inside(3.25, -1.55, 0.24), to: inside(3.1, -1.4, 0.3), look: inside(0.6, 0.15, 0.36), seconds: 6, fov: 44, drift: 0.004 });
   const stopped = w.stage.dropLamp({ x: torch.x, z: torch.z, yaw: torch.yaw - 0.12 }, 1.5);
   await story.wait(0.35);
   chamber.shed(7);
   story.overlay.fade(0, 1.2);
   await Promise.race([stopped, story.wait(3)]);
   await story.wait(1.3);
-  // (his hand comes down to it)
-  const lamp = new THREE.Vector3(torch.x, 0.06, torch.z);
+  // (his hand comes down on it)
+  const lamp = new THREE.Vector3(torch.x, 0.05, torch.z);
   player.lookAt(lamp);
   player.reach(-1, lamp);
   await story.wait(1.1);
   w.stage.pickUpLamp();
   player.reach(-1, null);
   w.sounds.click();
-  player.lookAt(inside(0, 0, 1.5));
-  void camera.play(faceClose(player, { from: 34, shows: 0.75, glide: 0.9 }));
+  // up on his knees, looking at the stone where the way out was
+  player.pose(KNEELING, 0.9);
+  player.lookAt(inside(0, 0, 1.3));
+  void camera.play(faceClose(player, { from: 34, shows: 0.75 }));
   await story.wait(0.7);
   await story.play(NO_NO);
+  player.pose(null, 0.9);
 }
 
 /** SCENE 3.5: close behind him as he walks out; then back, and back, until he is one small light over all of it. */
@@ -1037,13 +1083,12 @@ async function smallerAndSmaller(story: StoryDirector, w: PrologueWorld): Promis
 
 /** SCENE 3.5: he looks at Mary's message on the scanner; the torch dies; black. */
 async function oneMoreDay(story: StoryDirector, w: PrologueWorld, dark: Promise<void>): Promise<void> {
-  const { player, camera } = story, yaw = onTheEdge(w.underground.chamber).yaw, at = new THREE.Vector3();
-  const held = (): THREE.Vector3 => at.set(player.x + Math.sin(yaw) * 0.4 + Math.cos(yaw) * 0.08, player.eye.y - 0.34, player.z + Math.cos(yaw) * 0.4 - Math.sin(yaw) * 0.08);
+  const { player, camera } = story, held = beforeHisChest(player, 0.4, 0.34);
   player.hold('scanner', 1);
   player.reach(1, held);
-  player.face(yaw);
+  player.face(onTheEdge(w.underground.chamber).yaw);
   player.lookAt(held);
-  w.flashlight.lendSpill(held, 0x7fd8e8, 1.1);
+  w.flashlight.lendSpill(held, LIGHTS.message, 0.6);
   void camera.play(faceClose(player, { from: 26, lift: -0.06, shows: 0.52, push: 0.1, seconds: 7 }));
   await story.wait(1.6);
   await story.play(ONE_MORE_DAY);

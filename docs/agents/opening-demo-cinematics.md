@@ -78,6 +78,9 @@ THE HAND-BACK IN THE GAME (test browser, the story's clock slowed so that a fram
 measured after, is 9.8 cm, and in the simulation about 11 cm. Coming round from behind him the picture never came nearer than 31 cm to the
 middle of his head until it was in front of it.
 
+Photographed at 0, 50, 70, 80, 90 and 97 % of the way into John's eyes: no head, no face from inside, no jump. (The first
+photographs had his nose from the inside at 97 %: that is why his head goes as soon as it is behind the lens.)
+
 TWO-SHOTS at 932 x 430, 667 x 375 and 1024 x 768, 0.9 to 2.3 m apart, 1.5 to 1.75 m tall, a 45 cm belly: the speaker's eyes at
 0.24 of the way from the middle to the side and 0.24 up, always their own side; the listener at the other edge.
 
@@ -88,6 +91,9 @@ over it. THE SIGNAL's onsets in all four voices: 0.42, 0.42, 0.84 s apart (the d
 
 THE VOICES' LOADING: of 20 lines asked for, 7 fetched, two at a time; a 3 s line is 281 KB unpacked, 8 kept at most (2.2 MB);
 a missing file, a missing index and a broken one are silent lines and no error.
+
+THE OLD SCENES 3 AND 4 played to their end on this branch with `scripts/play_demo.py 3`: no errors. Pictures of every shot and
+screen: /tmp/story/cinematics/ on the build machine.
 
 ## Known limits
 

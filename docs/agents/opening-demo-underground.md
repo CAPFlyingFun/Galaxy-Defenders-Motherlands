@@ -92,7 +92,30 @@ CHANGED: `tunnel.ts`, `chamber.ts`, `abyss.ts`, `underground.ts`, `flashlight.ts
 (`inscriptionCanvas` and `inscriptionGlowCanvas` became one `drawInscription`; the scanner's own pictures are as they were).
 Removed from `tunnel.ts`, used by nobody else: `keepClear`, `rayLength`, `pathRock` (now `underground.ts` and `rockNoise.ts`).
 
-NUMBERS
+## Measured
+
+In the real game (`renderer.info`, 932 x 430, John and the stand-in expedition in it; the software test browser, so no frame rate).
+"The place alone" is what my meshes draw: the same frame less the one with them put out of sight.
+
+| view | before: draws / triangles | now: draws / triangles | the place alone, now |
+|---|---|---|---|
+| the passage, its start (first person) | 100 / 70,265 | 83 / 74,170 | 4 / 28,634 |
+| the passage, the low part | 95 / 70,255 | 84 / 85,798 | 5 / 40,262 |
+| before the gap (passage AND chamber seen through it) | 90 / 70,245 | 85 / 90,789 | 7 / 45,255 (17,990 of them the passage's) |
+| in the crack | 86 / 67,189 | 81 / 81,217 | 6 / 35,689 |
+CHAMBER
+| the arch open, third person | 33 / 58,051 | 32 / 97,343 | 7 / 55,205 (chamber 26,000, cavern 29,100) |
+| the ledge, first person | 28 / 47,358 | 28 / 71,264 | 3 / 29,126 |
+| the pull-back, all of it | 104 / 75,645 | 87 / 100,759 | 8 / 55,223 |
+
+- The most the passage draws of its own anywhere along it is 40,262 triangles (worked out every 6 m, both views). 16 to 25 m before
+  the crack three lengths of passage and the whole chamber beyond are in view together: 55,300, with John about 88,000.
+- No light is made in play, no shader is built in play, nothing is allocated each frame by the stone, the dust or the lights.
+- The follow camera, walked headless at 60 frames a second along the whole passage, in and out of the chamber, round its wall and
+  out onto the ledge: it never moves more than 0.75 m in a frame (before this fix up to 4.4 m, at the doorway), and John's head is in the
+  picture all the way, also turning right round with his back to a wall (before: out of it for a third of the turn).
+- Holes: none seen by lines cast every 10 degrees round from 28 places along the passage, 2 in the chamber, 2 on the ledge, and
+  through every ninth pixel of 8 pictures along the pull-back.
 
 ## Known limits
 
@@ -102,4 +125,12 @@ NUMBERS
 - The place takes 1.5 to 2 s to work out on the test machine, behind the splash, while the bar stands still.
 
 ## For the lead
-FORLEAD
+
+- Nothing in your files is needed for this part, and I changed none. `play_demo.py` needs nothing different for it.
+- `underground.abyss` is there from the start now (it was made as the arch opened): do not test it for null to know whether the arch is
+  open; `chamber.archOpen` says that.
+- Skips can use the "already so" forms: `openArch(true)`, `dropBlock(x, z, true)`, `lightsOut(0)`.
+- A shot in the chamber or over the drop is no longer brought in by the column or a block: if a shot of part 1 or 3 was placed to
+  allow for that, look at it once.
+- `story/glyphs.ts`: `inscriptionCanvas` and `inscriptionGlowCanvas` are gone (only `tunnel.ts` used them).
+

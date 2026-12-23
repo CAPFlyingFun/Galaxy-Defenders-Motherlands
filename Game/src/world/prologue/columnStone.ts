@@ -65,7 +65,9 @@ export class ColumnStone {
         float threads(vec2 p, float thin, float speed) {
           float a = texture2D(uStone, p * vec2(0.21, 0.105) + vec2(0.0, -uLife.y * 0.03 * speed)).a;
           float b = texture2D(uStone, p * vec2(0.29, 0.145) + vec2(0.37, 0.5 - uLife.y * 0.052 * speed)).a;
-          return 1.0 - smoothstep(0.0, thin, abs(a - b));
+          // (across the room a thread is thinner than a pixel: drawn a pixel wide and fainter, or it would glitter)
+          float d = a - b, wide = fwidth(d);
+          return (1.0 - smoothstep(0.0, thin + wide, abs(d))) * thin / (thin + 0.6 * wide);
         }
         void main() {
           vec3 n = normalize(vFacing), toEye = cameraPosition - vAt;

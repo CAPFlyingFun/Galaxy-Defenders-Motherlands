@@ -80,7 +80,6 @@ export class Underground {
   private thickNow: number = AIR.passage.thick;
   private faintNow: number = AIR.passage.faint;
   private readonly people: { x: number; z: number; r: number }[] = [];
-  private readonly probe = new THREE.Vector3();
   /** The camera's place (the game's own object: read as the picture is drawn, once a shot has been laid over it), and where it was last. */
   private eye: THREE.Vector3 | null = null;
   private readonly eyeWas = new THREE.Vector3(1e6, 0, 0);
@@ -161,15 +160,16 @@ export class Underground {
     return this.chamber.insideAt(x, y, z, room) || this.tunnel.insideAt(x, y, z, room);
   }
 
+  private openAlong(from: THREE.Vector3, dir: THREE.Vector3, d: number, room: number): boolean { return this.open(from.x + dir.x * d, from.y + dir.y * d, from.z + dir.z * d, room); }
+
   /** How far from `from` along `dir` (one long) the way is in the open, at most `most` metres. */
   private clearFor(from: THREE.Vector3, dir: THREE.Vector3, most: number, room: number): number {
-    const p = this.probe, ok = (d: number): boolean => { p.copy(from).addScaledVector(dir, d); return this.open(p.x, p.y, p.z, room); };
     const steps = Math.max(1, Math.min(24, Math.ceil(most / 0.4))), each = most / steps;
     let last = 0;
     for (let k = 1; k <= steps; k++) {
-      if (ok(k * each)) { last = k * each; continue; }
+      if (this.openAlong(from, dir, k * each, room)) { last = k * each; continue; }
       let a = last, b = k * each;
-      for (let h = 0; h < 6; h++) { const m = (a + b) / 2; if (ok(m)) a = m; else b = m; }
+      for (let h = 0; h < 6; h++) { const m = (a + b) / 2; if (this.openAlong(from, dir, m, room)) a = m; else b = m; }
       return a;
     }
     return most;
@@ -211,18 +211,18 @@ export class Underground {
     b.x = from.x; b.z = from.z;
     const longest = zone === 'passage' ? Math.min(asked, F.inPassage) : asked;
     b.most = fresh ? longest : Math.min(asked, b.most + (longest - b.most) * k);
-    const most = b.most, fits = (up: number): number => { from.y = up; return this.clearFor(from, way, most, F.room); };
+    const most = b.most;
     // HOW HIGH: under the roof here, and no higher over him than suits how far back it can go; and lower where a little higher there is
     // less room behind him or in front of him (the lintel of a doorway, the crack's low roof): on its way down before it gets there
     const roof = zone === 'passage' ? this.tunnel.roofAt(from.x, from.z) - F.room - 0.1 : high;
     let up = Math.min(high, roof, F.over + F.rise * b.far);
-    const low = fits(F.over) * 0.85, ahead = this.feeler.copy(way).negate(), next = this.clearFor(from, ahead, F.ahead, F.room) * 0.85;
-    while (up > F.over && (fits(up + F.headroom) < low || this.clearFor(from, ahead, F.ahead, F.room) < next)) up -= 0.15;
+    const low = this.clearAt(F.over, from, way, most) * 0.85, ahead = this.feeler.copy(way).negate(), next = this.clearFor(from, ahead, F.ahead, F.room) * 0.85;
+    while (up > F.over && (this.clearAt(up + F.headroom, from, way, most) < low || this.clearFor(from, ahead, F.ahead, F.room) < next)) up -= 0.15;
     b.up = fresh ? up : b.up + (Math.max(F.over, up) - b.up) * k;
     while (b.up > F.over && !this.open(from.x, b.up, from.z, F.room)) b.up -= 0.1;
-    let far = fits(b.up);
+    let far = this.clearAt(b.up, from, way, most);
     // HOW FAR: a line a little to either side may not go so far; the nearer to this one, the nearer to that
-    for (let n = 1; n <= F.feelers; n++) for (const side of [-1, 1]) {
+    for (let n = 1; n <= F.feelers; n++) for (let side = -1; side <= 1; side += 2) {
       const a = side * n * F.feelApart, c = Math.cos(a), s = Math.sin(a);
       this.feeler.set(way.x * c + way.z * s, way.y, way.z * c - way.x * s);
       if (far > n * F.feelApart * F.perRadian) far = Math.min(far, this.clearFor(from, this.feeler, most, F.room) + n * F.feelApart * F.perRadian);
@@ -250,6 +250,9 @@ export class Underground {
     // (`across` is his left now)
     to.addScaledVector(this.across, -can);
   }
+
+  /** (how far back it can go from `up` metres over the floor: `from` is left at that height) */
+  private clearAt(up: number, from: THREE.Vector3, way: THREE.Vector3, most: number): number { from.y = up; return this.clearFor(from, way, most, FOLLOW.room); }
 
   /** How far a line from `origin` along `dir` goes before it meets rock (metres, at most `most`): the flashlight's. */
   rayLength(origin: THREE.Vector3, dir: THREE.Vector3, most: number): number {

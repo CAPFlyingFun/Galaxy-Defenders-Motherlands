@@ -517,6 +517,10 @@ async function start(): Promise<void> {
   // belly size at 10%, pregnancy off…, on day 13… pregnancy is on"): Scene 4 is Day 10, not pregnant, 10%. For that
   // chapter only: her Settings are not changed or saved over. Null outside the story (Settings have it, as ever).
   const storyPregnancyNow: StoryPregnancy | null = prologueMary ? chapterPregnancy(CHAPTERS.maryHeadquarters) : null;
+  // AND WHAT SHE WEARS IN IT (Joshua, 2026-12-23: she stood at headquarters in the pink two-piece, "it's not at the gym,
+  // lol"): the chapter's own outfit, her A.R.C.H. research suit, over the one in Settings, which is neither changed nor
+  // saved over. An outfit he picks in Settings meanwhile is put on as ever (it lets go of this one until the next start).
+  let storyOutfitNow: string | null = prologueMary ? CHAPTERS.maryHeadquarters.outfit : null;
   // THE FISHERS' HOME (v0.2.179; Joshua, 2026-11-26, the AI Brain & Home plan, his 1a: "Separate Home map initially,
   // then integrate it into the island later"): their house, drawn from the same layout the minds live in
   // (world/home/homeScene.ts), under the procedural sky. Settings -> WORLD -> Map -> The Fishers' home, or ?map=home.
@@ -811,7 +815,7 @@ async function start(): Promise<void> {
   // HER OUTFIT NOW: the address's ?look= wins at the start, else the one chosen in Settings. A change in Settings
   // changes her outfit WHILE THE GAME RUNS (see `changeOutfit` below), and this follows it.
   // (a catsuit in the style chosen under Catsuit style: heroineSettings.ts outfitLook)
-  let outfitNow: string | null = outfitLook(new URLSearchParams(location.search).get('look') ?? graphics.outfit, graphics.catsuitNeck) || null;
+  let outfitNow: string | null = outfitLook(new URLSearchParams(location.search).get('look') ?? storyOutfitNow ?? graphics.outfit, graphics.catsuitNeck) || null;
   /** JOHN'S OUTFIT NOW (Settings -> HEROINE -> John's outfit; the address's ?john_look=): one of his looks, his black and neon by default. */
   let johnOutfitNow: string = graphics.johnOutfit;
   /** A hair change waiting to be made, hers [0] and his [1] (Settings: both keys of one change together, one new hair). */
@@ -1697,7 +1701,7 @@ async function start(): Promise<void> {
     const say = sayChanging;
     // what carries over: her outfit's look (old and new), and how many pouches hold a full clip
     const [{ lookKey, LOOKS }, { bareLook, openLiveBody }] = await Promise.all([import('./heroine/looks'), import('./heroine/fast/liveBody')]);
-    const wanted = outfitLook(graphics.outfit, graphics.catsuitNeck);
+    const wanted = outfitLook(storyOutfitNow ?? graphics.outfit, graphics.catsuitNeck);
     const fromLook = lookKey(outfitNow), toLook = lookKey(wanted || null);
     const fullPouches = fullPouchesOf(gearNow());
     // 3. let go of the old body first; her hidden live body is kept if the new outfit is on the same body
@@ -2222,7 +2226,8 @@ async function start(): Promise<void> {
       //  a restart, its note's "Changes at once" untrue)
       else if (key === 'npcThoughts' || key === 'kneePillow') { /* live: read every frame */ }
       // (her outfit, and the choices that make her a different body of the same kind, change while the game runs)
-      else if (OUTFIT_CHANGE_KEYS.includes(key)) void changeOutfit();
+      // (an outfit picked during a chapter that dresses her itself is put on: `storyOutfitNow`)
+      else if (OUTFIT_CHANGE_KEYS.includes(key)) { if (key === 'outfit') storyOutfitNow = null; void changeOutfit(); }
       // (John's outfit changes while the game runs too: `changeJohnOutfit`)
       else if (key === 'johnOutfit') void changeJohnOutfit();
       // (A HAIRSTYLE OR HAIR COLOUR, looks/hairChoices.ts: live, only the hair made again. Both keys of one person are
@@ -2712,7 +2717,7 @@ async function start(): Promise<void> {
       // (her vitals' tuning, for test pages to try numbers live: e.g. gdm.vitalsTuning.effort.riseSeconds = 4)
       vitalsTuning: VITALS_TUNING,
       // (for the test scripts: change her outfit as Settings does, and whether a change is running)
-      changeOutfit: (key: string) => { graphics.outfit = key; saveSetting('outfit', key); return changeOutfit(); },
+      changeOutfit: (key: string) => { storyOutfitNow = null; graphics.outfit = key; saveSetting('outfit', key); return changeOutfit(); },
       outfitChanging: () => outfitChanging };
   }
 

@@ -3021,6 +3021,18 @@ use the game's single copy of three.js.
   it (the script now drops any outfit Settings no longer offers). The span and the slip are not in it (TOTL's body has
   neither: its README says so). The TOTL EXPORTS are unchanged: Mary wears M1 (the research catsuit) and John his black
   suit, one-pieces with no shirt hem.
+- v0.2.214: MARY DRESSED FOR WORK AT HEADQUARTERS (Joshua, 2026-12-23, of the prologue's Scene 4, where she stood in the
+  office in the pink two-piece: "go ahead and fix the outfit since it's not at the gym, lol"). A CHAPTER MAY SAY WHAT SHE
+  WEARS: story/chapters/chapterData.ts `ChapterData.outfit` (a look's name), as it says her pregnancy; `maryHeadquarters`
+  the A.R.C.H. research suit (M1, `maryResearchSuit`). main.ts `storyOutfitNow`: for that chapter only, over the outfit in
+  Settings, which is neither changed nor saved over (`?look=` still wins); an outfit he picks in Settings meanwhile is put
+  on and kept as ever, and the chapter's own is back at its next start. A later chapter gives its own the same way.
+  THE OPENING, DRAFT 2 (the same day; a proposal, NOTHING OF IT BUILT until he approves it): a Claude doc, "Motherlands
+  Opening Demo, Draft 2" (claude.ai/artifact/2Ws2XoGqFoFnn1FBJCDDzG): Draft 1's four scenes and lines, with Mary heard
+  in a message in Scene 1, John trapped helping a teammate out, the team named (placeholders), one signal (three pulses, a
+  gap, one) that both John and Mary see, and camera shots for the talks. Seen while playing it, not fixed yet: a grey strip
+  across the top of the picture as the follow camera comes through the doorway into the chamber; at the passage's walls the
+  camera looks over John's head; the reports say a team of six where four are seen.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

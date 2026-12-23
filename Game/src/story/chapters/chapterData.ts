@@ -16,6 +16,12 @@
 // `storyPregnancy(day)` is that rule; a chapter's own `pregnancy` (if given) wins. The game uses it for the chapter it
 // plays (main.ts: the prologue's Scene 4 today) FOR THAT CHAPTER ONLY: her Settings are neither changed nor saved over
 // (Settings -> PREGNANCY shows the chapter's values while it plays; moving them there is his own change, kept as ever).
+//
+// HER OUTFIT IN THE STORY (Joshua, 2026-12-23, of Mary at headquarters in the pink two-piece: "go ahead and fix the outfit
+// since it's not at the gym, lol"). A chapter may say what she wears (`outfit`, a look's name in heroine/looks): at A.R.C.H.
+// headquarters, the A.R.C.H. research suit. FOR THAT CHAPTER ONLY, as her pregnancy is: the outfit chosen in Settings is
+// neither changed nor saved over, and she is in it again on every other map. An outfit picked in Settings while the
+// chapter plays is put on (and kept) as ever; the chapter's own is back at its next start.
 // ============================================================================
 
 /** Mary's pregnancy as a chapter has it: on or off, and her belly (percent, as Settings' slider). */
@@ -30,6 +36,8 @@ export interface ChapterData {
   readonly day: number;
   /** Mary's pregnancy in it; if not given, `storyPregnancy(day)`. */
   readonly pregnancy?: StoryPregnancy;
+  /** What Mary wears in it (a look's name, heroine/looks); if not given, the outfit chosen in Settings. */
+  readonly outfit?: string;
 }
 
 /** The day Mary's pregnancy begins in the story (she finds out), and her belly when it does (week 12). */
@@ -45,8 +53,8 @@ export function storyPregnancy(day: number): StoryPregnancy {
 export const CHAPTERS = {
   /** Scenes 1-3: John beneath the island (Mary is not in them). */
   johnPrologue: { id: 'johnPrologue', who: 'john', day: 9 },
-  /** Scene 4: Mary at A.R.C.H. headquarters, the morning after. Not pregnant yet (Day 10). */
-  maryHeadquarters: { id: 'maryHeadquarters', who: 'mary', day: 10 },
+  /** Scene 4: Mary at A.R.C.H. headquarters, the morning after. Not pregnant yet (Day 10); in her A.R.C.H. research suit. */
+  maryHeadquarters: { id: 'maryHeadquarters', who: 'mary', day: 10, outfit: 'maryResearchSuit' },
 } as const satisfies Record<string, ChapterData>;
 
 /** Mary's pregnancy in a chapter: its own, or the rule for its day. */

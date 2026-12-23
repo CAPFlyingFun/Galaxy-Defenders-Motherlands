@@ -334,8 +334,8 @@ function groupOf(path: string): Group {
   const outfit = /^heroines\/([^/]+)\//.exec(path);
   if (outfit) return { kind: 'outfit', folder: outfit[1] };
   if (path.startsWith('island/')) return { kind: 'map', map: 'island' };
-  // (bodies/: what every outfit of a body shares, v0.2.212: needed whatever she wears)
-  if (/^(charb|bodies|fabrics|thumbs|audio)\//.test(path)) return { kind: 'characters' };
+  // (bodies/: what every outfit of a body shares, v0.2.212: needed whatever she wears; cast/: the story's team)
+  if (/^(charb|bodies|fabrics|thumbs|audio|cast)\//.test(path)) return { kind: 'characters' };
   return { kind: 'other' };
 }
 

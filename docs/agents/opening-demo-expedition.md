@@ -74,14 +74,15 @@ back on both faces of a talk, the scanner's amber, the column's blue, the symbol
 
   | Player | Block falls to slam | In the game |
   |---|---|---|
-  | walks well | 25 s, 9.4 s of it walking her | third person |
-  | stands still | 36 s | first person |
-  | runs away from the door and from her | 32 s | third person |
-  | turns back with her | 30 s | first person |
+  | walks well | 24 s, 9.4 s of it walking her | third person |
+  | stands still | 36 s, led by John for all of it but 3.4 s | first person |
+  | runs away from the door and from her | 33 s | third person |
+  | turns back with her | 29 s | first person |
 
-  The gap, walking well: 2.9 m high 12 m from the door, 2.1 at 8, 1.5 at 5, 1.1 at 2; 0.98 where they stop.
+  The gap, walking well: 2.8 m high 10 m from the door, 2.3 at 8, 1.7 at 5, 1.2 at 2.4; 0.98 where they stop.
 - SCENE 2 simulated with the talks first, between the scans (over a line still being said), after them, and never: 94-137 s, about
-  half of it free; every talk had once, every line said, the one cut into said again.
+  half of it free; every talk had once, every line said, the one cut into said again. In the game: the talks in first person
+  first, over a line, and between scans; EXAMINE, COMPARE with a wrong pick and then the right ones, by touch.
 
 
 ## Known limits

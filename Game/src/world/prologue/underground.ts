@@ -31,9 +31,9 @@ import { Tunnel } from './tunnel';
 
 /** THE AIR in each part, by where the camera is: how thick (FogExp2 density), what the distance fades to, and how strong the faint light from everywhere is. GAME TUNING. */
 const AIR = {
-  passage: { thick: 0.042, colour: new THREE.Color(0, 0, 0), faint: 0.095 },
-  chamber: { thick: 0.0135, colour: new THREE.Color(0.0011, 0.002, 0.0042), faint: 0.17 },
-  ledge: { thick: 0.0062, colour: new THREE.Color(0.0058, 0.0145, 0.031), faint: 0.13 },
+  passage: { thick: 0.042, colour: new THREE.Color(0, 0, 0), faint: 0.14 },
+  chamber: { thick: 0.0135, colour: new THREE.Color(0.0011, 0.002, 0.0042), faint: 0.21 },
+  ledge: { thick: 0.0048, colour: new THREE.Color(0.0045, 0.0115, 0.025), faint: 0.15 },
 } as const;
 /** The stone takes the faint light more than a body does: the rock of a real place throws light about, this one does not. */
 const STONE_FAINT = 1.9;
@@ -44,9 +44,11 @@ const CUT_FROM = 2.5;
 /**
  * THE CAMERA THAT FOLLOWS HIM, in here: over his head it is `over` metres up and `rise` more for each metre behind him (so near
  * him it is low, just over his shoulder, and he never drops out of the bottom of the picture), at most as high as the game's
- * own; nearer than `beside`, it slides `side` metres to one side of him, past his head.
+ * own, with `headroom` over it, behind him and `ahead` of him; nearer than `beside`, it slides `side` metres to one side of
+ * him, past his head. In the passage it is no further back than `inPassage`: his light reaches no further, and all behind it
+ * is dark.
  */
-const FOLLOW = { over: 1.72, rise: 0.26, room: 0.22, beside: 2.4, side: 0.46, low: 2.05, seconds: 0.3, outSpeed: 9 } as const;
+const FOLLOW = { over: 1.72, rise: 0.26, room: 0.22, headroom: 0.2, ahead: 1.6, beside: 2.4, side: 0.46, seconds: 0.3, outSpeed: 7, inPassage: 4.4, feelers: 4, feelApart: 0.06, perRadian: 16 } as const;
 
 /** Where he is: the passage (and its crack), the chamber, or out on the ledge. */
 export type UndergroundZone = 'passage' | 'chamber' | 'ledge';
@@ -86,8 +88,9 @@ export class Underground {
   private step = 0;
   private frame = 0;
   private readonly john = new THREE.Vector3(1e6, 0, 0);
+  private onLedge = false;
   /** The following camera: how high it is, how far behind, and to which side (-1 .. 1), eased. */
-  private readonly behind = { up: 0, far: 0, side: 1, side0: 1 };
+  private readonly behind = { x: Infinity, z: 0, up: 0, far: 4, most: 0, side: 1, side0: 1 };
 
   constructor() {
     this.tunnel = new Tunnel();
@@ -173,53 +176,76 @@ export class Underground {
   }
 
   /**
-   * THE CAMERA KEPT OUT OF THE ROCK (cameraRig.ts `keepClear`, and the story's shots): looking from `from` (by him, in the open)
-   * to where the camera wants to be (`to`), it comes in along that line to just short of the first rock in the way.
+   * THE CAMERA KEPT OUT OF THE ROCK (cameraRig.ts `keepClear`, and the story's shots): looking from `from` to where the camera wants to
+   * be (`to`), it comes in along that line to just short of the first rock in the way. (A shot may look at a point that is itself in
+   * the rock, a slab, a carving: then only the camera's own place has to be in the open.)
    *
    * THE CAMERA THAT FOLLOWS HIM is asked for the same way, from a point hanging over his head, higher than anyone's eyes (that is
-   * how it is told from a shot, which looks at someone). Brought straight in under a low roof it ended up over his head,
-   * looking past him: see FOLLOW for what it does instead.
+   * how it is told from a shot, which looks at someone): see `follow`.
    */
-  private readonly way = new THREE.Vector3();
-  private readonly across = new THREE.Vector3();
   keepClear(from: THREE.Vector3, to: THREE.Vector3): void {
     const way = this.way.subVectors(to, from), most = way.length();
     if (most < 1e-3) return;
     way.multiplyScalar(1 / most);
-    if (from.y < 2.02 || Math.hypot(from.x - this.john.x, from.z - this.john.z) > 1.2) {
-      to.copy(from).addScaledVector(way, this.clearFor(from, way, most, FOLLOW.room));
-      return;
+    if (from.y > 2.02 && Math.hypot(from.x - this.john.x, from.z - this.john.z) < 1.2) { this.follow(from, to, way, most); return; }
+    if (this.open(from.x, from.y, from.z, FOLLOW.room)) { to.copy(from).addScaledVector(way, this.clearFor(from, way, most, FOLLOW.room)); return; }
+    for (let d = most; d > 0 && !this.open(to.x, to.y, to.z, FOLLOW.room); d -= 0.25) to.copy(from).addScaledVector(way, Math.max(0, d));
+  }
+  private readonly way = new THREE.Vector3();
+  private readonly across = new THREE.Vector3();
+  private readonly feeler = new THREE.Vector3();
+
+  /**
+   * THE CAMERA THAT FOLLOWS HIM. Brought straight in under a low roof it ended up over his head, looking past him; and at a bend, or
+   * passing a doorway, it jumped. So here: it comes DOWN as it comes in (FOLLOW), and slides past his shoulder when very near;
+   * it FEELS to both sides of its line, so it is already coming in before the line meets the rock; and as he walks in through the
+   * chamber's doorway it comes out of the crack after him bit by bit.
+   */
+  private follow(from: THREE.Vector3, to: THREE.Vector3, way: THREE.Vector3, asked: number): void {
+    const b = this.behind, F = FOLLOW, k = 1 - Math.exp(-this.frame / F.seconds), high = from.y, zone = this.zoneAt(from.x, from.z);
+    // (just come into play, or put somewhere else: at its place at once)
+    const fresh = Math.hypot(from.x - b.x, from.z - b.z) > CUT_FROM;
+    b.x = from.x; b.z = from.z;
+    const longest = zone === 'passage' ? Math.min(asked, F.inPassage) : asked;
+    b.most = fresh ? longest : Math.min(asked, b.most + (longest - b.most) * k);
+    const most = b.most, fits = (up: number): number => { from.y = up; return this.clearFor(from, way, most, F.room); };
+    // HOW HIGH: under the roof here, and no higher over him than suits how far back it can go; and lower where a little higher there is
+    // less room behind him or in front of him (the lintel of a doorway, the crack's low roof): on its way down before it gets there
+    const roof = zone === 'passage' ? this.tunnel.roofAt(from.x, from.z) - F.room - 0.1 : high;
+    let up = Math.min(high, roof, F.over + F.rise * b.far);
+    const low = fits(F.over) * 0.85, ahead = this.feeler.copy(way).negate(), next = this.clearFor(from, ahead, F.ahead, F.room) * 0.85;
+    while (up > F.over && (fits(up + F.headroom) < low || this.clearFor(from, ahead, F.ahead, F.room) < next)) up -= 0.15;
+    b.up = fresh ? up : b.up + (Math.max(F.over, up) - b.up) * k;
+    while (b.up > F.over && !this.open(from.x, b.up, from.z, F.room)) b.up -= 0.1;
+    let far = fits(b.up);
+    // HOW FAR: a line a little to either side may not go so far; the nearer to this one, the nearer to that
+    for (let n = 1; n <= F.feelers; n++) for (const side of [-1, 1]) {
+      const a = side * n * F.feelApart, c = Math.cos(a), s = Math.sin(a);
+      this.feeler.set(way.x * c + way.z * s, way.y, way.z * c - way.x * s);
+      if (far > n * F.feelApart * F.perRadian) far = Math.min(far, this.clearFor(from, this.feeler, most, F.room) + n * F.feelApart * F.perRadian);
     }
-    const b = this.behind, F = FOLLOW, k = 1 - Math.exp(-this.frame / F.seconds), high = from.y;
-    if (b.up === 0) { b.up = high; b.far = most; }
-    // HOW HIGH: under the roof here, and no higher over him than suits how far back it can go. (Where a lower camera could go
-    // much further back, through a doorway under its lintel, it is lower.)
-    const roof = this.zoneAt(from.x, from.z) === 'passage' ? this.tunnel.roofAt(from.x, from.z) - 0.32 : high;
-    const fits = (up: number): number => { from.y = up; return this.clearFor(from, way, most, F.room); };
-    let up = Math.min(high, roof), far = fits(up);
-    const natural = Math.min(up, F.over + F.rise * far), farN = fits(natural), low = Math.min(natural, F.low), farLow = fits(low);
-    if (farLow > farN + 1.2) { up = low; } else { up = natural; }
-    b.up = this.frame > 0 ? b.up + (up - b.up) * k : up;
-    b.up = Math.min(b.up, roof);
-    far = fits(b.up);
-    // HOW FAR: in at once (never through rock), out again gently
-    b.far = Math.min(far, b.far + F.outSpeed * this.frame + 1e-4);
-    // TO ONE SIDE, very near him: whichever side has the room, keeping to the side it is on while that has enough
-    const beside = F.side * (1 - smooth(0.9, F.beside, b.far));
+    // (in the chamber, a line that goes out through an opening: the further in he is, the less of what is past the wall)
+    if (zone === 'chamber') {
+      const c = this.chamber.centre, px = from.x - c.x, pz = from.z - c.z, w2 = way.x * way.x + way.z * way.z || 1e-6, h = px * way.x + pz * way.z, R = CHAMBER.radius - 0.45;
+      const wall = (-h + Math.sqrt(Math.max(0, h * h - w2 * (px * px + pz * pz - R * R)))) / w2;
+      if (far > wall) far = wall + (far - wall) * smooth(3.4, 0.5, R - Math.hypot(px, pz));
+    }
+    // (in at once, never through rock; out again gently)
+    b.far = fresh ? far : Math.min(far, b.far + F.outSpeed * this.frame + 1e-4);
+    from.y = b.up;
     to.copy(from).addScaledVector(way, b.far);
-    if (beside > 0.01) {
-      const l = Math.hypot(way.x, way.z);
-      if (l > 0.05) {
-        // (his right, seen from behind: `way` runs back from him)
-        this.across.set(way.z / l, 0, -way.x / l);
-        const right = this.clearFor(to, this.across, F.side, F.room), left = this.clearFor(to, this.across.negate(), F.side, F.room);
-        if (b.side0 > 0 ? right < left - 0.15 && right < F.side * 0.7 : left < right - 0.15 && left < F.side * 0.7) b.side0 = -b.side0;
-        b.side += (b.side0 - b.side) * k;
-        const want = b.side * beside, can = want > 0 ? Math.min(want, right) : -Math.min(-want, left);
-        // (`across` is his left now)
-        to.addScaledVector(this.across, -can);
-      }
-    }
+    // TO ONE SIDE, very near him (past his head, but not so far that he is out of the picture): the side that has the room, keeping
+    // to the one it is on while that has enough
+    const beside = Math.min(F.side * (1 - smooth(0.9, F.beside, b.far)), 0.12 + 0.5 * b.far), l = Math.hypot(way.x, way.z);
+    if (beside < 0.01 || l < 0.05) return;
+    // (his right, seen from behind: `way` runs back from him)
+    this.across.set(way.z / l, 0, -way.x / l);
+    const right = this.clearFor(to, this.across, F.side, F.room), left = this.clearFor(to, this.across.negate(), F.side, F.room);
+    if (b.side0 > 0 ? right < left - 0.15 && right < F.side * 0.7 : left < right - 0.15 && left < F.side * 0.7) b.side0 = -b.side0;
+    b.side += (b.side0 - b.side) * k;
+    const want = b.side * beside, can = want > 0 ? Math.min(want, right) : -Math.min(-want, left);
+    // (`across` is his left now)
+    to.addScaledVector(this.across, -can);
   }
 
   /** How far a line from `origin` along `dir` goes before it meets rock (metres, at most `most`): the flashlight's. */
@@ -290,6 +316,9 @@ export class Underground {
     this.tunnel.update(dt);
     this.chamber.update(dt, john, this.teamOut());
     this.abyss.update(dt);
+    // (out on the ledge the glow of the deep comes up on him: the crack's light, which nobody can see any more, lent to it)
+    const out = this.zoneAt(john.x, john.z) === 'ledge';
+    if (out !== this.onLedge) { this.onLedge = out; this.tunnel.lendGlow(out ? this.abyss.glowAt : null, 7); }
     this.dust.update();
   }
 

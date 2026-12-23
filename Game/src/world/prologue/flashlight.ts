@@ -72,10 +72,10 @@ const LENS_CLEAR = 0.05;
 const SPILL = 1.6;
 const SPILL_REACH = 4.5;
 const SPILL_COLOUR = 0xffd9b0;
-/** The bounce: the share of the beam the lit rock throws back, its colour (warm: off brown rock), how far off the rock it hangs. */
-const BOUNCE = { share: 0.95, colour: new THREE.Color(1, 0.86, 0.7), off: 0.7 } as const;
+/** The bounce: the share of the beam the lit rock throws back, its colour (warm: off brown rock), how far off the rock it hangs, and the furthest ahead of the lens. */
+const BOUNCE = { share: 1.3, colour: new THREE.Color(1, 0.86, 0.7), off: 0.7, ahead: 2.4 } as const;
 /** The beam in the air: how long the cone is drawn at most (metres), and how bright. */
-const CONE = { long: 9, strength: 0.05 } as const;
+const CONE = { long: 9, strength: 0.034 } as const;
 
 export class Flashlight {
   /** On, as the player last set it (a flicker plays over this). */
@@ -180,7 +180,7 @@ export class Flashlight {
     this.beam.target.updateMatrixWorld();
     this.dir.copy(this.spot).sub(this.beam.position).normalize();
     // (dimmer close to the rock, eased)
-    const want = Math.max(DIM_MOST, Math.min(1, rockAt(this.beam.position, this.dir, NEAR_FULL) / NEAR_FULL));
+    const want = Math.min(1, DIM_MOST + rockAt(this.beam.position, this.dir, NEAR_FULL) / NEAR_FULL);
     this.nearness += (want - this.nearness) * (1 - Math.exp(-dt / DIM_SECONDS));
     this.tellStone(lens);
     if (this.lent) { this.spill.position.copy(this.lent.at()); this.spill.intensity = this.lent.strength; }
@@ -193,7 +193,8 @@ export class Flashlight {
     CAVE.uBeamAt.value.copy(this.beam.position);
     CAVE.uBeamWay.value.copy(this.dir);
     CAVE.uBeamColour.value.copy(this.beam.color).multiplyScalar(power);
-    CAVE.uBounceAt.value.copy(this.spot).addScaledVector(this.dir, -Math.min(BOUNCE.off, far * 0.5));
+    // (off the rock he points it at; down a long passage, off the floor and walls it grazes a few steps ahead of him)
+    CAVE.uBounceAt.value.copy(this.beam.position).addScaledVector(this.dir, Math.min(far - Math.min(BOUNCE.off, far * 0.5), BOUNCE.ahead));
     CAVE.uBounceColour.value.copy(BOUNCE.colour).multiplyScalar((power * BOUNCE.share) / Math.max(1, far));
     this.lensAt.copy(lens);
     // (the cone from the lens, as far as the rock)
@@ -236,9 +237,12 @@ function beamInAir(): THREE.Mesh {
     vertexShader: /* glsl */ `
       varying vec3 vAt, vOut;
       varying float vAlong;
+      uniform vec3 uBeamWay;
       void main() {
         vec4 at = modelMatrix * vec4(position, 1.0);
-        vAt = at.xyz; vOut = mat3(modelMatrix) * vec3(position.xy / max(0.001, length(position.xy)), 0.0); vAlong = position.z;
+        vAt = at.xyz; vAlong = position.z;
+        // (square to the cone's side: out from its middle line, leaning back toward its point)
+        vOut = normalize(mat3(modelMatrix) * vec3(position.xy / max(0.001, length(position.xy)), 0.0)) * 0.901 - uBeamWay * 0.434;
         gl_Position = projectionMatrix * viewMatrix * at;
       }`,
     fragmentShader: /* glsl */ `

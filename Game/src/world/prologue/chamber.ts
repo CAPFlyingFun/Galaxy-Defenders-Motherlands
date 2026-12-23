@@ -207,7 +207,7 @@ export class Chamber {
     this.fixed.push({ x: cx, z: cz, r: 2.75 }, { x: mech.x, z: mech.z, r: 0.6 }, ...camp(pile, at, plan, lampAt));
     fallen(pile, plan);
     // (the slabs of paler stone the column's symbols are cut in)
-    const faces = [0, 3, 5].map((f) => doorAngle + (f * Math.PI) / 4), plate = look([0.19, 0.2, 0.215], 0.35, 0.1);
+    const faces = [0, 3, 5].map((f) => doorAngle + (f * Math.PI) / 4), plate = look([0.13, 0.137, 0.148], 0.4, 0.1);
     for (const a of faces) pile.block(0.8, 0.8, 0.14, new THREE.Matrix4().makeRotationY(a).setPosition(cx + Math.sin(a) * (columnFace(1.65) - 0.015), 1.65, cz + Math.cos(a) * (columnFace(1.65) - 0.015)), plate, 0.03);
     this.stoneTriangles = pile.triangles;
     draw('chamber stone', pile.build(), stone);
@@ -306,7 +306,7 @@ export class Chamber {
     FRIEZE_SEEDS.forEach((seed, k) => cells.push({ ...FRIEZE_CELL(k), worn: 0.3, draw: glyph(seed, 0.74) }));
     const picture = carvingPicture(PICTURE.w, PICTURE.h, cells), pile = new StonePile(), panels: number[] = [], uv = new THREE.Vector2();
     // THE COLUMN'S SYMBOLS
-    const plate = look([0.225, 0.235, 0.25], 0.35, 0.1);
+    const plate = look([0.15, 0.158, 0.17], 0.4, 0.1);
     faces.forEach((a, k) => {
       const facing = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), across = new THREE.Vector3(facing.z, 0, -facing.x), r = columnFace(1.65) + 0.058;
       const centre = new THREE.Vector3(cx + facing.x * r, 1.65, cz + facing.z * r), half = 0.36;
@@ -456,7 +456,7 @@ export class Chamber {
     const o = this.door, along = dx * o.outX + dz * o.outZ, lat = dx * o.sideX + dz * o.sideZ;
     if (this.barrier < 0.98 && along > R - 1 && along < R + 1.2) {
       const half = along > R ? CRACK_ROOM_HALF : o.half;
-      if (Math.abs(lat) < half - room && y < Math.min(o.height * (1 - this.barrier), along > R ? 2.8 : o.height) - room) return true;
+      if (Math.abs(lat) < half - room && y < Math.min(o.height * (1 - this.barrier), along > R ? 3.12 : o.height) - room) return true;
     }
     return false;
   }
@@ -600,11 +600,11 @@ export class Chamber {
     // THE COLUMN, AND ITS LIGHT ON EVERYTHING
     this.column.update(dt, (0.42 + 1.25 * e) * breath * on, e);
     this.glow.intensity = (3 + 22 * e) * breath * on;
-    this.light.uLineColour.value.setRGB(0.09, 0.36, 1).multiplyScalar((7 + 21 * e) * breath * on);
+    this.light.uLineColour.value.setRGB(0.13, 0.41, 1).multiplyScalar((7 + 21 * e) * breath * on);
     // THE WORK LAMP (it stutters as it dies)
     const lamp = on * (on < 1 ? 0.6 + 0.4 * Math.sin(this.time * 47) : 1);
     this.lamp.intensity = 26 * lamp;
-    this.light.uSecondColour.value.setRGB(1, 0.9, 0.74).multiplyScalar(34 * lamp);
+    this.light.uSecondColour.value.setRGB(1, 0.9, 0.74).multiplyScalar(21 * lamp);
     this.light.uOwnGlow.value.set(live, on);
     // THE GROOVES IN THE FLOOR: the light runs out along them from the middle as the energy gets high
     const g = Math.max(0, e - 0.5) / 0.5;

@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { CAVE, CAVE_GLSL, measureScreen } from './caveLight';
 import type { PlaceLight } from './stoneMaterial';
+import { stoneTiles } from './stoneTiles';
 
 /** How many grains can be in the air at once (the oldest is thrown again when they run out). */
 const GRAINS = 900;
@@ -44,7 +45,7 @@ export class CaveDust {
     g.setAttribute('position', this.from); g.setAttribute('thrown', this.throwAt); g.setAttribute('kind', this.kind);
     this.material = new THREE.ShaderMaterial({
       name: 'cave dust', transparent: true, depthWrite: false,
-      uniforms: { ...CAVE, uLineColour: room.uLineColour, uLineFrom: room.uLineFrom },
+      uniforms: { ...CAVE, uLineColour: room.uLineColour, uLineFrom: room.uLineFrom, uNoise: { value: stoneTiles().ground } },
       vertexShader: /* glsl */ `
         attribute vec4 thrown, kind;
         uniform float uPixels;
@@ -66,7 +67,7 @@ export class CaveDust {
               at += thrown.xyz * (1.0 - exp(-age * 1.9)) / 1.9; at.y = max(0.05, at.y - 0.05 * age * age * 0.5);
               size *= 0.35 + 1.5 * sqrt(k);
               thick *= smoothstep(0.0, 0.08, k) * (1.0 - k) * (1.0 - k);
-              vSoft = 1.0;
+              vSoft = 1.0 + fract(position.x * 3.7 + position.z * 1.9);
             }
             vec4 seen = viewMatrix * vec4(at, 1.0);
             gl_Position = projectionMatrix * seen;
@@ -77,16 +78,22 @@ export class CaveDust {
             vec3 l;
             vec3 light = beamAt(at, l) * 1.1 + uSkyLight * 2.2 + uBounceColour * fallOff(distance(uBounceAt, at), 7.0, 1.5);
             light += uLineColour * fallOff(distance(uLineFrom.xz, at.xz), 24.0, 1.4) * 0.8;
+            // (a puff in the dark is not a dark puff: it is not seen)
+            if (kind.w > 0.5) thick *= clamp(max(light.r, light.b) * 1.6, 0.0, 1.0);
             vLook = vec4(vec3(0.5, 0.455, 0.39) * light * 0.45 * throughAir(far), thick);
           }
         }`,
       fragmentShader: /* glsl */ `
+        uniform sampler2D uNoise;
         varying vec4 vLook;
         varying float vSoft;
         void main() {
           vec2 p = gl_PointCoord * 2.0 - 1.0;
           float d = dot(p, p);
-          float a = vLook.a * mix(smoothstep(1.0, 0.45, d), (1.0 - d) * (1.0 - d) * step(d, 1.0), vSoft);
+          // (a puff is no round ball: its edge is eaten into, each differently)
+          float n = texture2D(uNoise, gl_PointCoord * 0.21 + fract(vSoft * 7.31) ).a;
+          float puff = smoothstep(0.0, 0.9, (1.0 - d) * (0.35 + 1.3 * n) - 0.12);
+          float a = vLook.a * (vSoft > 0.0 ? puff * step(d, 1.0) : smoothstep(1.0, 0.45, d));
           if (a < 0.003) discard;
           gl_FragColor = vec4(vLook.rgb, a);
           #include <tonemapping_fragment>
@@ -120,18 +127,18 @@ export class CaveDust {
       const stray = chance() < 0.3 ? wide : 0.16;
       const px = x + Math.sin(a) * r + (chance() - 0.5) * 2 * stray, pz = z + Math.cos(a) * r + (chance() - 0.5) * 2 * stray;
       const life = Math.sqrt(top / 4.6) + 0.25;
-      this.throwOne(px, top - chance() * 0.2, pz, (chance() - 0.5) * 0.3, 0, (chance() - 0.5) * 0.3, chance() * seconds, life, 0.008 + chance() * chance() * 0.03, 0.9, false);
-      if (k % 9 === 0) this.throwOne(px, top * (0.55 + 0.4 * chance()), pz, (chance() - 0.5) * 0.2, -0.5, (chance() - 0.5) * 0.2, chance() * seconds, 3 + chance() * 2, 0.55 + chance() * 0.5, 0.1, true);
+      this.throwOne(px, top - chance() * 0.2, pz, (chance() - 0.5) * 0.3, 0, (chance() - 0.5) * 0.3, chance() * seconds, life, 0.006 + chance() * chance() * 0.022, 0.8, false);
+      if (k % 6 === 0) this.throwOne(px, top * (0.45 + 0.5 * chance()), pz, (chance() - 0.5) * 0.2, -0.5, (chance() - 0.5) * 0.2, chance() * seconds, 3 + chance() * 2, 0.55 + chance() * 0.6, 0.14, true);
     }
     this.sent();
   }
 
   /** SOMETHING HEAVY LANDS at (x, y, z): dust thrown out along the floor, and splinters. `size` metres across. `dirX, dirZ`: mostly that way. */
   burst(x: number, y: number, z: number, size: number, strength = 1, dirX = 0, dirZ = 0): void {
-    const puffs = Math.round(26 * strength), bits = Math.round(46 * strength);
+    const puffs = Math.round(34 * strength), bits = Math.round(46 * strength);
     for (let k = 0; k < puffs; k++) {
       const a = chance() * 6.28, v = (1.2 + chance() * 2.6) * (0.6 + size * 0.4);
-      this.throwOne(x + Math.sin(a) * size * 0.45, y + 0.05 + chance() * 0.2, z + Math.cos(a) * size * 0.45, Math.sin(a) * v + dirX * v, 0.25 + chance() * 0.9, Math.cos(a) * v + dirZ * v, chance() * 0.08, 2.6 + chance() * 2.6, 0.8 + chance() * 0.9, 0.3, true);
+      this.throwOne(x + Math.sin(a) * size * 0.45, y + 0.05 + chance() * 0.2, z + Math.cos(a) * size * 0.45, Math.sin(a) * v + dirX * v, 0.25 + chance() * 0.9, Math.cos(a) * v + dirZ * v, chance() * 0.08, 2.6 + chance() * 2.6, 0.7 + chance() * 0.9, 0.2, true);
     }
     for (let k = 0; k < bits; k++) {
       const a = chance() * 6.28, v = 1 + chance() * 3.2;

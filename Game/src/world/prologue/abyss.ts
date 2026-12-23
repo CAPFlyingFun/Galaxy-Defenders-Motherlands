@@ -61,6 +61,10 @@ export class Abyss {
   /** The story's last shot: places that hold up (underground.ts `pullBack`). */
   readonly pullBack: { readonly from: THREE.Vector3; readonly to: THREE.Vector3; readonly look: THREE.Vector3; readonly lookTo: THREE.Vector3 };
   private readonly light: PlaceLight = placeLight();
+  /** The air out there, the same from wherever it is seen (through the arch, from the ledge, from over the drop). */
+  private readonly air = { uAirColour: { value: new THREE.Color() }, uAirDensity: { value: 0.0046 } };
+  /** Where the glow of the deep reaches whoever stands on the ledge from (for a light on them). */
+  readonly glowAt: THREE.Vector3;
   /** The tiny lights: how lit all of them are, how far the dark has come (0 none out .. 1 all out). */
   private readonly life = { value: new THREE.Vector2(1, 0) };
   private readonly mistLit = { value: 1 };
@@ -85,7 +89,12 @@ export class Abyss {
     this.light.uSecondAt.value.copy(this.at(-2.2, 0, 2.6));
     this.light.uSecondWay.value.copy(outWay).setY(-0.12).normalize();
     this.light.uSecondShape.value.set(Math.cos(1.25), Math.cos(0.5), 26, 1.1);
-    const stone = stoneMaterial('cliff', this.light), mesh = new THREE.Mesh(pile.build(), stone);
+    // ...and the glow along the floor of the deep, on everything that faces it
+    this.light.uLineFrom.value.copy(this.at(ACROSS * 0.5, -LONG, -DEEP + 8));
+    this.light.uLineTo.value.copy(this.at(ACROSS * 0.5, LONG, -DEEP + 8));
+    this.light.uLineShape.value.set(420, 0.9, 1);
+    this.glowAt = this.at(LEDGE.out + 1.6, 0.8, 0.2);
+    const stone = stoneMaterial('cliff', this.light, { air: this.air }), mesh = new THREE.Mesh(pile.build(), stone);
     mesh.name = 'abyss stone';
     this.group.add(mesh);
     this.disposables.push(stone, mesh.geometry);
@@ -184,6 +193,8 @@ export class Abyss {
       this.at(ACROSS - n - shelf(y) - this.vault(y), t, y, out);
     }, (x, y, z, o) => { const n = 0.8 + 0.4 * noise3(x * 0.06, y * 0.06, z * 0.06); o.tint[0] = 0.15 * n; o.tint[1] = 0.15 * n; o.tint[2] = 0.155 * n; o.tint[3] = 1; o.info[0] = 1; o.info[1] = 0; o.info[2] = 0; o.info[3] = 0; }, { flip: true });
     pile.sheet(8, 24, (i, j, out) => { this.at((ACROSS * i) / 8, -LONG + (2 * LONG * j) / 24, -DEEP + 3 * noise3(i * 1.3, j * 0.7, 53), out); }, look([0.1, 0.11, 0.13], 1, 0.2));
+    // (and past both ends nothing but the haze: a sheet across, so far off that the haze is all there is of it)
+    for (const s of [-1, 1]) pile.sheet(1, 1, (i, j, out) => { this.at(-20 + (ACROSS + 40) * i, s * LONG, -DEEP - 10 + (DEEP + HIGH + 30) * j, out); }, look([0.05, 0.05, 0.05], 0), { flip: s < 0 });
     // (lights along its galleries, in broken runs)
     const random = seeded(77);
     for (const y of [-118, -66, -18, 34]) for (let t = -340; t < 340; ) {
@@ -228,26 +239,24 @@ export class Abyss {
     ];
     const stone: [number, number, number] = [0.185, 0.18, 0.176], APART = 6.2;
     spans.forEach((b, n) => {
-      const lamps = Math.floor((ACROSS - 2) / APART), from = 0, to = lamps * APART, N = Math.abs(b.t) < 120 ? lamps * 2 : lamps;
-      // (a cross-section carried over from side to side: deck, parapets, and the arch under it)
-      const section = (k: number): [number, number][] => {
-        const half = b.w / 2, x = k * 2 % 1, belly = 2 + 9 * Math.pow(Math.abs(x * 2 - 1), 2.2);
-        return [[-half, -belly], [-half - 0.35, -0.9], [-half - 0.35, 1.05], [-half, 1.05], [-half, 0], [half, 0], [half, 1.05], [half + 0.35, 1.05], [half + 0.35, -0.9], [half, -belly], [-half, -belly]];
-      };
-      pile.sheet(10, N, (i, j, out) => { const k = j / N, [s, y] = section(k)[i]; this.at(from + (to - from) * k, b.t + s, b.y + y, out); }, (x, y, z, o) => {
-        // (a pool of light round each lamp, on the deck and the parapets' insides)
-        const a = (x - this.origin.x) * this.outWay.x + (z - this.origin.z) * this.outWay.z, on = y > b.y - 0.5 ? 1 : 0;
-        o.tint[0] = stone[0]; o.tint[1] = stone[1]; o.tint[2] = stone[2]; o.tint[3] = y < b.y - 0.5 ? 0.8 : 1; o.info[0] = 1; o.info[1] = 0.1; o.info[2] = 0;
-        o.info[3] = on ? 0.575 + 0.05 * Math.cos((a / APART) * Math.PI * 2) + 0.01 * (n % 3) : 0;
-        if (on) { o.tint[0] = 0.5; o.tint[1] = 0.33; o.tint[2] = 0.17; }
+      const lamps = Math.floor((ACROSS - 2) / APART), to = lamps * APART, N = Math.abs(b.t) < 120 ? lamps * 2 : lamps;
+      // (two sheets carried over from side to side: the deck between its parapets, a pool of light on it round each lamp; and what is
+      //  under it, a long flat arch each side of its pier, dark)
+      const half = b.w / 2, deck: [number, number][] = [[-half - 0.35, 1.05], [-half, 1.05], [-half, 0], [half, 0], [half, 1.05], [half + 0.35, 1.05]];
+      const under = (k: number): [number, number][] => { const belly = 2 + 9 * Math.pow(Math.abs(((k * 2) % 1) * 2 - 1), 2.2); return [[half + 0.35, 1.05], [half + 0.35, -0.9], [half, -belly], [-half, -belly], [-half - 0.35, -0.9], [-half - 0.35, 1.05]]; };
+      pile.sheet(5, N, (i, j, out) => { this.at(to * (j / N), b.t + deck[i][0], b.y + deck[i][1], out); }, (x, _y, z, o) => {
+        const a = (x - this.origin.x) * this.outWay.x + (z - this.origin.z) * this.outWay.z;
+        o.tint[0] = 0.62; o.tint[1] = 0.4; o.tint[2] = 0.2; o.tint[3] = 1; o.info[0] = 1; o.info[1] = 0.1; o.info[2] = 0;
+        o.info[3] = 0.595 + 0.04 * Math.cos((a / APART) * Math.PI * 2);
       }, { flip: true });
+      pile.sheet(5, N, (i, j, out) => { const [s, y] = under(j / N)[i]; this.at(to * (j / N), b.t + s, b.y + y, out); }, look(stone, 1, 0.1), { flip: true });
       // (its pier, stepping in as it rises)
-      const at = from + (to - from) * b.pier, foot = -DEEP - 2, tall = b.y - 8 - foot;
+      const at = to * b.pier, foot = -DEEP - 2, tall = b.y - 8 - foot;
       for (const [w, share, up] of [[2.3, 0.45, 0], [1.8, 0.4, 0.43], [1.4, 0.24, 0.8]] as const) pile.block(b.w * w, tall * share, b.w * w * 0.9, this.put(at, b.t, foot + tall * (up + share / 2)), look(stone, 1), 0.5);
       // (its lamps, a row each side)
       for (const s of [-1, 1]) {
         const at2: THREE.Vector3[] = [];
-        for (let k = 1; k < lamps; k++) at2.push(this.at(from + k * APART, b.t + s * (b.w / 2 + 0.17), b.y + 1.9));
+        for (let k = 1; k < lamps; k++) at2.push(this.at(k * APART, b.t + s * (b.w / 2 + 0.17), b.y + 1.9));
         rows.push({ at: at2, warm: n % 3 !== 1, size: 0.42 });
       }
     });
@@ -270,7 +279,7 @@ export class Abyss {
     geometry.setIndex(index);
     const material = new THREE.ShaderMaterial({
       name: 'mist', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      uniforms: { ...CAVE, uNoise: { value: stoneTiles().ground }, uLit: this.mistLit },
+      uniforms: { ...CAVE, ...this.air, uNoise: { value: stoneTiles().ground }, uLit: this.mistLit },
       vertexShader: /* glsl */ `
         attribute float power;
         varying vec3 vAt;
@@ -288,7 +297,7 @@ export class Abyss {
           // (seen at a slant there is more of it in the way; and it fades with distance as everything does)
           vec3 to = cameraPosition - vAt; float far = length(to);
           a *= mix(0.55, 1.0, 1.0 - abs(to.y / far)) * mix(0.35, 1.0, throughAir(far * 0.55));
-          gl_FragColor = vec4(mix(vec3(0.02, 0.1, 0.3), vec3(0.12, 0.42, 0.75), across * across) * a * uLit * 0.62, 1.0);
+          gl_FragColor = vec4(mix(vec3(0.02, 0.09, 0.27), vec3(0.12, 0.4, 0.72), across * across) * a * uLit * 0.4, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -314,7 +323,7 @@ export class Abyss {
     geometry.setAttribute('own', new THREE.Float32BufferAttribute(own, 4));
     const material = new THREE.ShaderMaterial({
       name: 'tiny lights', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { ...CAVE, uLife: this.life },
+      uniforms: { ...CAVE, ...this.air, uLife: this.life },
       vertexShader: /* glsl */ `
         attribute vec4 own;
         uniform vec2 uLife;
@@ -375,6 +384,8 @@ export class Abyss {
     this.mistLit.value = this.lit * (1 - 0.72 * gone);
     this.light.uOwnGlow.value.set(this.lit * (1 - 0.6 * gone), this.lit * Math.max(0, 1 - gone * 1.15));
     this.light.uSecondColour.value.setRGB(0.12, 0.42, 1).multiplyScalar(9 * this.lit);
+    this.light.uLineColour.value.setRGB(0.16, 0.46, 1).multiplyScalar(74 * this.lit * (1 - 0.6 * gone));
+    this.air.uAirColour.value.setRGB(0.0045, 0.0125, 0.027).multiplyScalar(0.1 + 0.9 * this.lit * (1 - 0.55 * gone));
   }
 
   update(dt: number): void {

@@ -84,7 +84,7 @@ const DRAWN_STEP = 0.24;
 const DRAWN_ROUND = 44;
 /** One drawn length of the passage (metres), and how far off the dark has swallowed it. */
 const LENGTH = 12;
-const LOST_FROM = 46;
+const LOST_FROM = 32;
 /** The arch's shape: 2 is a half ellipse; higher, its walls stand straighter and its roof is flatter. */
 const ARCH_POWER = 3;
 /** How far the rock may stand back past the smooth arch (metres): its roughness. */
@@ -249,7 +249,7 @@ export class Tunnel {
 
     // 2. ITS LIGHTS: the beam's own bounce off the rock, and the chamber's blue along the crack
     this.light = { ...placeLight(), uSecondAt: CAVE.uBounceAt, uSecondColour: CAVE.uBounceColour };
-    this.light.uSecondShape.value.set(-2, -1, 9, 1.25);
+    this.light.uSecondShape.value.set(-2, -1, 11, 1.15);
     const end = this.ringCount - 1;
     const ex = this.px[end], ez = this.pz[end], etx = this.tx[end], etz = this.tz[end];
     this.endAt = { x: ex, z: ez };
@@ -260,10 +260,11 @@ export class Tunnel {
     const mouth = this.pointAt(mix(crackFrom, total, 0.3), { x: 0, z: 0, tx: 0, tz: 0 });
     this.light.uLineFrom.value.set(mouth.x, 1.3, mouth.z);
     this.light.uLineTo.value.set(ex, 1.7, ez);
-    this.light.uLineShape.value.set(13, 1.35, 0.3);
+    this.light.uLineShape.value.set(14, 1.3, 0.45);
     // (and one of three.js's own just inside the crack's end, for John and the team as they come through)
     this.glowLight = new THREE.PointLight(0x4fa6ff, 6, 14, 2);
     this.glowLight.position.set(ex - etx * 1.2, 1.6, ez - etz * 1.2);
+    this.glowHome.copy(this.glowLight.position);
     this.group.add(this.glowLight);
 
     // 3. THE ROCK, in lengths
@@ -355,7 +356,7 @@ export class Tunnel {
     out.tint[3] = (0.42 + 0.58 * smooth(-0.05, 0.7, y)) * (1 - 0.42 * back);
     // (damp: down the face in broad streaks)
     const damp = smooth(0.56, 0.74, noise3(x * 0.42 + 9, y * 0.1, z * 0.42));
-    out.info[0] = 1; out.info[1] = 0.12 + 0.75 * damp; out.info[2] = 0; out.info[3] = 0;
+    out.info[0] = 1; out.info[1] = 0.1 + 0.55 * damp; out.info[2] = 0; out.info[3] = 0;
   }
 
   private rock(pile: StonePile, from: number, to: number): void {
@@ -678,8 +679,20 @@ export class Tunnel {
 
   /** Grit and fine dust fall from the roof round (x, z) for so long (a tremor). `strength` 0 .. 1. */
   shed(x: number, z: number, seconds: number, strength = 0.5): void {
-    this.dust?.sift(x, z, Math.max(1.6, this.roofAt(x, z)) + 0.1, 1.5, seconds, Math.round(60 + 260 * strength));
+    this.dust?.sift(x, z, Math.max(1.6, this.roofAt(x, z)) + 0.1, 1.5, seconds, Math.round(80 + 340 * strength));
   }
+
+  /**
+   * THE CRACK'S LIGHT LENT to another place, once nobody can stand in the crack (the ledge, where the glow of the deep comes up on
+   * whoever stands there): it is there, in that strength; null gives it back. (One of three.js's lights, for the characters: moved,
+   * not another one made.)
+   */
+  lendGlow(at: THREE.Vector3 | null, strength = 6): void {
+    this.lentGlow = at ? strength : 0;
+    this.glowLight.position.copy(at ?? this.glowHome);
+  }
+  private lentGlow = 0;
+  private readonly glowHome = new THREE.Vector3();
 
   /** Drawn from a camera this far along (metres), or in the chamber (`null`: only what shows through the doorway). */
   showFrom(s: number | null): void {
@@ -690,8 +703,8 @@ export class Tunnel {
   update(dt: number): void {
     this.time += dt;
     const flicker = (0.75 + 0.15 * Math.sin(this.time * 1.7) + 0.1 * Math.sin(this.time * 4.3 + 1)) * this.glowLevel;
-    this.glowLight.intensity = 6 * flicker;
-    this.light.uLineColour.value.setRGB(0.09, 0.36, 1).multiplyScalar(5.2 * flicker);
+    this.glowLight.intensity = (this.lentGlow || 6) * flicker;
+    this.light.uLineColour.value.setRGB(0.12, 0.4, 1).multiplyScalar(3.4 * flicker);
     this.glows.forEach((g, k) => {
       // (over 0.5 the scanner is reading it: the light sweeps across; then it dies away slowly; near it, a soft glow)
       if (g.reading > 0) {

@@ -121,7 +121,8 @@ export class StoryDirector implements Story {
   when(test: Trigger, act: () => void): () => void {
     let on = true;
     this.until(() => !on || test())
-      .then(() => { if (on) { on = false; act(); } })
+      // (what happens may be a small script of its own: an error in it is told here too)
+      .then(() => { if (on) { on = false; return act(); } })
       .catch((error) => console.error('An event of the story stopped:', error));
     return () => { on = false; };
   }
@@ -209,11 +210,11 @@ export class StoryDirector implements Story {
     this.overlay.fade(0, COME_BACK_SECONDS);
   }
 
-  /** A step has begun: a picture the step before left up is the game's again, unless this one took it over at once. */
+  /** A step has begun: a picture the step before left up is the game's again (a cut), unless this one took it over at once. */
   async settle(): Promise<void> {
     if (!this.camera.active) return;
     await this.nextFrame();
-    if (this.control.mode !== 'cinematic') await this.handBack(BACK_SECONDS);
+    if (this.control.mode !== 'cinematic') await this.handBack(0);
   }
 
   /** EVERYTHING GIVEN BACK (a script stopped by an error): the player, the picture, the prompt; nobody mid-sentence. */

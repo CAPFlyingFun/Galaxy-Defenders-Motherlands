@@ -58,8 +58,8 @@ export interface PrologueWorld {
 
 // ---- GAME TUNING (metres along the passage, seconds of play) ----------------------------------------------------------
 
-/** The light comes on: his face for so long, then the camera round behind him, then the hand-over. */
-const LIGHT_ON = { face: 2.3, swing: 2.4, back: 0.7 } as const;
+/** The light comes on: his face for so long (this close: degrees of view), then the camera round behind him, then the hand-over. */
+const LIGHT_ON = { face: 2.3, close: 26, swing: 2.4, back: 0.7 } as const;
 /** Mary's message: after so many metres of the passage, or so long standing still. */
 const MESSAGE = { steps: 2.2, atMost: 12 } as const;
 /** The fastest he goes while somebody is talking to him, m/s (a jog is 2.6; Infinity: as fast as he likes, and a player who
@@ -75,8 +75,9 @@ const STRONGER = { rumble: 0.75, shake: 0.03, grit: 0.8 } as const;
 /** The crack: its light is seen from this far before it; so far in he is squeezing, at this pace; and this far short of its
  *  end he can get no further until the story is ready to go through. */
 const CRACK = { seen: 8, into: 0.8, pace: 0.65, stop: 3.6 } as const;
-/** Edging through, seen from inside the chamber: from this far short of its end, at this pace; then he stands so long. */
-const EDGING = { from: 3.4, pace: 0.62, stands: 1.8 } as const;
+/** Edging through, seen from inside the chamber: from and to this far short of the crack's end (he stops where its blue
+ *  light is on his face), at this pace; then he stands so long. */
+const EDGING = { from: 5.4, to: 2.05, pace: 0.55, stands: 2 } as const;
 
 /** What Scene 1 remembers (kept with the checkpoint). */
 const AT_WALL = 's1.atWall', WALKED_ON = 's1.walkedOn', THROUGH = 's1.through';
@@ -230,7 +231,7 @@ function begin(story: StoryDirector, w: PrologueWorld): void {
   story.when(atGap(w), () => showTheWay(story, w));
   for (const each of WALLS) if (!story.isScanned(each)) story.when(scanned(story, each), () => showTheWay(story, w));
   // (the first scan of the wall, whenever it is, is seen close)
-  story.when(() => story.scanner.reading === id, () => { void overHisShoulder(story, theWall(w)); });
+  story.when(() => story.scanner.reading === id, () => overHisShoulder(story, theWall(w)));
   hisPace(story, w);
 }
 
@@ -246,7 +247,7 @@ function showTheWay(story: StoryDirector, w: PrologueWorld): void {
 
 /** He walked on past the wall: if he comes back and scans it before the gap, the talk about it is still had. */
 function lenaStillAnswers(story: StoryDirector, w: PrologueWorld): void {
-  story.when(scanned(story, theWall(w).id), () => void story.play(THE_WALL_SCANNED, {}, { while: () => !story.flags.has(THROUGH) }));
+  story.when(scanned(story, theWall(w).id), () => story.play(THE_WALL_SCANNED, {}, { while: not(flagged(story, THROUGH)) }));
 }
 
 /** A TREMOR: the roar, the shake, and grit falling through his light, a couple of metres ahead of him. */
@@ -295,10 +296,10 @@ async function lightOn(story: StoryDirector, w: PrologueWorld): Promise<void> {
     const k = round(), a = yaw + 0.3 + (Math.PI - 0.3) * k, far = mix(0.72, 1.5, k);
     return at.set(player.eye.x + Math.sin(a) * far, player.eye.y + mix(-0.1, 0.22, k), player.eye.z + Math.cos(a) * far);
   };
-  const to = (): THREE.Vector3 => { const k = round(); return look.copy(player.eye).addScaledVector(ahead, 4 * k * k).setY(player.eye.y - mix(0.05, 0.15, k)); };
+  const to = (): THREE.Vector3 => { const k = round(); return look.copy(player.eye).addScaledVector(ahead, 4 * k * k).setY(player.eye.y - mix(0.03, 0.15, k)); };
   // (he is looking down at the flashlight as it comes on)
   player.lookAt(() => down.copy(player.eye).addScaledVector(ahead, 1).setY(player.eye.y - 0.35));
-  void camera.play({ from, look: to, fov: 32, drift: 0.004 });
+  void camera.play({ from, look: to, fov: LIGHT_ON.close, drift: 0.004 });
   w.sounds.click();
   w.flashlight.set(true);
   w.flashlight.flicker([0.12, 0.2, 0.45, 0.52, 0.95, 1.05, 1.4], false);
@@ -309,7 +310,7 @@ async function lightOn(story: StoryDirector, w: PrologueWorld): Promise<void> {
   await story.wait(LIGHT_ON.face);
   player.lookAt(null);
   swinging = story.now;
-  void camera.play({ from, look: to, fov: 32, fovTo: 62, seconds: LIGHT_ON.swing, drift: 0.004 });
+  void camera.play({ from, look: to, fov: LIGHT_ON.close, fovTo: 62, seconds: LIGHT_ON.swing, drift: 0.004 });
   await story.wait(LIGHT_ON.swing);
   await underlight;
 }
@@ -337,10 +338,14 @@ async function overHisShoulder(story: StoryDirector, wall: Marking): Promise<voi
   away.normalize();
   const right = new THREE.Vector3(away.z, 0, -away.x);
   const far = near + 0.62, height = player.eye.y + 0.1;
-  const from = (metres: number, aside: number): THREE.Vector3 => new THREE.Vector3(at.x + away.x * metres - right.x * aside, height, at.z + away.z * metres - right.z * aside);
+  // (his head at the picture's edge, whatever he scans it from: the nearer, the wider the picture and the further aside)
+  const aside = 0.92 / far;
+  const from = (metres: number, side: number): THREE.Vector3 => new THREE.Vector3(at.x + away.x * metres - right.x * side, height, at.z + away.z * metres - right.z * side);
   // (as tall as the picture, whatever he scans it from)
   const fov = Math.min(58, THREE.MathUtils.radToDeg(2 * Math.atan(0.62 / far)));
-  const shot: Shot = { from: from(far, 0.34), to: from(far - 0.14, 0.3), look: at, seconds: 3.4, fov, glide: 0.45, drift: 0.004 };
+  // (the point looked at a little in front of the rock: the camera is kept clear of the rock on the way from it)
+  const look = new THREE.Vector3().copy(at).addScaledVector(facing, 0.4);
+  const shot: Shot = { from: from(far, aside), to: from(far - 0.12, aside - 0.03), look, seconds: 3.4, fov, glide: 0.45, drift: 0.004 };
   const view = { yaw: Math.atan2(-facing.x, -facing.z), pitch: -0.08 };
   await story.cinematic('the scan', async () => {
     player.face(at);
@@ -348,30 +353,34 @@ async function overHisShoulder(story: StoryDirector, wall: Marking): Promise<voi
     void camera.play(shot);
     await story.until(() => story.scanner.reading === null);
     await story.wait(0.9);
-  }, { view: () => view });
+  }, { view: () => view, back: 0.4 });
 }
 
 /**
  * THROUGH THE GAP, seen from inside the chamber looking back at the crack: he edges through sideways, the blue light sliding
- * across his face, and stops just inside, looking up past the camera. The picture stays on him: Scene 2 goes on from it.
+ * across his face, and stops where it is full on it, looking up past the camera, which has come in close. The picture stays on
+ * him: Scene 2 goes on from it, with him just inside the doorway.
  */
 async function edgeThrough(story: StoryDirector, w: PrologueWorld): Promise<void> {
-  const { player, camera } = story, { chamber } = w.underground, { endDir, length } = w.tunnel, { entry, doorAt, centre } = chamber;
-  const aside = { x: endDir.z, z: -endDir.x }, inside = (metres: number, across: number, y: number): THREE.Vector3 =>
-    new THREE.Vector3(doorAt.x + endDir.x * metres + aside.x * across, y, doorAt.z + endDir.z * metres + aside.z * across);
-  const face = new THREE.Vector3(), above = new THREE.Vector3(centre.x, 4.5, centre.z);
-  // (the cut to the chamber hides the metres of the crack he is moved on)
-  if (w.progress() < length - EDGING.from) player.place(along(w, length - EDGING.from));
-  player.face(Math.atan2(aside.x, aside.z));
+  const { player, camera } = story, { entry, doorAt, centre } = w.underground.chamber, { endDir, length } = w.tunnel;
+  const across = { x: endDir.z, z: -endDir.x }, inside = (metres: number, aside: number, y: number): THREE.Vector3 =>
+    new THREE.Vector3(doorAt.x + endDir.x * metres + across.x * aside, y, doorAt.z + endDir.z * metres + across.z * aside);
+  const face = new THREE.Vector3(), above = new THREE.Vector3(centre.x, 5, centre.z);
+  let there = false;
+  // (the cut to the chamber hides the metres of the crack he is moved on or back)
+  player.place(along(w, length - EDGING.from));
+  player.face(Math.atan2(across.x, across.z));
   player.lookAt(above);
-  const seconds = (EDGING.from + Math.hypot(entry.x - doorAt.x, entry.z - doorAt.z)) / EDGING.pace;
   void camera.play({
-    from: inside(3.5, 0.75, 1.5), to: inside(2.75, 0.5, 1.56), look: () => face.copy(player.eye).setY(player.eye.y - 0.12),
-    seconds: seconds + EDGING.stands, fov: 34, fovTo: 26, drift: 0.006,
+    from: inside(2.8, 0.5, 1.5), to: inside(-0.7, 0.3, 1.6), look: () => (there ? face : face.copy(player.eye)),
+    seconds: (EDGING.from - EDGING.to) / EDGING.pace + EDGING.stands, fov: 34, fovTo: 23, drift: 0.006,
   });
-  await player.walkTo(entry, EDGING.pace);
+  await player.walkTo(along(w, length - EDGING.to), EDGING.pace);
   player.face(entry.yaw);
   // (whoever was talking on the radio as he went in finishes first)
   await story.until(() => !story.talk.speaking);
   await story.wait(EDGING.stands);
+  // (on to where Scene 2 begins, the picture held where it is: its first shot is a cut)
+  there = true;
+  player.place(entry);
 }

@@ -15,7 +15,7 @@ export const THE_REVEAL: Conversation = {
     { id: 's2-reveal-1', who: 'marcus', text: 'There he is. Took you long enough.', gesture: 'wave' },
     { id: 's2-reveal-2', who: 'john', text: 'You said you found another rock.' },
     { id: 's2-reveal-3', who: 'marcus', text: 'I said we found something.' },
-    { id: 's2-reveal-4', who: 'lena', text: 'Same symbols as your wall. All the way round the room.', gesture: 'point' },
+    { id: 's2-reveal-4', who: 'lena', text: 'Same symbols as your wall. All the way around the room.', gesture: 'point' },
     { id: 's2-reveal-5', who: 'marcus', text: 'Scan the three on the column. Then tell me what you make of it.', gesture: 'point' },
   ],
 };

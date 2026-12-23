@@ -68,15 +68,18 @@ that shot ends, and the picture stays up for Scene 2 to cut from.
   count, and the beat it was saved at said next; Scene 2's too.
 - `play_demo.py`'s Scenes 1 and 2 (Scene 2 still the rough script, on the older calls) played through on this branch. Scenes
   3 and 4 were not tried on this branch: their new scripts replaced them in the join.
-- On the join (branch `join-trial`, http://localhost:5186/): `sim_story.ts` 154 of 154. JOINED
+- On the join (branch `join-trial`, http://localhost:5186/): `sim_story.ts` 154 of 154. Played there
+  in third person at a sprint with the scan as far as the second tremor (the test's own time ran out in the crack): every
+  line in order, no errors. The gap from both views: he comes through side on, stops with the blue light on his face, and
+  Scene 2's reveal cuts straight in from it, the player never let go in between. The scan in first person: the whole carving
+  in the picture, the sweep passing over it, and the view back on the wall. The opening in
+  first person: his face lit from below, the swing round to behind him, and into his view without passing through his head.
 
 ## Known limits
 
-- In first person the picture glides back to his eyes through the back of his head (a few frames, after the light comes on
-  and after the scan): the shot camera's part to hide.
-- A player who waits in the crack sees some of the chamber through it before the shot does. He is kept 6 m short of its end;
-  a haze or a bend there would hide it altogether.
-- The grit is asked for (`tunnel.shed`, 2.2 m ahead of him) and was not seen: it is the underground part's.
+- A player who waits in the crack sees a sliver of the chamber through it before the shot does (he is kept 6 m short of its
+  end; the crack in the join is narrow enough to hide most of it).
+- The grit is asked for (`tunnel.shed`, 2.2 m ahead of him); whether it reads in the light was not looked at in the join.
 - The wall is 20 m from the start and Mary talks for 27 s, so for most players John and Lena talk about the wall some metres
   past it (other markings are all round him there).
 - Not measured on a phone.

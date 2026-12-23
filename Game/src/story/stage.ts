@@ -81,6 +81,10 @@ export abstract class StoryStage {
   protected readonly at = new THREE.Vector3();
   private readonly shakeBy = new THREE.Vector3();
   private fadedFor: ControlMode = 'free';
+  /** The slowest moment of film so far, frames a second over all of it (the full readout: a phone works hardest on a face close
+   *  up, when its own FPS line is faded out with the buttons). */
+  slowestFilm: { fps: number; what: string } | null = null;
+  private readonly film = { seconds: 0, frames: 0, what: '' };
   /** The game's camera has been turned to the player's way already (a shot gliding back lands on it). */
   private viewGiven = false;
 
@@ -206,7 +210,13 @@ export abstract class StoryStage {
     if (!game) return;
     // (the story's own clock: as the game's, but for test pages that speed it up: StoryDirector `timeScale`)
     const dt = realDt * this.story.timeScale;
-    const camera = game.rig.camera, mode = this.story.control.mode;
+    const camera = game.rig.camera, mode = this.story.control.mode, film = this.film;
+    if (this.shots.active) { film.seconds += realDt; film.frames++; film.what ||= this.story.control.owners()[0]?.split(':')[0] ?? ''; }
+    else if (film.frames) {
+      const fps = film.frames / film.seconds;
+      if (film.seconds > 1.5 && fps < (this.slowestFilm?.fps ?? Infinity)) this.slowestFilm = { fps, what: film.what };
+      film.seconds = film.frames = 0; film.what = '';
+    }
     game.rig.camera.getWorldDirection(this.look);
     this.player.see(game.rig);
     this.at.set(game.feet.x, 0, game.feet.z);

@@ -3817,6 +3817,8 @@ async function start(): Promise<void> {
         lines.push(`textures ${textureCap('character')} / ${textureCap('world')}${outfitPictures() === 'compressed' ? ' · compr.' : ''}`);
         // (the dome wave on the town: its state, its enemies and core, and its own draws and triangles)
         if (domeWave) lines.push(...domeWave.readout());
+        // (the story's slowest shot so far: story/stage.ts)
+        if (tale?.slowestFilm) lines.push(`film ${Math.round(tale.slowestFilm.fps)} fps · ${tale.slowestFilm.what.slice(0, 18)}`);
         for (const step of lastStartSteps()) lines.push(`last: ${step}`);
         hud.setReadout(lines.join('\n'));
         readoutTimer = 0;

@@ -10,7 +10,7 @@
 //   CHECKPOINTS   saved and read back; damaged, old, half written; a phone that keeps nothing; EVERY STEP OF BOTH CHAPTERS
 //                 come back to: the steps before it skipped, only it and what follows played, the player free.
 //   A BROKEN STEP the story goes on from the next.
-//   SCENE 1       played by eight different players (one walks, one runs, one never scans, one goes back...): every line in
+//   SCENE 1       played by nine different players (one walks, one runs, one never scans, one goes back...): every line in
 //                 the draft's order, never two at once, nobody held who should be free, always through to Scene 2. Then
 //                 again from each of its own checkpoints.
 //
@@ -535,12 +535,13 @@ const scansAt = (speed: number, walls: readonly number[]) => (sim: Sim): Wish =>
   return { speed };
 };
 
-interface Player { name: string; wish: (sim: Sim) => Wish; scans: boolean; within: number }
+interface Player { name: string; wish: (sim: Sim) => Wish; scans: boolean; within: number; voiced?: boolean }
 const PLAYERS: readonly Player[] = [
   { name: 'walks, and scans the wall', wish: scansAt(1.1, [0]), scans: true, within: 190 },
   { name: 'jogs, and finds all three walls', wish: scansAt(2.6, [0, 1, 2]), scans: true, within: 150 },
   { name: 'runs, and scans the wall while Mary is still talking', wish: scansAt(6, [0]), scans: true, within: 130 },
   { name: 'runs all the way and never scans', wish: () => ({ speed: 6 }), scans: false, within: 110 },
+  { name: 'runs all the way, with slow voices', wish: scansAt(6, [0]), scans: true, within: 170, voiced: true },
   { name: 'walks and never scans', wish: () => ({ speed: 1.1 }), scans: false, within: 170 },
   { name: 'walks to the wall, back to the start, and then on', wish: (() => { let turned = 0; return (sim: Sim): Wish => {
     if (turned === 0 && sim.player.z > 21) turned = 1;
@@ -556,7 +557,8 @@ const PLAYERS: readonly Player[] = [
 ];
 
 const ids = (...talks: readonly Conversation[]): string[] => talks.flatMap((t) => t.lines.map((l) => l.id));
-const IN_ORDER = ids(IN_THE_DARK, MARYS_MESSAGE, THE_WALL, THE_WALL_SCANNED, FIRST_TREMOR, SECOND_TREMOR, THE_GAP);
+const EVERY_TALK = [IN_THE_DARK, MARYS_MESSAGE, THE_WALL, THE_WALL_SCANNED, FIRST_TREMOR, SECOND_TREMOR, THE_GAP] as const;
+const IN_ORDER = ids(...EVERY_TALK);
 /** Scene 1, and a Scene 2 that only says it was reached. */
 const scene = (reached: () => void): readonly StoryStep<PrologueWorld>[] => [...PASSAGE_STEPS, { id: 'next', scene: 2, run: async (story) => { reached(); await story.wait(3); } }];
 
@@ -568,6 +570,8 @@ async function players(): Promise<void> {
     const sim = new Sim(), saves = new Map<string, string>(), lines: string[] = [];
     sim.player.place(sim.world.tunnel.start);
     sim.wish = who.wish;
+    // (recorded voices, slower than the lines are read: half a second a word)
+    if (who.voiced) for (const talk of EVERY_TALK) for (const line of talk.lines) sim.voices.lengths.set(line.id, 0.5 + line.text.split(' ').length * 0.5);
     let reached = -1, had = -1, mouth = -1, shot = -1, heldFree = 0;
     sim.run('johnPrologue', scene(() => { reached = sim.story.now; }));
     await sim.play(300, () => {

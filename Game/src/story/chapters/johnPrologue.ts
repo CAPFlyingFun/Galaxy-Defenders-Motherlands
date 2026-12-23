@@ -149,8 +149,8 @@ const wall: John = {
   async run(story, w) {
     const { id, s } = theWall(w), walkedOn = past(w.progress, s + WALL.past);
     await story.until(any(past(w.progress, s - WALL.seen), scanned(story, id)));
-    // (carved symbols cover the walls all along the passage: it can be said anywhere in it)
-    await story.play(THE_WALL, {}, { while: not(atGap(w)) });
+    // (carved symbols cover the walls all along the passage: it is said wherever in it he is by then)
+    await story.play(THE_WALL);
     await story.until(any(scanned(story, id), walkedOn));
     if (story.isScanned(id)) await story.play(THE_WALL_SCANNED);
     else { story.flags.set(WALKED_ON); lenaStillAnswers(story, w); }

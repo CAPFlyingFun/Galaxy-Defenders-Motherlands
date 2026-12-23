@@ -214,7 +214,7 @@ export class StoryDirector implements Story {
   async settle(): Promise<void> {
     if (!this.camera.active) return;
     await this.nextFrame();
-    if (this.control.mode !== 'cinematic') await this.handBack(0);
+    if (this.playing) await this.handBack(0);
   }
 
   /** EVERYTHING GIVEN BACK (a script stopped by an error): the player, the picture, the prompt; nobody mid-sentence. */
@@ -240,10 +240,12 @@ export class StoryDirector implements Story {
   /** Where to go now (null: nowhere): the arrows, the minimap, the distance. */
   get waypoint(): GroundSpot | null { return this.quest.place; }
 
+  /** The player has the stick (free, or walking only): nothing of the story's is in their hands or in front of their eyes. */
+  private get playing(): boolean { const mode = this.control.mode; return mode === 'free' || mode === 'walk'; }
+
   /** The prompt bubble's word now: SCAN near something to scan, or the word of what he is at (null: nothing for the story). */
   promptWord(): string | null {
-    const mode = this.control.mode;
-    if (mode === 'held' || mode === 'cinematic' || this.scanner.reading || this.overlay.displayOpen || this.panelOpen) return null;
+    if (!this.playing || this.scanner.reading || this.overlay.displayOpen || this.panelOpen) return null;
     return this.scanner.near ? 'SCAN' : this.things.near?.word ?? null;
   }
 
@@ -272,7 +274,7 @@ export class StoryDirector implements Story {
     this.waits.step();
 
     // (a shot the story forgot to take down)
-    this.forgotten = this.camera.active && this.control.mode !== 'cinematic' ? this.forgotten + dt : 0;
+    this.forgotten = this.camera.active && this.playing ? this.forgotten + dt : 0;
     if (this.forgotten > FORGOTTEN_SECONDS) { this.forgotten = 0; void this.camera.handBack(BACK_SECONDS); }
   }
 

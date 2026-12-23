@@ -114,7 +114,9 @@ In the real game (`renderer.info`, 932 x 430, John and the stand-in expedition i
 
 - The most the passage draws of its own anywhere along it is 40,262 triangles (worked out every 6 m, both views). 16 to 25 m before
   the crack three lengths of passage and the whole chamber beyond are in view together: 55,300, with John about 88,000.
-- No light is made in play, no shader is built in play, nothing is allocated each frame by the stone, the dust or the lights.
+- No light, shader, geometry or texture is made in play: the renderer's counts (29 programs, 54 geometries, 19 textures) are the same at the
+  chamber's start and after the barrier, the block, the stones, the torch dropped, the arch, the far camera and the lights out. No errors.
+- The follow camera's search costs 0.08 ms a frame here (node, no graphics) and makes nothing new.
 - The follow camera, walked headless at 60 frames a second along the whole passage, in and out of the chamber, round its wall and
   out onto the ledge: once he is on his way it never moves more than 0.75 m in a frame (my own first try: 4.4 m, at the doorway), and
   John's head is in the picture all the way, also turning right round beside a wall (my first try: out of it for a third of the turn).

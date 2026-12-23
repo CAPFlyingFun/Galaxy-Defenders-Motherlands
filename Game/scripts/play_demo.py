@@ -29,6 +29,11 @@ BOT = """({ shy }) => {
   const at = (w) => (typeof w === 'function' ? w() : w);
   const under = g.underground, tunnel = g.tunnel, p = s.player;
   window.__over = false;
+  // (how long each frame takes, by what is going on: the test browser is slow, but slower THERE than elsewhere says where a
+  //  phone will work hardest)
+  const times = (window.__times = {}); let then = performance.now();
+  const beat = () => { const t = performance.now(), k = (s.control.owners().join() || (under && under.chamber.inRealm(p.x, p.z) ? 'free in the chamber' : 'free')) + (s.camera.active ? ' (shot)' : ''), e = (times[k] = times[k] || { n: 0, sum: 0, most: 0 }); e.n++; e.sum += t - then; e.most = Math.max(e.most, t - then); then = t; requestAnimationFrame(beat); };
+  requestAnimationFrame(beat);
   const tick = () => {
     const now = performance.now(), mode = s.control.mode, info = g.renderer.info.render;
     peak.draws = Math.max(peak.draws, info.calls); peak.tris = Math.max(peak.tris, info.triangles); window.__peak = peak;
@@ -118,6 +123,8 @@ def play(t, out, log, shy=False, minutes=25):
         time.sleep(0.25)
     else: print('OUT OF TIME', t.state(), flush=True)
     print('the most in a frame:', t.js('() => window.__peak'), ' errors:', t.errors, flush=True)
+    for k, e in sorted(t.js('() => window.__times').items(), key=lambda x: -x[1]['sum'] / x[1]['n']):
+        line = f"{e['sum'] / e['n'] / 1000:6.2f} s a frame, {e['most'] / 1000:5.1f} at most, {e['n']:4d} frames   {k}"; print(line, flush=True); log.write(line + '\n')
     log.write(f"peak {t.js('() => window.__peak')} errors {t.errors}\n")
     return got['over']
 

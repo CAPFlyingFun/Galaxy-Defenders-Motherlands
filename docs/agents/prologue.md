@@ -230,8 +230,8 @@ v0.2.164's pistol-grip lamp sat in a gun's seat and his arm aimed it like a gun.
   the art pass. Voices are subtitles (and the radio's crackle); recorded voices later if Joshua wants (ElevenLabs).
 - My lines (marked `(mine)`) are placeholders for his; the expedition's names and roles, and what sealed the chamber,
   are undecided and nothing implies a reveal.
-- Mary wears her A.R.C.H. research suit in Scene 4 since v0.2.214 (Joshua, 2026-12-23; `ChapterData.outfit`). Her pregnancy
-  is the story's (above): not pregnant, 10%, on Day 10.
+- Mary wears her A.R.C.H. research suit in Scene 4 since v0.2.214 (Joshua, 2026-12-23; `ChapterData.outfit`), her belt and guns
+  off and hanging on a rack by her desk (`beltRack.ts`: PUT ON BELT / TAKE OFF BELT there). Her pregnancy is the story's (above): not pregnant, 10%, on Day 10.
 - The torch: the first bones of his fingers stand off the tube (the bar grip's way of closing: tips first); looking
   straight ahead in first person his fist is below the view (it shows looking down). His left hand is free.
 - The scanner's display draws a single symbol small (its picture is laid out for rows of symbols).

@@ -291,6 +291,14 @@ export interface BeltGear {
   side(hand: Hand): number[];
   /** Her belly changed shape: the belt and straps are laid again on her skin as it is now. */
   reshape(points: Float32Array, belly: number): void;
+  /**
+   * HOW THE BELT AND ITS STRAPS ARE LAID OUT in their one mesh (`meshes[0]`), so a copy of it can be laid some other way
+   * than round her: hung on a rack (world/hungBelt.ts). `rows`: for each of its first points (the belt, then its buckle),
+   * which of its `around` places round her it is at (0 straight ahead, going toward +x), how far down its height (0 its
+   * top edge, 1 its bottom) and how far off her skin (metres). `belt`: how many of its triangle list's entries those take.
+   * `leg`: the entries from..to of each side's drop strap and thigh straps (from = to: none).
+   */
+  readonly layout: { readonly around: number; readonly rows: Float32Array; readonly belt: number; readonly leg: Record<Hand, readonly [number, number]> };
   /** A painted shirt's hem band (`BeltGearSource.hem`): the mesh it is drawn in and its own material, or null. */
   readonly hem: { readonly mesh: THREE.SkinnedMesh; readonly material: THREE.MeshStandardMaterial } | null;
   /** For the tests: the belt's line (top edge height at the front, side and back), and how many skin points it was found on. */
@@ -792,6 +800,12 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
   placeBelt(src.belly);
   const beltTopAt = beltTop.map((t) => spotPlace(t, new THREE.Vector3())), beltBottomAt = beltBottom.map((t) => spotPlace(t, new THREE.Vector3()));
   band(beltTop, beltBottom, beltOut, BELT.standOff, BELT.thick, true, C.belt, C.edge);
+  // (where each of the belt's and the buckle's points is on the belt, in the order `band` makes them: `BeltGear.layout`)
+  const rows: number[] = [];
+  const noteRows = (places: readonly number[], top: number, bottom: number, inner: number, outer: number): void => {
+    for (const [t, off] of [[top, outer], [bottom, outer], [top, inner], [top, outer], [bottom, outer], [bottom, inner]]) for (const k of places) rows.push(k, t, off);
+  };
+  noteRows(Array.from({ length: N }, (_, k) => k), 0, 1, BELT.standOff, BELT.standOff + BELT.thick);
   // Its buckle: a plate at her front, standing on the belt's face (low under her belly), with a magenta bar across it.
   {
     const span = 4, outs: THREE.Vector3[] = [];
@@ -801,6 +815,7 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
       tops.push(beltTop[k]); bottoms.push(beltBottom[k]); outs.push(beltOut[k]);
     }
     band(tops, bottoms, outs, BELT.standOff + BELT.thick, 0.003, false, C.buckle, C.buckle);
+    noteRows(tops.map((_, i) => (i - span + N) % N), 0, 1, BELT.standOff + BELT.thick, BELT.standOff + BELT.thick + 0.003);
     // (the magenta bar: the middle of the plate, a little prouder)
     const t2: Spot[] = [], b2: Spot[] = [], o2: THREE.Vector3[] = [];
     for (let i = -span + 1; i <= span - 1; i++) {
@@ -811,7 +826,10 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
       t2.push(midTop); b2.push(midBottom); o2.push(beltOut[k]);
     }
     band(t2, b2, o2, BELT.standOff + BELT.thick + 0.003, 0.0015, false, C.accent, C.accent);
+    noteRows(t2.map((_, i) => (i - span + 1 + N) % N), 0.38, 0.62, BELT.standOff + BELT.thick + 0.003, BELT.standOff + BELT.thick + 0.0045);
   }
+  const beltEntries = pinned.index.length;
+  const legEntries: Record<Hand, [number, number]> = { left: [beltEntries, beltEntries], right: [beltEntries, beltEntries] };
 
   // ---- 3. THE HOLSTERS: one on each thigh's outer side, where her relaxed hand hangs -------------------------------
   const holsterRest: Record<Hand, THREE.Matrix4> = { left: new THREE.Matrix4(), right: new THREE.Matrix4() };
@@ -884,6 +902,7 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
     holsterSeat[hand].copy(toBone).multiply(holsterRest[hand]);
     // (an outfit with no holster on this thigh: its seat is kept, so the game's holstering still works, but nothing of
     //  it is drawn and no straps are made)
+    legEntries[hand] = [pinned.index.length, pinned.index.length];
     if (src.holsters && !src.holsters.includes(hand)) { mesh.visible = false; continue; }
 
     // THE THIGH STRAPS: round her thigh at two heights down the holster.
@@ -957,6 +976,7 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
       // (a band lying down her side: its "top" row is one column, its "bottom" the other; its edges face front and back)
       bandAlong(lines[0], lines[1], outs, s);
     }
+    legEntries[hand][1] = pinned.index.length;
   }
 
   /** A strap running down her side: two columns of spots; its face pushed out sideways, its long edges facing front and back. */
@@ -1546,6 +1566,7 @@ export function buildBeltGear(src: BeltGearSource): BeltGear {
       weigh();
       lay(points);
     },
+    layout: { around: N, rows: Float32Array.from(rows), belt: beltEntries, leg: legEntries },
     hem: hemMaterial ? { mesh: belt, material: hemMaterial } : null,
     info: () => ({ trim: trimPoints, front: +where(0).toFixed(3), side: +where(90).toFixed(3), back: +where(180).toFixed(3), holster: holsterInfo }),
     dispose(): void {

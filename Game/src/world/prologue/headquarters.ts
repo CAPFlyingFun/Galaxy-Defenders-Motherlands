@@ -15,6 +15,8 @@
 //   THE TERMINALS four desks with monitors glowing their A.R.C.H. screens; MARY'S by the windows: READ REPORTS.
 //   THE COFFEE    a counter by the door with the coffee machine on it (COFFEE: a cup, if she wants one).
 //   THE WALL      a big display on the north wall: A.R.C.H. FIELD OPERATIONS and the expedition's last check-in.
+//   THE RACK      on the north wall by Mary's desk, her belt and guns hanging on it (beltRack.ts, 2026-12-23): PUT ON
+//                 BELT, TAKE OFF BELT.
 //   A COLLEAGUE   a stand-in (expedition.ts' figures, with hair and a tablet), by the middle desks.
 //
 // What the game asks of it: where Mary can stand (`walls`: inside the room, round the desks and the counter), where
@@ -29,9 +31,12 @@ import type { GroundPoint } from '../collision';
 import { HEROINE_RADIUS } from '../collision';
 import { Member, MemberParts } from './expedition';
 import { seeded } from '../../story/glyphs';
+import { BeltRack } from './beltRack';
 
 /** The room: its half width (x), half depth (z) and its ceiling (metres). GAME TUNING (a blockout). */
 const HALF_X = 8, HALF_Z = 5.5, CEILING = 3.2;
+/** Where along the north wall the belt rack hangs (its middle). */
+const RACK_X = 3.7;
 /** The windows' sill and head heights, along the east wall. */
 const SILL = 0.55, HEAD = 2.85;
 
@@ -154,6 +159,9 @@ export class Headquarters {
   readonly terminal: HqThing;
   readonly coffee: HqThing;
   readonly colleagueAt: THREE.Vector3;
+  /** The rack her belt and guns hang on, and where it is (PUT ON BELT). */
+  readonly rack = new BeltRack();
+  readonly rackAt: THREE.Vector3;
   /** What the story has done here (for the minimap's dots). */
   readonly done = { reports: false, coffee: false };
   private readonly blocks: Block[] = [];
@@ -299,6 +307,12 @@ export class Headquarters {
     this.group.add(new THREE.Mesh(outsideGeo, outsideMaterial));
     this.disposables.push(glass, glassGeo, outside, outsideMaterial, outsideGeo);
 
+    // ---- THE BELT RACK: on the north wall behind Mary's desk, in sight as she comes to her terminal ------------------
+    this.rackAt = new THREE.Vector3(RACK_X, 1.4, HALF_Z);
+    this.rack.group.position.set(RACK_X, 0, HALF_Z);
+    this.rack.group.rotation.y = Math.PI;   // (out from the wall into the room: south)
+    this.group.add(this.rack.group);
+
     // ---- THE COLLEAGUE: a stand-in by the middle desks, with a tablet, looking at the wall display ----------------
     this.colleagueAt = new THREE.Vector3(0.6, 0, 0.6);
     this.colleague = new Member({ id: 'colleague', name: 'COLLEAGUE', jacket: 0x3d5a80, trousers: 0x2b2c31, holds: 'tablet', hair: 0x2a1d14 }, this.parts, this.colleagueAt.x, this.colleagueAt.z, -2.4);
@@ -370,5 +384,6 @@ export class Headquarters {
     this.group.removeFromParent();
     for (const d of this.disposables) d.dispose();
     this.parts.dispose();
+    this.rack.dispose();
   }
 }

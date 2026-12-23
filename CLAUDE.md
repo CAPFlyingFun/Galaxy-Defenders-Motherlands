@@ -3027,6 +3027,16 @@ use the game's single copy of three.js.
   the A.R.C.H. research suit (M1, `maryResearchSuit`). main.ts `storyOutfitNow`: for that chapter only, over the outfit in
   Settings, which is neither changed nor saved over (`?look=` still wins); an outfit he picks in Settings meanwhile is put
   on and kept as ever, and the chapter's own is back at its next start. A later chapter gives its own the same way.
+  HER BELT AND GUNS OFF, ON A RACK BY HER DESK (Joshua, the same day: "Let's remove the guns and belt and could add like on
+  a hanging rack similar to the house, then push"): in Scene 4 she wears neither; they hang on the north wall
+  (world/prologue/beltRack.ts, `Headquarters.rack`; world/hungBelt.ts `hangBelt`): HER OWN gear laid out another way,
+  nothing modelled: the belt's points (beltGear.ts `layout`: where on the belt each is) moved from round her to a line
+  over two pegs, each holster and its gun one solid piece hanging barrel down, the thigh straps pressed flat behind it, the
+  pouches and clips in their places; the copies share her gear's colours, so an outfit colour changes both. At the rack
+  the prompt says PUT ON BELT / TAKE OFF BELT, as at the house's nightstand: both hands go up to it, it changes places.
+  Not saved: each start of the scene finds it on the rack. Hiding the gear on her is one shared class now
+  (world/gearShown.ts, taken out of homeLife.ts). LESSON: a body just made or moved must have its whole skeleton's
+  matrices brought up to date before anything is measured off it (an outfit changed there hung with no gun or straps).
   THE OPENING, DRAFT 2 (the same day; a proposal, NOTHING OF IT BUILT until he approves it): a Claude doc, "Motherlands
   Opening Demo, Draft 2" (claude.ai/artifact/2Ws2XoGqFoFnn1FBJCDDzG): Draft 1's four scenes and lines, with Mary heard
   in a message in Scene 1, John trapped helping a teammate out, the team named (placeholders), one signal (three pulses, a

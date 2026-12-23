@@ -82,6 +82,7 @@ import type { Tunnel } from './world/prologue/tunnel';
 // (2026-11-28: the passage joined to the chamber at its end, Scenes 2 and 3; Mary's headquarters, Scene 4)
 import type { Underground } from './world/prologue/underground';
 import type { Headquarters } from './world/prologue/headquarters';
+import type { RackBody } from './world/prologue/beltRack';
 import { prologueSceneAtStart, clearPrologueSave, saveMarysChapter, dropSceneFromAddress, type PrologueScene } from './story/prologueSave';
 import { CHAPTERS, chapterPregnancy, type StoryPregnancy } from './story/chapters/chapterData';
 import type { HomeScene } from './world/home/homeScene';
@@ -2746,6 +2747,8 @@ async function start(): Promise<void> {
     await whenOnItsSide(stage);
     meter.release();
   }
+  // (HEADQUARTERS: her belt and guns off her and on their rack before the first picture, so both go up with it)
+  hq?.rack.step(0, heroine as RackBody, false);
   // (getting the picture ready and drawing the first one are the last heavy steps: a pause before each, v0.2.151)
   await pauseBefore('getting the picture ready');
   meter.step('picture', 'Getting the picture ready…');
@@ -3170,7 +3173,8 @@ async function start(): Promise<void> {
       // (AT HOME, seated, lying, or sitting down or getting up from what they asked for: still, no aim)
       if (playing?.mindBody && ((heroine.sitShare?.() ?? 0) > 0 || (heroine.lieInfo?.() ?? 0) > 0)) { pace.speedMost = 0; stanceNoAim = true; }
       // (the story holding him still: the prologue's opening, in the dark)
-      if (story?.locked) { pace.speedMost = 0; stanceNoAim = true; }
+      // (or Mary at headquarters, her hands at the belt on its rack)
+      if (story?.locked || hq?.rack.busy) { pace.speedMost = 0; stanceNoAim = true; }
       // (going down on all fours: both guns are put away first, on the way down)
       if (st && st.asked === 'fours' && st.down < 1 && !holsterUse.busy && !beltReload.busy) holsterUse.holsterAll();
       hud.setStance(stanceAsked(), pregnantNow());
@@ -3418,7 +3422,10 @@ async function start(): Promise<void> {
       askedYaw = asked.yaw; askedAtOn = asked.atOn; askedHold = asked.hold;
       turnInput.look = rig.mode === 'third' ? asked.yaw : rig.yaw;
     }
-    turnInput.hold = doorUse.faceYaw() ?? seatedYaw ?? busyFace ?? askedHold ?? (walkSides() ? rig.yaw : null);
+    // (HEADQUARTERS: putting her belt on or hanging it up, she turns to the rack)
+    const rackYaw = hq?.rack.busy ? Math.atan2(hq.rackAt.x - motion.x, hq.rackAt.z - motion.z) : null;
+    if (rackYaw !== null && rig.mode === 'third') turnInput.look = rackYaw;
+    turnInput.hold = rackYaw ?? doorUse.faceYaw() ?? seatedYaw ?? busyFace ?? askedHold ?? (walkSides() ? rig.yaw : null);
     // (holding on in first person: her head alone turns, 90 degrees each way, the rest of her square: bodyTurn.ts `grip`)
     turnInput.grip = busyFace !== null || seatedYaw !== null || askedBody !== null;
     turn.step(dt, turnInput);
@@ -3484,6 +3491,8 @@ async function start(): Promise<void> {
     heroine.setYaw(heroine.setFacing || rig.mode !== 'first' ? turn.base : turn.head);
     heroine.setWalk(motion.speed);
     playing?.life?.step(dt);
+    // (HEADQUARTERS: her belt and guns on their rack by her desk, or on her: world/prologue/beltRack.ts)
+    hq?.rack.step(dt, heroine as RackBody, rackYaw !== null && Math.abs(wrapAngle(rackYaw - turn.base)) < 0.5);
     // (the belt on again after DRAW or FIRE sent them for it: the guns drawn now; let go of before it was on, or a swap:
     //  forgotten)
     if (drawAfterBelt && (drawAfterBelt.who !== playing || !askedNow())) {

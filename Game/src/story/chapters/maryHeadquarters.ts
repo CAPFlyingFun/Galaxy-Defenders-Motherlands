@@ -74,6 +74,12 @@ export async function playHeadquarters(story: StoryDirector, w: HeadquartersWorl
       ], 12, () => undefined);   // (mine: what the reports say)
     },
   });
+  // (HER BELT AND GUNS hang on the rack by her desk (Joshua, 2026-12-23): put on there, or taken off again)
+  const rack = (): void => story.addThing({
+    id: 'rack', at: hq.rackAt, word: hq.rack.off ? 'PUT ON BELT' : 'TAKE OFF BELT', reach: 1.3,
+    act: () => { story.removeThing('rack'); void hq.rack.toggle().then(rack); },
+  });
+  if (hq.rack.ready) rack();
   // (and two things she may do or not: a coffee, a word with the colleague)
   story.addThing({
     id: 'coffee', at: hq.coffee.at, word: 'COFFEE', reach: 1.9,

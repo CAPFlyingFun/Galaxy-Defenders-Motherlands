@@ -37,6 +37,7 @@ import { EXERCISE, ROUTINES, type ExerciseKind } from '../../heroine/fast/exerci
 import { Cover, type CoverBody } from './homeCover';
 import { NIGHTSTAND } from './homeLayout';
 import { SHOWER_HEAD_OUT, SHOWER_HEAD_Y } from './homeScene';
+import { GearShown } from '../gearShown';
 
 /** What home life needs of a body (the fast heroine has all of it; a body without hands plays nothing). */
 export interface LifeBody {
@@ -909,8 +910,6 @@ export class HomeLife {
   beltOff = false;
   /** The nightstand their belt lies on (null: worn, or not laid anywhere yet). */
   get beltStand(): SmartObject | null { return this.bundleOn; }
-  /** What was shown of the gear before it came off (an outfit with no pouches keeps them hidden when it goes back on). */
-  private readonly gearWas = new Map<THREE.Object3D, boolean>();
   /** The belt coiled with the guns on it: in a hand, on a nightstand, or not made. */
   private bundle: Prop | null = null;
   private bundleOn: SmartObject | null = null;
@@ -1107,34 +1106,9 @@ export class HomeLife {
   }
   private readonly buckling: [boolean, boolean] = [false, false];
 
-  /**
-   * THE GEAR SHOWN ON HER, OR NOT: her belt, holsters, pouches and their clips (beltGear.ts `meshes`; a painted shirt's
-   * hem band in the belt's own mesh stays), and the guns in their holsters. What was hidden by the outfit stays hidden.
-   */
-  private setGear(shown: boolean): void {
-    const g = this.body.gear, hands = this.body.hands;
-    if (!g) return;
-    const hem = g.hem?.material ?? null;
-    for (const m of g.meshes) {
-      if (!this.gearWas.has(m)) { if (shown) continue; this.gearWas.set(m, m.visible); }
-      const mesh = m as THREE.Mesh;
-      if (hem && Array.isArray(mesh.material)) {
-        // (the belt and the shirt's hem band are one mesh: only the belt's own material is hidden)
-        for (const mat of mesh.material) if (mat !== hem) mat.visible = shown;
-      } else m.visible = shown ? this.gearWas.get(m)! : false;
-    }
-    if (shown) this.gearWas.clear();
-    if (!hands) return;
-    for (const hand of ['left', 'right'] as const) {
-      const holster = hands.holster(hand);
-      const gun = hands.gun(hand);
-      if (!holster) continue;
-      if (!shown) { if (gun.parent === holster.bone) gun.visible = false; else if (!gun.visible && gun.parent !== holster.bone) gun.visible = true; }
-      else if (gun.parent === holster.bone && !gun.visible && this.gunsHidden) gun.visible = true;
-    }
-    this.gunsHidden = !shown;
-  }
-  private gunsHidden = false;
+  /** THE GEAR SHOWN ON HER, OR NOT: her belt, holsters, pouches and their clips, and the guns in them (gearShown.ts). */
+  private setGear(shown: boolean): void { this.gearShown.set(this.body, shown); }
+  private readonly gearShown = new GearShown();
 
   /** THE BUNDLE: her belt coiled, with her holstered guns laid on it (copies: the guns themselves stay in her holsters). */
   private makeBundle(hands: HeroineHands): Prop {

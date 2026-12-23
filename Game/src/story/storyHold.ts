@@ -36,16 +36,23 @@ const matte = (color: number, more: THREE.MeshStandardMaterialParameters = {}): 
 const box = (w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
 const flatBox = (w: number, h: number, d: number): GripShape => ({ kind: 'box', centre: [0, h / 2, 0], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half: [w / 2, h / 2, d / 2] });
 
-/** THE FIELD SCANNER (and, wider, a tablet): a dark rounded slab with a lit screen toward its holder and a sensor on its top. */
-function makeSlab(w: number, h: number, d: number, sensor: boolean): Thing {
-  const g = new THREE.Group();
+/** THE FIELD SCANNER, the one Lena carries (story/cast/castProps.ts): a slim body for the hand, and over it a wider head with
+ *  its small lit screen, so no finger lies across the screen; a sensor on its top. */
+function makeScanner(): Thing {
+  const g = new THREE.Group(), body = 0.128, head = 0.074, w = 0.076;
+  g.add(box(0.044, body, 0.026, matte(0x1c2126), 0, body / 2, 0), box(0.047, 0.07, 0.029, matte(0x121416, { roughness: 0.9 }), 0, 0.05, 0));
+  g.add(box(w + 0.004, 0.008, 0.038, matte(0x3aa7c9), 0, body + 0.002, 0), box(w, head, 0.034, matte(0x1c2126), 0, body + head / 2, 0));
+  g.add(box(w * 0.82, head * 0.72, 0.002, new THREE.MeshStandardMaterial({ color: 0x0b2b2c, emissive: 0x35e0d2, emissiveIntensity: 0.9, roughness: 0.3 }), 0, body + head * 0.52, -0.0175));
+  g.add(box(w * 0.7, 0.006, 0.02, new THREE.MeshStandardMaterial({ color: 0x223, emissive: 0xffa726, emissiveIntensity: 1.2 }), 0, body + head + 0.002, 0.004));
+  return { object: g, at: new THREE.Vector3(0, 0.055, 0), radius: 0.0145, shape: flatBox(0.047, body, 0.029), tip: 32 };
+}
+
+/** A TABLET: a dark slab with a lit screen toward its holder. */
+function makeTablet(): Thing {
+  const g = new THREE.Group(), w = 0.16, h = 0.22, d = 0.012;
   g.add(box(w, h, d, matte(0x1c2126), 0, h / 2, 0));
-  g.add(box(w * 0.82, h * 0.66, 0.002, new THREE.MeshStandardMaterial({ color: 0x0b2b2c, emissive: 0x35e0d2, emissiveIntensity: 0.9, roughness: 0.3 }), 0, h * 0.57, -d / 2 - 0.0005));
-  if (sensor) {
-    g.add(box(w * 0.7, 0.016, d * 1.5, matte(0x343b42, { metalness: 0.4 }), 0, h + 0.006, 0));
-    g.add(box(w * 0.5, 0.008, 0.002, new THREE.MeshStandardMaterial({ color: 0x223, emissive: 0xffa726, emissiveIntensity: 1.2 }), 0, h + 0.006, d * 0.75 + 0.001));
-  }
-  return { object: g, at: new THREE.Vector3(0, h * 0.34, 0), radius: d / 2, shape: flatBox(w, h, d), tip: 32 };
+  g.add(box(w * 0.88, h * 0.82, 0.002, new THREE.MeshStandardMaterial({ color: 0x0b2b2c, emissive: 0x35e0d2, emissiveIntensity: 0.9, roughness: 0.3 }), 0, h * 0.53, -d / 2 - 0.0005));
+  return { object: g, at: new THREE.Vector3(0, h * 0.2, 0), radius: d / 2, shape: flatBox(w, h, d), tip: 32 };
 }
 
 /** A MUG OF COFFEE: headquarters' own (world/prologue/hqMug.ts; in Scene 4 that one is taken from the counter itself). */
@@ -55,8 +62,8 @@ function makeMug(): Thing {
 }
 
 const MAKERS: Record<Exclude<CastProp, 'none'>, () => Thing> = {
-  scanner: () => makeSlab(0.078, 0.165, 0.022, true),
-  tablet: () => makeSlab(0.16, 0.22, 0.012, false),
+  scanner: makeScanner,
+  tablet: makeTablet,
   mug: makeMug,
 };
 

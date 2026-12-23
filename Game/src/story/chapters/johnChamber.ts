@@ -565,12 +565,13 @@ function toWork(story: StoryDirector, ch: Chamber): void {
 /** TALK, on whoever has not been talked to yet; the way to take the offers back. */
 function offerTalks(story: StoryDirector, w: PrologueWorld): () => void {
   const offers = Object.values(TALKS).map((talk) => offerTalk(story, talk, { reach: 2.3, when: () => story.scanner.reading === null }));
-  // (while one of them has him, his torch is on them and its light comes back on him: the one small light between the two)
+  // (while one of them has him, his torch is on them and its light comes back on him: the one small light between the two;
+  //  standing close, a weaker one: his own cheek burnt white beside Lena)
   let over = false, lent = false;
   const between = new THREE.Vector3(), { player } = story;
   void story.until(() => {
     const other = !over && story.control.mode === 'cinematic' ? team(story).sort((a, b) => away(player, a) - away(player, b))[0] : undefined;
-    if (other && !lent) w.flashlight.lendSpill(() => between.set(player.x + (other.x - player.x) * 0.6, player.eye.y - 0.35, player.z + (other.z - player.z) * 0.6), LIGHTS.torch, 0.7);
+    if (other && !lent) w.flashlight.lendSpill(() => between.set(player.x + (other.x - player.x) * 0.6, player.eye.y - 0.35, player.z + (other.z - player.z) * 0.6), LIGHTS.torch, 0.7 * Math.min(1, Math.max(0.25, (away(player, other) / 1.7) ** 2)));
     if (!other && lent) w.flashlight.lendSpill(null);
     lent = other !== undefined;
     return over;

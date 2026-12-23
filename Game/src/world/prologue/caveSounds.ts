@@ -250,10 +250,10 @@ export class CaveSounds {
     if (kind === 'done') { d.tone(o, at, 1318.5, 1318.5, 0.2, 0.06); d.tone(o, at + 0.12, 1760, 1760, 0.42, 0.06); d.tone(o, at + 0.12, 3520, 3520, 0.2, 0.012); return; }
     // the sweep: a thin tone rising under a flutter, as the light passes over the stone
     const g = d.gain(0, o), v = d.osc('triangle', 330, g, at, at + seconds + 0.05);
-    v.frequency.exponentialRampToValueAtTime(880, at + seconds);
+    v.frequency.setValueAtTime(330, at); v.frequency.exponentialRampToValueAtTime(880, at + seconds);
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.022, at + 0.12); g.gain.setValueAtTime(0.022, at + seconds - 0.12); g.gain.linearRampToValueAtTime(0, at + seconds);
     const flutter = d.osc('square', 13, d.gain(0.009, g.gain), at, at + seconds);
-    flutter.frequency.linearRampToValueAtTime(22, at + seconds);
+    flutter.frequency.setValueAtTime(13, at); flutter.frequency.linearRampToValueAtTime(22, at + seconds);
   }
 
   /** The scanner's alarm: three falling beeps, twice. */

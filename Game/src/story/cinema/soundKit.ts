@@ -109,7 +109,7 @@ export class Desk {
   out(v: Voicing = {}): GainNode {
     const g = this.gain(1), to = v.to ?? this.world, room = v.room ?? 0.3;
     let last: AudioNode = g;
-    if (v.pan && this.ctx.createStereoPanner) { const p = this.ctx.createStereoPanner(); p.pan.value = v.pan; g.connect(p); last = p; }
+    if (v.pan) { const p = this.ctx.createStereoPanner(); p.pan.value = v.pan; g.connect(p); last = p; }
     last.connect(to);
     if (room > 0) { const send = this.gain(room, this.echo); last.connect(send); }
     return g;
@@ -152,7 +152,7 @@ export class Desk {
       this.echo.disconnect(was.node);
       // (left to ring out, then let go)
       const node = was.node, wet = was.wet;
-      if (this.ctx instanceof AudioContext) window.setTimeout(() => { if (this.rooms.get(name)?.node !== node) { node.disconnect(); wet.disconnect(); } }, seconds * 1000 + 6000);
+      window.setTimeout(() => { if (this.rooms.get(name)?.node !== node) { node.disconnect(); wet.disconnect(); } }, seconds * 1000 + 6000);
     }
     if (name === 'none') return;
     const spec = ROOMS[name], node = this.ctx.createConvolver(), wet = this.gain(0, this.echoOut);

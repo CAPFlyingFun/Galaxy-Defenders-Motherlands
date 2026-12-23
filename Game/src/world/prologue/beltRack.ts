@@ -27,6 +27,8 @@ export class BeltRack {
   readonly group = new THREE.Group();
   /** Her belt and guns are off her, on the rack. */
   off = true;
+  /** What else of the place moves her hands (the mug: hqMug.ts `steady`): told each frame with her body, just before it is posed. */
+  alsoStep: ((dt: number, body: RackBody) => void) | null = null;
   private readonly shown = new GearShown();
   private hung: HungBelt | null = null;
   /** The gear the hung copy was made from (another outfit's: made again). */
@@ -76,6 +78,7 @@ export class BeltRack {
 
   /** Once a frame, before her body is posed. `facing`: she is turned toward the rack. */
   step(dt: number, body: RackBody, facing: boolean): void {
+    this.alsoStep?.(dt, body);
     const gear = body.gear, hands = body.hands;
     if (!gear || !hands) return;   // (the simple stand-in body has none)
     if (this.of !== gear) {

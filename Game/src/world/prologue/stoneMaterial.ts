@@ -283,7 +283,7 @@ void main() {
   d2 = length(to);
   #if !defined(ROOM) && !defined(CLIFF)
   // (the crack's light comes IN, from the chamber's end: it rakes along the walls, and every edge of them stands out)
-  to += normalize(line) * (1.6 * (1.0 - t * t));
+  to += normalize(line) * (1.1 * (1.0 - t * t));
   #endif
   l = to / max(length(to), 1e-4);
   light = uLineColour * (mix(uLineShape.z, 1.0, t) * fallOff(max(d2, 1.3), uLineShape.x, uLineShape.y));

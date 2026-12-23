@@ -138,7 +138,7 @@ export class CaveDust {
     const puffs = Math.round(34 * strength), bits = Math.round(46 * strength);
     for (let k = 0; k < puffs; k++) {
       const a = chance() * 6.28, v = (1.2 + chance() * 2.6) * (0.6 + size * 0.4);
-      this.throwOne(x + Math.sin(a) * size * 0.45, y + 0.05 + chance() * 0.2, z + Math.cos(a) * size * 0.45, Math.sin(a) * v + dirX * v, 0.25 + chance() * 0.9, Math.cos(a) * v + dirZ * v, chance() * 0.08, 2.6 + chance() * 2.6, 0.7 + chance() * 0.9, 0.2, true);
+      this.throwOne(x + Math.sin(a) * size * 0.45, y + 0.05 + chance() * 0.2, z + Math.cos(a) * size * 0.45, Math.sin(a) * v + dirX * v, 0.25 + chance() * 1.3, Math.cos(a) * v + dirZ * v, chance() * 0.08, 2.6 + chance() * 2.6, 0.7 + chance() * 0.9, 0.32, true);
     }
     for (let k = 0; k < bits; k++) {
       const a = chance() * 6.28, v = 1 + chance() * 3.2;

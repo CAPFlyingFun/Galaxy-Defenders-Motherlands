@@ -43,7 +43,8 @@
 .st-fade { position: absolute; inset: 0; background: #000; opacity: 0; }
 .st-root.is-black .st-bar { transition: none; }
 .st-root.is-black .st-objective, .st-root.is-black .st-hint { opacity: 0; }
-.st-root ~ .gd-hud > * { transition: opacity 0.5s ease; }
+/* (`:where`: it gives way to any rule of the controls' own) */
+:where(.st-root ~ .gd-hud > *) { transition: opacity 0.5s ease; }
 .st-root.is-black ~ .gd-hud > *:not(.gd-gear):not(.gd-settings):not(.gd-notice) { opacity: 0; }
 .st-root.is-black ~ .gd-hud > .gd-gear { opacity: 0.35; }
 
@@ -107,11 +108,12 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(43% + 35vw / var(--shape, 11));
-  height: 2px;
+  top: calc(43% + min(35vw, 390px) / var(--shape, 11) - 20px);
+  height: 40px;
   opacity: 0;
-  background: linear-gradient(90deg, transparent 2%, rgba(94, 168, 255, 0.85) 30%, #fff 50%, rgba(94, 168, 255, 0.85) 70%, transparent 98%);
-  box-shadow: 0 0 18px 3px rgba(63, 147, 255, 0.55);
+  background:
+    linear-gradient(90deg, transparent 2%, rgba(94, 168, 255, 0.85) 30%, #fff 50%, rgba(94, 168, 255, 0.85) 70%, transparent 98%) center / 100% 2px no-repeat,
+    radial-gradient(ellipse 50% 50% at 50% 50%, rgba(63, 147, 255, 0.5), rgba(63, 147, 255, 0.14) 45%, transparent 72%);
   will-change: transform, opacity;
 }
 .st-title-flash {

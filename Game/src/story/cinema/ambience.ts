@@ -73,8 +73,8 @@ export class Ambience {
       air(d.white, 'bandpass', 270, 1.4, 0.05, 0.75, 9.1, 0.75);
       air(d.white, 'bandpass', 900, 2.2, 0.007, 0.2, 5.7, 0.9);
     } else {
-      air(d.white, 'lowpass', 480, 0.4, 0.013, -0.2, 23, 0.12);
-      const mains = d.gain(0.0035, level);
+      air(d.white, 'lowpass', 560, 0.4, 0.024, -0.2, 23, 0.12);
+      const mains = d.gain(0.005, level);
       until(d.osc('sine', 120, mains, at)); until(d.osc('sine', 180, d.gain(0.4, mains), at));
     }
     level.gain.setTargetAtTime(place === 'office' ? this.tone : 1, at, seconds / 3);
@@ -99,7 +99,7 @@ export class Ambience {
     if (!s) return;
     const at = d.now;
     if (energy <= 0) { this.end(d, s.level, s.stops, 2.4); this.structure = null; return; }
-    s.level.gain.setTargetAtTime(0.045 + 0.12 * energy, at, 0.5);
+    s.level.gain.setTargetAtTime(0.03 + 0.07 * energy, at, 0.5);
     // (higher as it wakes, and its two tones further apart: they beat slowly at first, then quicker)
     const low = 49 + 24 * energy;
     s.low.frequency.setTargetAtTime(low, at, 0.7);
@@ -107,17 +107,19 @@ export class Ambience {
     s.high.frequency.setTargetAtTime(low * 4.01, at, 0.7);
     s.swell.frequency.setTargetAtTime(0.16 + 1.5 * energy * energy, at, 0.7);
     s.depth.gain.setTargetAtTime(0.1 + 0.3 * energy, at, 0.7);
-    s.shimmer.gain.setTargetAtTime(0.06 * Math.max(0, energy - 0.25), at, 1);
+    s.shimmer.gain.setTargetAtTime(0.13 * Math.max(0, energy - 0.2), at, 1);
   }
 
   private wake(d: Desk): NonNullable<Ambience['structure']> {
     const at = d.now, stops: (() => void)[] = [], level = d.gain(0), out = d.out({ room: 0.25 });
     level.connect(out);
     const until = <T extends AudioScheduledSourceNode>(s: T): T => { stops.push(() => s.stop(d.now + 5)); return s; };
-    const body = d.gain(1, level), low = until(d.osc('sine', 49, d.gain(1, body), at)), beat = until(d.osc('triangle', 98, d.gain(0.6, body), at));
+    const body = d.gain(1, level), low = until(d.osc('sine', 49, d.gain(0.8, body), at)), beat = until(d.osc('triangle', 98, d.gain(0.6, body), at));
     until(d.osc('triangle', 97.6, d.gain(0.6, body), at));
-    const high = until(d.osc('triangle', 196, d.gain(0.13, body), at));
-    until(d.run(d.white, d.filter('bandpass', 230, 3, d.gain(0.5, body)), at));
+    // (and higher ones, quieter: what a phone's own speaker plays of it)
+    const high = until(d.osc('triangle', 196, d.gain(0.34, body), at));
+    until(d.osc('triangle', 294.3, d.gain(0.13, body), at));
+    until(d.run(d.white, d.filter('bandpass', 260, 2.4, d.gain(0.8, body)), at));
     const depth = d.gain(0.1, body.gain), swell = until(d.osc('sine', 0.16, depth, at));
     // the shimmer: a few glassy tones, each coming and going in its own time
     const shimmer = d.gain(0, level);
@@ -170,7 +172,7 @@ export class Ambience {
 
   /** A bird past the glass: a few quick notes. */
   private bird(d: Desk): void {
-    const o = d.out({ pan: between(0.1, 0.9), room: 0.12 }), dull = d.filter('lowpass', 3400, 0.5, o), base = between(2300, 3700), notes = 2 + Math.floor(Math.random() * 4), loud = between(0.004, 0.011);
+    const o = d.out({ pan: between(0.1, 0.9), room: 0.12 }), dull = d.filter('lowpass', 3400, 0.5, o), base = between(2300, 3700), notes = 2 + Math.floor(Math.random() * 4), loud = between(0.008, 0.02);
     let at = d.now + 0.02;
     for (let k = 0; k < notes; k++) {
       const hz = base * between(0.86, 1.18), long = between(0.05, 0.13);

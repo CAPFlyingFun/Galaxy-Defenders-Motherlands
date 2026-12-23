@@ -101,21 +101,22 @@ export class CaveSounds {
       const t = at + pulseAt(pattern, k);
       if (voice === 'deep') {
         // the blow, the note it leaves hanging, and the breath it pushes in front of it
-        d.deep(o, t, 88, 55, 0.62, 0.5, 0.32);
-        d.tone(o, t, 220, 220, 0.9, 0.05, 'sine', 0.02);
-        d.tone(o, t, 331, 329, 0.7, 0.018, 'sine', 0.02);
+        d.deep(o, t, 88, 55, 0.62, 0.46, 0.4);
+        d.tone(o, t, 220, 220, 0.95, 0.12, 'triangle', 0.012);
+        d.tone(o, t, 440, 440, 0.5, 0.035, 'sine', 0.012);
+        d.tone(o, t, 331, 329, 0.8, 0.03, 'sine', 0.02);
         d.burst(o, t, 0.4, 0.2, 'lowpass', 240, 0.6, 0.02, d.brown);
       } else if (voice === 'terminal') {
-        d.tone(small, t, 440, 440, 0.34, 0.075, 'sine', 0.008);
-        d.tone(small, t, 880, 880, 0.2, 0.03, 'sine', 0.005);
+        d.tone(small, t, 440, 440, 0.34, 0.1, 'sine', 0.008);
+        d.tone(small, t, 880, 880, 0.2, 0.042, 'sine', 0.005);
         d.tone(small, t, 1320, 1320, 0.1, 0.008, 'sine', 0.004);
       } else if (voice === 'scanner') {
-        d.tone(small, t, 880, 880, 0.2, 0.09, 'triangle', 0.004);
-        d.tone(small, t, 1760, 1760, 0.13, 0.024, 'sine', 0.004);
+        d.tone(small, t, 880, 880, 0.24, 0.13, 'triangle', 0.004);
+        d.tone(small, t, 1760, 1760, 0.15, 0.034, 'sine', 0.004);
         d.burst(small, t, 0.05, 0.02, 'bandpass', 3500, 2);
       } else {
         // (a machine's beeper: on, held, off)
-        d.tone(small, t, 1760, 1760, 0.16, 0.075, 'square', 0.003);
+        d.tone(small, t, 1760, 1760, 0.18, 0.12, 'square', 0.003);
       }
     });
   }
@@ -142,10 +143,10 @@ export class CaveSounds {
       p.setValueCurveAtTime(curve, at, seconds);
     };
     shape(g.gain, 0.9 * strength);
-    d.run(d.brown, d.filter('lowpass', 95, 0.8, d.gain(1.15, g)), at, end);
-    d.run(d.brown, d.filter('bandpass', 185, 0.9, d.gain(0.95, g)), at, end, 1.3);
-    d.run(d.white, d.filter('bandpass', 330, 1.1, d.gain(0.07, g)), at, end);
-    d.osc('sine', 36, d.gain(0.42, g), at, end);
+    d.run(d.brown, d.filter('lowpass', 95, 0.8, d.gain(0.75, g)), at, end);
+    d.run(d.brown, d.filter('bandpass', 190, 0.8, d.gain(1.25, g)), at, end, 1.3);
+    d.run(d.white, d.filter('bandpass', 340, 1, d.gain(0.13, g)), at, end);
+    d.osc('sine', 38, d.gain(0.24, g), at, end);
     this.grit(seconds, strength);
   }
 
@@ -180,9 +181,9 @@ export class CaveSounds {
     curve[0] = curve[n - 1] = 0;
     g.gain.setValueCurveAtTime(curve, at, seconds);
     d.run(d.white, d.filter('bandpass', 360, 0.9, d.gain(0.55, g)), at, end);
-    d.run(d.brown, d.filter('bandpass', 150, 1.1, d.gain(1.5, g)), at, end);
+    d.run(d.brown, d.filter('bandpass', 165, 1, d.gain(1.3, g)), at, end);
     d.run(d.white, d.filter('bandpass', 1500, 1.8, d.gain(0.11, g)), at, end, 0.8);
-    this.rumble(seconds, 0.3 * strength);
+    this.rumble(seconds, 0.22 * strength);
   }
 
   /** A heavy block landing near: a blow, its crack, and what breaks off it. */
@@ -202,9 +203,9 @@ export class CaveSounds {
     const d = this.desk;
     if (!d) return;
     const at = d.now + 0.005, o = d.out({ room: 0.8 });
-    d.deep(o, at, 104, 31, 1.5, 0.85 * strength, 0.7);
+    d.deep(o, at, 112, 33, 1.5, 0.75 * strength, 0.8);
     d.deep(o, at + 0.045, 71, 36, 1.0, 0.4 * strength, 0.3);
-    d.burst(o, at, 0.3, 0.6 * strength, 'bandpass', 520, 0.6, 0.001);
+    d.burst(o, at, 0.34, 0.85 * strength, 'bandpass', 560, 0.6, 0.001);
     d.burst(o, at, 0.08, 0.3 * strength, 'highpass', 1900, 0.7, 0.001);
     d.burst(o, at + 0.02, 1.7, 0.55 * strength, 'lowpass', 300, 0.6, 0.03, d.brown);
     d.burst(o, at + 0.1, 1.9, 0.05 * strength, 'highpass', 2800, 0.5, 0.25);
@@ -249,10 +250,10 @@ export class CaveSounds {
     if (kind === 'done') { d.tone(o, at, 1318.5, 1318.5, 0.2, 0.06); d.tone(o, at + 0.12, 1760, 1760, 0.42, 0.06); d.tone(o, at + 0.12, 3520, 3520, 0.2, 0.012); return; }
     // the sweep: a thin tone rising under a flutter, as the light passes over the stone
     const g = d.gain(0, o), v = d.osc('triangle', 330, g, at, at + seconds + 0.05);
-    v.frequency.exponentialRampToValueAtTime(880, at + seconds);
+    v.frequency.setValueAtTime(330, at); v.frequency.exponentialRampToValueAtTime(880, at + seconds);
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.022, at + 0.12); g.gain.setValueAtTime(0.022, at + seconds - 0.12); g.gain.linearRampToValueAtTime(0, at + seconds);
     const flutter = d.osc('square', 13, d.gain(0.009, g.gain), at, at + seconds);
-    flutter.frequency.linearRampToValueAtTime(22, at + seconds);
+    flutter.frequency.setValueAtTime(13, at); flutter.frequency.linearRampToValueAtTime(22, at + seconds);
   }
 
   /** The scanner's alarm: three falling beeps, twice. */
@@ -277,14 +278,14 @@ export class CaveSounds {
     if (!d) return;
     const at = d.now + 0.01, o = d.out({ room: 0.5 });
     const hit = (t: number, loud: number): void => {
-      for (const [hz, long] of [[1870, 0.13], [2790, 0.09], [4210, 0.06], [940, 0.07]]) d.tone(o, t, hz * between(0.985, 1.015), hz, long, 0.05 * loud, 'sine', 0.001);
-      d.burst(o, t, 0.03, 0.26 * loud, 'bandpass', 1500, 1, 0.0008);
+      for (const [hz, long] of [[1870, 0.13], [2790, 0.09], [4210, 0.06], [940, 0.07]]) d.tone(o, t, hz * between(0.985, 1.015), hz, long, 0.075 * loud, 'sine', 0.001);
+      d.burst(o, t, 0.03, 0.36 * loud, 'bandpass', 1500, 1, 0.0008);
       d.tone(o, t, 210, 130, 0.06, 0.12 * loud);
     };
     hit(at, 1); hit(at + 0.27, 0.55); hit(at + 0.42, 0.32); hit(at + 0.51, 0.18);
     // rolling: a tick each time its switch comes round, slower and slower
     const from = 0.62, left = Math.max(0.3, seconds - from), TICKS = 13;
-    for (let k = 0; k <= TICKS; k++) d.burst(o, at + from + left * (1 - Math.sqrt(1 - k / TICKS)), 0.03, 0.055 * (1 - 0.55 * (k / TICKS)), 'bandpass', 900 + 60 * (k % 3), 2.4, 0.002);
+    for (let k = 0; k <= TICKS; k++) d.burst(o, at + from + left * (1 - Math.sqrt(1 - k / TICKS)), 0.03, 0.09 * (1 - 0.55 * (k / TICKS)), 'bandpass', 900 + 60 * (k % 3), 2.4, 0.002);
     const g = d.gain(0, o);
     d.run(d.white, d.filter('bandpass', 640, 1.4, g), at + from, at + seconds + 0.1);
     g.gain.setValueAtTime(0, at + from); g.gain.linearRampToValueAtTime(0.03, at + from + 0.08); g.gain.linearRampToValueAtTime(0, at + from + left);
@@ -351,8 +352,8 @@ export class CaveSounds {
     if (!d) return;
     const at = d.now + 0.01, o = d.out({ room: 0.3, pan: 0.3 }), g = d.gain(0, d.filter('lowpass', 900, 0.6, o));
     d.osc('sawtooth', 100, g, at, at + 2.2); d.run(d.white, d.filter('bandpass', 700, 0.8, d.gain(0.6, g)), at, at + 2.2);
-    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.03, at + 0.15); g.gain.setValueAtTime(0.03, at + 1.7); g.gain.linearRampToValueAtTime(0, at + 2.1);
-    for (let k = 0; k < 26; k++) d.tone(o, at + 0.9 + k * 0.065 + Math.random() * 0.05, between(380, 640) + k * 9, between(520, 900) + k * 9, 0.05, 0.016 * (1 - k / 34), 'sine', 0.008);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.055, at + 0.15); g.gain.setValueAtTime(0.055, at + 1.7); g.gain.linearRampToValueAtTime(0, at + 2.1);
+    for (let k = 0; k < 26; k++) d.tone(o, at + 0.9 + k * 0.065 + Math.random() * 0.05, between(380, 640) + k * 9, between(520, 900) + k * 9, 0.05, 0.03 * (1 - k / 34), 'sine', 0.008);
   }
 
   dispose(): void {

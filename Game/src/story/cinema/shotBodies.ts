@@ -10,6 +10,7 @@
 // edge where the moving begins, so a camera travelling past somebody slides round them and never kinks.
 // ============================================================================
 import * as THREE from 'three';
+import type { CastMember, StoryPlayer } from '../contracts';
 import { clamp, ramp } from './picture';
 
 /** Somebody the camera keeps out of, as they are this frame. */
@@ -22,6 +23,24 @@ export interface ShotBody {
   readonly head: THREE.Vector3;
   /** How far their belly stands out in front of their middle now, metres (heroine `hands.bellyAhead()`); 0: not asked. */
   readonly belly?: number;
+}
+
+/** Everyone on the set as shot bodies, the played one first: for `ShotCamera.bodies` (asked each frame, nothing new made). */
+export function bodiesOf(player: StoryPlayer, cast: ReadonlyMap<string, CastMember>, belly: () => number): () => readonly ShotBody[] {
+  const all: ShotBody[] = [], known = new Map<CastMember, ShotBody>();
+  const me: ShotBody = { get x() { return player.x; }, get z() { return player.z; }, get yaw() { return player.yaw; }, head: player.eye, get belly() { return belly(); } };
+  return () => {
+    all.length = 0;
+    all.push(me);
+    for (const m of cast.values()) {
+      if (!m.shown) continue;
+      let b = known.get(m);
+      if (!b) { b = { get x() { return m.x; }, get z() { return m.z; }, get yaw() { return m.yaw; }, head: new THREE.Vector3() }; known.set(m, b); }
+      m.head(b.head);
+      all.push(b);
+    }
+    return all;
+  };
 }
 
 /** GAME TUNING: how near the lens may come to each shape's middle (metres). */
@@ -45,9 +64,8 @@ export function soft(distance: number, least: number): number {
 
 const c = new THREE.Vector3();
 
-/** Move `at` out of everyone here (in place). Returns how far it was moved. */
-export function clearOfBodies(at: THREE.Vector3, bodies: readonly ShotBody[]): number {
-  const x0 = at.x, y0 = at.y, z0 = at.z;
+/** Move `at` out of everyone here (in place). `room`: how much wider than they are (a camera going by gives them more). */
+export function clearOfBodies(at: THREE.Vector3, bodies: readonly ShotBody[], room = 1): void {
   for (const b of bodies) {
     const right = c.set(-Math.cos(b.yaw), 0, Math.sin(b.yaw));
     // the trunk: pushed out along the floor
@@ -55,7 +73,7 @@ export function clearOfBodies(at: THREE.Vector3, bodies: readonly ShotBody[]): n
     if (tall > 0) {
       let dx = at.x - b.x, dz = at.z - b.z, d = Math.hypot(dx, dz);
       if (d < 1e-4) { dx = right.x; dz = right.z; d = 1e-4; at.x = b.x; at.z = b.z; }
-      const n = Math.hypot(dx, dz), to = soft(d, KEEP.trunk * tall);
+      const n = Math.hypot(dx, dz), to = soft(d, KEEP.trunk * tall * room);
       at.x = b.x + (dx / n) * to; at.z = b.z + (dz / n) * to;
     }
     // the belly, and the head: pushed out any way
@@ -64,9 +82,8 @@ export function clearOfBodies(at: THREE.Vector3, bodies: readonly ShotBody[]): n
       const round = clamp(belly * 0.45, 0.12, 0.26), ahead = belly - round;
       push(at, b.x + Math.sin(b.yaw) * ahead, b.head.y * 0.64, b.z + Math.cos(b.yaw) * ahead, round + KEEP.belly, right);
     }
-    push(at, b.head.x, b.head.y, b.head.z, KEEP.head, right);
+    push(at, b.head.x, b.head.y, b.head.z, KEEP.head * room, right);
   }
-  return Math.hypot(at.x - x0, at.y - y0, at.z - z0);
 }
 
 function push(at: THREE.Vector3, x: number, y: number, z: number, least: number, aside: THREE.Vector3): void {

@@ -70,7 +70,7 @@ function wayRound(yaw: number, round: number, out: THREE.Vector3): THREE.Vector3
  * two stand: how far to the side the camera must be for both to sit in the picture so, whatever is between them.
  */
 export function talkShot(of: StoryPoint, past: StoryPoint, side: 1 | -1, o: ShotOptions = {}): StagedShot {
-  const s = new THREE.Vector3(), l = new THREE.Vector3(), shows = o.shows ?? 0.92;
+  const s = new THREE.Vector3(), l = new THREE.Vector3(), shows = o.shows ?? 0.82;
   return staged(() => new Picture(), (out, { t, aspect }) => {
     pointOf(of, s); pointOf(past, l);
     let ux = l.x - s.x, uz = l.z - s.z;
@@ -140,7 +140,7 @@ export function orbitBehind(who: Subject, o: ShotOptions & { readonly start?: nu
     eyesOf(who, e);
     const round = lerp(start, 180, k) * side, d = lerp(o.near ?? 1.05, o.far ?? 2.5, ease(k));
     wayRound(who.yaw, round, way);
-    out.at.copy(e).addScaledVector(way, d).setY(e.y + lerp(-0.12, 0.3, k));
+    out.at.copy(e).addScaledVector(way, d).setY(e.y + lerp(-0.12, 0.5, ease(k)));
     out.fov = lerp(lensFor(o.shows ?? 0.6, o.near ?? 1.05), 52, ease(k * 1.2));
     place(out, e, { x: 0.2 * side * (1 - k), y: lerp(EYES_UP, 0.05, k) }, aspect);
   }, { glide: o.glide, drift: o.drift ?? CALM, seconds: o.seconds ?? 3.2, anchor: headAnchor(who) });
@@ -240,15 +240,16 @@ export function passFaces(who: readonly Subject[], o: ShotOptions & { readonly f
   }, { glide: o.glide, drift: o.drift ?? CALM, seconds: o.seconds ?? who.length * 1.7, anchor: who[0] ? headAnchor(who[0]) : undefined });
 }
 
-/** A FLAT THING FILLING THE PICTURE: `at` its middle, `facing` the way it faces, `wide` how wide it is (metres). */
-export function screenClose(at: THREE.Vector3, facing: THREE.Vector3, wide: number, o: ShotOptions & { readonly fill?: number; readonly push?: number; readonly aside?: number } = {}): Shot {
+/** A FLAT THING FILLING THE PICTURE: `at` its middle, `facing` the way it faces, `wide` and `tall` how big it is (metres). */
+export function screenClose(at: THREE.Vector3, facing: THREE.Vector3, wide: number, o: ShotOptions & { readonly tall?: number; readonly fill?: number; readonly push?: number; readonly aside?: number } = {}): Shot {
   const n = new THREE.Vector3();
   return staged(() => new Picture(), (out, { k, aspect }) => {
-    const shows = wide / (o.fill ?? 0.72) / aspect, far = shows / (2 * Math.tan(17 * DEG)) * (1 - (o.push ?? 0.06) * k);
+    // (all of it inside the bars, whichever way it is longer)
+    const fill = o.fill ?? 0.72, shows = Math.max(wide / fill / aspect, (o.tall ?? 0) / fill), far = shows / (2 * Math.tan(17 * DEG)) * (1 - (o.push ?? 0.06) * k);
     n.copy(facing).setY(0).normalize();
     out.at.copy(at).addScaledVector(facing, far);
     out.at.x += n.z * (o.aside ?? 0); out.at.z -= n.x * (o.aside ?? 0);
     out.fov = 34;
-    place(out, at, { x: 0, y: 0.1 }, aspect);
+    place(out, at, { x: 0, y: 0.06 }, aspect);
   }, { glide: o.glide, drift: o.drift ?? 0.003, seconds: o.seconds ?? 5 });
 }

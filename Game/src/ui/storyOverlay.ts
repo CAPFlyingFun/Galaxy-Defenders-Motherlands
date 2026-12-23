@@ -103,7 +103,8 @@ export class StoryOverlay {
   private cardTimer = 0;
   private typing = 0;
   private displayClose: (() => void) | null = null;
-  private readonly onResize = (): void => { if (!this.subtitle.hidden) this.fitSubtitle(); };
+  /** (the phone turned, the page resized: a line on screen finds its place again) */
+  private readonly resized = new ResizeObserver(() => { if (!this.subtitle.hidden) this.fitSubtitle(); });
 
   constructor(host: HTMLElement) {
     this.host = host;
@@ -139,7 +140,7 @@ export class StoryOverlay {
     for (const node of [this.timeCard, this.chip, this.subtitle, this.objective, this.hint, this.scanBar, this.display, this.chapterBlack, this.card]) node.hidden = true;
     // (the scanner's display closes at a tap anywhere on it)
     this.display.addEventListener('pointerdown', (event) => { event.stopPropagation(); this.displayClose?.(); });
-    window.addEventListener('resize', this.onResize);
+    this.resized.observe(this.root);
   }
 
   /** Put the top layer after everything else in the page's UI (call once the game's controls are made). */
@@ -432,7 +433,7 @@ export class StoryOverlay {
   dispose(): void {
     window.clearInterval(this.typing);
     for (const t of [this.hintTimer, this.chipTimer, this.doneTimer, this.cardTimer]) window.clearTimeout(t);
-    window.removeEventListener('resize', this.onResize);
+    this.resized.disconnect();
     this.title.dispose();
     this.chapterTitle.dispose();
     this.root.remove();

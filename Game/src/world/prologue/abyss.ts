@@ -136,7 +136,7 @@ export class Abyss {
       const t = 0.75 + 0.5 * id;
       o.tint[0] = 0.165 * t; o.tint[1] = 0.153 * t; o.tint[2] = 0.142 * t; o.tint[3] = (0.6 + 0.4 * (1 - back)) * (y > -3 && y < 0 ? 0.7 : 1);
       o.info[0] = 1; o.info[1] = 0.12; o.info[2] = 0; o.info[3] = 0;
-    }, { skip: (i, j) => Math.abs(mid(T, i)) < arch.half + 0.75 && mid(Y, j) > -0.6 && mid(Y, j) < arch.height + 0.55 });
+    }, { skip: (i, j) => Math.abs(mid(T, i)) < arch.half + 0.75 && mid(Y, j) > -0.2 && mid(Y, j) < arch.height + 0.55 });
   }
 
   /** THE LEDGE: laid stone, worn, broken off at its end; and the arch's own frame on the cliff's face. */
@@ -178,9 +178,9 @@ export class Abyss {
       const w = 1.15 + (k % 2 ? 0.3 : 0), slip = 0.05 * (hash3(k, s, 141) - 0.5);
       pile.block(w, each - 0.01, 1.5, this.put(-0.2 + slip, s * (arch.half + w / 2 - 0.02), each * (k + 0.5) - 0.03), cut, 0.045);
     }
-    pile.block(arch.half * 2 + 3.6, 1.15, 1.75, this.put(-0.12, 0, arch.height + 0.6), cut, 0.07);
-    pile.block(arch.half * 2 + 4.1, 0.32, 2.0, this.put(-0.06, 0, arch.height + 1.33), cut, 0.05);
-    pile.block(arch.half * 2, 0.4, 1.7, this.put(-0.3, 0, arch.height + 0.18), cut, 0.02);
+    pile.block(arch.half * 2 + 3.6, 1.15, 1.6, this.put(-0.02, 0, arch.height + 0.6), cut, 0.07);
+    pile.block(arch.half * 2 + 4.1, 0.32, 1.7, this.put(0.1, 0, arch.height + 1.33), cut, 0.05);
+    pile.block(arch.half * 2, 0.4, 1.5, this.put(-0.2, 0, arch.height + 0.18), cut, 0.02);
   }
 
   /** THE FAR WALL, curving over into the vault as the cliff does, and THE FLOOR of the deep. */
@@ -257,7 +257,7 @@ export class Abyss {
       for (const [a, s] of [[4, 1], [ACROSS - 5, -1]] as const) {
         const face = a + s * 7.5, w = b.w * 0.24;
         pile.block(b.w + 3.4, 9.5, 15, this.put(a, b.t, b.y + 2.6), look(stone, 0.9), 0.35);
-        pile.sheet(1, 1, (i, j, out) => { this.at(face + s * 0.03, b.t + (i ? w : -w), b.y + 3.9 * j, out); }, look([0.62, 0.4, 0.2], 0, 0, 0, 0.93), { flip: s > 0 });
+        pile.sheet(1, 1, (i, j, out) => { this.at(face + s * 0.03, b.t + (i ? w : -w), b.y + 3.9 * j, out); }, look([0.62, 0.4, 0.2], 0, 0, 0, 0.93), { flip: s < 0 });
       }
       // (its lamps, a row each side)
       for (const s of [-1, 1]) {
@@ -390,7 +390,7 @@ export class Abyss {
     this.mistLit.value = this.lit * (1 - 0.72 * gone);
     this.light.uOwnGlow.value.set(this.lit * (1 - 0.6 * gone), this.lit * Math.max(0, 1 - gone * 1.15));
     this.light.uSecondColour.value.setRGB(0.12, 0.42, 1).multiplyScalar(9 * this.lit);
-    this.light.uLineColour.value.setRGB(0.16, 0.46, 1).multiplyScalar(74 * this.lit * (1 - 0.6 * gone));
+    this.light.uLineColour.value.setRGB(0.16, 0.46, 1).multiplyScalar(96 * this.lit * (1 - 0.6 * gone));
     this.air.uAirColour.value.setRGB(0.0045, 0.0125, 0.027).multiplyScalar(0.1 + 0.9 * this.lit * (1 - 0.55 * gone));
   }
 

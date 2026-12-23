@@ -10,6 +10,7 @@
 // edge where the moving begins, so a camera travelling past somebody slides round them and never kinks.
 // ============================================================================
 import * as THREE from 'three';
+import type { CastMember, StoryPlayer } from '../contracts';
 import { clamp, ramp } from './picture';
 
 /** Somebody the camera keeps out of, as they are this frame. */
@@ -22,6 +23,24 @@ export interface ShotBody {
   readonly head: THREE.Vector3;
   /** How far their belly stands out in front of their middle now, metres (heroine `hands.bellyAhead()`); 0: not asked. */
   readonly belly?: number;
+}
+
+/** Everyone on the set as shot bodies, the played one first: for `ShotCamera.bodies` (asked each frame, nothing new made). */
+export function bodiesOf(player: StoryPlayer, cast: ReadonlyMap<string, CastMember>, belly: () => number): () => readonly ShotBody[] {
+  const all: ShotBody[] = [], known = new Map<CastMember, ShotBody>();
+  const me: ShotBody = { get x() { return player.x; }, get z() { return player.z; }, get yaw() { return player.yaw; }, head: player.eye, get belly() { return belly(); } };
+  return () => {
+    all.length = 0;
+    all.push(me);
+    for (const m of cast.values()) {
+      if (!m.shown) continue;
+      let b = known.get(m);
+      if (!b) { b = { get x() { return m.x; }, get z() { return m.z; }, get yaw() { return m.yaw; }, head: new THREE.Vector3() }; known.set(m, b); }
+      m.head(b.head);
+      all.push(b);
+    }
+    return all;
+  };
 }
 
 /** GAME TUNING: how near the lens may come to each shape's middle (metres). */

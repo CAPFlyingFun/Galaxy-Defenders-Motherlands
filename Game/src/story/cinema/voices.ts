@@ -39,7 +39,7 @@ const VOICES = {
   /** A person's voice: full within `near` metres, a half at `half`, and never under `least`. */
   near: 2, half: 11, least: 0.42,
   /** Loudness of each way of being heard. */
-  level: { person: 1, radio: 0.85, broken: 0.85, recording: 0.95, device: 0.8 } as Readonly<Record<LineVia, number>>,
+  level: { person: 1, radio: 0.58, broken: 0.58, recording: 0.6, device: 0.74 } as Readonly<Record<LineVia, number>>,
 } as const;
 
 export class StoryVoices implements Voices {

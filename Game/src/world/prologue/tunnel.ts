@@ -260,7 +260,7 @@ export class Tunnel {
     const mouth = this.pointAt(mix(crackFrom, total, 0.3), { x: 0, z: 0, tx: 0, tz: 0 });
     this.light.uLineFrom.value.set(mouth.x, 1.3, mouth.z);
     this.light.uLineTo.value.set(ex, 1.7, ez);
-    this.light.uLineShape.value.set(14, 1.3, 0.45);
+    this.light.uLineShape.value.set(14, 1.3, 0.3);
     // (and one of three.js's own just inside the crack's end, for John and the team as they come through)
     this.glowLight = new THREE.PointLight(0x4fa6ff, 6, 14, 2);
     this.glowLight.position.set(ex - etx * 1.2, 1.6, ez - etz * 1.2);

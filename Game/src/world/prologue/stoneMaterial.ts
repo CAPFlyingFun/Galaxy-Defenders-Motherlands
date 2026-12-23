@@ -281,7 +281,11 @@ void main() {
   float t = clamp(dot(vAt - uLineFrom, line) / max(1e-4, dot(line, line)), 0.0, 1.0);
   to = uLineFrom + line * t - vAt;
   d2 = length(to);
-  l = to / max(d2, 1e-4);
+  #if !defined(ROOM) && !defined(CLIFF)
+  // (the crack's light comes IN, from the chamber's end: it rakes along the walls, and every edge of them stands out)
+  to += normalize(line) * (1.6 * (1.0 - t * t));
+  #endif
+  l = to / max(length(to), 1e-4);
   light = uLineColour * (mix(uLineShape.z, 1.0, t) * fallOff(max(d2, 1.3), uLineShape.x, uLineShape.y));
   #ifdef ROOM
   // (the three fins stand in its way: soft dark rays out across the floor and up the wall)

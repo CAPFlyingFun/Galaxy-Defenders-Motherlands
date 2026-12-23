@@ -332,7 +332,9 @@ export class ShotCamera implements StoryCamera {
       side = roundWay(Math.atan2(outside.x - h.x, outside.z - h.z), Math.atan2(this.gameNow.at.x - h.x, this.gameNow.at.z - h.z));
     } else if (body) side = roundWay(Math.atan2(from.at.x - body.x, from.at.z - body.z), Math.atan2(to.at.x - body.x, to.at.z - body.z));
     const turn = short(to.yaw - from.yaw);
-    const least = Math.max(Math.hypot(turn, to.pitch - from.pitch) / GLIDE.turn, (way === 'straight' ? far : far + Math.abs(side) * 0.4) / GLIDE.travel, way === 'eyesIn' ? 0.45 : 0);
+    const turning = Math.hypot(turn, to.pitch - from.pitch) / GLIDE.turn, going = (way === 'straight' ? far : far + Math.abs(side) * 0.4) / GLIDE.travel;
+    // (into his eyes it turns first and then goes, so it needs some of both)
+    const least = way === 'eyesIn' ? Math.max(0.45, turning + going * 0.6) : Math.max(turning, going);
     const g: Glide = { t: 0, seconds: Math.max(seconds, least), from, speed: this.speed.clone(), way, who: body, side, turn };
     this.pastWhatIsBetween(g, to, who);
     return g;
@@ -391,7 +393,8 @@ export class ShotCamera implements StoryCamera {
     // (out of the rock on the way; let go of near the end, so that it lands exactly)
     const mine = 1 - ramp(0.84, 1, u);
     if (who.length) {
-      clearOfBodies(this.p.copy(out.at), eyes ? who.slice(1) : who);
+      // (going by somebody it gives them more room than standing by them: a helmet does not fill the picture)
+      clearOfBodies(this.p.copy(out.at), eyes ? who.slice(1) : who, 1 + 0.8 * Math.sin(Math.PI * clamp(u)));
       out.at.lerp(this.p, eyes ? 1 : mine);
     }
     if (this.keepClear && who[0] && mine > 0 && out.at.distanceTo(who[0].head) > 0.5) {
@@ -425,12 +428,15 @@ export class ShotCamera implements StoryCamera {
     const ex = eyes.at.x - h.x, ey = eyes.at.y - h.y, ez = eyes.at.z - h.z;
     const facing = ramp(1.1, 2.4, turned);
     const near = lerp(ease(u / 0.86), ease((u - 0.3) / 0.7), facing), swing = ease((u - 0.12) / 0.88);
-    const a0 = Math.atan2(x, z), a1 = a0 + side + short(Math.atan2(ex, ez) - a0 - side);
-    const round = lerp(a0, a1, swing), over = lerp(Math.atan2(y, flat), Math.atan2(ey, Math.hypot(ex, ez)), swing);
-    // how far round from straight in front of his face it still is
-    const off = Math.hypot(a1 - round, over - Math.atan2(ey, Math.hypot(ex, ez)));
-    const r = soft(lerp(far, GLIDE.head, near), lerp(0, GLIDE.ball, ramp(0.12, 0.9, off)) * Math.min(1, far / GLIDE.ball));
-    out.set(h.x + Math.sin(round) * Math.cos(over) * r, h.y + Math.sin(over) * r, h.z + Math.cos(round) * Math.cos(over) * r);
+    const e0 = Math.atan2(ey, Math.hypot(ex, ez)), a0 = Math.atan2(x, z), a1 = a0 + side + short(Math.atan2(ex, ez) - a0 - side);
+    const round = lerp(a0, a1, swing), over = lerp(Math.atan2(y, flat), e0, swing), r0 = lerp(far, GLIDE.head, near);
+    out.set(Math.sin(round) * Math.cos(over) * r0, Math.sin(over) * r0, Math.cos(round) * Math.cos(over) * r0);
+    // (from nearly straight in front there is nothing to go round: straight in)
+    const straight = 1 - ramp(0.35, 1.1, Math.hypot(a1 - a0, Math.atan2(y, flat) - e0));
+    if (straight > 0) out.lerp(this.q.set(lerp(x, ex, near), lerp(y, ey, near), lerp(z, ez, near)), straight);
+    // how far round from straight in front of his face it is now, and so how near it may be
+    const r = Math.max(1e-4, out.length()), off = Math.hypot(short(Math.atan2(out.x, out.z) - Math.atan2(ex, ez)), Math.asin(clamp(out.y / r, -1, 1)) - e0);
+    out.multiplyScalar(soft(r, lerp(0, GLIDE.ball, ramp(0.12, 0.9, off)) * Math.min(1, far / GLIDE.ball)) / r).add(h);
   }
 
   /** Would the straight way go through them? */

@@ -35,6 +35,8 @@ export class TitleReveal {
     this.node.hidden = false;
     const beam = make('st-title-beam', this.node), flash = make('st-title-flash', this.node);
     const [top, ...rest] = lines, small = this.letters('st-title-top', rest.length ? top : '', 62, 8), big = this.letters('st-title-main', rest.length ? rest.join(' ') : top, 40, 10);
+    // (the line of light runs through the middle of the big word, whatever its shape)
+    beam.style.setProperty('--shape', big.box.style.getPropertyValue('--shape'));
     const run = (p: SignalPattern): void => this.strike(p, beam, flash, small, big);
     if (!signalBeat.repeating) { run(THE_SIGNAL); return; }
     let begun = false;

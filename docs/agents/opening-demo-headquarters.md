@@ -91,7 +91,10 @@ With `scripts/story_test.py`, 932 x 430, from each step's own checkpoint, every 
   TRACE offered again, PUT ON and TAKE OFF BELT at the rack, third person, TRACE, the card, Keep exploring. No errors.
 - FOUND THERE AND FIXED: in the last shot the word TRACING fell under the picture's lower edge. It is high on the monitor now
   and the shot is framed so her face and the word stay in it to the cut. Dana was late behind Mary if the player was quick: she
-  is there when her line comes (`danaIsThere`).
+  is there when her line comes (`danaIsThere`). TALK could be tapped while Dana was still walking to her desk, and she walked off
+  talking: it is offered only while she stands (`danaWalks`).
+- the whole demo, played by the lead's `play_demo.py` on the joined copy (before those three fixes), ran Scene 4 from black to
+  the end card with no errors; its pictures of the morning, the put-down and the talk were looked at too.
 
 ## Known limits
 
@@ -99,8 +102,8 @@ With `scripts/story_test.py`, 932 x 430, from each step's own checkpoint, every 
 - NOT SEEN ON A PHONE: every time here is a software browser's. The first thing to look at there is the frame rate with the
   camera low over the floor toward the windows (the most sun followed at once).
 - NOT HEARD: the test browser is mute. The beeps, the room's tone and the pulse under the card were only checked to be asked for.
-- THE MORNING'S END (she walks off, the camera behind her, control given) ran without error but was not pictured by this agent,
-  nor was the put-down since its camera was moved; the lead's run on the joined copy covers both.
+- THE WALK OFF at the morning's end (the camera coming round behind her) has not been pictured, by this agent or in the lead's
+  run (it pictures lines and prompts); control came back there without error.
 - The camera is kept inside the walls, not out of the furniture: third person can look through a chair's back.
 - A figure's own shadow on the floor is the game's shadow picture; the furniture's is worked out once, so a chair does not move.
 - From the side Mary's front locks hang over her eye, as her hair does everywhere in the game.
@@ -115,5 +118,6 @@ With `scripts/story_test.py`, 932 x 430, from each step's own checkpoint, every 
 2. TONE MAPPING: the room carries its own gentle white (`hqRoll`, hqMaterial.ts). If this scene is ever given a renderer tone
    mapping, take that one out, or it is done twice.
 3. TESTS: `gdm.renderer.setPixelRatio(0.35)` between pictures and back to 1 for each makes a run three to four times quicker, and
-   `gdm.story.timeScale = 0.02` while a picture is taken holds the shot still for it.
+   `gdm.story.timeScale = 0.02` while a picture is taken holds the shot still for it. `StoryTest` takes the browser's turn by
+   itself: a script that uses it must not be started through `flock` as well (it then waits for itself).
 4. `ui/terminal.ts` is ready for any later chapter: `fill`, `setNotice`, `open`; nothing in it is Scene 4's.

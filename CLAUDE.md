@@ -3067,9 +3067,10 @@ use the game's single copy of three.js.
   read the mesh's inverse place, not the skeleton's); John's own place for it kept (gear.ts `JOHN_EMBLEM`).
   TESTS: `scripts/sim_story.ts` (the engine and Scene 1 with no browser: 154 checks), `scripts/play_demo.py` (A PLAYER THAT
   ONLY FOLLOWS THE SCREEN plays all of it, writes down every line, objective and hand-back, and times the frames),
-  `scripts/story_test.py` (one browser at a time: it waits its turn). RESULTS: the whole demo played to its end card four times in the software browser (twice on the
-  built game: John's half by a player who talks to nobody; Scene 4 in third person with every talk, and in first person with
-  none), no errors, every line with its voice; about 6.5 minutes of story time for John and 1.4 for Mary, walking included.
+  `scripts/story_test.py` (one browser at a time: it waits its turn). RESULTS, in the software browser, no errors, every line with its voice: on the development
+  server the whole demo from Scene 1 in first person with every talk, and Scenes 2-4 in third person, both to the end card; on
+  the built game John's half by a player who talks to nobody, and Scene 4 twice to the end card (third person with the talk,
+  first person without); about 6.5 minutes of story time for John and 1.4 for Mary, walking included.
   The most in a frame: John's scenes 50 draws and 136,000 triangles (the place itself 55,000 at most), Mary's 65 draws and
   345,000 (she alone is 111,000: over the brief's 130,000). The island, the town and the Fishers' home load and draw as before.
   Late fix: EXAMINE at the broken mechanism now leans in over its dials while John says what it is, and gives the view back on

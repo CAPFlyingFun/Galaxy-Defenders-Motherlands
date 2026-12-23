@@ -78,8 +78,14 @@ export class MiniMap {
   setTarget(target: { x: number; z: number } | null): void { this.target = target; }
   /** The things to find. */
   setPoints(points: readonly MapPoint[]): void { this.points = points; }
-  /** Shown or not (hidden while the story holds the screen black). */
-  setShown(shown: boolean): void { this.root.hidden = !shown; }
+  /** Shown or not (the story holds the player, or has the picture): it fades away, and the big view is closed with it. */
+  setShown(shown: boolean): void {
+    if (shown === this.shown) return;
+    this.shown = shown;
+    this.root.classList.toggle('is-away', !shown);
+    if (!shown && this.big) this.toggle();
+  }
+  private shown = true;
 
   private toggle(): void {
     this.big = !this.big;
@@ -105,7 +111,7 @@ export class MiniMap {
   render(dt: number): void {
     this.time += dt;
     this.sinceDrawn += dt;
-    if (this.root.hidden || this.sinceDrawn < 1 / 30) return;
+    if (!this.shown || this.sinceDrawn < 1 / 30) return;
     this.sinceDrawn = 0;
     const size = this.fit();
     if (!size || !this.g) return;

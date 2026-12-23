@@ -1,427 +1,365 @@
 // ============================================================================
-// caveSounds.ts -- THE PASSAGE'S SOUNDS, made in code (no sound files to download).
+// caveSounds.ts -- WHAT IS HEARD IN THE STORY'S PLACES, made in code (no sound files to download).
 //
-// Joshua's opening demo, Draft 1, Scene 1: "Black screen. Water drips somewhere in the darkness. A radio crackles."
-// Then a faint vibration through the stone, and later again, stronger. And the A.R.C.H. scanner. A BLOCKOUT's sounds:
-// each made from the browser's own sound pieces (Web Audio oscillators, a buffer of noise, filters), through the
-// game's master volume (audio/sound.ts). Real recordings can replace any of them later.
+// Joshua's opening demo: "Black screen. Water drips somewhere in the darkness. A radio crackles." A tremor through the
+// stone; the A.R.C.H. scanner; the chamber waking; the slab, the block, the slam; the ledge's enormous dark; a low pulse in
+// the black; and the next morning, an office. Each is made from the browser's own sound pieces (tones, noise, filters).
 //
-//   DRIPS      now and then, somewhere: a short high "plink" that falls in pitch, with an echo off the rock.
-//   RADIO      a crackle of static as a radio line begins and ends, and a soft hiss under it while it is spoken.
-//   RUMBLE     the stone vibrating: a deep, slow-rising roar under everything, and grit.
-//   SCANNER    the A.R.C.H. scanner's chirps: a start, a sweep while it reads, and a done.
-//   CLICK      the flashlight's switch.
+//   WHERE HE IS    `setPlace` ('passage', 'chamber', 'ledge', 'office'): its air and its echo (story/cinema/ambience.ts); drips;
+//                  `setHum`: the structure, rising with its energy; `setRoomTone`: the office.
+//   STONE          `rumble` a tremor, `grit`, `grind` stone on stone, `impact` a block landing, `slam` the barrier,
+//                  `archOpen` the slab sinking and the air of what is behind it.
+//   HIS THINGS     `scanner`, `warning`, `click`, `torchFall`, `radioOn` / `radioOff`, `brokenRadio`, `chime`, `buzz`.
+//   THE SIGNAL     `signal(pattern, voice)`: three pulses, a gap, one, in one of its four voices; `setPulse`: the deep one,
+//                  again and again, in the black. THE SAME SIGNAL EACH TIME: the same beats, each pulse in the middle of its
+//                  beat, and the same note (an A) in four octaves, whatever it is played on: a deep blow, her terminal, the
+//                  scanner, the coffee machine. Whatever is drawn to it is told as it begins (story/cinema/signalBeat.ts).
+//   THE LIGHTS     `lightsOut`: row after row of them going, nearer each time. `coffee`.
 //
-// 2026-11-28, the chamber (Scenes 2 and 3) and headquarters (Scene 4):
-//   HUM        the central structure's low hum, rising in pitch and loudness with its energy (`setHum`).
-//   CHIME      a soft tone as each symbol lights; a BUZZ for a wrong pick in the comparison.
-//   WARNING    the scanner's alarm: UNKNOWN ENERGY ACTIVITY.
-//   GRIND      stone dragging on stone (the barrier coming down, the arch's slab sinking); the SLAM as it lands.
-//   STATIC     a broken radio: crackle with the voice cut in and out.
-//   PULSE      the low mechanical pulse in the black after the lights go out (`setPulse`).
-//   ROOM TONE  headquarters' quiet: air handling and a far-off hum (`setRoomTone`); the COFFEE machine.
-//
-// While the game is paused the whole sound context is paused with it (audio/sound.ts), so nothing here needs to know.
+// Everything goes through the story's desk (story/cinema/soundKit.ts): it steps back while somebody speaks, it has a body
+// that a phone's own speaker can play, and it never comes out broken however much happens at once. While the game is paused
+// the whole sound context is paused with it (audio/sound.ts), so nothing here needs to know.
 // ============================================================================
 
 import type { SignalPattern } from '../../story/contracts';
-import type { Sound } from '../../audio/sound';
+import { THE_SIGNAL } from '../../story/contracts';
+import { Ambience } from '../../story/cinema/ambience';
+import { pulseAt, signalBeat } from '../../story/cinema/signalBeat';
+import { Desk, type RoomName, type SoundSource } from '../../story/cinema/soundKit';
+
+export type SignalVoice = 'scanner' | 'deep' | 'coffee' | 'terminal';
+const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
 export class CaveSounds {
-  private noise: AudioBuffer | null = null;
-  /** The echo every drip goes through (a delay feeding back into itself, darkened). */
-  private echo: { input: GainNode } | null = null;
-  private dripIn = 1.5;
-  private hiss: { gain: GainNode; source: AudioBufferSourceNode } | null = null;
-  /** The structure's hum while it plays (two low tones and some breath of noise), and its level now. */
-  private hum: { gain: GainNode; a: OscillatorNode; b: OscillatorNode; noise: AudioBufferSourceNode } | null = null;
-  /** The pulse in the black: on, and seconds to the next beat. */
+  private made: Desk | null = null;
+  private readonly places = new Ambience(() => this.desk);
+  private hiss: (() => void) | null = null;
+  /** The pulse in the black: on, and seconds until it comes round. */
   private pulseOn = false;
   private pulseIn = 0;
-  /** Headquarters' room tone while it plays. */
-  private tone: { gain: GainNode; noise: AudioBufferSourceNode; mains: OscillatorNode } | null = null;
-  /** The drips are the passage's and the chamber's: none at headquarters. */
-  drips = true;
+  /** Somebody has said which place this is (`setPlace`): it is no longer guessed from the sounds asked for. */
+  private told = false;
+  /** Called once a frame (the voices follow who speaks: story/cinema/voices.ts). */
+  readonly each = new Set<() => void>();
 
-  constructor(private readonly sound: Sound) {}
+  constructor(private readonly sound: SoundSource) {}
 
-  /** The sound context and its master, once there is sound (null on a browser without Web Audio). */
-  private ready(): { ctx: AudioContext; out: GainNode } | null {
-    if (!this.sound.start()) return null;
-    const ctx = this.sound.context, out = this.sound.master;
-    if (!ctx || !out) return null;
-    if (!this.noise) {
-      // two seconds of white noise, made once: every hiss, crackle and rumble is cut from it
-      this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-      const data = this.noise.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    }
-    if (!this.echo) {
-      const input = ctx.createGain();
-      const delay = ctx.createDelay(1);
-      delay.delayTime.value = 0.19;
-      const back = ctx.createGain();
-      back.gain.value = 0.42;
-      const dark = ctx.createBiquadFilter();
-      dark.type = 'lowpass';
-      dark.frequency.value = 2400;
-      input.connect(delay);
-      delay.connect(dark);
-      dark.connect(back);
-      back.connect(delay);
-      dark.connect(out);
-      this.echo = { input };
-    }
-    return { ctx, out };
+  /** The desk, once there is sound (null on a browser without Web Audio). */
+  get desk(): Desk | null {
+    if (!this.sound.start() || !this.sound.context || !this.sound.master) return null;
+    if (this.made?.ctx !== this.sound.context) this.made = new Desk(this.sound.context, this.sound.master);
+    return this.made;
   }
 
-  /** A burst of noise through a filter, shaped by a quick rise and a fall (all the crackles and grit). */
-  private noiseBurst(ctx: AudioContext, to: AudioNode, at: number, seconds: number, level: number, type: BiquadFilterType, frequency: number, q = 1): void {
-    if (!this.noise) return;
-    const source = ctx.createBufferSource();
-    source.buffer = this.noise;
-    source.loop = true;
-    const filter = ctx.createBiquadFilter();
-    filter.type = type;
-    filter.frequency.value = frequency;
-    filter.Q.value = q;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(level, at + Math.min(0.02, seconds * 0.2));
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
-    source.connect(filter).connect(gain).connect(to);
-    source.start(at, Math.random() * 1.5);
-    source.stop(at + seconds + 0.05);
-  }
+  // ---- WHERE HE IS --------------------------------------------------------------------------------------------------------------
 
-  /** Once a frame: the drips, now and then; the pulse's beats. */
-  update(dt: number): void {
-    if (this.pulseOn) {
-      this.pulseIn -= dt;
-      if (this.pulseIn <= 0) { this.pulseIn = 1.75; this.pulseBeat(); }
-    }
-    if (!this.drips) return;
-    this.dripIn -= dt;
-    if (this.dripIn > 0) return;
-    this.dripIn = 1.8 + Math.random() * 4.5;
-    this.drip();
-  }
+  /** The place he is in now: its air and its echo, the one before fading into it over `seconds`. */
+  setPlace(place: RoomName, seconds = 2.2): void { this.told = true; this.places.set(place, seconds); }
 
-  /** A tone from `from` to `to` Hz over `long` seconds, as loud as `level`, starting `when` (the context's time). */
-  private tone1(ctx: AudioContext, out: AudioNode, when: number, from: number, to: number, long: number, level: number, type: OscillatorType = 'sine'): void {
-    const osc = ctx.createOscillator();
-    osc.type = type;
-    osc.frequency.setValueAtTime(from, when);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(1, to), when + long);
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0, when);
-    gain.gain.linearRampToValueAtTime(level, when + Math.min(0.015, long * 0.2));
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + long);
-    osc.connect(gain).connect(out);
-    osc.start(when);
-    osc.stop(when + long + 0.02);
-  }
+  /** Water drips here (none at headquarters). */
+  get drips(): boolean { return this.places.drips; }
+  set drips(on: boolean) { this.places.drips = on; }
+  /** One drip. */
+  drip(): void { this.places.drip(); }
 
-  /**
-   * THE SIGNAL, once through (story/contracts.ts `THE_SIGNAL`: three pulses, a gap, one), each beat in one of its voices:
-   * the scanner's blip, the deep mechanical pulse in the black, the coffee machine's beep, her terminal's.
-   */
-  signal(pattern: SignalPattern, voice: 'scanner' | 'deep' | 'coffee' | 'terminal'): void {
-    const r = this.ready();
-    if (!r) return;
-    const [from, to, long, level] = voice === 'deep' ? [58, 40, 0.34, 0.5] : voice === 'coffee' ? [1900, 1900, 0.1, 0.05] : voice === 'terminal' ? [660, 660, 0.12, 0.05] : [980, 940, 0.12, 0.08];
-    pattern.beats.forEach((on, k) => { if (on) this.tone1(r.ctx, r.out, r.ctx.currentTime + 0.02 + k * pattern.beat, from, to, long, level); });
-  }
-
-  /** THE STRUCTURE'S HUM at `level` (0 off .. 1 full): low, and higher and louder as it rises. */
+  /** THE STRUCTURE'S HUM at `level` (0 off .. 1 full): low, and higher, louder and quicker as it rises. */
   setHum(level: number): void {
-    const r = this.ready();
-    if (!r || !this.noise) return;
-    const { ctx, out } = r;
-    const at = ctx.currentTime + 0.02;
-    if (!this.hum && level > 0) {
-      const gain = ctx.createGain();
-      gain.gain.value = 0;
-      const a = ctx.createOscillator(); a.type = 'sine'; a.frequency.value = 52;
-      const b = ctx.createOscillator(); b.type = 'triangle'; b.frequency.value = 104.6;
-      const bGain = ctx.createGain(); bGain.gain.value = 0.35;
-      const noise = ctx.createBufferSource(); noise.buffer = this.noise; noise.loop = true;
-      const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = 220; band.Q.value = 3;
-      const nGain = ctx.createGain(); nGain.gain.value = 0.4;
-      a.connect(gain); b.connect(bGain).connect(gain); noise.connect(band).connect(nGain).connect(gain);
-      gain.connect(out);
-      a.start(at); b.start(at); noise.start(at);
-      this.hum = { gain, a, b, noise };
-    }
-    if (!this.hum) return;
-    const h = this.hum;
-    h.gain.gain.cancelScheduledValues(at);
-    h.gain.gain.setTargetAtTime(0.11 * level, at, 0.4);
-    h.a.frequency.setTargetAtTime(48 + 30 * level, at, 0.6);
-    h.b.frequency.setTargetAtTime(97 + 75 * level, at, 0.6);
-    if (level <= 0) {
-      const stopAt = at + 1.5;
-      h.a.stop(stopAt); h.b.stop(stopAt); h.noise.stop(stopAt);
-      this.hum = null;
+    if (!this.told && level > 0 && this.places.now !== 'chamber') this.places.set('chamber');
+    this.places.setEnergy(level);
+  }
+
+  /** HEADQUARTERS' ROOM TONE, `level` 0 (off) .. 1. */
+  setRoomTone(level: number): void {
+    if (!this.told && level > 0) this.places.set('office');
+    this.places.setTone(level);
+  }
+
+  /** Once a frame: what happens now and then in a place; the pulse coming round. */
+  update(dt: number): void {
+    // (until it is told otherwise, he is in the passage: the demo begins there)
+    if (this.places.now === 'none' && this.places.drips && !this.told) this.places.set('passage', 1.2);
+    this.places.update(dt);
+    for (const act of this.each) act();
+    if (this.pulseOn && (this.pulseIn -= dt) <= 0) {
+      this.pulseIn += THE_SIGNAL.beats.length * THE_SIGNAL.beat + THE_SIGNAL.rest;
+      this.signal(THE_SIGNAL, 'deep');
     }
   }
 
-  /** A soft tone as a symbol lights (`k` from 0 up: each a step higher). */
-  chime(k: number): void {
-    const r = this.ready();
-    if (!r) return;
-    const { ctx, out } = r;
-    const at = ctx.currentTime + 0.01;
-    const f = 392 * Math.pow(2, ((k * 2) % 12) / 12) * (k >= 6 ? 2 : 1);
-    this.tone1(ctx, out, at, f, f * 0.998, 1.1, 0.035);
-    this.tone1(ctx, out, at, f * 2.01, f * 2.0, 0.5, 0.012);
+  // ---- THE SIGNAL ------------------------------------------------------------------------------------------------------------------
+
+  /** THE SIGNAL, once through (contracts.ts `THE_SIGNAL`), in one of its voices. */
+  signal(pattern: SignalPattern, voice: SignalVoice): void {
+    signalBeat.begin(pattern);
+    const d = this.desk;
+    if (!d) return;
+    const at = d.now + 0.01, o = voice === 'deep' ? d.out({ room: 0.5 }) : voice === 'coffee' ? d.out({ room: 0.35, pan: 0.3 }) : d.out({ to: d.device, room: 0.12 });
+    // (a small speaker's own sound, for the two small machines)
+    const small = voice === 'coffee' ? d.filter('bandpass', 2300, 0.6, o) : voice === 'scanner' ? d.filter('highpass', 520, 0.6, o) : o;
+    pattern.beats.forEach((on, k) => {
+      if (!on) return;
+      const t = at + pulseAt(pattern, k);
+      if (voice === 'deep') {
+        // the blow, the note it leaves hanging, and the breath it pushes in front of it
+        d.deep(o, t, 88, 55, 0.62, 0.5, 0.32);
+        d.tone(o, t, 220, 220, 0.9, 0.05, 'sine', 0.02);
+        d.tone(o, t, 331, 329, 0.7, 0.018, 'sine', 0.02);
+        d.burst(o, t, 0.4, 0.2, 'lowpass', 240, 0.6, 0.02, d.brown);
+      } else if (voice === 'terminal') {
+        d.tone(small, t, 440, 440, 0.34, 0.075, 'sine', 0.008);
+        d.tone(small, t, 880, 880, 0.2, 0.03, 'sine', 0.005);
+        d.tone(small, t, 1320, 1320, 0.1, 0.008, 'sine', 0.004);
+      } else if (voice === 'scanner') {
+        d.tone(small, t, 880, 880, 0.2, 0.09, 'triangle', 0.004);
+        d.tone(small, t, 1760, 1760, 0.13, 0.024, 'sine', 0.004);
+        d.burst(small, t, 0.05, 0.02, 'bandpass', 3500, 2);
+      } else {
+        // (a machine's beeper: on, held, off)
+        d.tone(small, t, 1760, 1760, 0.16, 0.075, 'square', 0.003);
+      }
+    });
   }
 
-  /** A wrong pick: a short low buzz. */
-  buzz(): void {
-    const r = this.ready();
-    if (!r) return;
-    this.tone1(r.ctx, r.out, r.ctx.currentTime + 0.01, 150, 120, 0.18, 0.03, 'sawtooth');
+  /** THE PULSE in the black: the signal's deep voice, coming round again and again while on. */
+  setPulse(on: boolean): void {
+    this.pulseOn = on;
+    signalBeat.repeating = on;
+    if (on) this.pulseIn = 0.4;
+  }
+
+  // ---- STONE ------------------------------------------------------------------------------------------------------------------------
+
+  /** The stone vibrating: a deep roar rising and falling over `seconds`, as loud as `strength` (0..1), with grit. */
+  rumble(seconds: number, strength: number): void {
+    const d = this.desk;
+    if (!d) return;
+    const at = d.now + 0.01, end = at + seconds + 0.1, o = d.out({ room: 0.45 }), g = d.gain(0, o);
+    // its roar, from under hearing to the rattle a phone can play; uneven, as something heavy moving is
+    const shape = (p: AudioParam, level: number): void => {
+      const n = Math.max(8, Math.round(seconds * 14)), curve = new Float32Array(n);
+      for (let k = 0; k < n; k++) { const u = k / (n - 1); curve[k] = level * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.72)), 0.8) * (0.72 + 0.28 * Math.random()); }
+      curve[0] = curve[n - 1] = 0;
+      p.setValueCurveAtTime(curve, at, seconds);
+    };
+    shape(g.gain, 0.9 * strength);
+    d.run(d.brown, d.filter('lowpass', 95, 0.8, d.gain(1.15, g)), at, end);
+    d.run(d.brown, d.filter('bandpass', 185, 0.9, d.gain(0.95, g)), at, end, 1.3);
+    d.run(d.white, d.filter('bandpass', 330, 1.1, d.gain(0.07, g)), at, end);
+    d.osc('sine', 36, d.gain(0.42, g), at, end);
+    this.grit(seconds, strength);
+  }
+
+  /** Grit and small stones coming down for `seconds`. */
+  grit(seconds: number, strength = 0.5): void {
+    const d = this.desk;
+    if (!d) return;
+    const at = d.now + 0.05, falls = Math.round(seconds * (2 + strength * 7));
+    for (let k = 0; k < falls; k++) {
+      const t = at + Math.random() * seconds, o = d.out({ pan: between(-0.9, 0.9), room: 0.5 });
+      if (Math.random() < 0.6) d.burst(o, t, between(0.08, 0.34), 0.05 * strength * between(0.4, 1), 'highpass', between(2400, 5200), 0.5, 0.03);
+      else {
+        // a pebble: a tick, and a smaller one as it bounces
+        const hz = between(1100, 2900), loud = 0.09 * strength * between(0.4, 1);
+        d.burst(o, t, 0.025, loud, 'bandpass', hz, 5, 0.001); d.burst(o, t + between(0.07, 0.15), 0.02, loud * 0.5, 'bandpass', hz * 1.1, 5, 0.001);
+      }
+    }
+  }
+
+  /** Stone dragging on stone for `seconds`, as loud as `strength` (0..1): the barrier, a slab. It catches and gives. */
+  grind(seconds: number, strength: number): void {
+    const d = this.desk;
+    if (!d) return;
+    const at = d.now + 0.01, end = at + seconds + 0.05, o = d.out({ room: 0.4 }), g = d.gain(0, o);
+    const n = Math.max(10, Math.round(seconds * 22)), curve = new Float32Array(n);
+    let held = 0.6;
+    for (let k = 0; k < n; k++) {
+      if (Math.random() < 0.34) held = between(0.32, 1);
+      const u = k / (n - 1);
+      curve[k] = 0.62 * strength * (held + between(-0.14, 0.14)) * Math.min(1, u * 9, (1 - u) * 9);
+    }
+    curve[0] = curve[n - 1] = 0;
+    g.gain.setValueCurveAtTime(curve, at, seconds);
+    d.run(d.white, d.filter('bandpass', 360, 0.9, d.gain(0.55, g)), at, end);
+    d.run(d.brown, d.filter('bandpass', 150, 1.1, d.gain(1.5, g)), at, end);
+    d.run(d.white, d.filter('bandpass', 1500, 1.8, d.gain(0.11, g)), at, end, 0.8);
+    this.rumble(seconds, 0.3 * strength);
+  }
+
+  /** A heavy block landing near: a blow, its crack, and what breaks off it. */
+  impact(strength = 0.7): void {
+    const d = this.desk;
+    if (!d) return;
+    const at = d.now + 0.005, o = d.out({ room: 0.55 });
+    d.deep(o, at, 128, 46, 0.55, 0.62 * strength, 0.6);
+    d.burst(o, at, 0.16, 0.42 * strength, 'bandpass', 720, 0.7, 0.001);
+    d.burst(o, at + 0.004, 0.05, 0.2 * strength, 'highpass', 2600, 0.7, 0.001);
+    d.burst(o, at + 0.03, 0.7, 0.32 * strength, 'lowpass', 340, 0.6, 0.02, d.brown);
+    this.grit(1.3, strength);
+  }
+
+  /** The barrier down: the heaviest thing in the demo. Then only what it shook loose. */
+  slam(strength = 1): void {
+    const d = this.desk;
+    if (!d) return;
+    const at = d.now + 0.005, o = d.out({ room: 0.8 });
+    d.deep(o, at, 104, 31, 1.5, 0.85 * strength, 0.7);
+    d.deep(o, at + 0.045, 71, 36, 1.0, 0.4 * strength, 0.3);
+    d.burst(o, at, 0.3, 0.6 * strength, 'bandpass', 520, 0.6, 0.001);
+    d.burst(o, at, 0.08, 0.3 * strength, 'highpass', 1900, 0.7, 0.001);
+    d.burst(o, at + 0.02, 1.7, 0.55 * strength, 'lowpass', 300, 0.6, 0.03, d.brown);
+    d.burst(o, at + 0.1, 1.9, 0.05 * strength, 'highpass', 2800, 0.5, 0.25);
+    this.grit(3.2, 0.8 * strength);
+  }
+
+  /** The arch: its slab sinking for `seconds`, the breath of the space behind it, and the slab home. */
+  archOpen(seconds = 6.6): void {
+    const d = this.desk;
+    if (!d) return;
+    this.grind(seconds, 0.95);
+    const at = d.now + seconds * 0.16, o = d.out({ room: 0.9 }), g = d.gain(0, o), f = d.filter('bandpass', 180, 0.8, g);
+    f.frequency.setValueAtTime(180, at); f.frequency.linearRampToValueAtTime(520, at + seconds * 0.5); f.frequency.linearRampToValueAtTime(240, at + seconds);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.16, at + seconds * 0.5); g.gain.linearRampToValueAtTime(0, at + seconds + 1.2);
+    d.run(d.white, f, at, at + seconds + 1.3);
+    d.deep(d.out({ room: 0.8 }), d.now + seconds - 0.1, 78, 40, 1.0, 0.5, 0.5);
+  }
+
+  // ---- THE LIGHTS ----------------------------------------------------------------------------------------------------------------------
+
+  /** ROWS OF LIGHTS GOING OUT over `seconds`, the first far off, each one nearer, the last on top of him. */
+  lightsOut(seconds: number, rows = 7): void {
+    const d = this.desk;
+    if (!d) return;
+    for (let k = 0; k < rows; k++) {
+      const u = rows > 1 ? k / (rows - 1) : 1, at = d.now + 0.02 + seconds * (1 - Math.pow(1 - u * 0.96, 0.72)), near = 0.12 + 0.88 * u * u;
+      const o = d.out({ room: 1 - 0.5 * u, pan: (k % 2 ? 1 : -1) * 0.5 * (1 - u) }), dull = d.filter('lowpass', 420 + 3800 * u * u, 0.5, o);
+      d.deep(dull, at, 118 - 30 * u, 52, 0.5 + 0.3 * u, 0.42 * near, 0.7);
+      d.burst(dull, at, 0.03, 0.3 * near, 'bandpass', 1900, 1.4, 0.001);
+      d.tone(dull, at + 0.012, 242, 236, 0.5, 0.03 * near, 'triangle');
+    }
+  }
+
+  // ---- HIS THINGS ------------------------------------------------------------------------------------------------------------------------
+
+  /** The A.R.C.H. scanner: 'start' (two chirps up), 'sweep' (a soft rising tone over `seconds`), 'done' (a chime). */
+  scanner(kind: 'start' | 'sweep' | 'done', seconds = 2): void {
+    const d = this.desk;
+    if (!d) return;
+    const at = d.now + 0.01, o = d.out({ to: d.device, room: 0.14 });
+    if (kind === 'start') { d.tone(o, at, 880, 1320, 0.09, 0.075, 'triangle'); d.tone(o, at + 0.09, 1320, 1760, 0.12, 0.075, 'triangle'); return; }
+    if (kind === 'done') { d.tone(o, at, 1318.5, 1318.5, 0.2, 0.06); d.tone(o, at + 0.12, 1760, 1760, 0.42, 0.06); d.tone(o, at + 0.12, 3520, 3520, 0.2, 0.012); return; }
+    // the sweep: a thin tone rising under a flutter, as the light passes over the stone
+    const g = d.gain(0, o), v = d.osc('triangle', 330, g, at, at + seconds + 0.05);
+    v.frequency.exponentialRampToValueAtTime(880, at + seconds);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.022, at + 0.12); g.gain.setValueAtTime(0.022, at + seconds - 0.12); g.gain.linearRampToValueAtTime(0, at + seconds);
+    const flutter = d.osc('square', 13, d.gain(0.009, g.gain), at, at + seconds);
+    flutter.frequency.linearRampToValueAtTime(22, at + seconds);
   }
 
   /** The scanner's alarm: three falling beeps, twice. */
   warning(): void {
-    const r = this.ready();
-    if (!r) return;
-    const { ctx, out } = r;
-    const at = ctx.currentTime + 0.01;
-    for (let k = 0; k < 6; k++) this.tone1(ctx, out, at + k * 0.19 + (k >= 3 ? 0.35 : 0), k % 3 === 0 ? 1175 : k % 3 === 1 ? 988 : 784, k % 3 === 0 ? 1170 : 980, 0.14, 0.05, 'square');
+    const d = this.desk;
+    if (!d) return;
+    const at = d.now + 0.01, o = d.filter('lowpass', 3600, 0.5, d.out({ to: d.device, room: 0.2 }));
+    for (let k = 0; k < 6; k++) { const hz = [1174.7, 987.8, 784][k % 3]; d.tone(o, at + k * 0.17 + (k >= 3 ? 0.34 : 0), hz, hz * 0.99, 0.17, 0.05, 'square'); }
   }
 
-  /** Stone dragging on stone for `seconds`, as loud as `strength` (0..1): the barrier, the arch's slab. */
-  grind(seconds: number, strength: number): void {
-    const r = this.ready();
-    if (!r || !this.noise) return;
-    const { ctx, out } = r;
-    const at = ctx.currentTime + 0.01;
-    const source = ctx.createBufferSource(); source.buffer = this.noise; source.loop = true;
-    const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = 380; band.Q.value = 0.9;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(0.3 * strength, at + 0.25);
-    gain.gain.setValueAtTime(0.3 * strength, at + seconds - 0.3);
-    gain.gain.linearRampToValueAtTime(0, at + seconds);
-    // (its roughness: the loudness shaken by a slow, uneven wobble)
-    const wobble = ctx.createOscillator(); wobble.frequency.value = 7.3;
-    const depth = ctx.createGain(); depth.gain.value = 0.12 * strength;
-    wobble.connect(depth).connect(gain.gain);
-    source.connect(band).connect(gain).connect(out);
-    source.start(at, Math.random()); wobble.start(at);
-    source.stop(at + seconds + 0.05); wobble.stop(at + seconds + 0.05);
-    this.rumble(seconds, 0.35 * strength);
-  }
-
-  /** A heavy stone landing: a deep thud and a burst of grit. */
-  slam(strength = 1): void {
-    const r = this.ready();
-    if (!r) return;
-    const { ctx, out } = r;
-    const at = ctx.currentTime + 0.01;
-    this.tone1(ctx, out, at, 85, 32, 0.9, 0.5 * strength);
-    this.noiseBurst(ctx, out, at, 0.5, 0.35 * strength, 'lowpass', 500);
-    this.noiseBurst(ctx, out, at + 0.05, 0.25, 0.08 * strength, 'highpass', 2500);
-  }
-
-  /** A broken radio for `seconds`: crackle, cut in and out (the voice under it is a subtitle). */
-  brokenRadio(seconds: number): void {
-    const r = this.ready();
-    if (!r) return;
-    const { ctx, out } = r;
-    const at = ctx.currentTime + 0.01;
-    let t = 0;
-    while (t < seconds) {
-      const long = 0.05 + Math.random() * 0.25;
-      this.noiseBurst(ctx, out, at + t, long, 0.05 + Math.random() * 0.09, 'bandpass', 1800 + Math.random() * 1800, 0.7);
-      t += long + Math.random() * 0.12;
-    }
-  }
-
-  /** THE PULSE in the black (Scene 3's end): a low mechanical beat every 1.75 s while on. */
-  setPulse(on: boolean): void { this.pulseOn = on; if (on) this.pulseIn = 0.4; }
-
-  private pulseBeat(): void {
-    const r = this.ready();
-    if (!r) return;
-    const { ctx, out } = r;
-    const at = ctx.currentTime + 0.01;
-    this.tone1(ctx, out, at, 58, 38, 1.1, 0.32);
-    this.tone1(ctx, out, at + 0.02, 116, 110, 0.5, 0.05, 'triangle');
-    this.noiseBurst(ctx, out, at, 0.18, 0.05, 'lowpass', 300);
-    this.tone1(ctx, out, at + 0.3, 233, 231, 0.6, 0.008);
-  }
-
-  /** HEADQUARTERS' ROOM TONE, `level` 0 (off) .. 1: the air handling and the building's faint mains hum. */
-  setRoomTone(level: number): void {
-    const r = this.ready();
-    if (!r || !this.noise) return;
-    const { ctx, out } = r;
-    const at = ctx.currentTime + 0.02;
-    if (!this.tone && level > 0) {
-      const gain = ctx.createGain(); gain.gain.value = 0;
-      const noise = ctx.createBufferSource(); noise.buffer = this.noise; noise.loop = true;
-      const low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 520;
-      const mains = ctx.createOscillator(); mains.frequency.value = 60;
-      const mGain = ctx.createGain(); mGain.gain.value = 0.06;
-      noise.connect(low).connect(gain); mains.connect(mGain).connect(gain);
-      gain.connect(out);
-      noise.start(at); mains.start(at);
-      this.tone = { gain, noise, mains };
-    }
-    if (!this.tone) return;
-    this.tone.gain.gain.setTargetAtTime(0.05 * level, at, 0.8);
-  }
-
-  /** The coffee machine: a whirr, then gurgles. */
-  coffee(): void {
-    const r = this.ready();
-    if (!r) return;
-    const { ctx, out } = r;
-    const at = ctx.currentTime + 0.01;
-    this.tone1(ctx, out, at, 180, 175, 1.6, 0.025, 'sawtooth');
-    for (let k = 0; k < 9; k++) this.noiseBurst(ctx, out, at + 1.2 + k * 0.17 + Math.random() * 0.08, 0.09, 0.05, 'bandpass', 500 + Math.random() * 500, 4);
-  }
-
-  /** One drip: a little "plink" falling in pitch, quiet, into the echo. */
-  drip(): void {
-    const r = this.ready();
-    if (!r || !this.echo) return;
-    const { ctx } = r;
-    const at = ctx.currentTime + 0.01;
-    const tone = ctx.createOscillator();
-    tone.type = 'sine';
-    const high = 1400 + Math.random() * 900;
-    tone.frequency.setValueAtTime(high, at);
-    tone.frequency.exponentialRampToValueAtTime(high * 0.45, at + 0.07);
-    const gain = ctx.createGain();
-    const level = 0.05 + Math.random() * 0.06;
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(level, at + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.11);
-    tone.connect(gain).connect(this.echo.input);
-    tone.start(at);
-    tone.stop(at + 0.13);
-  }
-
-  /** A radio line begins: a crackle, then a soft hiss under the voice until `radioOff`. */
-  radioOn(): void {
-    const r = this.ready();
-    if (!r) return;
-    const { ctx, out } = r;
-    const at = ctx.currentTime + 0.01;
-    this.noiseBurst(ctx, out, at, 0.16, 0.16, 'bandpass', 2600, 0.8);
-    this.noiseBurst(ctx, out, at + 0.08, 0.07, 0.1, 'highpass', 4000);
-    if (!this.hiss && this.noise) {
-      const source = ctx.createBufferSource();
-      source.buffer = this.noise;
-      source.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 3200;
-      filter.Q.value = 0.6;
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0, at);
-      gain.gain.linearRampToValueAtTime(0.022, at + 0.15);
-      source.connect(filter).connect(gain).connect(out);
-      source.start(at);
-      this.hiss = { gain, source };
-    }
-  }
-
-  /** The radio line is over: the hiss stops with a short crackle. */
-  radioOff(): void {
-    const r = this.ready();
-    if (!r) return;
-    const { ctx, out } = r;
-    const at = ctx.currentTime + 0.01;
-    this.noiseBurst(ctx, out, at, 0.09, 0.1, 'bandpass', 2200, 0.8);
-    if (this.hiss) {
-      const { gain, source } = this.hiss;
-      gain.gain.cancelScheduledValues(at);
-      gain.gain.setValueAtTime(gain.gain.value, at);
-      gain.gain.linearRampToValueAtTime(0, at + 0.08);
-      source.stop(at + 0.1);
-      this.hiss = null;
-    }
-  }
-
-  /** The stone vibrating: a deep roar rising and falling over `seconds`, as loud as `strength` (0..1), with grit. */
-  rumble(seconds: number, strength: number): void {
-    const r = this.ready();
-    if (!r || !this.noise) return;
-    const { ctx, out } = r;
-    const at = ctx.currentTime + 0.01;
-    // the roar: low noise, and a very low hum under it
-    const source = ctx.createBufferSource();
-    source.buffer = this.noise;
-    source.loop = true;
-    const low = ctx.createBiquadFilter();
-    low.type = 'lowpass';
-    low.frequency.value = 90;
-    const hum = ctx.createOscillator();
-    hum.type = 'sine';
-    hum.frequency.value = 34;
-    const gain = ctx.createGain();
-    const level = 0.55 * strength;
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(level, at + seconds * 0.35);
-    gain.gain.linearRampToValueAtTime(level * 0.7, at + seconds * 0.7);
-    gain.gain.linearRampToValueAtTime(0, at + seconds);
-    const humGain = ctx.createGain();
-    humGain.gain.value = 0.6;
-    source.connect(low).connect(gain);
-    hum.connect(humGain).connect(gain);
-    gain.connect(out);
-    source.start(at, Math.random());
-    hum.start(at);
-    source.stop(at + seconds + 0.1);
-    hum.stop(at + seconds + 0.1);
-    // grit falling from the roof, here and there through it
-    for (let k = 0; k < Math.round(3 + strength * 6); k++) {
-      this.noiseBurst(ctx, out, at + Math.random() * seconds * 0.9, 0.06 + Math.random() * 0.12, 0.035 * strength, 'highpass', 2500 + Math.random() * 3000);
-    }
-  }
-
-  /** The A.R.C.H. scanner: 'start' (two chirps up), 'sweep' (a soft rising tone over `seconds`), 'done' (a chime). */
-  scanner(kind: 'start' | 'sweep' | 'done', seconds = 2): void {
-    const r = this.ready();
-    if (!r) return;
-    const { ctx, out } = r;
-    const at = ctx.currentTime + 0.01;
-    const blip = (when: number, from: number, to: number, long: number, level: number, type: OscillatorType = 'sine'): void => {
-      const tone = ctx.createOscillator();
-      tone.type = type;
-      tone.frequency.setValueAtTime(from, when);
-      tone.frequency.exponentialRampToValueAtTime(to, when + long);
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0, when);
-      gain.gain.linearRampToValueAtTime(level, when + 0.01);
-      gain.gain.setValueAtTime(level, when + long * 0.7);
-      gain.gain.exponentialRampToValueAtTime(0.0001, when + long);
-      tone.connect(gain).connect(out);
-      tone.start(when);
-      tone.stop(when + long + 0.02);
-    };
-    if (kind === 'start') { blip(at, 880, 1320, 0.07, 0.06); blip(at + 0.09, 1320, 1760, 0.07, 0.06); }
-    else if (kind === 'sweep') blip(at, 320, 900, seconds, 0.025, 'triangle');
-    else { blip(at, 1568, 1568, 0.12, 0.05); blip(at + 0.13, 2093, 2093, 0.22, 0.05); }
-  }
-
-  /** The flashlight's switch: a tiny click. */
+  /** The flashlight's switch: two tiny clicks, in and home. */
   click(): void {
-    const r = this.ready();
-    if (!r) return;
-    this.noiseBurst(r.ctx, r.out, r.ctx.currentTime + 0.005, 0.03, 0.12, 'highpass', 3000);
+    const d = this.desk;
+    if (!d) return;
+    const at = d.now + 0.005, o = d.out({ to: d.device, room: 0.25 });
+    d.burst(o, at, 0.014, 0.2, 'bandpass', 3100, 1.6, 0.0008); d.burst(o, at + 0.045, 0.018, 0.13, 'bandpass', 2200, 1.8, 0.0008);
+  }
+
+  /** THE TORCH FALLING, bouncing, and rolling to a stop over `seconds`. */
+  torchFall(seconds = 1.4): void {
+    const d = this.desk;
+    if (!d) return;
+    const at = d.now + 0.01, o = d.out({ room: 0.5 });
+    const hit = (t: number, loud: number): void => {
+      for (const [hz, long] of [[1870, 0.13], [2790, 0.09], [4210, 0.06], [940, 0.07]]) d.tone(o, t, hz * between(0.985, 1.015), hz, long, 0.05 * loud, 'sine', 0.001);
+      d.burst(o, t, 0.03, 0.26 * loud, 'bandpass', 1500, 1, 0.0008);
+      d.tone(o, t, 210, 130, 0.06, 0.12 * loud);
+    };
+    hit(at, 1); hit(at + 0.27, 0.55); hit(at + 0.42, 0.32); hit(at + 0.51, 0.18);
+    // rolling: a tick each time its switch comes round, slower and slower
+    const from = 0.62, left = Math.max(0.3, seconds - from), TICKS = 13;
+    for (let k = 0; k <= TICKS; k++) d.burst(o, at + from + left * (1 - Math.sqrt(1 - k / TICKS)), 0.03, 0.055 * (1 - 0.55 * (k / TICKS)), 'bandpass', 900 + 60 * (k % 3), 2.4, 0.002);
+    const g = d.gain(0, o);
+    d.run(d.white, d.filter('bandpass', 640, 1.4, g), at + from, at + seconds + 0.1);
+    g.gain.setValueAtTime(0, at + from); g.gain.linearRampToValueAtTime(0.03, at + from + 0.08); g.gain.linearRampToValueAtTime(0, at + from + left);
+  }
+
+  /** A soft tone as a symbol lights (`k` from 0 up: each a step higher). */
+  chime(k: number): void {
+    const d = this.desk;
+    if (!d) return;
+    // (five notes and round again, higher: whatever is lit next to whatever, they agree)
+    const step = [0, 2, 5, 7, 9][k % 5] + 12 * Math.floor(k / 5), at = d.now + 0.01, hz = 293.7 * Math.pow(2, step / 12), o = d.out({ room: 0.85, pan: between(-0.6, 0.6) });
+    d.tone(o, at, hz, hz, 1.5, 0.04, 'sine', 0.012); d.tone(o, at, hz * 2.756, hz * 2.756, 0.55, 0.011, 'sine', 0.004); d.tone(o, at, hz * 5.4, hz * 5.4, 0.2, 0.004, 'sine', 0.002);
+  }
+
+  /** A wrong pick: a short low buzz. */
+  buzz(): void {
+    const d = this.desk;
+    if (!d) return;
+    const o = d.filter('lowpass', 1400, 0.7, d.out({ to: d.device, room: 0.1 }));
+    d.tone(o, d.now + 0.01, 196, 185, 0.12, 0.05, 'sawtooth'); d.tone(o, d.now + 0.13, 165, 156, 0.2, 0.05, 'sawtooth');
+  }
+
+  // ---- THE RADIO ----------------------------------------------------------------------------------------------------------------------------
+
+  /** A radio line begins: the squelch opens, then a soft hiss under the voice until `radioOff`. */
+  radioOn(): void {
+    const d = this.desk;
+    if (!d) return;
+    const at = d.now + 0.005, o = d.out({ to: d.device, room: 0.12 });
+    d.burst(o, at, 0.02, 0.16, 'bandpass', 1500, 1.2, 0.0008);
+    d.burst(o, at + 0.02, 0.15, 0.13, 'bandpass', 2700, 0.8, 0.004);
+    if (this.hiss) return;
+    const g = d.gain(0, o), run = d.run(d.white, d.filter('bandpass', 2900, 0.7, g), at);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.017, at + 0.18);
+    this.hiss = () => { const t = d.now; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.02); run.stop(t + 0.15); };
+  }
+
+  /** The radio line is over: the squelch shuts. */
+  radioOff(): void {
+    const d = this.desk;
+    this.hiss?.();
+    this.hiss = null;
+    if (!d) return;
+    const at = d.now + 0.005, o = d.out({ to: d.device, room: 0.12 });
+    d.burst(o, at, 0.1, 0.12, 'bandpass', 2300, 0.8, 0.002); d.burst(o, at + 0.1, 0.016, 0.1, 'bandpass', 1300, 1.4, 0.0008);
+  }
+
+  /** A broken radio for `seconds`: static, cut in and out. */
+  brokenRadio(seconds: number): void {
+    const d = this.desk;
+    if (!d) return;
+    const at = d.now + 0.01, o = d.out({ to: d.device, room: 0.12 });
+    for (let t = 0; t < seconds;) {
+      const long = between(0.04, 0.3);
+      d.burst(o, at + t, long, between(0.04, 0.12), 'bandpass', between(1500, 3600), 0.8, 0.002);
+      if (Math.random() < 0.18) d.tone(o, at + t, between(700, 2400), between(500, 2800), long, 0.012, 'sine');
+      t += long * 0.8 + Math.random() * 0.12;
+    }
+  }
+
+  /** The coffee machine: a pump, then it runs into the cup. */
+  coffee(): void {
+    const d = this.desk;
+    if (!d) return;
+    const at = d.now + 0.01, o = d.out({ room: 0.3, pan: 0.3 }), g = d.gain(0, d.filter('lowpass', 900, 0.6, o));
+    d.osc('sawtooth', 100, g, at, at + 2.2); d.run(d.white, d.filter('bandpass', 700, 0.8, d.gain(0.6, g)), at, at + 2.2);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.03, at + 0.15); g.gain.setValueAtTime(0.03, at + 1.7); g.gain.linearRampToValueAtTime(0, at + 2.1);
+    for (let k = 0; k < 26; k++) d.tone(o, at + 0.9 + k * 0.065 + Math.random() * 0.05, between(380, 640) + k * 9, between(520, 900) + k * 9, 0.05, 0.016 * (1 - k / 34), 'sine', 0.008);
   }
 
   dispose(): void {
-    if (this.hiss) { try { this.hiss.source.stop(); } catch { /* already stopped */ } this.hiss = null; }
-    if (this.hum) { try { this.hum.a.stop(); this.hum.b.stop(); this.hum.noise.stop(); } catch { /* already stopped */ } this.hum = null; }
-    if (this.tone) { try { this.tone.noise.stop(); this.tone.mains.stop(); } catch { /* already stopped */ } this.tone = null; }
-    this.pulseOn = false;
+    this.hiss?.();
+    this.hiss = null;
+    this.setPulse(false);
+    this.each.clear();
+    if (this.made) this.places.dispose();
   }
 }

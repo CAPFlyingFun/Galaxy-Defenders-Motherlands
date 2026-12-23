@@ -340,7 +340,7 @@ export class Tunnel {
     const back = this.bed.back = mix(this.bedR.back, this.bedL.back, left);
     this.bed.id = left > 0.5 ? this.bedL.id : this.bedR.id;
     const rough = Math.min(1, Math.max(0.3, p.hw / 1.5)) * this.roughnessNear(s, lat > 0 ? 1 : -1, y);
-    const out0 = ROCK_OUT * rough * (0.68 * back + 0.42 * rock(p.x + p.tz * lat, y * 1.3, p.z - p.tx * lat));
+    const out0 = ROCK_OUT * rough * ((s > this.crackFrom ? 0.4 : 0.68) * back + 0.42 * rock(p.x + p.tz * lat, y * 1.3, p.z - p.tx * lat));
     // (out from the arch's middle: never in)
     const ox = lat / p.hw, oy = (y - p.h * 0.35) / p.h, l = Math.hypot(ox, oy) || 1;
     this.spot(p, lat + (ox / l) * out0, y + (oy / l) * out0, out);
@@ -366,7 +366,7 @@ export class Tunnel {
     pile.sheet(n, DRAWN_ROUND, (i, j, out, uv) => {
       const s = to - ((to - from) * i) / n, r = this.rockAt(this.along(s, p), s, j / DRAWN_ROUND, out);
       uv.set(r.back, r.id);
-    }, (x, y, z, out, back, id) => this.paintRock(out, x, y, z, id, back));
+    }, (x, y, z, out, back, id) => this.paintRock(out, x, y, z, id, back), { soft: (i) => to - ((to - from) * i) / n > this.crackFrom - 0.4 });
   }
 
   /** Packed earth, a little hollowed, pools lying in it; scree heaped along the foot of the walls. */

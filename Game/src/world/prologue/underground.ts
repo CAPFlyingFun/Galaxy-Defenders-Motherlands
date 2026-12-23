@@ -177,8 +177,9 @@ export class Underground {
 
   /**
    * THE CAMERA KEPT OUT OF THE ROCK (cameraRig.ts `keepClear`, and the story's shots): looking from `from` to where the camera wants to
-   * be (`to`), it comes in along that line to just short of the first rock in the way. (A shot may look at a point that is itself in
-   * the rock, a slab, a carving: then only the camera's own place has to be in the open.)
+   * be (`to`), it comes in along that line to just short of the first rock in the way. A shot IN THE CHAMBER, or out over the drop, is
+   * left where it was put, whatever stands between (the column is there to be looked past), as long as its place is in the open; so
+   * is one that looks at a point in the rock itself (a slab, a carving).
    *
    * THE CAMERA THAT FOLLOWS HIM is asked for the same way, from a point hanging over his head, higher than anyone's eyes (that is
    * how it is told from a shot, which looks at someone): see `follow`.
@@ -188,6 +189,8 @@ export class Underground {
     if (most < 1e-3) return;
     way.multiplyScalar(1 / most);
     if (from.y > 2.02 && Math.hypot(from.x - this.john.x, from.z - this.john.z) < 1.2) { this.follow(from, to, way, most); return; }
+    const room = this.zoneAt(from.x, from.z), free = room !== 'passage' && room === this.zoneAt(to.x, to.z) && this.open(to.x, to.y, to.z, FOLLOW.room);
+    if (free) return;
     if (this.open(from.x, from.y, from.z, FOLLOW.room)) { to.copy(from).addScaledVector(way, this.clearFor(from, way, most, FOLLOW.room)); return; }
     for (let d = most; d > 0 && !this.open(to.x, to.y, to.z, FOLLOW.room); d -= 0.25) to.copy(from).addScaledVector(way, Math.max(0, d));
   }

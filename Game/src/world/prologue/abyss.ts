@@ -136,7 +136,7 @@ export class Abyss {
       const t = 0.75 + 0.5 * id;
       o.tint[0] = 0.165 * t; o.tint[1] = 0.153 * t; o.tint[2] = 0.142 * t; o.tint[3] = (0.6 + 0.4 * (1 - back)) * (y > -3 && y < 0 ? 0.7 : 1);
       o.info[0] = 1; o.info[1] = 0.12; o.info[2] = 0; o.info[3] = 0;
-    }, { skip: (i, j) => Math.abs(mid(T, i)) < arch.half + 0.75 && mid(Y, j) > -0.6 && mid(Y, j) < arch.height + 0.55 });
+    }, { skip: (i, j) => Math.abs(mid(T, i)) < arch.half + 0.75 && mid(Y, j) > -0.2 && mid(Y, j) < arch.height + 0.55 });
   }
 
   /** THE LEDGE: laid stone, worn, broken off at its end; and the arch's own frame on the cliff's face. */
@@ -257,7 +257,7 @@ export class Abyss {
       for (const [a, s] of [[4, 1], [ACROSS - 5, -1]] as const) {
         const face = a + s * 7.5, w = b.w * 0.24;
         pile.block(b.w + 3.4, 9.5, 15, this.put(a, b.t, b.y + 2.6), look(stone, 0.9), 0.35);
-        pile.sheet(1, 1, (i, j, out) => { this.at(face + s * 0.03, b.t + (i ? w : -w), b.y + 3.9 * j, out); }, look([0.62, 0.4, 0.2], 0, 0, 0, 0.93), { flip: s > 0 });
+        pile.sheet(1, 1, (i, j, out) => { this.at(face + s * 0.03, b.t + (i ? w : -w), b.y + 3.9 * j, out); }, look([0.62, 0.4, 0.2], 0, 0, 0, 0.93), { flip: s < 0 });
       }
       // (its lamps, a row each side)
       for (const s of [-1, 1]) {
@@ -390,7 +390,7 @@ export class Abyss {
     this.mistLit.value = this.lit * (1 - 0.72 * gone);
     this.light.uOwnGlow.value.set(this.lit * (1 - 0.6 * gone), this.lit * Math.max(0, 1 - gone * 1.15));
     this.light.uSecondColour.value.setRGB(0.12, 0.42, 1).multiplyScalar(9 * this.lit);
-    this.light.uLineColour.value.setRGB(0.16, 0.46, 1).multiplyScalar(74 * this.lit * (1 - 0.6 * gone));
+    this.light.uLineColour.value.setRGB(0.16, 0.46, 1).multiplyScalar(96 * this.lit * (1 - 0.6 * gone));
     this.air.uAirColour.value.setRGB(0.0045, 0.0125, 0.027).multiplyScalar(0.1 + 0.9 * this.lit * (1 - 0.55 * gone));
   }
 

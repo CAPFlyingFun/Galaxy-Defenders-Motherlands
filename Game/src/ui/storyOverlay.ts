@@ -362,8 +362,8 @@ export class StoryOverlay {
       const row = make('div', 'st-display-line', this.display);
       row.style.animationDelay = `${0.12 + k * 0.09}s`;
       // ("Source: unknown": what it is, then what it says)
-      const cut = line.indexOf(': ');
-      if (cut > 0 && cut < 18) { make('span', 'st-display-key', row, line.slice(0, cut + 1)); row.append(` ${line.slice(cut + 2)}`); } else row.textContent = line;
+      const cut = /^[A-Za-z][\w -]{0,16}: /.test(line) ? line.indexOf(': ') : -1;
+      if (cut > 0) { make('span', 'st-display-key', row, line.slice(0, cut + 1)); row.append(` ${line.slice(cut + 2)}`); } else row.textContent = line;
     });
     make('div', 'st-display-close', this.display, 'tap to close');
     this.display.hidden = false;

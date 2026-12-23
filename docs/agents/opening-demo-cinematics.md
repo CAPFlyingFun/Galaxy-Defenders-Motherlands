@@ -38,7 +38,8 @@ riseAndReveal, pullBack, lookBack, handClose, watchFrom, passFaces, screenClose.
 ## How it works, where it matters
 
 - THE HAND-BACK lands on the game's camera AS IT IS NOW. FIRST PERSON: round the side of his head at 29 cm from its middle, in
-  from the front, turned his way before it arrives; his head is hidden only once the picture is his eyes (`onActive(false)`).
+  from the front, turned his way before it arrives. The eyes of the first person are a little INSIDE his head, so his head is
+  hidden (`onActive(false)`) in the last moment, when all of it is behind the lens: nobody sees it go.
   THIRD PERSON: in to arm's length, round him, and out behind. Somebody or something in between: round people; past a pillar or a
   corner of rock it cannot go round, it cuts and glides the rest. A glide too quick to follow is given more time
   (`GLIDE.turn`, `GLIDE.travel`).
@@ -55,11 +56,44 @@ riseAndReveal, pullBack, lookBack, handClose, watchFrom, passFaces, screenClose.
 
 ## Measured
 
-MEASUREMENTS
+THE CAMERA, by simulation (the real `ShotCamera` and shots, 60 frames a second, 1,500 random scenes a run: a narrow passage, a
+round room with a pillar, open ground; first and third person; heights 1.5-1.82 m, bellies up to 50 cm out; shots cut into shots,
+hand-backs broken into): never in a head, a body, a belly or the rock; every hand-back landed exactly, the lens as it was; the
+quickest frame of a hand-back 6.3 degrees of turn and 42 cm (third person, drawing back 6.5 m). Out of 1,700 hand-backs 7 to 9
+cut past a pillar or somebody first. With `cameraRig.ts` itself: the phone turned, the field of view changed, the view button
+pressed and time stopped in the middle of a shot, all handed back right.
+
+THE HAND-BACK IN THE GAME (test browser, the story's clock slowed so that a frame is 10 to 20 ms; the lead's lines below laid on):
+
+| Where, from | View | Takes | Quickest, a frame at 60 | Step onto the game's camera | After it, as the control comes back |
+| --- | --- | --- | --- | --- | --- |
+| Passage, his face / behind him | first | 1.07 / 0.59 s | 5.1 cm, 5.9° / 24 cm, 0.8° | 0.02 / 0.08 cm, 0° | 0.08 cm, 0° |
+| Passage, his face / behind him | third | 1.60 / 0.72 s | 19.7 cm, 3.2° / 17.2 cm, 0.9° | 0.04 / 0.08 cm, 0° | 0 |
+| Chamber, his face / a talk | first | 1.10 / 1.15 s | 5.2 cm, 5.9° / 18.7 cm, 5.5° (*) | 0.08 / 0.06 cm, 0° | 0.07 cm, 0° |
+| Chamber, his face / a talk | third | 0.95 / 0.92 s | 9.8 cm, 5.4° / 13.3 cm, 5.4° | 0 | 0 |
+| Office, her face / a talk | first | 1.09 / 1.17 s | 5.1 cm, 5.9° / 9.8 cm, 5.5° | 0.07 cm, 0° | 0.04 cm, 0° |
+| Office, her face / a talk | third | 1.59 / 1.75 s | 20 cm, 3.2° / 18.2 cm, 2.9° | 0.01 cm, 0° | 0 |
+
+(*) Before it went straight in from the front: it squeezed past Marcus. Not measured again there; the same talk in the office,
+measured after, is 9.8 cm, and in the simulation about 11 cm. Coming round from behind him the picture never came nearer than 31 cm to the
+middle of his head until it was in front of it.
+
+TWO-SHOTS at 932 x 430, 667 x 375 and 1024 x 768, 0.9 to 2.3 m apart, 1.5 to 1.75 m tall, a 45 cm belly: the speaker's eyes at
+0.24 of the way from the middle to the side and 0.24 up, always their own side; the listener at the other edge.
+
+THE SOUND, rendered to files (full master volume; dBFS): nothing over -6.0, tremor, grinding, block and slam all at once
+included. Voices about -17 (loudest 0.4 s), the passage -36, the chamber -20 fully awake, the office -46. Above 200 Hz (a phone's
+speaker): a voice near by 14 dB over the chamber before it steps back, 22 dB in the gaps between words; one 13 m away 8 dB
+over it. THE SIGNAL's onsets in all four voices: 0.42, 0.42, 0.84 s apart (the deep one 0.845). The pulse comes round every 3.6 s.
+
+THE VOICES' LOADING: of 20 lines asked for, 7 fetched, two at a time; a 3 s line is 281 KB unpacked, 8 kept at most (2.2 MB);
+a missing file, a missing index and a broken one are silent lines and no error.
 
 ## Known limits
 
 - NOT HEARD ON A PHONE, and not by a person at all: the sounds were made and balanced by measuring. Joshua's ears come first.
+- John's face is black in the passage: his torch points away from him, and there is no other light. A shot of his face "lit from
+  below" needs the torch tipped up toward it for that moment (the story's or the flashlight's part, not the camera's).
 - NO FOOTSTEPS: nothing tells the story when a foot lands, and steps out of time are worse than none.
 - In play a subtitle fits itself to the controls as each line begins, not while one is being dragged in Edit controls.
 - On a phone as small as 667 x 375 the sticks leave little room: a long line there goes over them, in more and shorter lines.

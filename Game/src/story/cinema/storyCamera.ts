@@ -12,8 +12,10 @@
 //   STRAIGHT      when nobody is in between.
 //   ROUND         somebody is: round them at arm's length, the short way (the third person's hand-back from in front of him).
 //   THE EYES      first person. The game's camera is INSIDE his head, at his eyes. The picture comes round the side of his
-//                 head and in from the front, turned his way before it arrives, so it never passes through him; and his
-//                 head is hidden (`onActive(false)`) only once the picture IS his eyes. Leaving them is the same, backwards.
+//                 head and in from the front, turned his way before it arrives, so it never passes through him. His head is
+//                 hidden (`onActive(false)`) in the last moment, when the lens is in front of his face with its back to it: he
+//                 is out of the picture then, so nobody sees him go, and the lens never looks out through the inside of his
+//                 face (the eyes of the first person are a little INSIDE the head). Leaving them is the same, backwards.
 //
 // NEVER IN THE ROCK, IN A HEAD, IN A BELLY: every shot's place is moved out of everyone on the set (shotBodies.ts), then out
 // of the walls (`keepClear`, the place's own). NEVER ACROSS THE LINE: a two-shot picks one side of the line between two faces
@@ -44,6 +46,8 @@ const GLIDE = {
   round: 0.62, inWay: 0.75, past: 0.85,
   /** THE EYES: his head's middle is this far behind them; the picture stays this far from it until it is in front. */
   head: 0.1, ball: 0.29,
+  /** A head with its nose and ears is no bigger round than this. */
+  skull: 0.15,
   /** Leaving his eyes, he is shown whole once the picture is this far from them. */
   whole: 0.17,
 } as const;
@@ -205,8 +209,9 @@ export class ShotCamera implements StoryCamera {
       done();
       return;
     }
-    // (out of his eyes: he is whole once the picture is clear of his head)
+    // (out of his eyes: he is whole once the picture is clear of his head; into them: hidden once he is behind the lens)
     if (!this.whole && this.shot && (!this.first || to.at.distanceTo(this.gameNow.at) > GLIDE.whole)) this.show(true);
+    if (this.whole && this.back && this.first && this.behindTheLens(to)) this.show(false);
     this.drawn(to, dt);
     this.now.layOn(camera);
     // (landing in his eyes it draws from as near as they do, or his own arms would be cut open for a moment)
@@ -411,6 +416,15 @@ export class ShotCamera implements StoryCamera {
     return out;
   }
   private readonly mid = new Picture();
+
+  /** Is his whole head out of the picture, and the lens near enough to be on its way in? */
+  private behindTheLens(picture: Picture): boolean {
+    const h = this.headOf(this.gameNow, this.o).sub(picture.at), far = h.length();
+    if (far > GLIDE.ball * 1.6) return false;
+    const tall = Math.tan(THREE.MathUtils.degToRad(picture.fov) / 2), corner = Math.atan(Math.hypot(tall, tall * this.aspect));
+    const off = Math.acos(clamp(picture.way(this.q).dot(h) / Math.max(far, 1e-4), -1, 1));
+    return off - Math.asin(Math.min(1, GLIDE.skull / Math.max(far, 1e-4))) > corner;
+  }
 
   /** The middle of the head those eyes are in. */
   private headOf(eyes: Picture, out: THREE.Vector3): THREE.Vector3 { return eyes.way(out).multiplyScalar(-GLIDE.head).add(eyes.at); }

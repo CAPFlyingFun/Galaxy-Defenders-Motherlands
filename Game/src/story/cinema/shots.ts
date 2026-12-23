@@ -240,16 +240,19 @@ export function passFaces(who: readonly Subject[], o: ShotOptions & { readonly f
   }, { glide: o.glide, drift: o.drift ?? CALM, seconds: o.seconds ?? who.length * 1.7, anchor: who[0] ? headAnchor(who[0]) : undefined });
 }
 
-/** A FLAT THING FILLING THE PICTURE: `at` its middle, `facing` the way it faces, `wide` and `tall` how big it is (metres). */
-export function screenClose(at: THREE.Vector3, facing: THREE.Vector3, wide: number, o: ShotOptions & { readonly tall?: number; readonly fill?: number; readonly push?: number; readonly aside?: number } = {}): Shot {
-  const n = new THREE.Vector3();
+/**
+ * A FLAT THING FILLING THE PICTURE: `at` its middle, `facing` the way it faces, `wide` and `tall` how big it is (metres).
+ * `reader`: whoever stands in front of it; the camera goes between them and it, with a wider lens.
+ */
+export function screenClose(at: THREE.Vector3, facing: THREE.Vector3, wide: number, o: ShotOptions & { readonly tall?: number; readonly fill?: number; readonly push?: number; readonly reader?: Subject } = {}): Shot {
+  const n = new THREE.Vector3(), e = new THREE.Vector3();
   return staged(() => new Picture(), (out, { k, aspect }) => {
     // (all of it inside the bars, whichever way it is longer)
-    const fill = o.fill ?? 0.72, shows = Math.max(wide / fill / aspect, (o.tall ?? 0) / fill), far = shows / (2 * Math.tan(17 * DEG)) * (1 - (o.push ?? 0.06) * k);
-    n.copy(facing).setY(0).normalize();
-    out.at.copy(at).addScaledVector(facing, far);
-    out.at.x += n.z * (o.aside ?? 0); out.at.z -= n.x * (o.aside ?? 0);
-    out.fov = 34;
+    const fill = o.fill ?? 0.72, shows = Math.max(wide / fill / aspect, (o.tall ?? 0) / fill) * (1 - (o.push ?? 0.06) * k);
+    n.copy(facing).normalize();
+    const room = o.reader ? eyesOf(o.reader, e).sub(at).dot(n) - 0.5 : Infinity, far = Math.max(0.2, Math.min(shows / (2 * Math.tan(17 * DEG)), room));
+    out.at.copy(at).addScaledVector(n, far);
+    out.fov = lensFor(shows, far, 17, 80);
     place(out, at, { x: 0, y: 0.06 }, aspect);
   }, { glide: o.glide, drift: o.drift ?? 0.003, seconds: o.seconds ?? 5 });
 }

@@ -549,34 +549,29 @@ export class Tunnel {
   /**
    * The ring segment nearest (x, z), looked for round `from` (or everywhere): its first ring, how far along it (0..1,
    * or past either end of the passage), the distance across from the passage's middle line (left +), and the
-   * passage's half width and height there.
+   * passage's half width and height there. (One answer, `found`, written over by the next search: it is asked hundreds of
+   * times a frame by the camera and the beam, and nothing is made each time.)
    */
-  private nearest(x: number, z: number, from: number | null): { i: number; t: number; lat: number; along: number; hw: number; h: number; power: number; d: number } {
+  private readonly found = { i: 0, t: 0, lat: 0, hw: 0, h: 0, power: 3 };
+  private nearest(x: number, z: number, from: number | null): { readonly i: number; readonly t: number; readonly lat: number; readonly hw: number; readonly h: number; readonly power: number } {
     const last = this.ringCount - 2;
     const lo = from === null ? 0 : Math.max(0, from - 24), hi = from === null ? last : Math.min(last, from + 24);
-    let best = { i: lo, t: 0, lat: 0, along: 0, hw: this.hw[lo], h: this.ht[lo], power: this.power[lo], d: Infinity };
-    for (let i = lo; i <= hi; i++) {
-      const ax = this.px[i], az = this.pz[i], bx = this.px[i + 1], bz = this.pz[i + 1];
-      const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
-      const raw = ((x - ax) * dx + (z - az) * dz) / len2;
-      const t = Math.min(1, Math.max(0, raw));
-      const qx = ax + dx * t, qz = az + dz * t;
-      const d = Math.hypot(x - qx, z - qz);
-      if (d < best.d) {
-        const lx = this.tz[i], lz = -this.tx[i];
-        best = {
-          i, t: i === 0 && raw < 0 ? raw : i === last && raw > 1 ? raw : t,
-          lat: (x - qx) * lx + (z - qz) * lz, along: 0,
-          hw: this.hw[i] + (this.hw[i + 1] - this.hw[i]) * t, h: this.ht[i] + (this.ht[i + 1] - this.ht[i]) * t, power: this.power[i] + (this.power[i + 1] - this.power[i]) * t, d,
-        };
-        // (past the start or the end: how far past, along the passage)
-        best.along = best.t < 0 ? best.t * Math.sqrt(len2) : best.t > 1 ? (best.t - 1) * Math.sqrt(len2) : 0;
-      }
+    let i = lo, raw = 0, t = 0, d2 = Infinity;
+    for (let k = lo; k <= hi; k++) {
+      const ax = this.px[k], az = this.pz[k], dx = this.px[k + 1] - ax, dz = this.pz[k + 1] - az;
+      const r = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), c = Math.min(1, Math.max(0, r));
+      const ox = x - ax - dx * c, oz = z - az - dz * c, off = ox * ox + oz * oz;
+      if (off < d2) { d2 = off; i = k; raw = r; t = c; }
     }
     // (the nearest found at the very edge of the search round `from`: the true nearest may be further on, as when he
     //  starts somewhere else than the passage's start, ?scene=2: look along the whole passage once, 2026-11-28)
-    if (from !== null && ((best.i === lo && lo > 0) || (best.i === hi && hi < last))) return this.nearest(x, z, null);
-    return best;
+    if (from !== null && ((i === lo && lo > 0) || (i === hi && hi < last))) return this.nearest(x, z, null);
+    const f = this.found, qx = this.px[i] + (this.px[i + 1] - this.px[i]) * t, qz = this.pz[i] + (this.pz[i + 1] - this.pz[i]) * t;
+    f.i = i;
+    f.t = (i === 0 && raw < 0) || (i === last && raw > 1) ? raw : t;
+    f.lat = (x - qx) * this.tz[i] - (z - qz) * this.tx[i];
+    f.hw = mix(this.hw[i], this.hw[i + 1], t); f.h = mix(this.ht[i], this.ht[i + 1], t); f.power = mix(this.power[i], this.power[i + 1], t);
+    return f;
   }
 
   /** How far along the passage (x, z) is, metres from its start (the story's triggers). Also follows him for searches. */
@@ -647,24 +642,14 @@ export class Tunnel {
    * may use (underground.ts joins it to the chamber's). The search starts where the last one ended.
    */
   insideAt(x: number, y: number, z: number, room: number): boolean {
-    const r = this.inside(x, y, z, room, this.searchFrom);
-    this.searchFrom = r.i;
-    return r.ok;
+    const n = this.nearest(x, z, this.searchFrom);
+    this.searchFrom = n.i;
+    const s = this.sAt[n.i] + RING_STEP * n.t, hw = n.hw - room, h = n.h - room;
+    if (y < room || s < room + 0.4 || s > this.length - room - 0.4 || hw <= 0 || h <= 0) return false;
+    return Math.pow(Math.abs(n.lat) / hw, n.power) + Math.pow(y / h, n.power) <= 1;
   }
   /** (where `insideAt` last found a point) */
   private searchFrom = 0;
-
-  /** Is the point (x, y, z) inside the passage, at least `room` metres from the rock? (and the ring it was found by) */
-  private inside(x: number, y: number, z: number, room: number, from: number): { ok: boolean; i: number } {
-    const n = this.nearest(x, z, from);
-    if (y < room) return { ok: false, i: n.i };
-    const s = this.sAt[n.i] + RING_STEP * n.t;
-    if (s < room + 0.4 || s > this.length - room - 0.4) return { ok: false, i: n.i };
-    const hw = n.hw - room, h = n.h - room;
-    if (hw <= 0 || h <= 0) return { ok: false, i: n.i };
-    const k = Math.pow(Math.abs(n.lat) / hw, n.power) + Math.pow(Math.max(0, y) / h, n.power);
-    return { ok: k <= 1, i: n.i };
-  }
 
   /** How high the roof is over (x, z), metres. */
   roofAt(x: number, z: number): number {

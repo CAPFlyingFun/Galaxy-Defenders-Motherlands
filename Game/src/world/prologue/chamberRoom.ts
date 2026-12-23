@@ -207,9 +207,9 @@ export function structure(pile: StonePile, plan: RoomPlan): void {
       out.set(cx + ox * r + sx * s, y, cz + oz * r + sz * s);
       uv.set(i * 0.2, y);
     }, cut, { wrap: true });
-    // (its foot, let into the dais)
-    const m = new THREE.Matrix4().makeRotationY(a).setPosition(cx + ox * 2.14, 0.31, cz + oz * 2.14);
-    pile.block(0.52, 0.2, 1.32, m, look([PALE[0], PALE[1], PALE[2]], 0.55), 0.04);
+    // (its foot, standing down over the dais's steps to the floor)
+    const m = new THREE.Matrix4().makeRotationY(a).setPosition(cx + ox * 2.17, 0.19, cz + oz * 2.17);
+    pile.block(0.52, 0.44, 1.42, m, look([PALE[0], PALE[1], PALE[2]], 0.55), 0.04);
   }
   // THE RING, a channel of light round its inside
   pile.turned(cx, cz, [[1.72, 5.98], [1.76, 6.03], [1.76, 6.27], [1.7, 6.33], [1.36, 6.33], [1.3, 6.29], [1.3, 6.235], [1.33, 6.225], [1.33, 6.085], [1.3, 6.075], [1.3, 6.02], [1.36, 5.98], [1.72, 5.98]], 64, (x, y, z, o) => {

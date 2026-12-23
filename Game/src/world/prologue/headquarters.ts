@@ -57,9 +57,8 @@ export class Headquarters {
   readonly ceiling = ROOM.ceiling;
   /** Where Mary is as the scene begins: at the coffee counter, facing it. */
   readonly start: StandSpot;
-  /** Her terminal, the coffee machine, and where Dana is through the scene. */
+  /** Her terminal. */
   readonly terminal: HqThing;
-  readonly coffee: HqThing;
   /** Dana: by Mary at the counter; at her own desk after; behind Mary's shoulder for the signal. And the ways between. */
   readonly dana: { readonly counter: StandSpot; readonly desk: StandSpot; readonly shoulder: StandSpot; readonly toDesk: readonly { x: number; z: number }[]; readonly toShoulder: readonly { x: number; z: number }[] };
   /** (where the stage stands Dana as it opens, and what she looks at: the wall display) */
@@ -124,7 +123,7 @@ export class Headquarters {
     block(3.55, ROOM.south, 6.15, ROOM.south + 0.38);
     this.mugFilled = counter.tray.clone();
     this.mugDown = new THREE.Vector3(counter.tray.x - 0.42, counter.top, ROOM.south + 0.5);
-    this.coffee = { at: counter.machine, standAt: { x: counter.tray.x - 0.12, z: ROOM.south + 0.68 + BODY + 0.01, yaw: Math.PI } };
+    this.start = { x: counter.tray.x - 0.12, z: ROOM.south + 0.68 + BODY + 0.01, yaw: Math.PI };
     // ---- BY THE DOOR, and the north wall
     byTheDoor(f);
     block(ROOM.west, -5.4, ROOM.west + 0.48, -3.42); block(ROOM.west, -2.5, ROOM.west + 0.2, -2.2);
@@ -168,7 +167,6 @@ export class Headquarters {
     this.rack.alsoStep = (dt, body) => this.mug.steady(dt, body);
 
     // ---- WHERE PEOPLE STAND
-    this.start = this.coffee.standAt;
     const c = this.start;
     this.dana = {
       counter: { x: c.x - 1.32, z: c.z + 0.06, yaw: Math.PI / 2 },

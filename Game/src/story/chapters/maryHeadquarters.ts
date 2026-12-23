@@ -336,7 +336,7 @@ class Office {
   /** Her terminal offered: near it, its word on the prompt. */
   private offerTerminal(word = this.word): void {
     this.word = word;
-    this.story.offer({ id: 'terminal', at: this.w.hq.terminal.at, word, reach: 2.1, act: () => { void this.stepUp().then(() => this.terminal.open()); } });
+    this.story.offer({ id: 'terminal', at: this.w.hq.terminal.at, word, reach: 2.3, act: () => { void this.stepUp().then(() => this.terminal.open()); } });
   }
 
   private overShoulder(): Shot {

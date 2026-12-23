@@ -9,7 +9,6 @@
 // Two builders are filled: `room` (lit) and `glow` (what gives its own light: screens, lamps, strips; hqAir.ts draws it).
 // ============================================================================
 import * as THREE from 'three';
-import { seeded } from '../../story/glyphs';
 import { geometry, leaf, type HqBuilder, type Look } from './hqBuild';
 import { SHEET } from './hqPictures';
 import { ROOM } from './hqRoom';
@@ -242,7 +241,7 @@ export interface ScreenSpot { readonly at: THREE.Vector3; readonly wide: number;
 
 /** MARY'S DESK by the windows: her things on it. `x`, `z`: its middle; whoever is at it faces +x. */
 export function marysDesk(f: Fitting, x: number, z: number): ScreenSpot {
-  const { room, glow } = f, top = 0.745, turn = Math.PI / 2;
+  const { room } = f, top = 0.745, turn = Math.PI / 2;
   from(f, x, 0, z, turn);
   table(f, 1.95, 0.86);
   // a drawer unit at her left, a shallow back panel
@@ -276,7 +275,6 @@ export function marysDesk(f: Fitting, x: number, z: number): ScreenSpot {
   room.at(x, 0, z, turn);
   room.cable([[0.02, 0.9, 0.3], [0.05, 0.75, 0.42], [0.12, 0.45, 0.46], [0.05, 0.2, 0.6], [0.1, 0.03, 0.8], [0.14, 0.02, 1.5]], 0.006, P.cable);
   room.cable([[-0.1, 0.75, 0.42], [-0.16, 0.42, 0.45], [-0.05, 0.12, 0.62], [0.06, 0.02, 0.95], [0.1, 0.02, 1.5]], 0.0048, P.cable);
-  void glow;
   // her chair, pushed back and turned aside, a jacket over it
   const cx = x - 1.22, cz = z + 1.02, ct = 2.25;
   chair(f, cx, cz, ct, P.seatTeal);
@@ -291,8 +289,8 @@ export function marysDesk(f: Fitting, x: number, z: number): ScreenSpot {
   return { at: new THREE.Vector3(sx, up, z), wide, tall };
 }
 
-/** THE COFFEE COUNTER along the south wall: cupboards, the machine, cups on a shelf. Returns where the machine stands. */
-export function coffeeCounter(f: Fitting, x0: number, x1: number): { machine: THREE.Vector3; tray: THREE.Vector3; top: number } {
+/** THE COFFEE COUNTER along the south wall: cupboards, the machine, cups on a shelf. Returns the spot on the machine's tray, and how high the counter is. */
+export function coffeeCounter(f: Fitting, x0: number, x1: number): { tray: THREE.Vector3; top: number } {
   const { room, glow, random } = f, long = x1 - x0, mid = (x0 + x1) / 2, back = ROOM.south, top = 0.925;
   from(f, mid, 0, back);
   // cupboards, a dark foot set back under them, the top over them
@@ -368,6 +366,12 @@ export function coffeeCounter(f: Fitting, x0: number, x1: number): { machine: TH
   for (let k = 0; k < 5; k++) room.turned([[0, 0], [0.07, 0], [0.105, 0.014], [0.104, 0.017], [0.068, 0.005], [0, 0.005]], P.white, { y: k * 0.0085, sides: 14, light: false });
   room.at(sx0 + 1.95, sy + 0.016, back + 0.13);
   room.turned([[0, 0], [0.045, 0], [0.05, 0.01], [0.05, 0.12], [0.03, 0.15], [0.03, 0.17], [0, 0.172]], { c: 0x9fc4cc, gloss: 0.9 }, { sides: 14, light: false });
+  // a round clock on the wall past the shelf: sixteen minutes past eight
+  room.at(x1 + 0.12, 2.28, back);
+  room.add(new THREE.CylinderGeometry(0.17, 0.17, 0.035, 24).rotateX(Math.PI / 2), P.steel, { z: 0.018, light: false });
+  room.add(new THREE.CircleGeometry(0.155, 24), { c: 0xf6f3ea, gloss: 0.35 }, { z: 0.0362, light: false, sun: false });
+  for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; room.add(new THREE.PlaneGeometry(0.007, k % 3 ? 0.015 : 0.028), P.dark, { x: Math.sin(a) * 0.134, y: Math.cos(a) * 0.134, z: 0.037, roll: -a, light: false, sun: false }); }
+  for (const [turn, long, wide] of [[(8 + 16 / 60) / 12, 0.082, 0.012], [16 / 60, 0.122, 0.007]]) { const a = turn * Math.PI * 2; room.add(new THREE.PlaneGeometry(wide, long), P.dark, { x: Math.sin(a) * long * 0.42, y: Math.cos(a) * long * 0.42, z: 0.0385, roll: -a, light: false, sun: false }); }
   // the tall fridge at its west end, a note and a leaf print held on its door
   from(f, x0 - 0.4, 0, back);
   room.box(0.7, 2.02, 0.64, P.pale, { y: 1.03, z: 0.33, edge: 0.012 });
@@ -375,7 +379,7 @@ export function coffeeCounter(f: Fitting, x0: number, x1: number): { machine: TH
   for (const [y, h] of [[1.05, 0.42], [0.52, 0.26]]) room.box(0.018, h, 0.03, P.brushed, { x: 0.27, y, z: 0.672, edge: 0.005, light: false });
   room.add(new THREE.PlaneGeometry(0.1, 0.1), P.paper, { x: -0.1, y: 1.5, z: 0.6515, roll: 0.06, region: SHEET.note, light: false, sun: false });
   room.add(new THREE.PlaneGeometry(0.16, 0.21), P.paper, { x: 0.08, y: 1.36, z: 0.6515, roll: -0.03, region: SHEET.paperB, light: false, sun: false });
-  return { machine: new THREE.Vector3(mx, top + 0.25, mz + 0.2), tray: new THREE.Vector3(mx, top + 0.0588, mz + 0.118), top };
+  return { tray: new THREE.Vector3(mx, top + 0.0588, mz + 0.118), top };
 }
 
 /** SHELVES of boxes, cases and books against the south wall. */

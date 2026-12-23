@@ -789,7 +789,9 @@ async function onByHimself(story: StoryDirector, h: Headway): Promise<void> {
     tries++;
     await story.withControl('on by himself', 'held', async () => {
       const legs = tries >= HIMSELF.tries ? h.way() : firstOf(player, h.way(), HIMSELF.leg);
-      for (const to of legs) { if (h.there()) break; await player.walkTo(to, h.speed); }
+      // (stopped the moment he is there: a leg may go on well past it)
+      for (const to of legs) { if (h.there()) break; await Promise.race([player.walkTo(to, h.speed), story.until(h.there)]); }
+      if (h.there()) void player.walkTo(player);
     });
     best = h.left(); since = story.now;
   }
@@ -844,7 +846,7 @@ async function amberOnHisFace(story: StoryDirector, w: PrologueWorld): Promise<v
   player.reach(1, held);
   player.face(player.yaw);
   player.lookAt(held);
-  w.flashlight.lendSpill(held, LIGHTS.amber, 0.8);
+  w.flashlight.lendSpill(held, LIGHTS.amber, 0.45);
   w.sounds.warning();
   story.overlay.showReport(WARNING_REPORT, null, 8);
   void energyTo(story, w, ENERGY.warned, 6);
@@ -860,7 +862,7 @@ async function amberOnHisFace(story: StoryDirector, w: PrologueWorld): Promise<v
     player.lookAt(face);
   }
   await story.speak(marcusSays);
-  w.flashlight.lendSpill(held, LIGHTS.amber, 0.8);
+  w.flashlight.lendSpill(held, LIGHTS.amber, 0.45);
   void camera.play(faceClose(player, { from: 24, shows: 0.6 }));
   await story.speak(johnSays);
   if (lena) { lena.face(player); void camera.play(faceClose(lena, { from: 24, shows: 0.6 })); }
@@ -1050,9 +1052,13 @@ async function inTheDust(story: StoryDirector, w: PrologueWorld): Promise<void> 
   // up on his knees, looking at the stone where the way out was
   player.pose(KNEELING, 0.9);
   player.lookAt(inside(0, 0, 1.3));
+  // (his torch on the slab in front of him, its light back on his face)
+  const back = new THREE.Vector3();
+  w.flashlight.lendSpill(() => back.copy(player.eye).add(inFrontOf(him.yaw, 0.9, -0.25)), LIGHTS.torch, 0.9);
   void camera.play(faceClose(player, { from: 34, shows: 0.75 }));
   await story.wait(0.7);
   await story.play(NO_NO);
+  w.flashlight.lendSpill(null);
   player.pose(null, 0.9);
 }
 
@@ -1088,7 +1094,7 @@ async function oneMoreDay(story: StoryDirector, w: PrologueWorld, dark: Promise<
   player.reach(1, held);
   player.face(onTheEdge(w.underground.chamber).yaw);
   player.lookAt(held);
-  w.flashlight.lendSpill(held, LIGHTS.message, 0.6);
+  w.flashlight.lendSpill(held, LIGHTS.message, 0.28);
   void camera.play(faceClose(player, { from: 26, lift: -0.06, shows: 0.52, push: 0.1, seconds: 7 }));
   await story.wait(1.6);
   await story.play(ONE_MORE_DAY);

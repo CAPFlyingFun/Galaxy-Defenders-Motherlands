@@ -59,8 +59,50 @@ MEASUREMENTS
 
 ## Known limits
 
-LIMITS
+- NOT HEARD ON A PHONE, and not by a person at all: the sounds were made and balanced by measuring. Joshua's ears come first.
+- NO FOOTSTEPS: nothing tells the story when a foot lands, and steps out of time are worse than none.
+- In play a subtitle fits itself to the controls as each line begins, not while one is being dragged in Edit controls.
+- On a phone as small as 667 x 375 the sticks leave little room: a long line there goes over them, in more and shorter lines.
+- The title's and cards' motion runs on the page's own clock: paused in the middle of it, it plays on behind the pause menu.
 
 ## For the lead
 
-LEAD
+**1. `story/stage.ts`** (measured with exactly this, laid on from the test page; without it the picture lands well and then the
+view jumps as the control comes back, because the game's camera is only turned to the player's way after the glide):
+
+```ts
+import { StoryVoices } from './cinema/voices';
+import { bodiesOf } from './cinema/shotBodies';
+// constructor: `voices: new SilentVoices()` becomes
+voices: new StoryVoices(parts.sounds, this.shots.now)
+// constructor, beside `this.shots.onActive`: the game's camera turned to the player's way BEFORE the picture glides to it
+this.shots.onHandBack = () => { this.player.giveBackView(); this.viewGiven = true; };
+// a field, and the last line of onControl
+private viewGiven = false;
+if (!cinematic) { if (!this.viewGiven) this.player.giveBackView(); this.viewGiven = false; }
+// the view is theirs again as soon as the picture is on its way back (their head follows it, so the eyes are where it lands)
+get viewFree(): boolean { return this.story.control.mode !== 'cinematic' || this.shots.handingBack; }
+// join(): who the camera keeps out of, a big belly too, and the ceiling
+this.shots.bodies = bodiesOf(this.player, this.story.cast, () => game.body.hands?.bellyAhead() ?? 0);
+this.shots.highest = game.rig.cameraCeiling ?? Infinity;
+```
+
+**2. `story/stages/undergroundStage.ts`**: `this.shots.lowest = -Infinity;` in the constructor (its own walls know the floor,
+and the ledge's pull-back may go below it), and in `stepPlace`, where he is, for the sound:
+
+```ts
+const { x, z } = this.game!.feet, c = this.place.chamber, past = (x - c.centre.x) * c.archOut.x + (z - c.centre.z) * c.archOut.z;
+this.sounds.setPlace(c.archOpen && past > c.radius + 0.5 ? 'ledge' : c.inRealm(x, z) ? 'chamber' : 'passage');
+```
+
+**3. `story/stages/headquartersStage.ts`**, in `stepPlace`: `this.sounds.setPlace('office');` (Until these two are in, the sounds
+guess: `setHum` means the chamber, `setRoomTone` the office, and nothing means the ledge.)
+
+**4. Agent 1, `storyDirector.ts`**: `speak`: `this.overlay.say(speakerName(line.who), line.text, via);`; `play`, first line:
+`void this.voices.load(conversation.lines.map((l) => l.id));`.
+
+**5. The voice files**: `Game/public/audio/voices/<line id>.mp3`, one channel, and `voices.json` `{ "lines": { "s1-dark-1": 2.31, ... } }`
+in the order they are spoken (the next two are fetched while one is heard). Record them CLEAN and close: the radio, the
+recording and the scanner's ring are made here.
+
+**6. If wanted, Settings -> SOUND -> Voices**: `StoryVoices.setVolume(0..1)`.

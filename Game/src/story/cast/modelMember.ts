@@ -37,8 +37,9 @@ const STEP_TURN = 0.5;
 const NECK = { aside: 1.2, up: 0.75, down: 0.8 } as const;
 /** How long each gesture lasts (seconds). */
 const GESTURE_SECONDS: Readonly<Record<Gesture, number>> = { talk: 1.6, point: 2.2, shrug: 1.5, nod: 1.0, shakeHead: 1.2, handOut: 3.2, wave: 1.9, examine: 3 };
-/** Further than this from the camera (metres) the badge is not drawn; and the body is worked out every 2nd, 3rd frame. */
-const SMALL_WITHIN = 7, HALF_FROM = 11, THIRD_FROM = 20;
+/** Further than this from the camera (metres) the badge is not drawn, and the body is drawn light (castLight.ts; in full again a
+ *  little nearer, so it never flickers between the two); and the body is worked out every 2nd, 3rd frame. */
+const SMALL_WITHIN = 7, LIGHT_FROM = 6.5, FULL_AGAIN = 5.6, HALF_FROM = 11, THIRD_FROM = 20;
 /** In the player's way (metres round), standing or down. */
 const ROOM = 0.3;
 
@@ -73,7 +74,6 @@ export class ModelMember implements CastMember {
   private readonly foot: Readonly<Record<Side, number>>;
   private readonly collar: Readonly<Record<Side, number>>;
   private readonly headRest = new THREE.Quaternion();
-  private readonly footHeight: number;
 
   // ---- where they go
   private path: GroundSpot[] = [];
@@ -112,7 +112,7 @@ export class ModelMember implements CastMember {
   private beat = { now: 0, to: 0, side: 0, sideTo: 0, tilt: 0, tiltTo: 0, left: 0 };
   /** How much each thing is on now, eased (0 .. 1). */
   private talkOn = 0; private readOn = 0; private holdOn = 0;
-  private seen = 0; private drawn = true;
+  private seen = 0; private drawn = true; private light = false;
   private readonly player = new THREE.Vector3();
 
   constructor(private readonly spec: ModelSpec, private readonly model: CastModel, private readonly parts: PropParts) {
@@ -132,7 +132,6 @@ export class ModelMember implements CastMember {
     const leg = r.limb('leg', 1);
     this.leg = leg.upper + leg.lower;
     this.headRest.copy(r.q[this.j.head]);
-    this.footHeight = r.p[this.foot[1]].y;
     this.world = { leg: this.leg, clip: this.clipGoals, time: 0, friend: new THREE.Vector3(0, 9, 0), going: 0, stride: 0 };
     // (how far the camera that really draws them is: a shot's, not the player's; and that they were drawn at all)
     const at = new THREE.Vector3();
@@ -232,6 +231,7 @@ export class ModelMember implements CastMember {
     this.skipped = 0;
     this.drawn = false;
     for (const thing of this.model.small) thing.visible = this.seen < SMALL_WITHIN;
+    if (this.light ? this.seen < FULL_AGAIN : this.seen > LIGHT_FROM) { this.light = !this.light; this.model.light(this.light); }
     this.work(this.owed);
     this.owed = 0; this.went = 0;
   }
@@ -352,8 +352,13 @@ export class ModelMember implements CastMember {
     }
     for (const s of SIDES) {
       const f = g.feet[s];
+      // (no sole through the floor: a shoe does not bend, so as the heel comes up behind the ankle is lifted by as much as the
+      //  tip would go under; and the heel's as it lands)
+      const { under, tip, heel } = this.model.sole;
+      TURN.copy(f.turn).multiply(TURN2.copy(r.standing[this.foot[s]]).invert());
+      const dip = -(f.at.y + Math.min(OUT.set(0, -under, tip).applyQuaternion(TURN).y, OUT.set(0, -under, heel).applyQuaternion(TURN).y));
+      if (dip > 0) { f.at.y += dip; f.share = 1; }
       if (f.share <= 0.001) continue;
-      if (f.at.y < this.footHeight * 0.9) f.at.y = this.footHeight * 0.9;
       r.reach('leg', s, f.at, f.knee);
       r.setTurn(this.foot[s], f.turn);
     }

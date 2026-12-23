@@ -28,10 +28,10 @@ interface CastEntry {
 }
 
 const CAST: Readonly<Partial<Record<CharacterId, CastEntry>>> = {
-  marcus: { model: 'marcus.glb', height: 1.84, accent: 0x7f8f4a, props: 'tablet', standIn: [0x2b2f26, 0x1d1f1b, 0x2a211b] },
-  lena: { model: 'lena.glb', height: 1.66, accent: 0x9a5cff, props: 'scanner', standIn: [0x4a2f66, 0x1b1a20, 0x141114] },
-  theo: { model: 'theo.glb', height: 1.75, accent: 0xff7a1e, props: 'none', standIn: [0xc86a1e, 0x1b1a20, 0x171310] },
-  dana: { model: 'dana.glb', height: 1.68, accent: 0x9aa7b8, props: 'tablet', standIn: [0xc9ccd2, 0x3a3d45, 0x5a3a22] },
+  marcus: { model: 'marcus.glb', height: 1.83, accent: 0x7f8f4a, props: 'tablet', standIn: [0x2b2f26, 0x1d1f1b, 0x2a211b] },
+  lena: { model: 'lena.glb', height: 1.64, accent: 0x9a5cff, props: 'scanner', standIn: [0x4a2f66, 0x1b1a20, 0x141114] },
+  theo: { model: 'theo.glb', height: 1.78, accent: 0xff7a1e, props: 'none', standIn: [0xc86a1e, 0x1b1a20, 0x171310] },
+  dana: { model: 'dana.glb', height: 1.69, accent: 0x9aa7b8, props: 'tablet', standIn: [0xc9ccd2, 0x3a3d45, 0x5a3a22] },
 };
 
 export class Cast implements CastFactory {

@@ -21,17 +21,22 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { CastRig } from './castRig';
 import { ClipSet, clipPose } from './castClips';
+import { lightBody, lightHair, type Lighten } from './castLight';
 
 export interface CastModel {
   /** The skeleton and the meshes, feet at its origin, facing +Z. */
   readonly figure: THREE.Group;
   readonly rig: CastRig;
   readonly clips: ClipSet;
-  /** How tall it is, metres. */
+  /** How tall it is standing, metres (without the hair). */
   readonly height: number;
+  /** A shoe's sole, from the ankle of a foot flat on the floor: how far under it, how far ahead the tip, how far behind the heel. */
+  readonly sole: { readonly under: number; readonly tip: number; readonly heel: number };
   /** The body (its `onBeforeRender` tells how far the real camera is), and the small things not worth drawing far off. */
   readonly body: THREE.SkinnedMesh;
   readonly small: readonly THREE.Object3D[];
+  /** Drawn light (far off) or in full. */
+  readonly light: Lighten;
   readonly triangles: number;
   dispose(): void;
 }
@@ -116,7 +121,17 @@ export async function loadCastModel(url: string): Promise<CastModel> {
   const top = bones.find((b) => !(b.parent as THREE.Bone | null)?.isBone)!;
   for (const mesh of [...skinned, ...rigid]) { mesh.removeFromParent(); mesh.geometry.dispose(); }
   figure.add(top);
-  const skeleton = new THREE.Skeleton(bones, binds);
+  const idle = gltf.animations.find((c) => c.name === 'idle'), run = gltf.animations.find((c) => c.name === 'run');
+  if (!idle || !run) throw new Error('The model has no idle or run clip');
+  // THEIR OWN BUILD, as the clips hold it: each bone's place on the one before it, and their size (which goes into the places
+  // and the binds, so no bone is scaled and a metre is a metre all the way down to a fingertip)
+  const byName = new Map(bones.map((bone) => [bone.name, bone])), open = new Map(bones.map((bone) => [bone.name, bone.quaternion.clone()]));
+  const stand = clipPose(idle, 0), size = stand.size ?? top.scale.x, sized = new THREE.Matrix4().makeScale(size, size, size);
+  for (const [name, by] of stand.turns) byName.get(name)?.quaternion.copy(by);
+  for (const [name, at] of stand.places) byName.get(name)?.position.copy(at);
+  for (const bone of bones) if (bone !== top) bone.position.multiplyScalar(size);
+  top.scale.setScalar(1);
+  const skeleton = new THREE.Skeleton(bones, binds.map((bind) => bind.premultiply(sized)));
   const made: { dispose(): void }[] = [skeleton];
   const mesh = (kind: Group, material: THREE.Material): THREE.SkinnedMesh | null => {
     const h = heaps[kind];
@@ -142,7 +157,7 @@ export async function loadCastModel(url: string): Promise<CastModel> {
   };
   const bodyMaterial = heaps.body.material!;
   softened(bodyMaterial, 'body');
-  const body = mesh('body', bodyMaterial)!;
+  const body = mesh('body', bodyMaterial)!, lists: Lighten[] = [];
   for (const map of [bodyMaterial.map, bodyMaterial.normalMap, bodyMaterial.roughnessMap]) if (map) made.push(map);
   mesh('kit', softened(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 }), 'kit'));
   if (heaps.hair.material) {
@@ -152,7 +167,8 @@ export async function loadCastModel(url: string): Promise<CastModel> {
     const hair = heaps.hair.material;
     hair.vertexColors = true;
     hair.side = THREE.DoubleSide;
-    mesh('hair', softened(hair, 'hair', (shader) => { shader.fragmentShader = `#undef DOUBLE_SIDED\n${shader.fragmentShader}`; }));
+    const cards = mesh('hair', softened(hair, 'hair', (shader) => { shader.fragmentShader = `#undef DOUBLE_SIDED\n${shader.fragmentShader}`; }));
+    if (cards) lists.push(lightHair(cards.geometry));
     if (hair.map) made.push(hair.map);
   }
   const small: THREE.Object3D[] = [];
@@ -163,34 +179,32 @@ export async function loadCastModel(url: string): Promise<CastModel> {
     made.push(picture);
   }
 
-  // THE JOINTS AND THE CLIPS: standing as the idle's first moment (its loose hands), the elbows and knees read off the run
-  const byName = new Map(bones.map((bone) => [bone.name, bone]));
-  const idle = gltf.animations.find((c) => c.name === 'idle'), run = gltf.animations.find((c) => c.name === 'run');
-  if (!idle || !run) throw new Error('The model has no idle or run clip');
-  const open = new Map(bones.map((bone) => [bone.name, bone.quaternion.clone()]));
-  const stand = clipPose(idle, 0);
-  for (const [name, by] of stand.turns) byName.get(name)?.quaternion.copy(by);
-  if (stand.root) top.position.copy(stand.root);
   // HOW TALL THEY STAND, AND THE FLOOR UNDER THEM, by the points that are really drawn (a file may keep some that no triangle
   // uses). A file's clips may hold a character a little off the floor (its soles are thicker than the feet the clip was
   // made on): everything is brought down by that, so 0 is the floor for every one of them.
   figure.updateMatrixWorld(true);
-  let height = 0, floor = Infinity;
+  let height = 0, floor = Infinity, tip = -Infinity, heel = Infinity;
+  const ankle = byName.get('foot_L')!.getWorldPosition(new THREE.Vector3());
   figure.traverse((part) => {
     const skin = part as THREE.SkinnedMesh;
     if (!skin.isSkinnedMesh || (skin !== body && skin.name !== 'cast kit')) return;
     for (const i of new Set(skin.geometry.index!.array)) {
-      const { y } = skin.getVertexPosition(i, p);
+      const { x, y, z } = skin.getVertexPosition(i, p);
       if (skin === body) height = Math.max(height, y);
       floor = Math.min(floor, y);
+      if (y < ankle.y && x > 0) { tip = Math.max(tip, z - ankle.z); heel = Math.min(heel, z - ankle.z); }
     }
   });
   height -= floor;
   top.position.y -= floor;
+  const sole = { under: ankle.y - floor, tip, heel };
+  // THE JOINTS: standing as the idle's first moment (its loose hands), the elbows and knees read off the run
   const rig = new CastRig(byName, clipPose(run, 0.25).turns, open);
+  // (the two lists last: what is measured above is measured on the full one)
+  lists.push(await lightBody(body.geometry));
   let triangles = 0;
   for (const h of Object.values(heaps)) triangles += h.index.length / 3;
-  return { figure, rig, clips: new ClipSet(rig, gltf.animations, floor), height, body, small, triangles, dispose: () => { figure.removeFromParent(); for (const d of made) d.dispose(); } };
+  return { figure, rig, clips: new ClipSet(rig, gltf.animations, floor), height, sole, body, small, light: (on) => { for (const lit of lists) lit(on); }, triangles, dispose: () => { figure.removeFromParent(); for (const d of made) d.dispose(); } };
 }
 
 /** HOW BRIGHT A PERSON CAN GET: light over `from` counts less and less, and never comes to more than `from` + `more`. */

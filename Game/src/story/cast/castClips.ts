@@ -35,16 +35,21 @@ function readers(clip: THREE.AnimationClip): Map<string, Reader> {
   return out;
 }
 
-/** Every bone's turn in a clip at a moment (`share` of the way through), by name: to hold a pose, or read the elbows' bend. */
-export function clipPose(clip: THREE.AnimationClip, share: number): { turns: Map<string, THREE.Quaternion>; root: THREE.Vector3 | null } {
-  const turns = new Map<string, THREE.Quaternion>();
-  let root: THREE.Vector3 | null = null;
+/**
+ * A clip at a moment (`share` of the way through), by the bones' names: every bone's turn (to hold a pose, or read the elbows'
+ * bend); and where the clip puts each bone on the one before it, and the whole of them their size. (Those do not move: they
+ * are this character's own build, longer in the leg or broader than the skeleton the file rests in.)
+ */
+export function clipPose(clip: THREE.AnimationClip, share: number): { turns: Map<string, THREE.Quaternion>; places: Map<string, THREE.Vector3>; size: number | null } {
+  const turns = new Map<string, THREE.Quaternion>(), places = new Map<string, THREE.Vector3>();
+  let size: number | null = null;
   for (const [name, read] of readers(clip)) {
     const dot = name.lastIndexOf('.'), bone = name.slice(0, dot), v = read(share * clip.duration);
     if (name.endsWith('.quaternion')) turns.set(bone, new THREE.Quaternion(v[0], v[1], v[2], v[3]).normalize());
-    else if (name.endsWith('.position') && bone === 'root') root = new THREE.Vector3(v[0], v[1], v[2]);
+    else if (name.endsWith('.position')) places.set(bone, new THREE.Vector3(v[0], v[1], v[2]));
+    else if (name.endsWith('.scale') && bone === 'root') size = v[0];
   }
-  return { turns, root };
+  return { turns, places, size };
 }
 
 export class ClipSet {

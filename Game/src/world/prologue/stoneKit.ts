@@ -69,11 +69,11 @@ export class StonePile {
   /**
    * A SHEET of (nu + 1) x (nv + 1) points: `place(i, j, out)` says where each is and, if it is dressed, its `uv` in metres
    * (out.w unused). It faces the way "u to v" turns (`flip`: the other). `wrap`: its last column is its first (a tube).
-   * `skip(i, j)`: no stone there (an opening).
+   * `skip(i, j)`: no stone there (an opening). `soft(i, j)`: no sharp edges there, however it bends (worn stone, seen from very near).
    */
   sheet(
     nu: number, nv: number, place: (i: number, j: number, out: THREE.Vector3, uv: THREE.Vector2) => void, paint: Paint,
-    options: { flip?: boolean; wrap?: boolean; skip?: (i: number, j: number) => boolean } = {},
+    options: { flip?: boolean; wrap?: boolean; skip?: (i: number, j: number) => boolean; soft?: (i: number, j: number) => boolean } = {},
   ): void {
     const across = nu + 1, P = new Float32Array(across * (nv + 1) * 3), T = new Float32Array(across * (nv + 1) * 2);
     const p = new THREE.Vector3(), t = new THREE.Vector2();
@@ -104,7 +104,7 @@ export class StonePile {
         if (options.wrap) qi = (qi + nu) % nu;
         if (qi < 0 || qi >= nu || qj < 0 || qj >= nv || (qi === i && qj === j) || options.skip?.(qi, qj)) continue;
         const f = (qj * nu + qi) * 3;
-        if (F[f] * x + F[f + 1] * y + F[f + 2] * z < CREASE) continue;
+        if (F[f] * x + F[f + 1] * y + F[f + 2] * z < (options.soft?.(i, j) ? -0.2 : CREASE)) continue;
         n[0] += F[f]; n[1] += F[f + 1]; n[2] += F[f + 2];
       }
     };

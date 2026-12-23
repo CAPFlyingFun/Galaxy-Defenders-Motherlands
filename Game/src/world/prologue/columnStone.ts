@@ -63,8 +63,8 @@ export class ColumnStone {
         ${CAVE_GLSL}
         // the threads of light at a place in the stone: where two sliding sheets of noise are equal
         float threads(vec2 p, float thin, float speed) {
-          float a = texture2D(uStone, p * vec2(0.31, 0.2) + vec2(0.0, -uLife.y * 0.055 * speed)).a;
-          float b = texture2D(uStone, p * vec2(0.43, 0.27) + vec2(0.37, 0.5 - uLife.y * 0.1 * speed)).a;
+          float a = texture2D(uStone, p * vec2(0.21, 0.105) + vec2(0.0, -uLife.y * 0.03 * speed)).a;
+          float b = texture2D(uStone, p * vec2(0.29, 0.145) + vec2(0.37, 0.5 - uLife.y * 0.052 * speed)).a;
           return 1.0 - smoothstep(0.0, thin, abs(a - b));
         }
         void main() {
@@ -78,8 +78,8 @@ export class ColumnStone {
           float pulse = 0.5 + 0.5 * sin(vAt.y * 1.5 - uLife.y * 1.5 + 0.7 * sin(vUv2.x * 2.0));
           float quick = pow(0.5 + 0.5 * sin(vAt.y * 0.9 - uLife.y * 2.6), 6.0) * uLife.z;
           vec2 p1 = vUv2 + slide * 0.035, p2 = vUv2 + slide * 0.16, p3 = vUv2 + slide * 0.34;
-          float near = threads(p1, 0.035, 1.0), mid = threads(p2 * 0.8 + 3.1, 0.09, 0.7), deep = threads(p3 * 0.5 + 7.7, 0.3, 0.45);
-          float amount = near * (0.55 + 1.0 * pulse + 1.2 * quick) + mid * (0.35 + 0.5 * pulse) + deep * 0.3;
+          float near = threads(p1, 0.034, 1.0), mid = threads(p2 * 0.8 + 3.1, 0.06, 0.7), deep = threads(p3 * 0.55 + 7.7, 0.2, 0.45);
+          float amount = near * (0.25 + 1.3 * pulse + 1.4 * quick) + mid * (0.12 + 0.5 * pulse) + deep * (0.05 + 0.13 * pulse) + 0.02;
           vec3 light0 = mix(vec3(0.03, 0.2, 1.0), vec3(0.42, 0.85, 1.0), clamp(near * (0.35 + pulse * 0.6), 0.0, 1.0)) * amount;
           // (seen through the skin of the stone: less at a slant, and grain in it)
           vec4 grain = texture2D(uStone, vUv2 * 0.9);

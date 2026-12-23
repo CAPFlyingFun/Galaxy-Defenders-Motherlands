@@ -17,8 +17,8 @@
 //
 // WHAT LIGHTS IT (caveLight.ts): the flashlight; a SECOND light (in the passage the beam's own bounce, in the chamber the
 // expedition's work lamp, whose shadow of the column falls across the room); and a LINE of light (in the passage the
-// chamber's blue along the crack, in the chamber the column itself, the leaning fins throwing soft shadows from it). Never
-// more than those three, and a faint light from everywhere.
+// chamber's blue along the crack, in the chamber the column itself, the leaning fins throwing soft shadows from it, over the
+// drop the glow along the floor of the deep). Never more than those three, and a faint light from everywhere.
 //
 // KINDS (each a shader of its own, all built before the first picture, none while playing):
 //   passage   the rock of Scene 1.         chamber   the room: the line of light has fins; the frieze lights the wall.
@@ -77,6 +77,8 @@ export interface StoneOptions {
   topAt?: { value: number };
   /** How far a sliding slab has moved, so its grain moves with it. */
   slid?: { value: THREE.Vector3 };
+  /** This stone's own air (what its distance fades to, how thick), whatever the air is where the camera stands. */
+  air?: { uAirColour: { value: THREE.Color }; uAirDensity: { value: number } };
   /** How each carving glows: (how much, how far the scan has swept across it 0..1), by its number. */
   glows?: { value: THREE.Vector2[] };
 }
@@ -142,15 +144,13 @@ const vec3 SCAN = vec3(0.12, 0.8, 0.6);          // the scanner's and the symbol
 
 float chance(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 
-// A HEIGHT DRAWN ON THE SURFACE (a joint, a groove, a carving), turned into a lean of the surface, from how it changes
-// from this pixel to its neighbours. (h in metres; three.js's own way for bump pictures.)
-vec3 leaned(vec3 n, float dhx, float dhy) {
-  vec3 dx = dFdx(vAt), dy = dFdy(vAt);
-  vec3 r1 = cross(dy, n), r2 = cross(n, dx);
-  float det = dot(dx, r1);
-  if (abs(det) < 1e-12) return n;
-  return normalize(abs(det) * n - sign(det) * (dhx * r1 + dhy * r2));
-}
+// THE WAY SOMETHING GROWS across the surface (a vector along it, how much a metre), from how much it changes from this pixel
+// to its neighbours: how a height drawn on the stone (a joint, a carving) becomes a lean of it.
+vec3 acrossDx, acrossDy; float acrossDet;
+void readAcross(vec3 n) { vec3 dx = dFdx(vAt), dy = dFdy(vAt); acrossDx = cross(dy, n); acrossDy = cross(n, dx); acrossDet = dot(dx, acrossDx); if (abs(acrossDet) < 1e-10) acrossDet = 1e-10; }
+vec3 growing(float ddx, float ddy) { return (ddx * acrossDx + ddy * acrossDy) / acrossDet; }
+// A CUT in the surface at distance j from its middle line: how open its bottom lies (0..1), and how steeply its side falls
+float cutSide(float j, float from, float to) { float k = clamp((j - from) / (to - from), 0.0, 1.0); return 6.0 * k * (1.0 - k) / (to - from); }
 
 void main() {
   vec3 n0 = normalize(vFacing);
@@ -162,7 +162,6 @@ void main() {
   float open = vTint.a;
   float detail = vInfo.x;
   float gloss = vInfo.y;
-  float height = 0.0;
 
   // ---- THE SURFACE, laid on from three sides
   vec3 w = pow(abs(n0), vec3(5.0));
@@ -183,57 +182,61 @@ void main() {
   vec2 lx = sx.xy * 2.0 - 1.0, ly = sy.xy * 2.0 - 1.0, lz = sz.xy * 2.0 - 1.0;
   vec3 lean = w.x * vec3(0.0, lx.y, lx.x) + w.y * vec3(ly.x, 0.0, ly.y) + w.z * vec3(lz.x, lz.y, 0.0);
 
-  // ---- CUT AND LAID BY HAND: blocks and the joints between them, each block its own tone
+  // ---- CUT AND LAID BY HAND: blocks and the joints between them, each block its own tone. (Where a joint is thinner than a
+  // pixel its lean is let go: it would only sparkle)
+  readAcross(n0);
+  float pixel = max(length(dFdx(vAt)), length(dFdy(vAt)));
   float dressed = vInfo.z;
+  vec3 down = vec3(0.0);
   #ifdef FLOOR
   vec2 off = vAt.xz - uMiddle.xy;
   float r = length(off), around = atan(off.x, off.y) - uMiddle.z;
+  vec3 outward = vec3(off.x / r, 0.0, off.y / r), onward = vec3(outward.z, 0.0, -outward.x);
   // (rings of paving, each a course 1.13 m deep, its stones about 1.6 m long)
   float course = floor(r / 1.13), stones = max(6.0, floor(6.2831853 * (course + 0.5) * 1.13 / 1.6));
   float along = (around / 6.2831853 + 2.0) * stones + 0.5 * mod(course, 2.0);
-  float inC = fract(r / 1.13) * 1.13, inS = fract(along) * 1.6;
-  float joint = min(min(inC, 1.13 - inC), min(inS, 1.6 - inS));
+  float inC = fract(r / 1.13) * 1.13, inS = fract(along) * 1.6, tall = 1.13, wide = 1.6;
   float block = chance(vec2(course, mod(floor(along), stones)));
-  // the grooves: three rings and twelve spokes, about 10 cm across
-  float ring = min(abs(r - 4.2), min(abs(r - 7.6), abs(r - 11.2)));
-  float turn = mod(around + 6.2831853, 0.52359878) - 0.26179939;
-  float spoke = r > 2.6 && r < 11.2 ? abs(turn) * r : 9.0;
-  float groove = min(ring, spoke);
-  float cut = 1.0 - smoothstep(0.035, 0.07, groove);
   dressed = 1.0;
   #else
   vec2 laid = vec2(vUv2.x, vUv2.y / 0.86);
   float course = floor(laid.y);
   laid.x = laid.x / 1.72 + chance(vec2(course, 7.0));
-  float inC = (laid.y - course) * 0.86, inS = fract(laid.x) * 1.72;
-  float joint = min(min(inC, 0.86 - inC), min(inS, 1.72 - inS));
+  float inC = (laid.y - course) * 0.86, inS = fract(laid.x) * 1.72, tall = 0.86, wide = 1.72;
   float block = chance(vec2(floor(laid.x), course));
+  vec3 outward = growing(dFdx(vUv2.y), dFdy(vUv2.y)), onward = growing(dFdx(vUv2.x), dFdy(vUv2.x));
   #endif
   if (dressed > 0.01) {
-    float worn = 0.008 + 0.02 * s.b;
-    height -= dressed * 0.014 * (1.0 - smoothstep(worn, worn + 0.016, joint));
+    float toC = min(inC, tall - inC), toS = min(inS, wide - inS), joint = min(toC, toS), worn = 0.006 + 0.02 * s.b;
+    vec3 way = toC < toS ? outward * (inC < tall * 0.5 ? 1.0 : -1.0) : onward * (inS < wide * 0.5 ? 1.0 : -1.0);
+    down += way * (dressed * 0.013 * cutSide(joint, worn, worn + 0.02) * (1.0 - smoothstep(0.007, 0.022, pixel)));
     colour *= 1.0 + dressed * (0.34 * block - 0.17);
-    open *= 1.0 - dressed * 0.55 * (1.0 - smoothstep(worn * 0.6, worn + 0.012, joint));
+    open *= 1.0 - dressed * 0.6 * (1.0 - smoothstep(worn * 0.6, worn + 0.014 + pixel, joint)) * (1.0 - smoothstep(0.02, 0.07, pixel));
     lean *= 1.0 - 0.55 * dressed;
   }
   #ifdef FLOOR
-  height -= 0.05 * cut;
-  open *= 1.0 - 0.5 * cut;
+  // the grooves: three rings and twelve spokes, about 10 cm across
+  float ringAt = r < 5.9 ? 4.2 : r < 9.4 ? 7.6 : 11.2, ring = abs(r - ringAt);
+  float turn = mod(around + 6.2831853, 0.52359878) - 0.26179939;
+  float spoke = r > 2.6 && r < 11.2 ? abs(turn) * r : 9.0;
+  float groove = min(ring, spoke), cut = 1.0 - smoothstep(0.03, 0.055 + pixel * 0.5, groove);
+  { vec3 way = ring < spoke ? outward * sign(r - ringAt) : onward * sign(turn);
+    down += way * (0.045 * cutSide(groove, 0.03, 0.06) * (1.0 - smoothstep(0.012, 0.04, pixel))); }
+  open *= 1.0 - 0.6 * cut;
   #endif
 
   // ---- CARVED: the symbols, from their picture (red how deep, green the symbol sharp, blue its halo)
-  float dhx = dFdx(height), dhy = dFdy(height);
   #ifdef CARVED
   vec4 c0 = texture2D(uCarvings, vUv2);
   float cx = texture2D(uCarvings, vUv2 + dFdx(vUv2)).r, cy = texture2D(uCarvings, vUv2 + dFdy(vUv2)).r;
-  dhx = -(cx - c0.r) * 0.03; dhy = -(cy - c0.r) * 0.03;
+  down -= growing(cx - c0.r, cy - c0.r) * 0.03;
   float mark = c0.g, halo = c0.b;
   // (dirt lies in the cut; its edges are worn pale)
   colour *= 1.0 - 0.62 * c0.r;
   colour += vTint.rgb * 0.55 * smoothstep(0.1, 0.3, c0.r) * (1.0 - smoothstep(0.3, 0.62, c0.r));
   open *= 1.0 - 0.3 * c0.r;
   #endif
-  n = leaned(n, dhx, dhy);
+  n = normalize(n - down);
 
   // ---- ROUGH: the picture's lean, its hollows dark, its grains of tone
   n = normalize(n + lean * (detail * 1.25));
@@ -245,7 +248,7 @@ void main() {
   float pool = rocky * smoothstep(0.62, 0.9, wet) * smoothstep(0.8, 0.98, n0.y);
   n = normalize(mix(n, n0, pool * 0.93));
   colour *= 1.0 - 0.42 * wet * rocky;
-  float rough = mix(mix(0.93, 0.3, wet), 0.09, pool);
+  float rough = mix(mix(0.93, 0.42, wet), 0.1, pool);
 
   // ---- THE LIGHT: at most three, and the faint one from everywhere
   vec3 lit = mix(uGroundLight, uSkyLight, 0.5 + 0.5 * n.y) * open * hollow;
@@ -278,8 +281,12 @@ void main() {
   float t = clamp(dot(vAt - uLineFrom, line) / max(1e-4, dot(line, line)), 0.0, 1.0);
   to = uLineFrom + line * t - vAt;
   d2 = length(to);
-  l = to / max(d2, 1e-4);
-  light = uLineColour * (mix(uLineShape.z, 1.0, t) * fallOff(d2, uLineShape.x, uLineShape.y));
+  #if !defined(ROOM) && !defined(CLIFF)
+  // (the crack's light comes IN, from the chamber's end: it rakes along the walls, and every edge of them stands out)
+  to += normalize(line) * (1.6 * (1.0 - t * t));
+  #endif
+  l = to / max(length(to), 1e-4);
+  light = uLineColour * (mix(uLineShape.z, 1.0, t) * fallOff(max(d2, 1.3), uLineShape.x, uLineShape.y));
   #ifdef ROOM
   // (the three fins stand in its way: soft dark rays out across the floor and up the wall)
   { vec2 o = vAt.xz - uMiddle.xy; float away = length(o); o /= max(away, 1e-3);
@@ -303,7 +310,7 @@ void main() {
   // (the light runs out along the grooves from the middle, brighter where it has just come)
   { float run = smoothstep(uFlow.x + 0.4, uFlow.x - 0.6, r) * uFlow.y;
     float move = 0.78 + 0.22 * sin(r * 1.4 - uTime * 2.6) + 0.5 * exp(-abs(r - uFlow.x) * 1.2);
-    glow += ENERGY * run * move * (1.5 * cut + colour * 5.0 * exp(-groove * 7.0) * (1.0 - cut)); }
+    glow += ENERGY * run * move * (0.95 * cut + colour * 2.6 * exp(-groove * 5.5) * (1.0 - cut)); }
   #endif
   #ifdef CARVED
   { float amount, swept;
@@ -320,9 +327,8 @@ void main() {
   // ---- THE AIR between it and the eye
   vec3 air = uAirColour;
   #ifdef CLIFF
-  // (lit from far below: the drop's own faint blue, strongest on what faces down into it)
-  result += colour * vec3(0.05, 0.13, 0.26) * uOwnGlow.x * (0.55 - 0.45 * n.y) * smoothstep(60.0, -110.0, vAt.y) * hollow;
-  air *= mix(0.5, 1.7, smoothstep(40.0, -120.0, vAt.y));
+  // (brighter toward the glow in the deep, darker under the vault)
+  air *= mix(0.35, 1.9, smoothstep(60.0, -130.0, vAt.y));
   #endif
   result = mix(air, result, throughAir(far));
   // (a grain of noise under one step of the screen's brightness: dark slopes of light would show as bands)
@@ -344,7 +350,7 @@ export function stoneMaterial(kind: StoneKind, light: PlaceLight, options: Stone
   return new THREE.ShaderMaterial({
     name: `stone ${kind}`, defines, vertexShader: VERTEX, fragmentShader: FRAGMENT,
     uniforms: {
-      ...CAVE, ...light, uWall: { value: tiles.wall }, uGround: { value: tiles.ground },
+      ...CAVE, ...light, ...options.air, uWall: { value: tiles.wall }, uGround: { value: tiles.ground },
       uTopAt: options.topAt ?? { value: 1e6 }, uSlid: options.slid ?? { value: new THREE.Vector3() },
       ...(kind === 'carved' ? { uCarvings: { value: options.carvings ?? null }, uGlows: options.glows ?? { value: Array.from({ length: MOST_GLOWS }, () => new THREE.Vector2(0, 2)) } } : {}),
     },

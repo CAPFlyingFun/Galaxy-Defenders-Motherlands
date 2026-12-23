@@ -189,7 +189,7 @@ export function doorRock(pile: StonePile, plan: RoomPlan, at: { x: number; z: nu
 
 /** THE STRUCTURE'S STONE: the stepped dais, three fins leaning in, the ring they hold up. */
 export function structure(pile: StonePile, plan: RoomPlan): void {
-  const { cx, cz } = plan, cut = look([CUT[0] * 1.1, CUT[1] * 1.1, CUT[2] * 1.12], 0.55, 0, 0.0);
+  const { cx, cz } = plan, cut = look([CUT[0] * 0.95, CUT[1] * 0.95, CUT[2] * 0.98], 0.45, 0.05);
   pile.turned(cx, cz, [[2.78, -0.02], [2.78, 0.09], [2.74, 0.125], [2.5, 0.125], [2.48, 0.14], [2.48, 0.215], [2.44, 0.25], [0.9, 0.25]], 56, (x, y, z, o) => {
     const t = 0.9 + 0.25 * noise3(x * 1.2, y, z * 1.2);
     for (let k = 0; k < 3; k++) o.tint[k] = CUT[k] * 1.12 * t;
@@ -349,8 +349,8 @@ export function slab(half: number, height: number, thick: number, lit: boolean):
   const pile = new StonePile(), ROWS = Math.round(height / 0.17), t = thick / 2, b = 0.05;
   const sunk = (y: number): number => { const f = [[0.34, height * 0.5 - 0.1], [height * 0.5 + 0.1, height - 0.3]]; return f.some(([a, c]) => y > a && y < c) ? 1 : 0; };
   const heights: number[] = [0, 0.05];
-  for (const y of [0.1, 0.155, 0.33, 0.37, height * 0.5 - 0.13, height * 0.5 - 0.09, height * 0.5 + 0.09, height * 0.5 + 0.13, height - 0.31, height - 0.27, height]) heights.push(y);
-  for (let k = 1; k < ROWS; k++) { const y = (height * k) / ROWS; if (heights.every((q) => Math.abs(q - y) > 0.06)) heights.push(y); }
+  for (const y of [0.09, 0.094, 0.124, 0.128, 0.33, 0.37, height * 0.5 - 0.13, height * 0.5 - 0.09, height * 0.5 + 0.09, height * 0.5 + 0.13, height - 0.31, height - 0.27, height]) heights.push(y);
+  for (let k = 1; k < ROWS; k++) { const y = (height * k) / ROWS; if (y > 0.2 && heights.every((q) => Math.abs(q - y) > 0.06)) heights.push(y); }
   heights.sort((p, q) => p - q);
   // (round it: down one face, round the edge, back along the other)
   const inX = half - 0.24, line: [number, number, number][] = [[-half, -t + b, 0], [-half, t - b, 0], [-half + b, t, 0], [-inX, t, 0], [-inX + 0.035, t, 1], [inX - 0.035, t, 1], [inX, t, 0], [half - b, t, 0], [half, t - b, 0], [half, -t + b, 0], [half - b, -t, 0], [inX, -t, 0], [inX - 0.035, -t, 1], [-inX + 0.035, -t, 1], [-inX, -t, 0], [-half + b, -t, 0], [-half, -t + b, 0]];
@@ -359,7 +359,7 @@ export function slab(half: number, height: number, thick: number, lit: boolean):
     out.set(x * (1 - foot / half), y, z - Math.sign(z) * (deep + foot));
     uv.set(x, y);
   }, (x, y, _z, o) => {
-    const glow = lit && y > 0.095 && y < 0.16 && Math.abs(x) < half - 0.1, n = 0.85 + 0.3 * noise3(x * 1.3, y * 1.3, 5);
+    const glow = lit && y > 0.092 && y < 0.126 && Math.abs(x) < half - 0.1, n = 0.85 + 0.3 * noise3(x * 1.3, y * 1.3, 5);
     for (let k = 0; k < 3; k++) o.tint[k] = glow ? BLUE[k] : DARK[k] * 1.35 * n;
     o.tint[3] = 1 - 0.3 * sunk(y); o.info[0] = glow ? 0 : 0.8; o.info[1] = 0.05; o.info[2] = 0; o.info[3] = glow ? 0.5 : 0;
   }, { wrap: true });

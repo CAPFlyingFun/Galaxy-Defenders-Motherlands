@@ -1,346 +1,320 @@
 // ============================================================================
-// headquarters.ts -- THE OPENING DEMO'S SCENE 4: A.R.C.H. HEADQUARTERS, THE MORNING AFTER (Mary; a BLOCKOUT).
+// headquarters.ts -- THE OPENING DEMO'S SCENE 4: A.R.C.H. HEADQUARTERS, THE MORNING AFTER (Mary).
 //
-// Joshua's opening demo, Draft 1 (2026-11-22; docs/plan/MOTHERLANDS_PLAN.md section 5): "DAY 10 | 08:16 | A.R.C.H.
-// HEADQUARTERS: morning sun, terminals, a coffee machine. A colleague: 'You're here early.' / 'Couldn't sleep.' Nothing
-// from John yet. The camera moves behind her and the player takes over. Objective: Check the latest expedition
-// reports." The draft's notes: the chamber and headquarters are SEPARATE LIGHT SCENES (the island is not loaded).
+// Joshua's opening demo, Draft 2 (docs/plan/OPENING_DEMO_DRAFT_2.md): "Shot: low morning sun through tall windows. A hand
+// takes a mug. The camera lifts to Mary"; then she walks to her terminal by the windows. A SEPARATE LIGHT SCENE (the island
+// is not loaded), all of it made in code: nothing is downloaded for it.
 //
-// A BLOCKOUT (plain shapes, real light; the art later), all made in code, nothing to download:
+//   THE ROOM      14 x 11 m under a 3.5 m ceiling. East, five TALL WINDOWS and a bright morning beyond them; the sun comes
+//                 in low through them and lies in long bars across the oak floor and along the south wall.
+//   THE COFFEE    a counter along the south wall in that light, the machine on it, and THE MUG (hqMug.ts).
+//   MARY'S DESK   by the windows, her own things on it; its screen shows her terminal (ui/terminal.ts, `showOnScreen`).
+//   THE MIDDLE    four desks back to back; a planning table by the door; the big display on the north wall.
+//   THE RACK      on the north wall by Mary's desk, her belt and guns on it (beltRack.ts): PUT ON BELT, TAKE OFF BELT.
 //
-//   THE ROOM      an open-plan office 16 x 11 m under a 3.2 m ceiling: pale floor, white walls, light panels in the
-//                 ceiling; along its east side TALL WINDOWS, the low morning sun coming in through them (the scene's
-//                 key light, its shadows if Real shadows are on) and a bright morning outside (hills, palms, sky: a
-//                 picture made in code on a backdrop beyond the glass).
-//   THE TERMINALS four desks with monitors glowing their A.R.C.H. screens; MARY'S by the windows: READ REPORTS.
-//   THE COFFEE    a counter by the door with the coffee machine on it (COFFEE: a cup, if she wants one).
-//   THE WALL      a big display on the north wall: A.R.C.H. FIELD OPERATIONS and the expedition's last check-in.
-//   THE RACK      on the north wall by Mary's desk, her belt and guns hanging on it (beltRack.ts, 2026-12-23): PUT ON
-//                 BELT, TAKE OFF BELT.
-//   DANA          one of the story's cast (story/cast/), by the middle desks: `colleagueStand`.
+// HOW IT IS DRAWN FOR A PHONE: everything that stands still is ONE draw (hqBuild.ts), its soft light worked out once as it is
+// made (hqLight.ts), the sun through the windows worked out for each pixel (hqMaterial.ts). The scene's own sun still lights
+// Mary and Dana and throws their shadows; what keeps it off them is `shade`, the window wall in a few plain boxes that are
+// never seen, only cast.
 //
-// What the game asks of it: where Mary can stand (`walls`: inside the room, round the desks and the counter), where
-// the camera may go (`keepClear`: inside the walls, under the ceiling, `ceiling`), its lights (`light`), and its parts
-// for the story (story/chapters/maryHeadquarters.ts).
+// What the game asks of it: where Mary can stand (`walls`), where the camera may go (`keepClear`, `ceiling`), its lights
+// (`light`), and its spots for the story (story/chapters/maryHeadquarters.ts).
 // ============================================================================
-
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Walls } from '../../input/playerMotion';
-import type { GroundPoint } from '../collision';
-import { HEROINE_RADIUS } from '../collision';
+import type { SignalPattern, StandSpot } from '../../story/contracts';
 import { seeded } from '../../story/glyphs';
+import type { GroundPoint } from '../collision';
 import { BeltRack } from './beltRack';
+import { HqAir, glowMaterial } from './hqAir';
+import { HqBuilder, LIGHT_SCALE } from './hqBuild';
+import { PAINT, bladePlant, broadPlant, byTheDoor, coffeeCounter, framed, lowCabinet, marysDesk, middleDesks, planningTable, shelves, smallPlant, type Fitting, type ScreenSpot } from './hqFurniture';
+import { RoomLight, sunShadows } from './hqLight';
+import { FEET, floorMaterial, hqUniforms, roomMaterial } from './hqMaterial';
+import { CounterMug } from './hqMug';
+import { SHEET, boardsPicture, sheetPicture } from './hqPictures';
+import { ROOM, SUN, SUN_LIGHT, WINDOWS } from './hqRoom';
 
-/** The room: its half width (x), half depth (z) and its ceiling (metres). GAME TUNING (a blockout). */
-const HALF_X = 8, HALF_Z = 5.5, CEILING = 3.2;
 /** Where along the north wall the belt rack hangs (its middle). */
 const RACK_X = 3.7;
-/** The windows' sill and head heights, along the east wall. */
-const SILL = 0.55, HEAD = 2.85;
+/** How near her middle comes to a thing's edge (metres): near enough to reach what stands on a desk or the counter. */
+const BODY = 0.27;
+const P = PAINT;
 
 /** A box in the room that stops her (its middle, half sizes), axis-aligned. */
 interface Block { x: number; z: number; hx: number; hz: number }
+/** A thing the story uses here: where it is (its middle) and where she stands to use it, facing it. */
+export interface HqThing { readonly at: THREE.Vector3; readonly standAt: StandSpot }
 
-/** A thing the story uses here: where it is (its middle) and where she stands to use it. */
-export interface HqThing { readonly at: THREE.Vector3; readonly standAt: { x: number; z: number } }
-
-/** The monitors' screens: lines of an A.R.C.H. desktop, made in code. */
-function screenPicture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256; canvas.height = 160;
-  const g = canvas.getContext('2d');
-  const random = seeded(11);
-  if (g) {
-    g.fillStyle = '#0d2236'; g.fillRect(0, 0, 256, 160);
-    g.fillStyle = '#5ee8c8'; g.font = '700 14px system-ui, sans-serif'; g.fillText('A.R.C.H.', 10, 22);
-    g.fillStyle = 'rgba(94, 232, 200, 0.35)'; g.fillRect(10, 30, 236, 2);
-    for (let k = 0; k < 9; k++) {
-      g.fillStyle = `rgba(200, 225, 245, ${0.3 + random() * 0.4})`;
-      g.fillRect(10, 42 + k * 12, 40 + random() * 180, 5);
-    }
-    g.strokeStyle = 'rgba(94, 232, 200, 0.7)'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(170, 140);
-    for (let k = 0; k < 8; k++) g.lineTo(170 + k * 10, 140 - random() * 40);
-    g.stroke();
-  }
-  const picture = new THREE.CanvasTexture(canvas);
-  picture.colorSpace = THREE.SRGBColorSpace;
-  return picture;
-}
-
-/** The big wall display: A.R.C.H. FIELD OPERATIONS, an island's outline with the site marked, the last check-in. */
-function wallPicture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024; canvas.height = 512;
-  const g = canvas.getContext('2d');
-  if (g) {
-    const grad = g.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0, '#0b1a2b'); grad.addColorStop(1, '#10263b');
-    g.fillStyle = grad; g.fillRect(0, 0, 1024, 512);
-    g.fillStyle = '#5ee8c8'; g.font = '800 44px system-ui, sans-serif'; g.fillText('A.R.C.H.', 40, 70);
-    g.fillStyle = '#9fc2dd'; g.font = '600 24px system-ui, sans-serif'; g.fillText('FIELD OPERATIONS', 40, 104);
-    // (an island's outline, made from a wobbling circle: which island is not decided, so it is no real one)
-    g.strokeStyle = 'rgba(94, 232, 200, 0.8)'; g.lineWidth = 3;
-    g.beginPath();
-    const random = seeded(5);
-    const bumps = Array.from({ length: 9 }, () => random());
-    for (let k = 0; k <= 90; k++) {
-      const a = (k / 90) * Math.PI * 2;
-      let r = 150;
-      bumps.forEach((b, i) => { r += Math.sin(a * (i + 2) + b * 6) * (14 / (i + 1)); });
-      const x = 300 + Math.cos(a) * r * 1.15, y = 310 + Math.sin(a) * r * 0.82;
-      if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
-    }
-    g.closePath(); g.stroke();
-    g.fillStyle = 'rgba(94, 232, 200, 0.08)'; g.fill();
-    g.fillStyle = '#ffb347'; g.beginPath(); g.arc(352, 268, 9, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = 'rgba(255, 179, 71, 0.6)'; g.beginPath(); g.arc(352, 268, 18, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = '#eaf2ff'; g.font = '700 26px system-ui, sans-serif';
-    g.fillText('EXPEDITION · SUBSURFACE SITE', 560, 200);
-    g.fillStyle = '#9fc2dd'; g.font = '500 22px system-ui, sans-serif';
-    g.fillText('Day 10 of 10', 560, 240);
-    g.fillText('Last check-in: Day 9, 07:58', 560, 276);
-    g.fillText('Next scheduled: Day 10, 12:00', 560, 312);
-    g.fillStyle = '#ffb347'; g.fillText('Status: awaiting contact', 560, 348);
-  }
-  const picture = new THREE.CanvasTexture(canvas);
-  picture.colorSpace = THREE.SRGBColorSpace;
-  picture.anisotropy = 4;
-  return picture;
-}
-
-/** Outside the windows: a bright morning, hills and palms against the sky. */
-function outsidePicture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024; canvas.height = 384;
-  const g = canvas.getContext('2d');
-  const random = seeded(77);
-  if (g) {
-    const sky = g.createLinearGradient(0, 0, 0, 384);
-    sky.addColorStop(0, '#8fc4ec'); sky.addColorStop(0.55, '#d8ecf7'); sky.addColorStop(0.8, '#fff1d6'); sky.addColorStop(1, '#f6e3bd');
-    g.fillStyle = sky; g.fillRect(0, 0, 1024, 384);
-    // (the sun's glow, low to the left of the windows)
-    const sun = g.createRadialGradient(260, 250, 4, 260, 250, 220);
-    sun.addColorStop(0, 'rgba(255, 250, 230, 1)'); sun.addColorStop(0.15, 'rgba(255, 236, 190, 0.7)'); sun.addColorStop(1, 'rgba(255, 236, 190, 0)');
-    g.fillStyle = sun; g.fillRect(0, 0, 1024, 384);
-    // hills, far (hazed) and near
-    for (const [y0, colour, amp] of [[250, '#9db8a6', 40], [295, '#5f8a62', 30]] as const) {
-      g.fillStyle = colour; g.beginPath(); g.moveTo(0, 384);
-      for (let x = 0; x <= 1024; x += 16) g.lineTo(x, y0 - Math.sin(x * 0.006 + y0) * amp - Math.sin(x * 0.021) * amp * 0.3);
-      g.lineTo(1024, 384); g.closePath(); g.fill();
-    }
-    // palms
-    g.strokeStyle = '#2f4a32'; g.fillStyle = '#2f4a32';
-    for (let k = 0; k < 7; k++) {
-      const x = 60 + random() * 900, base = 384, top = 230 + random() * 60;
-      g.lineWidth = 5; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + 14, (base + top) / 2, x + 8, top); g.stroke();
-      for (let f = 0; f < 7; f++) {
-        const a = -Math.PI + (f / 6) * Math.PI;
-        g.lineWidth = 3; g.beginPath(); g.moveTo(x + 8, top);
-        g.quadraticCurveTo(x + 8 + Math.cos(a) * 30, top + Math.sin(a) * 18 - 6, x + 8 + Math.cos(a) * 52, top + 18);
-        g.stroke();
-      }
-    }
-  }
-  const picture = new THREE.CanvasTexture(canvas);
-  picture.colorSpace = THREE.SRGBColorSpace;
-  return picture;
-}
+/** THE SCENE'S OWN TWO LIGHTS here (GAME TUNING): the sky's soft light, from the windows' side; and round a face lit by a screen. */
+const MORNING = Object.freeze({ sky: 0xe8f0fa, ground: 0xb79f82, soft: 2.15, from: [1, 0.95, 0.15] as const });
+const BY_SCREEN = Object.freeze({ sky: 0xb4efe6, ground: 0x141c26, soft: 2.3, room: 0.17, sun: 0.0, seconds: 0.9 });
 
 export class Headquarters {
   readonly group = new THREE.Group();
   readonly walls: Walls;
-  readonly ceiling = CEILING;
-  /** Where Mary starts (by the door, looking in at the room) and the way she faces. */
-  readonly start: { x: number; z: number; yaw: number };
-  /** Her terminal (READ REPORTS), the coffee machine (COFFEE), and the colleague (TALK). */
+  readonly ceiling = ROOM.ceiling;
+  /** Where Mary is as the scene begins: at the coffee counter, facing it. */
+  readonly start: StandSpot;
+  /** Her terminal. */
   readonly terminal: HqThing;
-  readonly coffee: HqThing;
-  readonly colleagueAt: THREE.Vector3;
+  /** Dana: by Mary at the counter; at her own desk after; behind Mary's shoulder for the signal. And the ways between. */
+  readonly dana: { readonly counter: StandSpot; readonly desk: StandSpot; readonly shoulder: StandSpot; readonly toDesk: readonly { x: number; z: number }[]; readonly toShoulder: readonly { x: number; z: number }[] };
+  /** (where the stage stands Dana as it opens, and what she looks at: the wall display) */
+  readonly colleagueStand: StandSpot;
+  readonly colleagueLook = new THREE.Vector3(-1.1, 1.8, ROOM.north);
   /** The rack her belt and guns hang on, and where it is (PUT ON BELT). */
   readonly rack = new BeltRack();
   readonly rackAt: THREE.Vector3;
+  /** Mary's mug, where it stands filled (under the machine), and where she puts it down. */
+  readonly mug: CounterMug;
+  readonly mugFilled: THREE.Vector3;
+  readonly mugDown: THREE.Vector3;
+  /** Mary's screen: its middle and its size (it faces -x). */
+  readonly screen: ScreenSpot;
   /** What the story has done here (for the minimap's dots). */
-  readonly done = { reports: false, coffee: false };
-  private readonly blocks: Block[] = [];
-  /** Dana's spot by the middle desks, the way she stands, and what she looks at (the wall display). */
-  readonly colleagueStand: { readonly x: number; readonly z: number; readonly yaw: number };
-  readonly colleagueLook = new THREE.Vector3(-0.6, 1.8, HALF_Z);
+  readonly done = { reports: false };
   /** Who stands in the room, as circles on the floor (the story's cast: story/stages/headquartersStage.ts). */
   crowd: ((out: { x: number; z: number; r: number }[]) => void) | null = null;
+  /** How long it took to make, and how much there is of it (for the tests). */
+  readonly made: { ms: number; triangles: number; draws: number };
+
+  private readonly blocks: Block[] = [];
   private readonly people: { x: number; z: number; r: number }[] = [];
-  private readonly screens: THREE.MeshBasicMaterial;
-  private readonly disposables: { dispose(): void }[] = [];
-  private time = 0;
+  private readonly own: { dispose(): void }[] = [];
+  private readonly uniforms = hqUniforms();
+  private readonly air: HqAir;
+  private readonly blink = { value: 0.15 };
+  /** Told each frame of play how much time went by (her terminal draws itself on it). */
+  eachFrame: ((dt: number) => void) | null = null;
+  private beeping: { pattern: SignalPattern; t: number } | null = null;
+  private readonly screenMaterial = new THREE.MeshBasicMaterial({ color: 0x0c2030 });
+  private screenPicture: THREE.CanvasTexture | null = null;
+  private lights: { sky: THREE.HemisphereLight; key: THREE.DirectionalLight } | null = null;
+  /** How much the room has given way to a screen's light on a face (0..1), and where that is wanted. */
+  private byScreen = 0;
+  private wantByScreen = 0;
+  private readonly shadeMesh = this.shade();
+  private readonly tint = new THREE.Color();
+  private readonly way = new THREE.Vector3();
 
   constructor() {
-    const solid: THREE.BufferGeometry[] = [];
-    const glow: THREE.BufferGeometry[] = [];
-    const colour = new THREE.Color();
-    /** A box of one colour into the room's one draw (`block`: it stops her, as a floor rectangle). */
-    const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex: number, block = false): void => {
-      const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
-      g.deleteAttribute('uv');
-      g.translate(x, y, z);
-      const n = (g.attributes.position as THREE.BufferAttribute).count;
-      const c = new Float32Array(n * 3);
-      colour.set(hex);
-      for (let i = 0; i < n; i++) { c[i * 3] = colour.r; c[i * 3 + 1] = colour.g; c[i * 3 + 2] = colour.b; }
-      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      solid.push(g);
-      if (block) this.blocks.push({ x, z, hx: w / 2, hz: d / 2 });
-    };
-    /** A flat glowing picture (screens, the wall display, the ceiling's panels): `u0..u1` of its picture. */
-    const plane = (w: number, h: number, x: number, y: number, z: number, turnY: number, tiltX = 0, list = glow): THREE.BufferGeometry => {
-      const g = new THREE.PlaneGeometry(w, h);
-      g.rotateX(tiltX);
-      g.rotateY(turnY);
-      g.translate(x, y, z);
-      list.push(g);
-      return g;
-    };
+    const began = performance.now();
+    this.group.name = 'headquarters';
+    const room = new HqBuilder(), glow = new HqBuilder(), f: Fitting = { room, glow, random: seeded(23) };
+    const block = (x0: number, z0: number, x1: number, z1: number): void => { this.blocks.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: Math.abs(x1 - x0) / 2, hz: Math.abs(z1 - z0) / 2 }); };
 
-    // ---- THE ROOM: floor, ceiling, walls (the east wall round its windows) ------------------------------------------
-    box(HALF_X * 2 + 0.4, 0.1, HALF_Z * 2 + 0.4, 0, -0.05, 0, 0xb9b5ad);
-    box(HALF_X * 2 + 0.4, 0.1, HALF_Z * 2 + 0.4, 0, CEILING + 0.05, 0, 0xf2f2ef);
-    box(HALF_X * 2, CEILING, 0.2, 0, CEILING / 2, -HALF_Z - 0.1, 0xe6e3dd);   // south
-    box(HALF_X * 2, CEILING, 0.2, 0, CEILING / 2, HALF_Z + 0.1, 0xe6e3dd);    // north
-    box(0.2, CEILING, HALF_Z * 2, -HALF_X - 0.1, CEILING / 2, 0, 0xe2dfd8);   // west (the door's)
-    // (east: the sill, the head over the windows, and mullions between the panes)
-    box(0.2, SILL, HALF_Z * 2, HALF_X + 0.1, SILL / 2, 0, 0xd8d5ce);
-    box(0.2, CEILING - HEAD, HALF_Z * 2, HALF_X + 0.1, (CEILING + HEAD) / 2, 0, 0xd8d5ce);
-    for (let z = -HALF_Z; z <= HALF_Z + 0.01; z += 2.2) box(0.24, HEAD - SILL, 0.16, HALF_X + 0.1, (SILL + HEAD) / 2, z, 0x40454c);
-    // (a skirting and the door's frame, on the west wall)
-    box(0.06, 0.1, HALF_Z * 2, -HALF_X + 0.03, 0.05, 0, 0x7a776f);
-    box(0.08, 2.2, 1.1, -HALF_X + 0.04, 1.1, -1.2, 0x8c7a62);
+    this.shell(f);
+    // ---- THE MIDDLE OF THE ROOM
+    middleDesks(f, 0.3, 0.25);
+    block(-0.5, -1.4, 1.1, 1.9);
+    for (const [x, z] of [[1.63, -0.73], [1.72, 0.87], [-0.98, -0.47], [-1.2, 1.3]]) block(x - 0.27, z - 0.27, x + 0.27, z + 0.27);
+    // ---- MARY'S DESK, and where she stands at it
+    const desk = { x: 5.62, z: 3.0 };
+    this.screen = marysDesk(f, desk.x, desk.z);
+    block(desk.x - 0.44, desk.z - 0.98, desk.x + 0.44, desk.z + 0.98);
+    block(desk.x - 1.46, desk.z + 0.78, desk.x - 0.98, desk.z + 1.26);
+    this.terminal = { at: this.screen.at.clone(), standAt: { x: desk.x - 0.44 - BODY - 0.03, z: desk.z, yaw: Math.PI / 2 } };
+    // ---- THE COFFEE, and what stands along the south wall beside it
+    const counter = coffeeCounter(f, -0.35, 2.85);
+    block(-1.15, ROOM.south, 2.87, ROOM.south + 0.68);
+    shelves(f, 3.55, 6.15);
+    block(3.55, ROOM.south, 6.15, ROOM.south + 0.38);
+    this.mugFilled = counter.tray.clone();
+    this.mugDown = new THREE.Vector3(counter.tray.x - 0.42, counter.top, ROOM.south + 0.5);
+    this.start = { x: counter.tray.x - 0.12, z: ROOM.south + 0.68 + BODY + 0.01, yaw: Math.PI };
+    // ---- BY THE DOOR, and the north wall
+    byTheDoor(f);
+    block(ROOM.west, -5.4, ROOM.west + 0.48, -3.42); block(ROOM.west, -2.5, ROOM.west + 0.2, -2.2);
+    planningTable(f, -3.35, 1.75);
+    block(-3.95, 1.15, -2.75, 2.35);
+    lowCabinet(f, -2.9, 0.7);
+    block(-2.9, ROOM.north - 0.48, 0.7, ROOM.north);
+    // ---- PLANTS
+    broadPlant(f, 7.15, -4.75, 2.15, P.leafDeep, P.stone, 34, 0.33); block(6.95, -4.95, 7.35, -4.55);
+    broadPlant(f, -5.35, 4.75, 1.9, P.leaf, P.white, 30, 0.3); block(-5.55, 4.55, -5.15, 4.95);
+    bladePlant(f, 7.35, 0, 4.85, 1.45, P.clay, 13); block(7.15, 4.65, 7.55, 5.05);
+    [[-2.35, 1.0, P.clay], [-1.95, 0.8, P.white], [0.35, 1.15, P.stone], [2.45, 0.9, P.teal]].forEach(([z, scale, look]) => smallPlant(f, ROOM.east - 0.17, WINDOWS.sill + 0.02, z as number, scale as number, look as typeof P.clay));
 
-    // ---- THE DESKS: two rows of two, each a top, legs, a chair and a monitor (its screen glows) ---------------------
-    const desk = (x: number, z: number, faceX: number): { screen: THREE.Vector3 } => {
-      box(1.6, 0.05, 0.8, x, 0.74, z, 0xcbb894, true);
-      for (const [lx, lz] of [[-0.74, -0.34], [0.74, -0.34], [-0.74, 0.34], [0.74, 0.34]]) box(0.05, 0.72, 0.05, x + lx, 0.36, z + lz, 0x3a3d42);
-      // (the monitor stands on the desk's far edge, its screen toward whoever sits at it: they face +x or -x)
-      const mx = x + faceX * 0.15, mz = z;
-      box(0.06, 0.4, 0.62, mx + faceX * 0.03, 1.02, mz, 0x1b1d21);
-      box(0.2, 0.04, 0.2, mx + faceX * 0.03, 0.78, mz, 0x2b2e33);
-      plane(0.58, 0.36, mx - faceX * 0.005, 1.02, mz, faceX > 0 ? -Math.PI / 2 : Math.PI / 2);
-      // (a chair on the near side)
-      const cx = x - faceX * 0.75;
-      box(0.5, 0.08, 0.5, cx, 0.46, z, 0x2e3238);
-      box(0.08, 0.5, 0.5, cx - faceX * 0.24, 0.76, z, 0x2e3238);
-      box(0.06, 0.42, 0.06, cx, 0.21, z, 0x50545a);
-      this.blocks.push({ x: cx, z, hx: 0.28, hz: 0.28 });
-      return { screen: new THREE.Vector3(mx, 1.02, mz) };
-    };
-    desk(-1.6, 2.6, 1);
-    desk(-1.6, -1.6, 1);
-    desk(2.4, -1.6, 1);
-    const mine = desk(4.6, 2.6, 1);
-    this.terminal = { at: mine.screen, standAt: { x: 4.6 - 0.75 - 0.55, z: 2.6 - 0.5 } };
+    // ---- ALL OF IT MADE: the light worked out, then one draw for the room, one for what glows, one for the floor
+    const light = new RoomLight(room.boxes);
+    const sheet = sheetPicture(), boards = boardsPicture();
+    this.uniforms.hqSunShadows.value = sunShadows(room.casters);
+    this.uniforms.hqFloorLight.value = light.floorPicture(LIGHT_SCALE);
+    const add = (name: string, g: THREE.BufferGeometry, m: THREE.Material): THREE.Mesh => { const mesh = new THREE.Mesh(g, m); mesh.name = name; this.group.add(mesh); this.own.push(g, m); return mesh; };
+    add('hq room', room.finish(light), roomMaterial(this.uniforms, sheet)).receiveShadow = true;
+    add('hq glow', glow.finish(light), glowMaterial(sheet, this.blink));
+    const wide = ROOM.east - ROOM.west, deep = ROOM.north - ROOM.south, floor = new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2).translate((ROOM.east + ROOM.west) / 2, 0, 0);
+    const spots = floor.getAttribute('position'), uv = floor.getAttribute('uv');
+    for (let i = 0; i < 4; i++) uv.setXY(i, spots.getX(i) / 2.4, spots.getZ(i) / 1.5);
+    add('hq floor', floor, floorMaterial(this.uniforms, boards)).receiveShadow = true;
+    add('hq screen', new THREE.PlaneGeometry(this.screen.wide, this.screen.tall).rotateY(-Math.PI / 2).translate(this.screen.at.x - 0.0006, this.screen.at.y, this.screen.at.z), this.screenMaterial);
+    this.own.push(sheet, boards, this.uniforms.hqSunShadows.value, this.uniforms.hqFloorLight.value);
+    this.air = new HqAir(this.uniforms);
+    this.group.add(this.air.group);
+    this.group.add(this.shadeMesh);
 
-    // ---- THE COFFEE: a counter by the door, the machine on it ---------------------------------------------------------
-    box(0.65, 0.92, 2.4, -HALF_X + 0.35, 0.46, -3.8, 0xd5d0c6, true);
-    box(0.4, 0.52, 0.38, -HALF_X + 0.32, 1.18, -4.0, 0x2a2c30);
-    box(0.16, 0.12, 0.16, -HALF_X + 0.52, 1.0, -4.0, 0xf3f1ec);   // (a cup under the spout)
-    this.coffee = { at: new THREE.Vector3(-HALF_X + 0.35, 1.1, -4.0), standAt: { x: -HALF_X + 1.35, z: -4.0 } };
+    // ---- THE MUG under the machine
+    this.mug = new CounterMug(this.group, this.uniforms.hqTime);
+    this.mug.stand(this.mugFilled, 0.5);
 
-    // ---- PLANTS: two pots by the windows -------------------------------------------------------------------------------
-    for (const z of [-4.4, 4.6]) {
-      box(0.45, 0.5, 0.45, HALF_X - 0.5, 0.25, z, 0x6a5a48, true);
-      const leaves = new THREE.IcosahedronGeometry(0.45, 0).toNonIndexed();
-      leaves.deleteAttribute('uv');
-      leaves.scale(1, 1.4, 1);
-      leaves.translate(HALF_X - 0.5, 1.05, z);
-      const n = (leaves.attributes.position as THREE.BufferAttribute).count;
-      const c = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { c[i * 3] = 0.24; c[i * 3 + 1] = 0.45 + 0.1 * Math.random(); c[i * 3 + 2] = 0.22; }
-      leaves.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      solid.push(leaves);
-    }
-
-    // one draw for everything solid
-    const room = new THREE.Mesh(mergeGeometries(solid), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }));
-    for (const g of solid) g.dispose();
-    room.geometry.computeVertexNormals();
-    room.castShadow = true;
-    room.receiveShadow = true;
-    room.name = 'hq room';
-    this.group.add(room);
-    this.disposables.push(room.geometry, room.material as THREE.Material);
-
-    // ---- WHAT GLOWS: the screens (one picture for all of them) and the coffee machine's light --------------------------
-    const screenPic = screenPicture();
-    this.screens = new THREE.MeshBasicMaterial({ map: screenPic });
-    const screenMesh = new THREE.Mesh(mergeGeometries(glow), this.screens);
-    for (const g of glow) g.dispose();
-    screenMesh.name = 'hq screens';
-    this.group.add(screenMesh);
-    this.disposables.push(screenMesh.geometry, screenPic, this.screens);
-
-    // the ceiling's light panels (plain glowing white)
-    const panels: THREE.BufferGeometry[] = [];
-    for (let x = -6; x <= 6; x += 3) for (const z of [-2.6, 2.6]) plane(1.2, 0.6, x, CEILING - 0.005, z, 0, Math.PI / 2, panels);
-    const panelMaterial = new THREE.MeshBasicMaterial({ color: 0xfafcff });
-    const panelMesh = new THREE.Mesh(mergeGeometries(panels), panelMaterial);
-    for (const g of panels) g.dispose();
-    this.group.add(panelMesh);
-    this.disposables.push(panelMesh.geometry, panelMaterial);
-
-    // the wall display, north
-    const wallPic = wallPicture();
-    const wallMaterial = new THREE.MeshBasicMaterial({ map: wallPic });
-    const wallGeo = new THREE.PlaneGeometry(4.2, 2.1);
-    wallGeo.rotateY(Math.PI);
-    wallGeo.translate(-0.6, 1.75, HALF_Z - 0.02);
-    const wallMesh = new THREE.Mesh(wallGeo, wallMaterial);
-    this.group.add(wallMesh);
-    this.disposables.push(wallGeo, wallPic, wallMaterial);
-
-    // the windows: faint glass, and the bright morning beyond (never fogged: it is far and lit by the sun)
-    const glass = new THREE.MeshBasicMaterial({ color: 0xd8ecff, transparent: true, opacity: 0.1, depthWrite: false });
-    const glassGeo = new THREE.PlaneGeometry(HALF_Z * 2, HEAD - SILL);
-    glassGeo.rotateY(-Math.PI / 2);
-    glassGeo.translate(HALF_X + 0.05, (SILL + HEAD) / 2, 0);
-    this.group.add(new THREE.Mesh(glassGeo, glass));
-    const outside = outsidePicture();
-    const outsideMaterial = new THREE.MeshBasicMaterial({ map: outside, fog: false });
-    const outsideGeo = new THREE.PlaneGeometry(64, 24);
-    outsideGeo.rotateY(-Math.PI / 2);
-    outsideGeo.translate(HALF_X + 22, 6, 0);
-    this.group.add(new THREE.Mesh(outsideGeo, outsideMaterial));
-    this.disposables.push(glass, glassGeo, outside, outsideMaterial, outsideGeo);
-
-    // ---- THE BELT RACK: on the north wall behind Mary's desk, in sight as she comes to her terminal ------------------
-    this.rackAt = new THREE.Vector3(RACK_X, 1.4, HALF_Z);
-    this.rack.group.position.set(RACK_X, 0, HALF_Z);
-    this.rack.group.rotation.y = Math.PI;   // (out from the wall into the room: south)
+    // ---- THE BELT RACK: on the north wall behind Mary's desk, in sight as she comes to her terminal
+    this.rackAt = new THREE.Vector3(RACK_X, 1.4, ROOM.north);
+    this.rack.group.position.set(RACK_X, 0, ROOM.north);
+    this.rack.group.rotation.y = Math.PI;   // (out from the wall into the room)
     this.group.add(this.rack.group);
+    this.rack.alsoStep = (dt, body) => this.mug.steady(dt, body);
 
-    // ---- THE COLLEAGUE: a stand-in by the middle desks, with a tablet, looking at the wall display ----------------
-    this.colleagueAt = new THREE.Vector3(0.6, 0, 0.6);
-    this.colleagueStand = { x: this.colleagueAt.x, z: this.colleagueAt.z, yaw: -2.4 };
-
-    // Mary starts just in from the door on the west side, looking in (east, +x): far enough in that the camera has
-    // room behind her when it moves there
-    this.start = { x: -HALF_X + 2.6, z: -1.2, yaw: Math.PI / 2 };
+    // ---- WHERE PEOPLE STAND
+    const c = this.start;
+    this.dana = {
+      counter: { x: c.x - 1.32, z: c.z + 0.06, yaw: Math.PI / 2 },
+      desk: { x: 2.1, z: 0.1, yaw: -Math.PI / 2 },
+      shoulder: { x: this.terminal.standAt.x - 0.72, z: this.terminal.standAt.z - 0.82, yaw: 1.05 },
+      toDesk: [{ x: 1.0, z: -2.75 }, { x: 2.25, z: -1.5 }, { x: 2.1, z: 0.1 }],
+      toShoulder: [{ x: 2.6, z: 0.9 }, { x: this.terminal.standAt.x - 0.72, z: this.terminal.standAt.z - 0.82 }],
+    };
+    this.colleagueStand = this.dana.counter;
     this.walls = { move: (x, z, sx, sz, out) => this.move(x, z, sx, sz, out) };
+    this.made = { ms: Math.round(performance.now() - began), triangles: room.triangles + glow.triangles, draws: this.group.children.length + this.air.group.children.length };
   }
 
-  /** The morning light: the low sun through the east windows (the key light), and the room's own soft light. */
+  /** THE ROOM ITSELF: walls, ceiling, the window wall, the door, what hangs from the ceiling and on the walls. */
+  private shell(f: Fitting): void {
+    const { room, glow } = f, wide = ROOM.east - ROOM.west, deep = ROOM.north - ROOM.south, mx = (ROOM.east + ROOM.west) / 2, tall = ROOM.ceiling;
+    room.at(0, 0, 0); glow.at(0, 0, 0);
+    const S = Math.PI / 2;
+    room.sheet(wide, deep, P.ceiling, 26, 20, { x: mx, y: tall, tip: S });
+    room.sheet(wide, tall, P.wall, 34, 12, { x: mx, y: tall / 2, z: ROOM.south });
+    room.sheet(wide, tall, P.wall, 34, 12, { x: mx, y: tall / 2, z: ROOM.north, turn: Math.PI });
+    room.sheet(deep, tall, P.wall, 26, 12, { x: ROOM.west, y: tall / 2, turn: S });
+    for (const [w, x, z, turn] of [[wide, mx, ROOM.south + 0.007, 0], [wide, mx, ROOM.north - 0.007, 0], [deep, ROOM.west + 0.007, 0, S]] as const) room.box(w, 0.09, 0.014, P.steel, { x, y: 0.045, z, turn, edge: 0.003, light: false, sun: false });
+    // ---- THE WINDOW WALL: a low wall with a ledge, posts, a rail, a head; the shades where they are drawn down
+    const E = ROOM.east;
+    room.box(0.2, WINDOWS.sill, deep, P.wall, { x: E + 0.1, y: WINDOWS.sill / 2, edge: 0, light: false, sun: false });
+    room.sheet(deep, WINDOWS.sill, P.wall, 22, 2, { x: E - 0.001, y: WINDOWS.sill / 2, turn: -S });
+    room.box(0.36, 0.035, deep, P.oakEdge, { x: E - 0.12, y: WINDOWS.sill, edge: 0.006 });
+    room.box(0.2, tall - WINDOWS.head, deep, P.wall, { x: E + 0.1, y: (tall + WINDOWS.head) / 2, edge: 0, light: false, sun: false });
+    room.sheet(deep, tall - WINDOWS.head, P.wall, 22, 1, { x: E - 0.001, y: (tall + WINDOWS.head) / 2, turn: -S });
+    const glassTall = WINDOWS.head - WINDOWS.sill, midY = (WINDOWS.head + WINDOWS.sill) / 2;
+    for (let k = 0; k <= 5; k++) room.box(0.13, glassTall, WINDOWS.post * 2, P.steel, { x: E + 0.05, y: midY, z: ROOM.south + k * WINDOWS.bay, edge: 0.006, light: false, sun: false });
+    room.box(0.08, WINDOWS.railHalf * 2, deep, P.steel, { x: E + 0.05, y: WINDOWS.rail, edge: 0.004, light: false, sun: false });
+    for (const y of [WINDOWS.sill + 0.03, WINDOWS.head - 0.02]) room.box(0.1, 0.04, deep, P.steel, { x: E + 0.05, y, edge: 0.004, light: false, sun: false });
+    WINDOWS.heads.forEach((head, k) => {
+      const z = ROOM.south + WINDOWS.bay * (k + 0.5), w = WINDOWS.bay - WINDOWS.post * 2 - 0.02, long = WINDOWS.head - head;
+      room.add(new THREE.CylinderGeometry(0.035, 0.035, w, 10).rotateX(S), P.pale, { x: E - 0.04, y: WINDOWS.head - 0.045, z, light: false, sun: false });
+      if (long < 0.1) return;
+      // (cloth with the morning behind it glows)
+      glow.add(new THREE.PlaneGeometry(w, long).rotateY(-S), { c: 0xe6d2aa }, { x: E - 0.03, y: head + long / 2, z, region: SHEET.cloth, light: false, sun: false });
+      room.box(0.02, 0.03, w, P.pale, { x: E - 0.03, y: head, z, edge: 0.004, light: false, sun: false });
+    });
+    // ---- OUTSIDE THE GLASS: a terrace with a rail and two planters
+    room.outside(() => {
+      room.box(2.6, 0.1, deep + 3, P.stone, { x: E + 1.55, y: 0.0, edge: 0, light: false, sun: false });
+      room.box(0.06, 0.05, deep + 3, P.steel, { x: E + 2.75, y: 1.05, edge: 0, light: false, sun: false });
+      for (let z = -6; z <= 6; z += 1.5) room.box(0.04, 1.0, 0.04, P.steel, { x: E + 2.75, y: 0.55, z, edge: 0, light: false, sun: false });
+      for (const y of [0.35, 0.58, 0.81]) room.box(0.014, 0.014, deep + 3, P.steel, { x: E + 2.75, y, edge: 0, light: false, sun: false });
+    });
+    // ---- CEILING: beams across, two long lights hung under it, a round duct by the door
+    for (let k = 0; k < 5; k++) room.box(0.11, 0.2, deep, P.pale, { x: ROOM.west + 1.5 + k * 2.75, y: tall - 0.1, edge: 0.006, light: false, sun: false });
+    for (const z of [-2.4, 2.4]) {
+      room.box(8.6, 0.055, 0.07, P.steel, { x: 0.4, y: 2.96, z, edge: 0.004, light: false, sun: false });
+      glow.add(new THREE.PlaneGeometry(8.5, 0.045).rotateX(S), { c: 0xfff1d8 }, { x: 0.4, y: 2.9315, z, light: false, sun: false });
+      for (const x of [-3.6, 0.4, 4.4]) room.cable([[x, tall, z], [x, 2.985, z]], 0.003, P.cable, { steps: 1, sides: 3 });
+    }
+    room.add(new THREE.CylinderGeometry(0.17, 0.17, deep, 18, 1, true).rotateX(S), P.brushed, { x: ROOM.west + 0.75, y: 3.08, light: false, sun: false });
+    for (let z = -4.4; z <= 5; z += 2.2) { room.add(new THREE.CylinderGeometry(0.182, 0.182, 0.045, 18, 1, true).rotateX(S), P.steel, { x: ROOM.west + 0.75, y: 3.08, z, light: false, sun: false }); room.box(0.3, 0.09, 0.42, P.steel, { x: ROOM.west + 0.75, y: 2.9, z: z + 1.1, edge: 0.006, light: false, sun: false }); }
+    // ---- THE DOOR, west: two glazed leaves in a dark frame, a corridor beyond them
+    const dz = -1.2, W = ROOM.west;
+    glow.add(new THREE.PlaneGeometry(1.8, 2.25).rotateY(S), { c: 0xffffff }, { x: W + 0.012, y: 1.13, z: dz, region: SHEET.corridor, light: false, sun: false });
+    for (const z of [dz - 0.93, dz, dz + 0.93]) room.box(0.07, 2.3, z === dz ? 0.09 : 0.07, P.steel, { x: W + 0.035, y: 1.15, z, edge: 0.006, light: false });
+    for (const y of [0.06, 2.3]) room.box(0.07, 0.12, 1.93, P.steel, { x: W + 0.035, y, z: dz, edge: 0.006, light: false });
+    for (const s of [-1, 1]) room.cable([[W + 0.04, 1.35, dz + s * 0.1], [W + 0.09, 1.34, dz + s * 0.1], [W + 0.09, 0.86, dz + s * 0.1], [W + 0.04, 0.85, dz + s * 0.1]], 0.012, P.brushed, { steps: 8, sides: 7 });
+    for (const y of [1.02, 1.1, 1.18]) for (const s of [-1, 1]) glow.add(new THREE.PlaneGeometry(0.76, 0.03).rotateY(S), { c: 0xa9c6c6 }, { x: W + 0.018, y, z: dz + s * 0.47, light: false, sun: false });
+    glow.add(new THREE.PlaneGeometry(0.2, 0.08).rotateY(S), { c: 0x5ee8c8 }, { x: W + 0.02, y: 2.47, z: dz, light: false, sun: false });
+    room.box(0.02, 0.12, 0.26, P.dark, { x: W + 0.008, y: 2.47, z: dz, edge: 0.004, light: false, sun: false });
+    // ---- THE EMBLEM on a dark panel, west
+    room.box(0.05, 2.5, 2.3, P.deep, { x: W + 0.026, y: 1.85, z: 3.0, edge: 0.01, light: false });
+    glow.add(new THREE.PlaneGeometry(1.9, 1.9).rotateY(S), { c: 0xffffff }, { x: W + 0.053, y: 1.92, z: 3.0, region: SHEET.emblem, light: false, sun: false });
+    // ---- THE NORTH WALL: a stretch of oak slats, the display on it; two prints toward the windows
+    const N = ROOM.north, x0 = -4.05, x1 = 2.25;
+    room.box(x1 - x0, 2.9, 0.012, P.dark, { x: (x0 + x1) / 2, y: 1.55, z: N - 0.006, edge: 0, light: false, sun: false });
+    for (let x = x0 + 0.03; x < x1; x += 0.075) if (x < -3.02 || x > 0.84) room.box(0.042, 2.9, 0.028, P.oakEdge, { x, y: 1.55, z: N - 0.026, edge: 0, light: false, sun: false });
+    for (let x = -3.0; x < 0.83; x += 0.075) room.box(0.042, 0.42, 0.028, P.oakEdge, { x, y: 2.79, z: N - 0.026, edge: 0, light: false, sun: false });
+    room.box(3.86, 1.86, 0.05, P.dark, { x: -1.1, y: 1.63, z: N - 0.045, edge: 0.008, light: false, sun: false });
+    glow.add(new THREE.PlaneGeometry(3.78, 1.772).rotateY(Math.PI), { c: 0xffffff }, { x: -1.1, y: 1.63, z: N - 0.0715, region: SHEET.wall, light: false, sun: false });
+    framed(f, 5.35, 1.66, N, Math.PI, 0.5, 0.69, SHEET.printB);
+    framed(f, 6.02, 1.66, N, Math.PI, 0.5, 0.69, SHEET.printA);
+    // ---- RUGS under the planning table and at Mary's desk
+    room.at(0, 0, 0); glow.at(0, 0, 0);
+    for (const [x, z, w, d] of [[-3.35, 1.75, 2.9, 2.9], [5.05, 3.05, 2.1, 2.7]] as const) {
+      room.box(w, 0.012, d, P.rugEdge, { x, y: 0.006, z, edge: 0.004, light: false, sun: false });
+      room.sheet(w - 0.12, d - 0.12, P.rug, 12, 12, { x, y: 0.0125, z, tip: -S });
+    }
+  }
+
+  /** WHAT KEEPS THE SUN OFF MARY AND DANA: the window wall and the north wall as plain boxes, cast but never seen. */
+  private shade(): THREE.Mesh {
+    const parts: THREE.BufferGeometry[] = [], deep = ROOM.north - ROOM.south, E = ROOM.east + 0.05;
+    const box = (w: number, h: number, d: number, x: number, y: number, z: number): void => { parts.push(new THREE.BoxGeometry(w, h, d).translate(x, y, z)); };
+    box(0.1, WINDOWS.sill, deep, E, WINDOWS.sill / 2, 0);
+    box(0.05, WINDOWS.railHalf * 2, deep, E, WINDOWS.rail, 0);
+    for (let k = 0; k <= 5; k++) box(0.1, ROOM.ceiling, WINDOWS.post * 2, E, ROOM.ceiling / 2, ROOM.south + k * WINDOWS.bay);
+    WINDOWS.heads.forEach((head, k) => box(0.1, ROOM.ceiling + 1 - head, WINDOWS.bay, E, (ROOM.ceiling + 1 + head) / 2, ROOM.south + WINDOWS.bay * (k + 0.5)));
+    box(ROOM.east - ROOM.west, ROOM.ceiling + 1, 0.1, (ROOM.east + ROOM.west) / 2, (ROOM.ceiling + 1) / 2, ROOM.north + 0.05);
+    const g = mergeGeometries(parts), m = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    for (const p of parts) p.dispose();
+    const mesh = new THREE.Mesh(g, m);
+    mesh.name = 'hq shade'; mesh.castShadow = true; mesh.renderOrder = -1;
+    this.own.push(g, m);
+    return mesh;
+  }
+
+  /** The morning light: the low sun through the windows (the key light), and the sky's soft light from their side. */
   light(sky: THREE.HemisphereLight, key: THREE.DirectionalLight, keyDir: THREE.Vector3): void {
-    sky.color.set(0xeaf3ff); sky.groundColor.set(0xa89c8a); sky.intensity = 1.35;
-    key.color.set(0xffe0b2); key.intensity = 2.3;
-    keyDir.set(1, 0.42, -0.42).normalize();
+    this.lights = { sky, key };
+    keyDir.copy(SUN);
+    key.color.set(SUN_LIGHT.colour);
+    this.setLight(0);
   }
 
-  /** Where to stand to talk to the colleague. */
-  get colleagueSpot(): { x: number; z: number } { return { x: this.colleagueAt.x - 1.2, z: this.colleagueAt.z - 0.6 }; }
+  /** The scene's two lights between the morning (0) and a face in a screen's light (1); the room dims with them. */
+  private setLight(k: number): void {
+    const l = this.lights;
+    if (!l) return;
+    l.key.intensity = SUN_LIGHT.onPeople * (1 + (BY_SCREEN.sun - 1) * k);
+    l.sky.color.set(MORNING.sky).lerp(this.tint.set(BY_SCREEN.sky), k);
+    l.sky.groundColor.set(MORNING.ground).lerp(this.tint.set(BY_SCREEN.ground), k);
+    l.sky.intensity = MORNING.soft + (BY_SCREEN.soft - MORNING.soft) * k;
+    // (the soft light comes from the way its lamp stands: the windows' side, or the screen before her face)
+    l.sky.position.set(...MORNING.from).normalize().lerp(this.way.set(1, -0.32, 0).normalize(), k);
+    this.uniforms.hqLit.value = 1 + (BY_SCREEN.room - 1) * k;
+  }
 
-  /** Her step from (x, z): kept inside the room, out of the desks, chairs, the counter, and the colleague. */
+  /** THE ROOM GIVES WAY to a screen's light on a face, and comes back (eased; `now`: at once). No light is added for it. */
+  faceInScreenLight(on: boolean, now = false): void { this.wantByScreen = on ? 1 : 0; if (now) { this.byScreen = this.wantByScreen; this.setLight(this.byScreen); } }
+
+  /** What Mary's screen shows: a canvas (her terminal draws it), sent up again whenever `screenChanged` says so. */
+  showOnScreen(canvas: HTMLCanvasElement): void {
+    this.screenPicture?.dispose();
+    this.screenPicture = new THREE.CanvasTexture(canvas);
+    this.screenPicture.colorSpace = THREE.SRGBColorSpace;
+    this.screenPicture.anisotropy = 4;
+    this.screenMaterial.map = this.screenPicture;
+    this.screenMaterial.color.set(0xffffff);
+    this.screenMaterial.needsUpdate = true;
+  }
+  screenChanged(): void { if (this.screenPicture) this.screenPicture.needsUpdate = true; }
+
+  /** The coffee machine's light blinks this pattern, once (its beeps are heard with it). */
+  blinkMachine(pattern: SignalPattern): void { this.beeping = { pattern, t: 0 }; }
+
+  /** Her step from (x, z): kept inside the room, out of the furniture, and off whoever stands there. */
   private move(x: number, z: number, sx: number, sz: number, out: GroundPoint): GroundPoint {
-    const r = HEROINE_RADIUS;
-    let px = Math.max(-HALF_X + r + 0.05, Math.min(HALF_X - r - 0.25, x + sx));
-    let pz = Math.max(-HALF_Z + r + 0.05, Math.min(HALF_Z - r - 0.05, z + sz));
+    const r = BODY;
+    let px = Math.max(ROOM.west + r + 0.05, Math.min(ROOM.east - r - 0.32, x + sx));
+    let pz = Math.max(ROOM.south + r + 0.05, Math.min(ROOM.north - r - 0.05, z + sz));
     for (const b of this.blocks) {
       const dx = px - b.x, dz = pz - b.z, ox = b.hx + r - Math.abs(dx), oz = b.hz + r - Math.abs(dz);
       if (ox <= 0 || oz <= 0) continue;
@@ -359,30 +333,55 @@ export class Headquarters {
   /** THE CAMERA KEPT IN THE ROOM: brought in along its line from her to just inside the walls (cameraRig.ts). */
   keepClear(from: THREE.Vector3, to: THREE.Vector3): void {
     const room = 0.2;
-    const inside = (x: number, z: number): boolean => Math.abs(x) < HALF_X - room && Math.abs(z) < HALF_Z - room;
+    const inside = (x: number, z: number): boolean => x > ROOM.west + room && x < ROOM.east - room && z > ROOM.south + room && z < ROOM.north - room;
     if (inside(to.x, to.z)) return;
     let a = 0, b = 1;
     for (let k = 0; k < 10; k++) { const m = (a + b) / 2; if (inside(from.x + (to.x - from.x) * m, from.z + (to.z - from.z) * m)) a = m; else b = m; }
     to.set(from.x + (to.x - from.x) * a, from.y + (to.y - from.y) * a, from.z + (to.z - from.z) * a);
   }
 
-  /** The room from above (the minimap). */
-  mapAreas(): number[][] { return [[-HALF_X, -HALF_Z, HALF_X, -HALF_Z, HALF_X, HALF_Z, -HALF_X, HALF_Z]]; }
-  /** The things to find on the minimap: her terminal and the coffee. */
-  mapPoints(): { x: number; z: number; done: boolean }[] {
-    return [{ x: this.terminal.at.x, z: this.terminal.at.z, done: this.done.reports }, { x: this.coffee.at.x, z: this.coffee.at.z, done: this.done.coffee }];
-  }
+  /** The room from above (the minimap), and what is to be found in it: her terminal. */
+  mapAreas(): number[][] { return [[ROOM.west, ROOM.south, ROOM.east, ROOM.south, ROOM.east, ROOM.north, ROOM.west, ROOM.north]]; }
+  mapPoints(): { x: number; z: number; done: boolean }[] { return [{ x: this.terminal.at.x, z: this.terminal.at.z, done: this.done.reports }]; }
 
+  /** Once a frame of play. */
   update(dt: number): void {
-    this.time += dt;
-    // (the screens' faint flicker of a refresh, now and then)
-    const k = 0.92 + 0.08 * Math.sin(this.time * 0.7);
-    this.screens.color.setScalar(k);
+    const u = this.uniforms;
+    u.hqTime.value += dt;
+    // (the machine's light: the pattern while it beeps, else barely on)
+    const b = this.beeping;
+    if (b) {
+      b.t += dt;
+      const k = Math.floor(b.t / b.pattern.beat);
+      this.blink.value = k < b.pattern.beats.length && b.pattern.beats[k] && b.t - k * b.pattern.beat < 0.2 ? 1 : 0.15;
+      if (k >= b.pattern.beats.length) this.beeping = null;
+    }
+    this.mug.update(dt);
+    this.eachFrame?.(dt);
+    if (this.byScreen !== this.wantByScreen) {
+      const step = dt / BY_SCREEN.seconds, off = this.wantByScreen - this.byScreen;
+      this.byScreen = Math.abs(off) <= step ? this.wantByScreen : this.byScreen + Math.sign(off) * step;
+      this.setLight(this.byScreen * this.byScreen * (3 - 2 * this.byScreen));
+    }
+    // (the floor a little darker under whoever stands on it: Mary, where the sun's target follows her, and the others)
+    const feet = u.hqFeet.value, her = this.lights?.key.target.position;
+    if (her) {
+      feet[0].set(her.x, her.z, 0.5);
+      // (the sun's shadow picture reaches only so far toward the sun: from far across the room the unseen window wall is
+      //  brought nearer along the sun's own way, which leaves its shadow where it was)
+      this.shadeMesh.position.copy(SUN).multiplyScalar(-Math.max(0, (ROOM.east - her.x) / SUN.x - 7));
+    }
+    this.crowd?.(this.people);
+    for (let k = 1; k < FEET; k++) { const p = this.people[k - 1]; if (p) feet[k].set(p.x, p.z, 0.5); else feet[k].z = 0; }
   }
 
   dispose(): void {
     this.group.removeFromParent();
-    for (const d of this.disposables) d.dispose();
+    for (const d of this.own) d.dispose();
+    this.screenPicture?.dispose();
+    this.screenMaterial.dispose();
+    this.mug.dispose();
+    this.air.dispose();
     this.rack.dispose();
   }
 }

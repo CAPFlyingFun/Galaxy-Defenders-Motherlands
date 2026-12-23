@@ -1,0 +1,76 @@
+/* ============================================================================
+   terminal.css -- the look of a terminal's panel (ui/terminal.ts).
+
+   Laid out for Joshua's iPhone on its side (932 x 430, 59 points kept clear of the notch's side): right of the middle, 590 wide,
+   336 tall, so the one at the terminal is seen left of it and the subtitles keep the bottom. Every place to tap is at least 44
+   points tall; the button that matters is at the lower right, under the right thumb.
+   ============================================================================ */
+
+.tm-panel {
+  position: absolute;
+  right: calc(var(--safe-right, 0px) + 14px);
+  top: calc(var(--safe-top, 0px) + 8px);
+  width: min(590px, 64vw);
+  height: min(336px, calc(100% - 94px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  color: #eaf6f4;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: linear-gradient(180deg, rgba(9, 28, 42, 0.96), rgba(13, 42, 59, 0.95));
+  border: 1px solid rgba(94, 232, 200, 0.55);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45), 0 0 26px rgba(94, 232, 200, 0.16);
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: tm-in 0.24s ease-out;
+}
+.tm-panel[hidden], .tm-panel [hidden] { display: none !important; }
+@keyframes tm-in { from { opacity: 0; transform: translateX(26px) scale(0.985); } }
+
+.tm-panel button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; }
+.tm-panel button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+
+/* THE HEAD: the mark, what this is, and the way out */
+.tm-head { flex: none; display: flex; align-items: center; height: 46px; padding-left: 14px; background: rgba(94, 232, 200, 0.1); border-bottom: 1px solid rgba(94, 232, 200, 0.4); }
+.tm-panel .tm-back { width: 44px; height: 46px; margin-left: -14px; font-size: 27px; line-height: 40px; color: #5ee8c8; }
+.tm-mark { width: 25px; height: 23px; margin-right: 10px; }
+.tm-mark svg { display: block; width: 100%; height: 100%; fill: #5ee8c8; }
+.tm-title { flex: 1; font-size: 13px; font-weight: 700; letter-spacing: 0.07em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-panel .tm-close { width: 52px; height: 46px; font-size: 17px; color: rgba(234, 246, 244, 0.8); border-left: 1px solid rgba(94, 232, 200, 0.25); }
+.tm-panel .tm-close:active { background: rgba(94, 232, 200, 0.2); }
+
+.tm-body { flex: 1; min-height: 0; position: relative; }
+
+/* THE LIST: a line down it joins the times; where nothing more was heard the line is broken */
+.tm-list { height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 4px 16px 4px 18px; }
+.tm-row { position: relative; display: flex; align-items: center; height: 39px; border-radius: 8px; transition: background 0.4s ease; }
+.tm-time { width: 54px; font: 700 15px ui-monospace, 'SF Mono', Menlo, monospace; color: #5ee8c8; }
+.tm-dot { flex: none; width: 9px; height: 9px; margin-right: 14px; border-radius: 50%; background: #5ee8c8; }
+.tm-row + .tm-row .tm-dot::before { content: ''; position: absolute; left: 58px; top: -11px; height: 22px; border-left: 1.5px solid rgba(94, 232, 200, 0.45); }
+.tm-text { font-size: 14.5px; line-height: 1.25; }
+.tm-row.is-remark .tm-dot { background: none; box-shadow: inset 0 0 0 1.5px #ffb347; }
+.tm-row.is-remark .tm-dot::before { border-left-style: dashed; border-color: rgba(255, 179, 71, 0.7); }
+.tm-row.is-remark .tm-text { color: #ffcf8f; }
+.tm-row.is-marked { background: rgba(255, 179, 71, 0.18); box-shadow: 0 0 0 1px rgba(255, 179, 71, 0.5); }
+
+/* THE NOTICE under the list, blinking */
+.tm-panel .tm-notice { flex: none; display: flex; align-items: center; height: 52px; margin: 0 12px 12px; padding: 0 8px 0 16px; border-radius: 11px; text-align: left; background: rgba(255, 179, 71, 0.13); border: 1.5px solid #ffb347; animation: tm-blink 1.5s ease-in-out infinite; }
+.tm-notice-dot { width: 11px; height: 11px; margin-right: 13px; border-radius: 50%; background: #ffb347; }
+.tm-notice-words { font-size: 15.5px; font-weight: 700; color: #fff1d8; }
+.tm-notice-time { flex: 1; margin-left: 14px; font-size: 13px; color: rgba(255, 241, 216, 0.75); }
+.tm-notice-open { padding: 9px 16px; border-radius: 8px; background: #ffb347; color: #2b1a05; font-size: 12.5px; font-weight: 800; letter-spacing: 0.1em; }
+@keyframes tm-blink { 50% { background: rgba(255, 179, 71, 0.3); box-shadow: 0 0 18px rgba(255, 179, 71, 0.4); } }
+
+/* THE SIGNAL, and what to do about it */
+.tm-signal { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 16px 16px 0; }
+.tm-wave { display: block; width: 100%; flex: 1; min-height: 0; border-radius: 9px; background-color: rgba(3, 12, 19, 0.55); background-image: linear-gradient(rgba(94, 232, 200, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(94, 232, 200, 0.1) 1px, transparent 1px); background-size: 100% 25%, 10% 100%; }
+.tm-facts { flex: none; display: flex; align-items: center; gap: 10px; height: 74px; margin-right: 190px; }
+.tm-fact { padding: 7px 13px; border-radius: 8px; background: rgba(94, 232, 200, 0.11); font-size: 13.5px; }
+.tm-panel .tm-action { position: absolute; right: 16px; bottom: 11px; width: 176px; height: 52px; border-radius: 12px; background: #5ee8c8; color: #052019; font-size: 17px; font-weight: 800; letter-spacing: 0.16em; box-shadow: 0 0 20px rgba(94, 232, 200, 0.4); animation: tm-call 1.8s ease-in-out infinite; }
+.tm-panel .tm-action:active { background: #bff8ea; transform: scale(0.97); }
+.tm-panel .tm-action.is-working { background: rgba(94, 232, 200, 0.18); color: #5ee8c8; animation: none; }
+@keyframes tm-call { 50% { box-shadow: 0 0 32px rgba(94, 232, 200, 0.85); } }
+@media (prefers-reduced-motion: reduce) { .tm-panel, .tm-panel .tm-notice, .tm-panel .tm-action { animation: none; } }

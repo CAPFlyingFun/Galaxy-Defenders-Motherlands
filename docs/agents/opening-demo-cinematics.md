@@ -55,7 +55,27 @@ riseAndReveal, pullBack, lookBack, handClose, watchFrom, passFaces, screenClose.
 
 ## Measured
 
-MEASUREMENTS
+THE CAMERA, by simulation (the real `ShotCamera` and shots, 60 frames a second, 1,500 random scenes a run: a narrow passage, a
+round room with a pillar, open ground; first and third person; heights 1.5-1.82 m, bellies up to 50 cm out; shots cut into shots,
+hand-backs broken into): never in a head, a body, a belly or the rock; every hand-back landed exactly, the lens as it was; the
+quickest frame of a hand-back 6.3 degrees of turn and 42 cm (third person, drawing back 6.5 m). Out of 1,700 hand-backs 7 to 9
+cut past a pillar or somebody first. With `cameraRig.ts` itself: the phone turned, the field of view changed, the view button
+pressed and time stopped in the middle of a shot, all handed back right.
+
+THE HAND-BACK IN THE GAME (test browser, the story's clock slowed so that a frame is 10 to 20 ms; the lead's lines below laid on):
+
+HANDBACKS
+
+TWO-SHOTS at 932 x 430, 667 x 375 and 1024 x 768, 0.9 to 2.3 m apart, 1.5 to 1.75 m tall, a 45 cm belly: the speaker's eyes at
+0.24 of the way from the middle to the side and 0.24 up, always their own side; the listener at the other edge.
+
+THE SOUND, rendered to files (full master volume; dBFS): nothing over -6.0, tremor, grinding, block and slam all at once
+included. Voices about -17 (loudest 0.4 s), the passage -36, the chamber -20 fully awake, the office -46. Above 200 Hz (a phone's
+speaker): a voice near by 14 dB over the chamber before it steps back, 22 dB in the gaps between words; one 13 m away 8 dB
+over it. THE SIGNAL's onsets in all four voices: 0.42, 0.42, 0.84 s apart (the deep one 0.845). The pulse comes round every 3.6 s.
+
+THE VOICES' LOADING: of 20 lines asked for, 7 fetched, two at a time; a 3 s line is 281 KB unpacked, 8 kept at most (2.2 MB);
+a missing file, a missing index and a broken one are silent lines and no error.
 
 ## Known limits
 

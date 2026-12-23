@@ -28,7 +28,7 @@ export class StandInMember implements CastMember {
   get yaw(): number { return this.figure.yaw; }
   get shown(): boolean { return this.root.visible; }
   set shown(on: boolean) { this.root.visible = on; }
-  get radius(): number { return this.shown && this.figure.mode === 'idle' ? 0.3 : 0; }
+  get radius(): number { return this.shown && this.figure.mode === 'idle' && !this.withSpot ? 0.3 : 0; }
 
   place(at: StandSpot): void { this.stop(); this.figure.x = at.x; this.figure.z = at.z; this.figure.yaw = at.yaw; this.faceTo = null; this.figure.root.position.set(at.x, 0, at.z); this.figure.root.rotation.y = at.yaw; }
   walk(path: readonly GroundSpot[], pace: CastPace = 'walk'): Promise<boolean> {

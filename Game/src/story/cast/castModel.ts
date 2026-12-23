@@ -11,9 +11,10 @@
 //   kit     everything in a plain colour (boots, trims, soles), the colours written on its points;
 //   hair    its cards;
 //   emblem  the badge's mark and letters, their two pictures put side by side in one.
-// The file keeps its points as small whole numbers (gltfpack), each piece with its own scale and shift. As it stands in the
-// file, the skeleton is in the pose the skin was laid on: so where each piece is drawn THERE is where its points belong,
-// and they are written down in metres in the character's space, all the pieces sharing one skeleton and one bind.
+// The file keeps its points as small whole numbers (gltfpack), each piece with its own scale and shift, and each piece's own
+// list of how a bone's skin is measured from that bone (its inverses). The body's list is kept, put into metres; every other
+// piece's points are moved into the body's own space through a bone they share, so all of them ride one skeleton exactly,
+// whatever pose the file's bones happen to lie in.
 // ============================================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -47,7 +48,7 @@ export async function loadCastModel(url: string): Promise<CastModel> {
   const scene = gltf.scene;
   scene.updateMatrixWorld(true);
 
-  // THE SKELETON: the body's own bones, and where each is as the skin was laid on it (its inverse, `binds`)
+  // THE SKELETON: the body's own bones, and how its skin is measured from each, in metres (`binds`)
   const skinned: THREE.SkinnedMesh[] = [], rigid: THREE.Mesh[] = [];
   scene.traverse((o) => {
     if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh);
@@ -56,21 +57,25 @@ export async function loadCastModel(url: string): Promise<CastModel> {
   const own = skinned.find((m) => (m.material as THREE.Material).name === 'body');
   if (!own) throw new Error('The model has no body');
   const bones = own.skeleton.bones;
-  const binds = bones.map((bone) => bone.matrixWorld.clone().invert());
+  const toMetres = new THREE.Matrix4().multiplyMatrices(bones[0].matrixWorld, own.skeleton.boneInverses[0]), fromMetres = toMetres.clone().invert();
+  const binds = own.skeleton.boneInverses.map((inverse) => new THREE.Matrix4().multiplyMatrices(inverse, fromMetres));
   const number = new Map(bones.map((bone, i) => [bone.name, i]));
 
   // EVERY PIECE into its group, in the character's own metres
   const heaps: Record<Group, Heap> = { body: heap(), kit: heap(), hair: heap(), emblem: heap() };
   const marks: { map: CanvasImageSource; colour: THREE.Color }[] = [];
-  const p = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Matrix4(), turn = new THREE.Matrix3();
+  const p = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Matrix4(), fromBone = new THREE.Matrix4(), turn = new THREE.Matrix3();
   const put = (mesh: THREE.Mesh, bone: number | null): void => {
     const material = mesh.material as THREE.MeshStandardMaterial, g = mesh.geometry;
     const kind: Group = material.name === 'body' ? 'body' : material.name === 'hair' ? 'hair' : material.name.startsWith('emblem') ? 'emblem' : 'kit';
     const to = heaps[kind], first = to.position.length / 3;
     to.material ??= material;
-    // (a boot hangs on its foot's bone: where it is; a skin goes where its bones carry it, any one of them says how)
+    // (INTO THE BODY'S SPACE by a bone both know: how the piece lies from that bone, then how the body does. A skin's first
+    //  bone will do, they were all laid on at once; a boot has the one bone it hangs on)
     const skin = (mesh as THREE.SkinnedMesh).skeleton as THREE.Skeleton | undefined;
-    if (skin) m.multiplyMatrices(skin.bones[0].matrixWorld, skin.boneInverses[0]); else m.copy(mesh.matrixWorld);
+    const shared = skin ? number.get(skin.bones[0].name) ?? 0 : bone ?? 0;
+    if (skin) fromBone.copy(skin.boneInverses[0]); else fromBone.copy(bones[shared].matrixWorld).invert().multiply(mesh.matrixWorld);
+    m.copy(binds[shared]).invert().multiply(fromBone);
     turn.getNormalMatrix(m);
     const at = g.getAttribute('position'), facing = g.getAttribute('normal'), uv = g.getAttribute('uv'), colour = g.getAttribute('color'), joints = g.getAttribute('skinIndex'), weights = g.getAttribute('skinWeight');
     // (the badge's pieces: each its half of one picture)
@@ -85,7 +90,8 @@ export async function loadCastModel(url: string): Promise<CastModel> {
       to.normal.push(n.x, n.y, n.z);
       if (kind !== 'kit') to.uv.push(kind === 'emblem' ? (uv.getX(i) + half) / 2 : uv.getX(i), uv.getY(i));
       if (kind === 'kit') { const c = material.color; to.color.push(c.r * (colour ? colour.getX(i) : 1), c.g * (colour ? colour.getY(i) : 1), c.b * (colour ? colour.getZ(i) : 1)); }
-      if (kind === 'hair') to.color.push(colour ? colour.getX(i) : 1, colour ? colour.getY(i) : 1, colour ? colour.getZ(i) : 1);
+      // (a hair's fourth number is how much of it is there: the hairline is cut by it)
+      if (kind === 'hair') to.color.push(colour ? colour.getX(i) : 1, colour ? colour.getY(i) : 1, colour ? colour.getZ(i) : 1, colour && colour.itemSize > 3 ? colour.getW(i) : 1);
       if (bone !== null) { to.joints.push(bone, 0, 0, 0); to.weights.push(1, 0, 0, 0); }
       else {
         to.joints.push(mine[joints.getX(i)], mine[joints.getY(i)], mine[joints.getZ(i)], mine[joints.getW(i)]);
@@ -118,7 +124,7 @@ export async function loadCastModel(url: string): Promise<CastModel> {
     g.setAttribute('position', new THREE.Float32BufferAttribute(h.position, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(h.normal, 3));
     if (h.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(h.uv, 2));
-    if (h.color.length) g.setAttribute('color', new THREE.Float32BufferAttribute(h.color, 3));
+    if (h.color.length) g.setAttribute('color', new THREE.Float32BufferAttribute(h.color, kind === 'hair' ? 4 : 3));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(h.joints, 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(h.weights, 4));
     g.setIndex(h.index);
@@ -137,8 +143,14 @@ export async function loadCastModel(url: string): Promise<CastModel> {
   for (const map of [bodyMaterial.map, bodyMaterial.normalMap, bodyMaterial.roughnessMap]) if (map) made.push(map);
   mesh('kit', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 }));
   if (heaps.hair.material) {
+    // (the file has every card twice, once for each side, so that any game lights both sides alike. Here each is kept once
+    //  and drawn from both sides, its shine worked out from the same way up: half the triangles, the same hair)
+    oneOfEach(heaps.hair);
     const hair = heaps.hair.material;
     hair.vertexColors = true;
+    hair.side = THREE.DoubleSide;
+    hair.onBeforeCompile = (shader) => { shader.fragmentShader = `#undef DOUBLE_SIDED\n${shader.fragmentShader}`; };
+    hair.customProgramCacheKey = () => 'cast hair';
     mesh('hair', hair);
     if (hair.map) made.push(hair.map);
   }
@@ -159,11 +171,26 @@ export async function loadCastModel(url: string): Promise<CastModel> {
   for (const [name, by] of stand.turns) byName.get(name)?.quaternion.copy(by);
   if (stand.root) top.position.copy(stand.root);
   const rig = new CastRig(byName, clipPose(run, 0.25).turns, open);
+  // (as tall as the skin stands now, by the points that are really drawn: a file may keep some that no triangle uses)
+  figure.updateMatrixWorld(true);
   let height = 0;
-  for (let i = 1; i < heaps.body.position.length; i += 3) height = Math.max(height, heaps.body.position[i]);
+  for (const i of new Set(heaps.body.index)) height = Math.max(height, body.getVertexPosition(i, p).y);
   let triangles = 0;
   for (const h of Object.values(heaps)) triangles += h.index.length / 3;
   return { figure, rig, clips: new ClipSet(rig, gltf.animations), height, body, small, triangles, dispose: () => { figure.removeFromParent(); for (const d of made) d.dispose(); } };
+}
+
+/** Triangles on the same three places as one before are left out (a card's other side). */
+function oneOfEach(h: Heap): void {
+  const place = (i: number): string => `${h.position[i * 3].toFixed(4)},${h.position[i * 3 + 1].toFixed(4)},${h.position[i * 3 + 2].toFixed(4)}`;
+  const seen = new Set<string>(), kept: number[] = [];
+  for (let i = 0; i < h.index.length; i += 3) {
+    const [a, b, c] = [h.index[i], h.index[i + 1], h.index[i + 2]], key = [place(a), place(b), place(c)].sort().join(' ');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    kept.push(a, b, c);
+  }
+  h.index = kept;
 }
 
 /** The badge's pictures side by side in one, each in its own colour (so the badge is one draw). */

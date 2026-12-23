@@ -238,14 +238,14 @@ export class Terminal {
       g.fillStyle = INK.teal; g.fillRect(w - 168, 308, 146, 48);
       g.fillStyle = '#062019'; g.font = '800 23px system-ui, -apple-system, sans-serif'; g.textAlign = 'center'; g.fillText(n?.action ?? '', w - 95, 333); g.textAlign = 'left';
     } else {
-      // under way: rings going out from the middle, and the word
-      const cx = w / 2, cy = 176;
-      for (let k = 0; k < 4; k++) { const r = ((this.time * 62 + k * 55) % 220); g.strokeStyle = `rgba(94, 232, 200, ${0.55 * (1 - r / 220)})`; g.lineWidth = 4; g.beginPath(); g.ellipse(cx, cy, r * 1.35, r * 0.62, 0, 0, 7); g.stroke(); }
+      // under way: the word high on the screen (a camera beside a face sees a screen's upper half), and rings going out under it
+      const cx = w / 2, cy = 244;
+      for (let k = 0; k < 4; k++) { const r = ((this.time * 62 + k * 55) % 220); g.strokeStyle = `rgba(94, 232, 200, ${0.55 * (1 - r / 220)})`; g.lineWidth = 4; g.beginPath(); g.ellipse(cx, cy, r * 1.35, r * 0.6, 0, 0, 7); g.stroke(); }
       g.fillStyle = INK.amber; g.beginPath(); g.arc(cx, cy, 8, 0, 7); g.fill();
-      g.fillStyle = 'rgba(11, 34, 51, 0.86)'; g.fillRect(cx - 180, 262, 360, 74);
-      g.fillStyle = '#f4fffc'; g.font = '800 54px system-ui, -apple-system, sans-serif'; g.textAlign = 'center'; g.fillText(n?.working ?? '', cx, 300); g.textAlign = 'left';
-      g.fillStyle = 'rgba(94, 232, 200, 0.25)'; g.fillRect(cx - 150, 346, 300, 6);
-      g.fillStyle = INK.teal; g.fillRect(cx - 150 + 210 * (0.5 + 0.5 * Math.sin(this.time * 2.4)), 346, 90, 6);
+      g.fillStyle = 'rgba(11, 34, 51, 0.86)'; g.fillRect(cx - 200, 66, 400, 104);
+      g.fillStyle = '#f4fffc'; g.font = '800 64px system-ui, -apple-system, sans-serif'; g.textAlign = 'center'; g.fillText(n?.working ?? '', cx, 112); g.textAlign = 'left';
+      g.fillStyle = 'rgba(94, 232, 200, 0.25)'; g.fillRect(cx - 160, 154, 320, 6);
+      g.fillStyle = INK.teal; g.fillRect(cx - 160 + 220 * (0.5 + 0.5 * Math.sin(this.time * 2.4)), 154, 100, 6);
     }
   }
 

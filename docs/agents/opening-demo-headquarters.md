@@ -65,3 +65,55 @@ Nothing on a wall, a screen or a paper names an island or a place; the only day 
 07:58); the team is "Four in the field". Papers are lines. The contour map is of nowhere. Mary's own things on her desk: a
 photograph of the two of them from behind, a card of ten boxes with nine crossed off, a note on her screen's edge.
 
+## Measured
+
+Software browser (no graphics chip, two processors, other tests beside it), 932 x 430. Frame rates are for Joshua's phone.
+
+- THE ROOM: 41,000 triangles, 14 draws (the room, what glows, the floor, her screen, six for the air, the unseen shade, the
+  mug and its steam, and the rack's few beside). Before: about 16,000 in the room, all of it blockout.
+- MAKING IT: 0.65 s when the machine is quiet, 0.9-1.1 s when it is busy; about a third is the soft light at every point, a
+  fifth the floor's light, a quarter the picture outside.
+- DRAWING THE ROOM (alone, one picture, wide view): 276 ms in this browser; the same shapes in three.js's MeshStandardMaterial
+  240 ms, in its plain Lambert 188 ms. So the sun, the soft light and the shine together cost about what the ordinary material
+  does. Of a whole frame of the game here (354 ms), the room is about 250 and Mary about 70.
+- THE WHOLE SCENE as the readout counts it (Mary is counted twice: once in the sun's shadow picture): 278,000-299,000
+  triangles in 45-71 draws, from 239,000 in 63-66 before. Mary alone is 111,000 in her sharp set, not the 60,000 the budget
+  was written with; the room and Dana are 62,000 of it. THE 130,000 TARGET IS NOT MET with Mary as she is; what is this part's
+  own is 41,000.
+- Graphics memory (the readout's estimate): 95-96 MB, from 85.
+
+## Tested
+
+With `scripts/story_test.py`, 932 x 430, from each step's own checkpoint, every picture looked at (`/tmp/story/headquarters/`).
+- morning (this branch, a stand-in for Dana): from black through both faces to the mug put down.
+- reports, signal and trace on the joined copy (`join-trial`, Dana's own model, the drawn signal): the prompt, the panel, ✕
+  (control, buttons and camera back, the prompt again), opened again, the notice, the signal on the monitor, both lines, ✕ and
+  TRACE offered again, PUT ON and TAKE OFF BELT at the rack, third person, TRACE, the card, Keep exploring. No errors.
+- FOUND THERE AND FIXED: in the last shot the word TRACING fell under the picture's lower edge. It is high on the monitor now
+  and the shot is framed so her face and the word stay in it to the cut. Dana was late behind Mary if the player was quick: she
+  is there when her line comes (`danaIsThere`).
+
+## Known limits
+
+- THE 130,000 TRIANGLES are not kept while Mary stands near in her sharp set (see Measured).
+- NOT SEEN ON A PHONE: every time here is a software browser's. The first thing to look at there is the frame rate with the
+  camera low over the floor toward the windows (the most sun followed at once).
+- NOT HEARD: the test browser is mute. The beeps, the room's tone and the pulse under the card were only checked to be asked for.
+- THE MORNING'S END (she walks off, the camera behind her, control given) ran without error but was not pictured by this agent,
+  nor was the put-down since its camera was moved; the lead's run on the joined copy covers both.
+- The camera is kept inside the walls, not out of the furniture: third person can look through a chair's back.
+- A figure's own shadow on the floor is the game's shadow picture; the furniture's is worked out once, so a chair does not move.
+- From the side Mary's front locks hang over her eye, as her hair does everywhere in the game.
+
+## For the lead
+
+1. WHICH MUG: MINE. `hq.mug` (`CounterMug`, `world/prologue/hqMug.ts`, its prop from `makeMug()`) rides Mary's hand itself; the
+   chapter calls no `player.hold('mug')` (your two lines out, the same here). `CounterMug.steady(dt, body)` is called through
+   `BeltRack.alsoStep`, inside the rack's own step: after the story's hands, before she is posed. If `hold('mug')` ever takes it
+   over: bring the palm to the STANDING mug first (`PALM_ROUND` 0.55, the hand already shaped), attach it once
+   `hands.reached` is over 0.97, then drop `steady`, `asked`, `facing` and `alsoStep`.
+2. TONE MAPPING: the room carries its own gentle white (`hqRoll`, hqMaterial.ts). If this scene is ever given a renderer tone
+   mapping, take that one out, or it is done twice.
+3. TESTS: `gdm.renderer.setPixelRatio(0.35)` between pictures and back to 1 for each makes a run three to four times quicker, and
+   `gdm.story.timeScale = 0.02` while a picture is taken holds the shot still for it.
+4. `ui/terminal.ts` is ready for any later chapter: `fill`, `setNotice`, `open`; nothing in it is Scene 4's.

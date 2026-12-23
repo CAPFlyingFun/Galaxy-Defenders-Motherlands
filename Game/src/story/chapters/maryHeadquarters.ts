@@ -41,7 +41,7 @@ export interface HeadquartersWorld {
 /** MARY'S CHAPTER, step by step. */
 export const MARY_HEADQUARTERS: readonly ChapterStep<HeadquartersWorld>[] = [
   { id: 'morning', scene: 4, run: (story, w) => office(story, w).morning(), skip: (story, w) => office(story, w).afterMorning(true) },
-  { id: 'reports', scene: 4, start: (w) => ({ x: w.hq.start.x + 0.35, z: w.hq.start.z + 1.2, yaw: 0.45 }), run: (story, w) => office(story, w).readReports(), skip: (story, w) => office(story, w).afterReports() },
+  { id: 'reports', scene: 4, start: (w) => ({ x: w.hq.start.x + 0.35, z: w.hq.start.z + 1.2, yaw: 0.45 }), run: (story, w) => office(story, w).readReports(), skip: (story, w) => { const o = office(story, w); o.afterReports(); o.danaIsThere(); } },
   { id: 'signal', scene: 4, start: (w) => w.hq.terminal.standAt, run: (story, w) => office(story, w).theSignal(), skip: (story, w) => office(story, w).afterSignal() },
   { id: 'trace', scene: 4, start: (w) => w.hq.terminal.standAt, run: (story, w) => office(story, w).trace() },
 ];
@@ -249,6 +249,13 @@ class Office {
     story.quest.line(UNSORTED.notice);
   }
 
+  /** Dana behind Mary's shoulder, at once (come back to, or she was still on her way when her line comes: out of the picture). */
+  danaIsThere(): void {
+    const { hq } = this.w, { dana } = this, at = hq.dana.shoulder;
+    if (Math.hypot(dana.x - at.x, dana.z - at.z) > 0.4) dana.place(at);
+    dana.lookAt(hq.terminal.at);
+  }
+
   private danaComes(): void {
     const { hq } = this.w, dana = this.dana;
     void dana.walk(hq.dana.toShoulder).then((there) => { if (there) { dana.face(hq.dana.shoulder.yaw); dana.lookAt(hq.terminal.at); } });
@@ -258,8 +265,6 @@ class Office {
 
   async theSignal(): Promise<void> {
     const { story, w, terminal, dana } = this, { hq } = w, { camera, player } = story, at = hq.terminal.at, her = hq.terminal.standAt;
-    // (come back to here: Dana is there already)
-    if (Math.hypot(dana.x - hq.dana.shoulder.x, dana.z - hq.dana.shoulder.z) > 3.2) { dana.place(hq.dana.shoulder); dana.lookAt(at); }
     this.clear();
     await this.stepUp();
     terminal.close();
@@ -268,6 +273,7 @@ class Office {
     void camera.play({ ...this.overShoulder(), to: new THREE.Vector3(her.x - 0.42, 1.58, her.z + 0.48), lookTo: at, seconds: TIME.watch, fov: 38, fovTo: 27, glide: 0.5, drift: 0.004 });
     await story.wait(TIME.watch);
     const [probably, keepsTime] = STATIC.lines;
+    this.danaIsThere();
     void camera.play({ from: new THREE.Vector3(at.x - 0.28, 1.5, her.z - 1.42), look: this.danaFace, fov: 33, drift: 0.005 });
     dana.lookAt(this.herEyes);
     await story.speak(probably);   // DANA: Probably static. We get it all the time.
@@ -287,7 +293,7 @@ class Office {
   }
 
   /** The signal opened and spoken of: only TRACE is left. */
-  afterSignal(): void { this.terminal.show('signal'); this.word = 'TRACE'; const { dana, w } = this; dana.place(w.hq.dana.shoulder); dana.lookAt(w.hq.terminal.at); }
+  afterSignal(): void { this.terminal.show('signal'); this.word = 'TRACE'; this.danaIsThere(); }
 
   // ---- 4. TRACE -------------------------------------------------------------------------------------------------------------
 
@@ -298,9 +304,9 @@ class Office {
     terminal.close();
     terminal.show('working');
     sounds.scanner('start');
-    // SHOT: her face in the light of the screen as the word TRACING appears
+    // SHOT: her face in the light of the screen as the word TRACING appears: both stay in the picture to the cut
     hq.faceInScreenLight(true);
-    void camera.play({ from: new THREE.Vector3(at.x - 0.64, 1.44, her.z + 1.12), look: new THREE.Vector3(at.x - 0.5, 1.37, her.z), to: new THREE.Vector3(at.x - 0.66, 1.47, her.z + 0.94), lookTo: () => this.at.copy(player.eye).add(this.danaHead.set(0.3, -0.16, 0)), seconds: TIME.tracing + 1, fov: 41, fovTo: 36, drift: 0.004 });
+    void camera.play({ from: new THREE.Vector3(at.x - 0.64, 1.42, her.z + 1.12), look: new THREE.Vector3(at.x - 0.47, 1.345, her.z), to: new THREE.Vector3(at.x - 0.62, 1.44, her.z + 1.02), lookTo: new THREE.Vector3(at.x - 0.49, 1.36, her.z), seconds: TIME.tracing + 1, fov: 44, fovTo: 41, drift: 0.004 });
     await story.wait(TIME.tracing);
     // cut to black, and the pulse in it
     overlay.fade(1, 0);

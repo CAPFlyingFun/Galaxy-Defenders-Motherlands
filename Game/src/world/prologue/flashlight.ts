@@ -230,7 +230,8 @@ const AHEAD = new THREE.Vector3(0, 0, 1);
  * in the beam there is nothing (first person).
  */
 function beamInAir(): THREE.Mesh {
-  const g = new THREE.ConeGeometry(1, 1, 28, 6, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2);
+  // (not quite a point at the lens: a point has no way out from its middle line, and would come out as a dark hole)
+  const g = new THREE.CylinderGeometry(0.004, 1, 1, 28, 6, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2);
   const material = new THREE.ShaderMaterial({
     name: 'beam in the air', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     uniforms: { ...CAVE, uStrength: { value: CONE.strength } },

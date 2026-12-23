@@ -178,9 +178,9 @@ export class Abyss {
       const w = 1.15 + (k % 2 ? 0.3 : 0), slip = 0.05 * (hash3(k, s, 141) - 0.5);
       pile.block(w, each - 0.01, 1.5, this.put(-0.2 + slip, s * (arch.half + w / 2 - 0.02), each * (k + 0.5) - 0.03), cut, 0.045);
     }
-    pile.block(arch.half * 2 + 3.6, 1.15, 1.75, this.put(-0.12, 0, arch.height + 0.6), cut, 0.07);
-    pile.block(arch.half * 2 + 4.1, 0.32, 2.0, this.put(-0.06, 0, arch.height + 1.33), cut, 0.05);
-    pile.block(arch.half * 2, 0.4, 1.7, this.put(-0.3, 0, arch.height + 0.18), cut, 0.02);
+    pile.block(arch.half * 2 + 3.6, 1.15, 1.6, this.put(-0.02, 0, arch.height + 0.6), cut, 0.07);
+    pile.block(arch.half * 2 + 4.1, 0.32, 1.7, this.put(0.1, 0, arch.height + 1.33), cut, 0.05);
+    pile.block(arch.half * 2, 0.4, 1.5, this.put(-0.2, 0, arch.height + 0.18), cut, 0.02);
   }
 
   /** THE FAR WALL, curving over into the vault as the cliff does, and THE FLOOR of the deep. */

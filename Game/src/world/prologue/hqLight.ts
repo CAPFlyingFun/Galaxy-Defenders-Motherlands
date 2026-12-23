@@ -21,7 +21,7 @@ import { ROOM, SUN, SUN_LIGHT, WINDOWS, throughWindow } from './hqRoom';
 
 /** GAME TUNING: how bright each light is (pi lights a white wall fully). Red, green, blue. */
 const LIGHT = Object.freeze({
-  sky: [4.6, 5.0, 5.5], sunSky: [7.5, 6.0, 4.2], lawn: [2.3, 2.4, 1.7],
+  sky: [3.9, 4.3, 4.8], sunSky: [5.5, 4.4, 3.1], lawn: [2.0, 2.1, 1.5],
   room: [0.92, 0.88, 0.84], bounce: 3.0, floorColour: [0.52, 0.4, 0.27], wallColour: [0.8, 0.78, 0.74],
   /** how far a thing still darkens a corner, metres */
   near: 1.5,

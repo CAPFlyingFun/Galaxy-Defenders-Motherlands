@@ -172,9 +172,9 @@ export class Headquarters {
     const c = this.start;
     this.dana = {
       counter: { x: c.x - 1.32, z: c.z + 0.06, yaw: Math.PI / 2 },
-      desk: { x: 1.95, z: 0.1, yaw: -Math.PI / 2 },
+      desk: { x: 2.1, z: 0.1, yaw: -Math.PI / 2 },
       shoulder: { x: this.terminal.standAt.x - 0.72, z: this.terminal.standAt.z - 0.82, yaw: 1.05 },
-      toDesk: [{ x: 1.0, z: -2.75 }, { x: 2.2, z: -1.6 }, { x: 2.2, z: 0.1 }],
+      toDesk: [{ x: 1.0, z: -2.75 }, { x: 2.25, z: -1.5 }, { x: 2.1, z: 0.1 }],
       toShoulder: [{ x: 2.6, z: 0.9 }, { x: this.terminal.standAt.x - 0.72, z: this.terminal.standAt.z - 0.82 }],
     };
     this.colleagueStand = this.dana.counter;

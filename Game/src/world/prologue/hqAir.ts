@@ -37,8 +37,9 @@ export class HqAir {
     const shared = { hqTime: uniforms.hqTime, hqLit: uniforms.hqLit };
 
     // ---- OUTDOORS
-    add('hq outdoors', new THREE.PlaneGeometry(90, 46).rotateY(-Math.PI / 2).translate(ROOM.east + 16, 6, 0), new THREE.ShaderMaterial({
-      uniforms: { ...shared, picture: { value: picture } },
+    // (half a drum round the window side: whichever way one looks out, it is there)
+    add('hq outdoors', new THREE.CylinderGeometry(60, 60, 90, 24, 1, true, -0.35, Math.PI + 0.7).translate(ROOM.east - 4, 10, 0), new THREE.ShaderMaterial({
+      uniforms: { ...shared, picture: { value: picture } }, side: THREE.BackSide,
       vertexShader: 'varying vec3 vWay; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWay = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `varying vec3 vWay; uniform sampler2D picture; uniform float hqLit; ${HQ_ROLL_GLSL}
         void main() {
@@ -119,7 +120,7 @@ export class HqAir {
           float edge = smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.84, vUv.y);
           float along = pow(1.0 - vUv.x, 1.6) * smoothstep(0.0, 0.14, vUv.x);
           float smoke = 0.72 + 0.28 * sin(vUv.x * 11.0 - hqTime * 0.12 + vWhich * 1.7 + 1.8 * sin(vUv.y * 4.0 + hqTime * 0.09 + vWhich));
-          float much = ${n(AIR.bars)} * edge * along * smoke * smoothstep(0.08, 0.5, side) * smoothstep(0.35, 1.6, far) * smoothstep(0.0, 0.4, vAt.y);
+          float much = ${n(AIR.bars)} * edge * along * smoke * smoothstep(0.08, 0.45, side) * (1.0 - 0.6 * side) * smoothstep(0.35, 1.6, far) * smoothstep(0.0, 0.4, vAt.y);
           gl_FragColor = vec4(vec3(1.0, 0.82, 0.58) * much * hqLit, 1.0);
           #include <colorspace_fragment>
         }`,

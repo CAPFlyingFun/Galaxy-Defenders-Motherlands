@@ -152,7 +152,7 @@ class Office {
       // she raises the mug, then stops
       void camera.play({ from: this.nearCounter(-0.86, 1.56, 0.62), look: this.before(0.05, 0.06, 0), fov: 31, drift: 0.004 });
       this.hand(this.before(0.165, 0.155, 0.015));
-      await story.wait(1.5);
+      await story.wait(1.9);
       player.lookAt(() => hq.mug.prop.object.getWorldPosition(this.at));
       await story.wait(0.8);
       this.hand(this.before(0.24, 0.27, 0.06));
@@ -162,7 +162,8 @@ class Office {
       await say(3, { after: 0.2 });   // DANA: It smells like coffee.
       // she puts it down
       const down = hq.mugDown, over = new THREE.Vector3(down.x, down.y + hq.mug.prop.grip.at.y + 0.012, down.z);
-      void camera.play({ from: this.nearCounter(-1.5, 1.42, 0.62), look: () => this.at.copy(over).setY(1.16), fov: 38, drift: 0.004 });
+      // (the first shot's own place again: the mug comes back to the counter it was taken from)
+      void camera.play({ from: this.nearCounter(-1.04, 1.2, -0.36), look: new THREE.Vector3(down.x + 0.16, down.y + 0.12, down.z + 0.1), fov: 37, drift: 0.004 });
       player.lookAt(over);
       this.hand(() => this.at.copy(over));
       await story.wait(1.35);

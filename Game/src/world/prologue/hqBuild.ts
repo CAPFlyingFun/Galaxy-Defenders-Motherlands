@@ -127,10 +127,11 @@ export class HqBuilder {
       seen.set(key, o);
     }
     const out = new THREE.BufferGeometry();
-    const small = (from: ArrayLike<number>, f: (v: number) => number, extra?: (i: number) => number): THREE.BufferAttribute => {
-      const wide = extra ? 4 : 3, a = new Uint16Array(n * wide);
-      for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) a[i * wide + k] = Math.round(65535 * Math.max(0, Math.min(1, f(from[i * 3 + k])))); if (extra) a[i * wide + 3] = Math.round(65535 * extra(i)); }
-      return new THREE.BufferAttribute(a, wide, true);
+    // (four small numbers to a point, the last one not used: a phone's graphics chip reads those as they are, three it must repack)
+    const small = (from: ArrayLike<number>, f: (v: number) => number): THREE.BufferAttribute => {
+      const a = new Uint16Array(n * 4).fill(65535);
+      for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) a[i * 4 + k] = Math.round(65535 * Math.max(0, Math.min(1, f(from[i * 3 + k]))));
+      return new THREE.BufferAttribute(a, 4, true);
     };
     out.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.pos), 3));
     const facing = new Int8Array(n * 4);
@@ -138,7 +139,7 @@ export class HqBuilder {
     out.setAttribute('normal', new THREE.BufferAttribute(facing, 4, true));
     out.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uvs), 2));
     out.setAttribute('color', small(this.col, (v) => v));
-    // (the soft light as its square root, and beside it nothing; what kind of surface in a set of its own)
+    // (the soft light as its square root: as many steps in the dark as in the bright)
     out.setAttribute('hqSoft', small(soft, (v) => Math.sqrt(v / LIGHT_SCALE)));
     out.setAttribute('hqKind', small(this.kind, (v) => v));
     out.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(this.idx) : new Uint16Array(this.idx), 1));

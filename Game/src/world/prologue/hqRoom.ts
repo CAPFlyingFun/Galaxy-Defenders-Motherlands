@@ -27,7 +27,7 @@ export const SUN = Object.freeze(new THREE.Vector3(1, 0.21, 0.36).normalize());
  * Its colour and strength (three.js's units: pi lights a white wall fully). `onPeople`: the scene's own sun light, what falls
  * on Mary and Dana, softer than on the room, or a face turned to the windows burns out. GAME TUNING.
  */
-export const SUN_LIGHT = Object.freeze({ colour: 0xffd09a, strength: 4.3, onPeople: 2.9 });
+export const SUN_LIGHT = Object.freeze({ colour: 0xffd09a, strength: 3.8, onPeople: 2.9 });
 
 /** How soft the edge of the sun's light is, metres for each metre it has come from the window. */
 export const SUN_SOFT = 0.011;

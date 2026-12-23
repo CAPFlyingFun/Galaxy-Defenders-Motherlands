@@ -40,8 +40,8 @@ export const hqUniforms = (): HqUniforms => ({
 const n = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 const SUN_WAY = `vec3(${SUN.x.toFixed(5)}, ${SUN.y.toFixed(5)}, ${SUN.z.toFixed(5)})`;
 
-/** The brightest light bent over gently (up to 0.7 as it is, then easing toward white). */
-export const HQ_ROLL_GLSL = `vec3 hqRoll(vec3 c) { vec3 over = max(c - 0.62, 0.0); return min(c, 0.62) + 0.38 * (1.0 - exp(-over / 0.38)); }`;
+/** The brightest light bent over gently: up to 0.5 as it is, then easing toward a white that is never quite reached. */
+export const HQ_ROLL_GLSL = `vec3 hqRoll(vec3 c) { vec3 over = max(c - 0.5, 0.0); return min(c, 0.5) + 0.46 * (1.0 - exp(-over / 0.46)); }`;
 
 const VERTEX_HEAD = `
 varying vec3 vHqAt; varying vec3 vHqUp; varying vec3 vHqSoft; varying vec3 vHqKind;
@@ -66,6 +66,8 @@ ${HQ_WINDOW_GLSL}
 ${HQ_ROLL_GLSL}
 // THE SUN AT THIS SPOT, 0..1: through the glass, past the furniture, through the trees outside (a slow stir of leaves)
 float hqSunAt(vec3 at, vec3 up) {
+  // (what is turned away from it has none: most of the room, and nothing more to work out there)
+  if (dot(up, ${SUN_WAY}) <= 0.0 && vHqKind.z < 0.5) return 0.0;
   float sun = hqWindow(at + up * 0.004, ${SUN_WAY}, ${n(SUN_SOFT)});
   if (sun <= 0.001) return 0.0;
   vec2 across = vec2((at.x - ${n(ROOM.west)}) / ${n(ROOM.east - ROOM.west)}, (at.z - ${n(ROOM.south)}) / ${n(ROOM.north - ROOM.south)});
@@ -75,7 +77,7 @@ float hqSunAt(vec3 at, vec3 up) {
   } else if (up.z > 0.7 && at.z < ${n(ROOM.south + 0.12)}) sun *= 1.0 - texture2D(hqSunShadows, vec2(across.x, at.y / ${n(ROOM.ceiling)})).a;
   float t = (${n(ROOM.east)} - at.x) / ${SUN.x.toFixed(5)};
   vec2 w = vec2(at.z + ${SUN.z.toFixed(5)} * t, at.y + ${SUN.y.toFixed(5)} * t);
-  float leaves = sin(w.x * 5.1 + 0.35 * sin(hqTime * 0.5) + 1.7 * sin(w.y * 3.3)) * sin(w.y * 6.7 + 0.3 * sin(hqTime * 0.37 + 1.0) + 1.3 * sin(w.x * 2.9 + 2.0));
+  float leaves = sin(w.x * 5.1 + 1.7 * sin(w.y * 3.3 + hqTime * 0.22)) * sin(w.y * 6.7 + w.x * 1.9);
   return sun * (0.86 + 0.14 * smoothstep(-0.35, 0.25, leaves));
 }
 `;
@@ -116,12 +118,12 @@ function patch(shader: THREE.WebGLProgramParametersWithUniforms, uniforms: HqUni
         float graze = pow(1.0 - clamp(dot(hqSee, hqUp), 0.0, 1.0), 5.0);
         vec3 back = mix(vec3(0.035 + 0.75 * graze * gloss), diffuseColor.rgb * (0.65 + 0.35 * graze), vHqKind.y);
         float soft = mix(0.75, 0.03, gloss);
-        float seen = hqGlow(vHqAt + hqUp * 0.02, way, soft);
+        float seen = gloss > 0.03 ? hqGlow(vHqAt + hqUp * 0.02, way, soft) : 0.0;
         vec3 sky = mix(vec3(1.25, 1.3, 1.25), vec3(1.5, 1.65, 1.85), smoothstep(-0.05, 0.25, way.y));
         vec3 round = hqSoftNow * (0.16 + 0.1 * way.y);
         outgoingLight += back * (sky * seen * gloss + round * mix(gloss, 1.6, vHqKind.y));
-        float glint = pow(max(dot(way, ${SUN_WAY}), 0.0), mix(24.0, 420.0, gloss));
         #if NUM_DIR_LIGHTS > 0
+          float glint = hqSun > 0.01 ? pow(max(dot(way, ${SUN_WAY}), 0.0), mix(24.0, 420.0, gloss)) : 0.0;
           outgoingLight += back * directionalLights[0].color * HQ_SUN_MORE * hqSun * glint * mix(0.5, 3.5, gloss) * gloss;
         #endif
       }

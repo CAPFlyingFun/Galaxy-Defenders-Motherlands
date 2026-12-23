@@ -265,7 +265,7 @@ export function marysDesk(f: Fitting, x: number, z: number): ScreenSpot {
   room.add(new THREE.PlaneGeometry(0.2, 0.075).rotateY(Math.PI), P.paper, { y: 0.04, tip: 0.3, region: SHEET.days, light: false });
   room.box(0.2, 0.075, 0.002, P.cream, { y: 0.0395, z: 0.0022, tip: 0.3, edge: 0, light: false, sun: false });
   // a pot of pens, a succulent, books with a small torch on them, a lamp, papers
-  room.at(x + 0.26, top, z + 0.76);
+  room.at(x + 0.3, top, z + 0.84);
   room.turned([[0, 0], [0.038, 0], [0.04, 0.004], [0.04, 0.1], [0.036, 0.1], [0.036, 0.01]], P.teal, { sides: 14, light: false });
   for (let k = 0; k < 5; k++) room.add(new THREE.CylinderGeometry(0.0038, 0.0038, 0.15, 5), [P.amber, P.dark, P.red, P.white, P.brass][k], { x: Math.sin(k * 2.4) * 0.018, y: 0.09, z: Math.cos(k * 2.4) * 0.018, tip: Math.cos(k * 2.4) * 0.2, roll: -Math.sin(k * 2.4) * 0.2, light: false });
   smallPlant(f, x + 0.25, top, z - 0.8, 0.85, P.clay);
@@ -281,10 +281,13 @@ export function marysDesk(f: Fitting, x: number, z: number): ScreenSpot {
   const cx = x - 1.22, cz = z + 1.02, ct = 2.25;
   chair(f, cx, cz, ct, P.seatTeal);
   room.at(cx, 0, cz, ct);
-  room.add(bowed(0.53, 0.5, 0.075, 0.03, 8, 6, 0.007), P.denim, { y: 0.88, z: -0.25, tip: -0.13 });
-  room.add(bowed(0.5, 0.2, 0.06, 0.025, 8, 3, 0.006), P.denim, { y: 1.04, z: -0.165, tip: -0.2, light: false });
-  room.cable([[-0.23, 1.08, -0.2], [-0.29, 0.95, -0.17], [-0.3, 0.72, -0.2], [-0.27, 0.54, -0.24]], 0.036, P.denim, { sides: 6, sun: true });
-  room.cable([[0.23, 1.08, -0.2], [0.29, 0.93, -0.19], [0.27, 0.7, -0.26], [0.29, 0.52, -0.27]], 0.036, P.denim, { sides: 6, sun: true });
+  room.box(0.53, 0.44, 0.105, P.denim, { y: 0.87, z: -0.225, tip: -0.14, edge: 0.04 });
+  room.box(0.57, 0.1, 0.125, P.denim, { y: 1.085, z: -0.255, tip: -0.14, edge: 0.042, light: false });
+  room.box(0.26, 0.045, 0.15, P.denim, { y: 1.125, z: -0.255, tip: -0.2, edge: 0.018, light: false });
+  for (const s of [-1, 1]) {
+    room.box(0.1, 0.5, 0.115, P.denim, { x: s * 0.292, y: 0.86, z: -0.235, tip: -0.1, roll: s * 0.09, edge: 0.04, light: false });
+    room.box(0.104, 0.045, 0.12, P.oakEdge, { x: s * 0.315, y: 0.615, z: -0.21, tip: -0.1, roll: s * 0.09, edge: 0.02, light: false });
+  }
   return { at: new THREE.Vector3(sx, up, z), wide, tall };
 }
 
@@ -313,20 +316,29 @@ export function coffeeCounter(f: Fitting, x0: number, x1: number): { machine: TH
   // THE MACHINE: a steel body, its head over the tray, a glass for water behind, a small panel with its light
   const mx = x1 - 0.62, mz = back + 0.38;
   from(f, mx, top, mz);
-  room.box(0.3, 0.055, 0.42, P.steel, { y: 0.0285, z: 0.02, edge: 0.01 });
-  room.box(0.3, 0.33, 0.2, P.brushed, { y: 0.21, z: -0.09, edge: 0.012 });
-  room.box(0.3, 0.12, 0.4, P.brushed, { y: 0.375, z: 0.01, edge: 0.014 });
-  room.box(0.304, 0.018, 0.404, P.dark, { y: 0.312, z: 0.01, edge: 0.004, light: false });
-  room.box(0.22, 0.06, 0.006, P.dark, { y: 0.378, z: 0.2115, edge: 0.002, light: false });
-  room.turned([[0, 0], [0.034, 0], [0.036, 0.012], [0.036, 0.045], [0, 0.045]], P.chrome, { y: 0.262, z: 0.115, light: false });
+  const shell: Look = { c: 0x39474b, gloss: 0.62 };
+  room.box(0.3, 0.05, 0.42, P.dark, { y: 0.0255, z: 0.02, edge: 0.012 });
+  room.box(0.296, 0.33, 0.2, shell, { y: 0.2, z: -0.09, edge: 0.016 });
+  room.box(0.3, 0.115, 0.4, shell, { y: 0.375, z: 0.01, edge: 0.018 });
+  for (const y of [0.3125, 0.436]) room.box(0.304, 0.011, 0.404, P.chrome, { y, z: 0.01, edge: 0.003, light: false });
+  // (its sides: a steel plate let in, a row of slots over it)
+  for (const s of [-1, 1]) {
+    room.box(0.004, 0.17, 0.13, P.brushed, { x: s * 0.149, y: 0.165, z: -0.09, edge: 0.001, light: false });
+    for (let k = 0; k < 7; k++) room.box(0.003, 0.006, 0.1, P.dark, { x: s * 0.1505, y: 0.352 + k * 0.0098, z: -0.085, edge: 0, light: false, sun: false });
+  }
+  room.box(0.22, 0.056, 0.006, P.dark, { y: 0.376, z: 0.2115, edge: 0.002, light: false });
+  room.turned([[0, 0], [0.036, 0], [0.038, 0.01], [0.038, 0.046], [0, 0.046]], P.chrome, { y: 0.262, z: 0.115, light: false });
   for (const s of [-1, 1]) room.cable([[s * 0.006, 0.265, 0.115], [s * 0.013, 0.25, 0.118], [s * 0.014, 0.232, 0.118]], 0.0052, P.chrome, { steps: 3 });
-  room.box(0.2, 0.006, 0.17, P.chrome, { y: 0.0585, z: 0.125, edge: 0.002, light: false });
-  for (let k = 0; k < 6; k++) room.box(0.19, 0.002, 0.008, P.dark, { y: 0.0625, z: 0.06 + k * 0.026, edge: 0, light: false, sun: false });
-  room.cable([[-0.155, 0.31, 0.12], [-0.178, 0.29, 0.135], [-0.18, 0.2, 0.15], [-0.172, 0.13, 0.16]], 0.005, P.chrome, { steps: 8 });
-  room.turned([[0, 0], [0.05, 0], [0.052, 0.01], [0.05, 0.026], [0, 0.028]], P.dark, { x: 0.1, y: 0.436, z: 0.1, light: false });
-  room.box(0.16, 0.05, 0.14, { c: 0x9fc4cc, gloss: 0.9 }, { y: 0.46, z: -0.1, edge: 0.01, light: false });
-  glow.add(new THREE.CircleGeometry(0.0085, 10), { c: 0x7dffe0, metal: true }, { x: 0.075, y: 0.378, z: 0.2152, light: false, sun: false });
-  glow.add(new THREE.PlaneGeometry(0.07, 0.022), { c: 0x9fd9d0 }, { x: -0.03, y: 0.378, z: 0.2152, light: false, sun: false });
+  // (the tray her mug stands on, and the steam's pipe on its far side)
+  room.box(0.21, 0.006, 0.175, P.chrome, { y: 0.0535, z: 0.125, edge: 0.002, light: false });
+  for (let k = 0; k < 6; k++) room.box(0.19, 0.002, 0.008, P.dark, { y: 0.0575, z: 0.06 + k * 0.026, edge: 0, light: false, sun: false });
+  room.cable([[0.152, 0.33, 0.1], [0.178, 0.31, 0.12], [0.18, 0.21, 0.135], [0.172, 0.14, 0.145]], 0.005, P.chrome, { steps: 8 });
+  // (cups kept warm on its top, behind a low rail; the glass for its water at the back)
+  room.cable([[-0.135, 0.442, -0.1], [-0.135, 0.466, 0.0], [-0.135, 0.466, 0.17], [0, 0.466, 0.19], [0.135, 0.466, 0.17], [0.135, 0.466, 0.0], [0.135, 0.442, -0.1]], 0.004, P.chrome, { steps: 16 });
+  for (const [x, z, look] of [[-0.075, 0.1, P.white], [0.015, 0.115, P.white], [0.09, 0.06, P.mint]] as const) room.turned([[0, 0.045], [0.026, 0.05], [0.036, 0.045], [0.034, 0.002], [0.03, 0], [0.028, 0.004]].reverse() as [number, number][], look, { x, y: 0.442, z, sides: 12, light: false });
+  room.box(0.2, 0.07, 0.12, { c: 0x9fc4cc, gloss: 0.9 }, { y: 0.475, z: -0.11, edge: 0.012, light: false });
+  glow.add(new THREE.CircleGeometry(0.0085, 10), { c: 0x7dffe0, metal: true }, { x: 0.075, y: 0.376, z: 0.2152, light: false, sun: false });
+  glow.add(new THREE.PlaneGeometry(0.07, 0.022), { c: 0x9fd9d0 }, { x: -0.03, y: 0.376, z: 0.2152, light: false, sun: false });
   // a kettle, a jar, a bowl of fruit, a folded cloth
   room.at(x0 + 1.62, top, back + 0.24, 0.5);
   room.turned([[0, 0], [0.075, 0], [0.082, 0.02], [0.074, 0.13], [0.05, 0.18], [0.02, 0.19], [0.012, 0.21], [0, 0.212]], P.white, { sides: 16 });
@@ -363,7 +375,7 @@ export function coffeeCounter(f: Fitting, x0: number, x1: number): { machine: TH
   for (const [y, h] of [[1.05, 0.42], [0.52, 0.26]]) room.box(0.018, h, 0.03, P.brushed, { x: 0.27, y, z: 0.672, edge: 0.005, light: false });
   room.add(new THREE.PlaneGeometry(0.1, 0.1), P.paper, { x: -0.1, y: 1.5, z: 0.6515, roll: 0.06, region: SHEET.note, light: false, sun: false });
   room.add(new THREE.PlaneGeometry(0.16, 0.21), P.paper, { x: 0.08, y: 1.36, z: 0.6515, roll: -0.03, region: SHEET.paperB, light: false, sun: false });
-  return { machine: new THREE.Vector3(mx, top + 0.25, mz + 0.2), tray: new THREE.Vector3(mx, top + 0.0635, mz + 0.118), top };
+  return { machine: new THREE.Vector3(mx, top + 0.25, mz + 0.2), tray: new THREE.Vector3(mx, top + 0.0588, mz + 0.118), top };
 }
 
 /** SHELVES of boxes, cases and books against the south wall. */

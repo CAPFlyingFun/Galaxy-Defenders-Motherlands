@@ -8,9 +8,11 @@
 // `CounterMug` is the one in the scene: it stands under the coffee machine, steams, is taken, and stands on the counter
 // where she puts it down.
 //
-// HER HAND ROUND IT, FOR NOW: the shared `hold('mug')` does not draw anything yet (the lead is making it). Until it does,
-// `steady` (called by the belt's rack step, which is given her body each frame) puts the mug in her right hand and her
-// fingers round it, wherever the chapter has asked that hand to be. When the shared one is in, `steady` and `asked` go.
+// HER HAND ROUND IT: `steady` (called by the belt's rack step, which is given her body each frame) brings her right hand to
+// the mug where it stands, her palm and fingers already as they will hold it, and from then on the mug rides her hand
+// wherever the chapter asks it to be. NEVER TWO MUGS: if the story's own hold has put a mug in that hand
+// (`StoryPlayer.hold('mug')` in story/storyHold.ts names it 'mug'), that one is the one seen, and this only leaves the
+// counter while it is held.
 // ============================================================================
 import * as THREE from 'three';
 import type { HeroineHands } from '../../core/contracts';
@@ -121,6 +123,8 @@ export class CounterMug {
   steady(dt: number, body: Holder): void {
     const hands = body.hands;
     if (!hands) return;
+    if (hands.handBone('right').children.some((o) => o.name === 'mug')) { this.prop.object.visible = !this.taken; this.driven = false; return; }
+    this.prop.object.visible = true;
     if (!this.asked) { if (this.driven) { this.driven = false; hands.hold('right', null); hands.wrapThumb?.('right', false); } if (!this.taken && this.inHand) this.putBack(); return; }
     const to = this.asked(), k = this.driven ? 1 - Math.exp(-Math.max(0, dt) / EASE) : 1;
     this.at.lerp(to, k);

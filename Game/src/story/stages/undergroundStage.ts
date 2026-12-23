@@ -34,6 +34,7 @@ export class UndergroundStage extends StoryStage {
   private readonly eyeTurn = new THREE.Quaternion();
   private readonly eyeLook = new THREE.Vector3();
   private readonly lens = new THREE.Vector3();
+  private readonly someone = new THREE.Vector3();
   /** The flashlight is in his hand (false: dropped, lying where the story put it). */
   lampHeld = true;
 
@@ -60,6 +61,7 @@ export class UndergroundStage extends StoryStage {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     this.flashlight = new Flashlight(scene);
+    this.flashlight.people = this.inTheBeam;
     this.lamp = createFlashlightProp();
     // (its own walls know the floor, and the ledge's pull-back may go below it)
     this.shots.lowest = -Infinity;
@@ -70,6 +72,15 @@ export class UndergroundStage extends StoryStage {
     this.miniMap = new MiniMap(this.story.overlay.top, this.place.tunnel.outline(), this.place.mapAreas());
     this.miniMap.setShown(false);
   }
+
+  /** The team, for the torch: their heads and their chests (flashlight.ts `people`). */
+  private readonly inTheBeam = (each: (at: THREE.Vector3) => void): void => {
+    for (const member of this.story.cast.values()) {
+      if (!member.shown) continue;
+      each(member.head(this.someone));
+      each(this.someone.setY(this.someone.y - 0.45));
+    }
+  };
 
   /** No sky and no sun: only the faintest light, so he is never quite lost in the black; the chamber's air raises it. */
   light(sky: THREE.HemisphereLight, key: THREE.DirectionalLight): void {

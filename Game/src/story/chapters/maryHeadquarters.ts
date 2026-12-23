@@ -203,11 +203,13 @@ class Office {
     const { story, w } = this, { hq } = w, dana = this.dana;
     w.sounds.setRoomTone(1);
     dana.lookAt(null);
+    // (a word with her once she stands at her desk: tapped on the way there, she answered with her back turned, walking on)
+    let standing = now;
     if (now) { hq.mug.stand(hq.mugDown, -0.7); dana.place(hq.dana.desk); dana.hold('tablet'); }
-    else void dana.walk(hq.dana.toDesk).then((there) => { if (there) { dana.face(hq.dana.desk.yaw); dana.hold('tablet'); } });
+    else void dana.walk(hq.dana.toDesk).then((there) => { if (there) { dana.face(hq.dana.desk.yaw); dana.hold('tablet'); } standing = true; });
     // A WORD WITH DANA, once, if the player likes
     if (!story.flags.has(`said.${DANA_TALK.id}`)) {
-      story.offer({ id: 'dana', at: () => dana.head(this.danaHead), word: 'TALK', reach: 1.9, act: () => { story.withdraw('dana'); void story.play(DANA_TALK); } });
+      story.offer({ id: 'dana', at: () => dana.head(this.danaHead), word: 'TALK', reach: 1.9, when: () => standing, act: () => { story.withdraw('dana'); void story.play(DANA_TALK); } });
     }
     // HER BELT AND GUNS on their rack by her desk (Joshua, 2026-12-23): put on there, or hung up again
     const rack = (): void => story.offer({

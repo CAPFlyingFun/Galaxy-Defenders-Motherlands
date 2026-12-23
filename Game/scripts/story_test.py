@@ -21,7 +21,7 @@ from playwright.sync_api import sync_playwright
 
 LOCK = '/tmp/gdm-browser.lock'
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required']
-STATE = """() => { const g = window.gdm; if (!g || !g.story) return null; const s = g.story, q = (c) => { const n = document.querySelector(c); return n && !n.hidden ? n.textContent : ''; };
+STATE = """() => { const g = window.gdm; if (!g || !g.story) return null; const s = g.story, q = (c) => { const n = document.querySelector(c); return n && n.checkVisibility() ? n.textContent : ''; };
   const p = s.player; return { now: +s.now.toFixed(1), elapsed: +g.elapsed.toFixed(1), mode: s.control.mode, owners: s.control.owners(), prompt: s.promptWord(), who: q('.st-sub-who'), line: q('.st-sub-text'),
   objective: q('.st-objective-title'), under: q('.st-objective-line'), display: s.overlay.displayOpen, card: q('.st-card'), x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(2), view: +p.viewYaw.toFixed(2),
   shot: s.camera.active, cast: Object.fromEntries([...s.cast].map(([k, m]) => [k, { x: +m.x.toFixed(1), z: +m.z.toFixed(1), shown: m.shown }])), done: s.quest.done, flags: s.flags.all(),

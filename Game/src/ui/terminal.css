@@ -27,6 +27,8 @@
   -webkit-user-select: none;
   animation: tm-in 0.24s ease-out;
 }
+/* (clear of a subtitle under it) */
+@media (min-height: 400px) { .tm-panel { height: min(336px, calc(100% - 112px)); } }
 .tm-panel[hidden], .tm-panel [hidden] { display: none !important; }
 @keyframes tm-in { from { opacity: 0; transform: translateX(26px) scale(0.985); } }
 

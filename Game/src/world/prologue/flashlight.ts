@@ -36,6 +36,10 @@
 // the distance, so rock it meets square on, near or far, is lit about as brightly as the walls down the passage;
 // eased so it never jumps.
 //
+// ...AND CLOSE TO A FACE: somebody standing in the beam counts as rock does, however far off the wall behind them is
+// (`people`): lit as brightly as a wall at that distance, a face kept its shape; at the wall's strength it burnt flat white
+// (Theo and Lena, talked to with the torch on them).
+//
 // THE SPILL: a faint warm light hanging over him, as the beam's light bouncing back off the rock (BE keeps a dim
 // coloured wash in its lab for the same reason: the room is never pure black). It goes off with the beam.
 //
@@ -94,6 +98,8 @@ export class Flashlight {
   private readonly toLens = new THREE.Vector3();
   /** Where he looks (world): the spot the beam points at and his arm points the lamp at (`aimAt`). */
   readonly spot = new THREE.Vector3();
+  /** Everyone who may stand in the beam (their heads and chests, world), asked once a frame (the stage's). */
+  people: ((each: (at: THREE.Vector3) => void) => void) | null = null;
   /** How much of its strength it has now, for the rock's nearness (1 far, less close; eased). */
   private nearness = 1;
   /** The spill lent to something else (`lendSpill`): where that is, asked each frame, and how strong. */
@@ -180,7 +186,14 @@ export class Flashlight {
     this.beam.target.updateMatrixWorld();
     this.dir.copy(this.spot).sub(this.beam.position).normalize();
     // (dimmer close to the rock, eased)
-    const want = Math.min(1, DIM_MOST + rockAt(this.beam.position, this.dir, NEAR_FULL) / NEAR_FULL);
+    let near = rockAt(this.beam.position, this.dir, NEAR_FULL);
+    this.people?.((at) => {
+      // (all of it inside the beam's ring, none past its edge, so nobody walking through makes it jump)
+      const away = this.toLens.copy(at).sub(this.beam.position).length(), turned = Math.acos(Math.min(1, this.toLens.dot(this.dir) / Math.max(0.01, away)));
+      const within = 1 - THREE.MathUtils.smoothstep(turned, BEAM.cone * 0.55, BEAM.cone * 1.05);
+      near = Math.min(near, NEAR_FULL + (away - NEAR_FULL) * within);
+    });
+    const want = Math.min(1, DIM_MOST + near / NEAR_FULL);
     this.nearness += (want - this.nearness) * (1 - Math.exp(-dt / DIM_SECONDS));
     this.tellStone(lens);
     if (this.lent) { this.spill.position.copy(this.lent.at()); this.spill.intensity = this.lent.strength; }

@@ -58,9 +58,9 @@ type John = StoryStep<PrologueWorld>;
 
 /** The structure's energy: asleep, more with each scan, at the warning, and with every symbol lit. */
 const ENERGY = { asleep: 0.18, scan: 0.08, warned: 0.75, full: 1 } as const;
-/** Where the team stand in Scene 2: Marcus back from the column where he sees everyone, Lena close in to it, Theo by the camp turned to the wall. Then, once the mechanism
+/** Where the team stand in Scene 2 (how far round from the doorway, how far from the middle), and `atColumn`, how near he counts as being at it: Marcus back from the column where he sees everyone, Lena close in to it, Theo by the camp turned to the wall. Then, once the mechanism
  *  is found, Lena and Marcus come round to see, one either side of the way there; the light passes them in this order. */
-const PLACES = { marcus: [0.42, 5.4], lenaClose: 3.35, lenaComes: [-1.35, 4.5], marcusComes: [-2.35, 5.0] } as const;
+const PLACES = { atColumn: 4.6, marcus: [0.42, 5.4], lenaClose: 3.35, lenaComes: [-1.35, 4.5], marcusComes: [-2.35, 5.0] } as const;
 /** THE REVEAL: how far in he walks (from the middle), where the camera ends (from the middle, and up), when it leaves his shoulder,
  *  how long it all takes and how long it rests at the end. */
 const REVEAL = { walksTo: 10.2, back: 14.1, up: 7.6, after: 1.3, seconds: 8, rests: 0.7 } as const;
@@ -92,7 +92,8 @@ const reveal: John = {
     story.overlay.showChip(CHIP_2, 5);
     await story.cinematic('the reveal', () => riseOverTheRoom(story, w), { back: 1.2 });
     for (const member of team(story)) member.face(story.player);
-    await story.play(THE_REVEAL);
+    // (he need not stand and listen: at the column already, he can scan it while they finish)
+    await Promise.race([story.play(THE_REVEAL), story.until(() => away(story.player, chamber.centre) < PLACES.atColumn)]);
     toWork(story, chamber);
   },
   skip(story, w) { asTheyStand(story, w); toWork(story, w.underground.chamber); },

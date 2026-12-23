@@ -37,9 +37,9 @@ import { THE_SIGNAL } from '../contracts';
 import type { StoryDirector } from '../engine/storyDirector';
 import type { StoryStep } from '../engine/chapterRunner';
 import { offerTalk } from '../engine/interactions';
-import { faceClose, lookBack } from '../cinema/shots';
+import { faceClose } from '../cinema/shots';
 import { place, staged } from '../cinema/stagedShot';
-import { Picture } from '../cinema/picture';
+import { Picture, ease } from '../cinema/picture';
 import type { Chamber } from '../../world/prologue/chamber';
 import { COLUMN_SYMBOLS } from '../../world/prologue/chamber';
 import { ComparePanel, type CompareRow } from '../../ui/comparePanel';
@@ -61,11 +61,15 @@ const ENERGY = { asleep: 0.18, scan: 0.08, warned: 0.75, full: 1 } as const;
 /** Where the team stand in Scene 2: Marcus back from the column where he sees everyone, Lena close in to it, Theo by the camp turned to the wall. Then, once the mechanism
  *  is found, Lena and Marcus come round to see, one either side of the way there; the light passes them in this order. */
 const PLACES = { marcus: [0.42, 5.4], lenaClose: 3.35, lenaComes: [-1.35, 4.5], marcusComes: [-2.35, 5.0] } as const;
+/** THE REVEAL: how far in he walks (from the middle), where the camera ends (from the middle, and up), when it leaves his shoulder,
+ *  how long it all takes and how long it rests at the end. */
+const REVEAL = { walksTo: 10.2, back: 14.1, up: 7.6, after: 1.3, seconds: 8, rests: 0.7 } as const;
 /** The light round the wall: how long it takes, and how the camera stands to each face (metres in front of it, how high). */
 const PASSING = { seconds: 8.4, hold: 0.42, front: 1.15, eye: 1.2, lens: 44 } as const;
 
-/** THE RUN: a block falls with John this far from the doorway; Lena is this far behind him; and the barrier is this far down. */
-const RUNNING = { fallAt: 8.8, behind: 2.3, barrier: 0.3, barrierIn: 9, speed: 3.4 } as const;
+/** THE RUN: a block falls with John this far from the doorway; Lena is this far behind him; and the barrier is this far down.
+ *  The block is `falling` seconds in the air, and he looks back after `turnAt` of them: he sees it land behind her. */
+const RUNNING = { fallAt: 10.2, behind: 2.3, barrier: 0.3, barrierIn: 9, speed: 3.4, falling: 1.15, turnAt: 0.5, clearOf: 1.4 } as const;
 /** HELP LENA: this much further off than he has been, he stops himself; with no help this long, he goes to her himself. */
 const HELP = { reach: 2.1, away: 1.5, patience: 6 } as const;
 /** THE CARRY: how fast two go on three feet; where they stop short of the doorway; the gap there (room for one, stooping). */
@@ -259,16 +263,20 @@ const run: John = {
 /** 2. Lena falls. */
 const fall: John = {
   id: 'fall', scene: 3, checkpoint: false, says: [LENA_FALLS, GOT_YOU],
-  start: (w) => beforeDoor(w.underground.chamber, RUNNING.fallAt - 0.5),
+  start: (w) => beforeDoor(w.underground.chamber, RUNNING.fallAt - 1.8),
   async run(story, w) {
-    const { chamber } = w.underground, { player } = story, lena = story.cast.get('lena');
+    const { player } = story, lena = story.cast.get('lena');
     if (!lena) return;
-    await laysHerLow(story, w, lena);
-    void story.play(LENA_FALLS);
-    // THE QUICK LOOK BACK: her on the floor, the column blazing behind her. Then he is turned to her.
+    // THE QUICK LOOK BACK, as it comes down: Lena running, the block landing behind her, her on the floor, the column blazing
+    // behind it all. Then he is turned to her.
+    const down = blockBehindHer(story, w, lena);
+    await story.wait(RUNNING.turnAt);
     await story.cinematic('the look back', async () => {
       player.lookAt(headOf(lena));
-      await Promise.race([story.camera.play(lookBack(player, lena, { seconds: 1.8 })), story.wait(2.2)]);
+      void story.camera.play(overHisShoulder(story, lena));
+      await down;
+      void story.play(LENA_FALLS);
+      await story.wait(1.5);
     }, { back: 0.45, view: () => ({ yaw: toward(player, lena), pitch: -0.12 }) });
     story.quest.line('Help Lena');
     story.quest.to(lena);
@@ -288,7 +296,7 @@ const fall: John = {
 /** ...and he walks them both to the door. */
 const carry: John = {
   id: 'carry', scene: 3, checkpoint: false, says: [YOUR_HAND],
-  start: (w) => beforeDoor(w.underground.chamber, RUNNING.fallAt + 1),
+  start: (w) => beforeDoor(w.underground.chamber, RUNNING.fallAt - 0.4),
   async run(story, w) {
     const { chamber } = w.underground, { player } = story, lena = story.cast.get('lena'), marcus = story.cast.get('marcus');
     const stop = beforeDoor(chamber, CARRY.stop, 0.25), way = (): GroundSpot[] => wayTo(chamber, player, stop);
@@ -390,7 +398,7 @@ const ledge: John = {
   },
   async run(story, w) {
     const out = w.underground.chamber.archOut, yaw = Math.atan2(out.x, out.z);
-    await story.cinematic('the ledge', () => smallerAndSmaller(story, w), { back: 1.4, view: () => ({ yaw, pitch: -0.2 }) });
+    await story.cinematic('the ledge', () => smallerAndSmaller(story, w), { back: 1, view: () => ({ yaw, pitch: -0.2 }) });
     story.quest.finish();
     await story.wait(0.4);
     // AN UNKNOWN SIGNAL: it draws itself on the scanner's display, and is heard
@@ -481,8 +489,8 @@ function behindDoor(ch: Chamber, on: number, left = 0): StandSpot { return { ...
 const outOf = (ch: Chamber, p: GroundSpot): number => (p.x - ch.archAt.x) * ch.archOut.x + (p.z - ch.archAt.z) * ch.archOut.z;
 /** At the ledge's end, looking out. */
 function onTheEdge(ch: Chamber): StandSpot { const o = ch.archOut; return { x: ch.ledgeEdgeAt.x - o.x * 0.7, z: ch.ledgeEdgeAt.z - o.z * 0.7, yaw: Math.atan2(o.x, o.z) }; }
-/** Where the block lands: behind where Lena falls. */
-function blockSpot(ch: Chamber): [number, number] { const p = beforeDoor(ch, RUNNING.fallAt + RUNNING.behind + 1.35); return [p.x, p.z]; }
+/** Where the block lies when the fall was not played: behind where Lena falls. */
+function blockSpot(ch: Chamber): [number, number] { const p = beforeDoor(ch, RUNNING.fallAt + RUNNING.clearOf); return [p.x, p.z]; }
 
 /** The way from one spot to another, going round the column if it is between them (`clear`: metres from its middle). */
 function wayTo(ch: Chamber, from: GroundSpot, to: GroundSpot, clear = 3.75): GroundSpot[] {
@@ -603,19 +611,31 @@ function keepBehind(story: StoryDirector, ch: Chamber, lena: CastMember): void {
   });
 }
 
-/** THE BLOCK LANDS BEHIND JOHN, and she is down in front of it, her foot under the rubble, facing the way out. */
-async function laysHerLow(story: StoryDirector, w: PrologueWorld, lena: CastMember): Promise<void> {
-  const { chamber } = w.underground, { player } = story;
-  // (she is where she was running; come back to here, where she would have been)
-  let at: GroundSpot = { x: lena.x, z: lena.z };
-  if (away(at, player) > 6 || away(at, chamber.doorAt) < away(player, chamber.doorAt)) at = beforeDoor(chamber, away(player, chamber.doorAt) + RUNNING.behind);
-  const yaw = toward(at, chamber.doorAt);
-  const landed = chamber.dropBlock(at.x - Math.sin(yaw) * 1.35, at.z - Math.cos(yaw) * 1.35);
-  await Promise.race([landed, story.wait(1.6)]);
+/**
+ * A BLOCK FALLS BEHIND JOHN AS HE RUNS, just behind Lena, and takes her foot: she is down in front of it, facing the way out.
+ * Where she will be is chosen as it begins to fall: `behind` him where he will have got to when he turns, the block `clearOf`
+ * behind that; and she runs there, as fast as it takes, so it never comes down on her. Resolves as it lands.
+ */
+async function blockBehindHer(story: StoryDirector, w: PrologueWorld, lena: CastMember): Promise<void> {
+  const { chamber } = w.underground, { player } = story, before = { x: player.x, z: player.z }, since = story.now;
+  await story.nextFrame();
+  const yaw = toward(player, chamber.doorAt), ux = Math.sin(yaw), uz = Math.cos(yaw), took = Math.max(1e-3, story.now - since);
+  const speed = Math.min(6, Math.max(0, ((player.x - before.x) * ux + (player.z - before.z) * uz) / took)), on = Math.min(speed * RUNNING.turnAt - RUNNING.behind, -0.15);
+  const falls: StandSpot = { x: player.x + ux * on, z: player.z + uz * on, yaw }, me: StandSpot & { x: number; z: number; yaw: number } = { x: lena.x, z: lena.z, yaw: lena.yaw };
+  // (too far behind to get there in the time: she comes from nearer, unseen, he is looking the other way)
+  if (away(me, falls) > 5) { me.x = falls.x - ux * 4; me.z = falls.z - uz * 4; }
+  const from = { x: me.x, z: me.z }, start = story.now, landed = chamber.dropBlock(falls.x - ux * RUNNING.clearOf, falls.z - uz * RUNNING.clearOf);
+  lena.follow(() => {
+    const k = Math.min(1, (story.now - start) / (RUNNING.falling * 0.92));
+    me.x = from.x + (falls.x - from.x) * k; me.z = from.z + (falls.z - from.z) * k;
+    me.yaw = away(from, falls) > 0.3 ? toward(from, falls) : yaw;
+    return me;
+  });
+  await Promise.race([landed, story.wait(RUNNING.falling + 0.6)]);
   w.sounds.slam(0.7);
   story.shake(0.06, 0.7);
   lena.follow(null);
-  lena.place({ x: at.x, z: at.z, yaw });
+  lena.place(falls);
   lena.lookAt(() => player.eye);
   void lena.pose('fallen', 0.35);
 }
@@ -644,8 +664,8 @@ async function upWithHer(story: StoryDirector, w: PrologueWorld, lena: CastMembe
     // (held to her spot, she is not in his way: he goes right up to her)
     lena.follow(() => lies);
     // low, from the way out: the two of them, the column blazing behind
-    const at = new THREE.Vector3(lena.x + out.x * 2.5 + out.z * 0.7, 0.82, lena.z + out.z * 2.5 - out.x * 0.7);
-    void story.camera.play({ from: at, look: () => mid.set((player.x + lena.x) / 2, 0.95, (player.z + lena.z) / 2), fov: 40, drift: 0.02 });
+    const at = new THREE.Vector3(lena.x + out.x * 2.9 + out.z * 0.8, 0.85, lena.z + out.z * 2.9 - out.x * 0.8);
+    void story.camera.play({ from: at, look: () => mid.set((player.x + lena.x) / 2, 0.93, (player.z + lena.z) / 2), fov: 49, drift: 0.02 });
     await player.walkTo(beside, 2.8);
     player.face(yaw);
     void story.play(GOT_YOU);
@@ -757,24 +777,33 @@ async function onByHimself(story: StoryDirector, h: Headway): Promise<void> {
 
 // ---- THE SHOTS --------------------------------------------------------------------------------------------------------------------
 
-/** SCENE 2.1: up from his shoulder, over his head, until the whole round room is in view, and three tiny people in it. */
+/**
+ * SCENE 2.1: at his shoulder as he walks in; then up, over his head and back to the wall over the doorway, until the whole
+ * round room is in the picture: him small at its foot, three tiny people round the column.
+ */
 async function riseOverTheRoom(story: StoryDirector, w: PrologueWorld): Promise<void> {
-  const { chamber } = w.underground, { player, camera } = story, a = doorAngle(chamber), door = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
-  const top = new THREE.Vector3(chamber.centre.x, 4.2, chamber.centre.z), start = new THREE.Vector3(), shoulder = new THREE.Vector3();
-  player.face(chamber.centre);
+  const { chamber } = w.underground, { player, camera } = story, R = REVEAL, eye = player.eye;
+  const inTo = spotAt(chamber, 0, R.walksTo), high = spotAt(chamber, 0, R.back), a = doorAngle(chamber), ox = Math.sin(a), oz = Math.cos(a);
+  const top = new THREE.Vector3(chamber.centre.x, 4.2, chamber.centre.z), end = new THREE.Vector3(high.x, R.up, high.z), look = new THREE.Vector3(), at = new THREE.Vector3();
   player.lookAt(top);
-  start.copy(player.eye).addScaledVector(door, 0.62).add(shoulder.set(door.z * 0.36, 0.02, -door.x * 0.36));
-  // (what it looks at is kept on this side of the column: in the open)
-  const front = (y: number): THREE.Vector3 => chamber.centre.clone().addScaledVector(door, 3).setY(y);
-  const rise = camera.play({
-    from: start, to: chamber.centre.clone().addScaledVector(door, 11.2).setY(8.4), look: front(2.9), lookTo: front(1.1), fov: 46, fovTo: 64, seconds: 6.5, drift: 0.008,
-  });
-  await story.wait(3.4);
+  const shot = staged(() => new Picture(), (out, { t }) => {
+    const k = ease((t - R.after) / (R.seconds - R.after - R.rests));
+    // from behind his left shoulder, going with him...
+    at.set(eye.x + ox * 1.05 + oz * 0.42, eye.y + 0.12, eye.z + oz * 1.05 - ox * 0.42);
+    out.at.lerpVectors(at, end, k);
+    // (up before back: over his head, not through it)
+    out.at.y = at.y + (end.y - at.y) * Math.pow(k, 0.8);
+    out.fov = 46 + 16 * k;
+    out.aimAt(look.set(chamber.centre.x + ox * 2 * k, 2.7 - 1.7 * k, chamber.centre.z + oz * 2 * k));
+    out.roll = 0;
+  }, { seconds: R.seconds, drift: 0.008, anchor: () => eye });
+  const risen = camera.play(shot);
+  void player.walkTo(inTo, 1.2).then(() => player.face(chamber.centre));
+  await story.wait(4.2);
   // (they have seen him)
   for (const member of team(story)) { member.face(player); member.lookAt(() => player.eye); }
   story.cast.get('marcus')?.gesture('wave');
-  await rise;
-  await story.wait(0.7);
+  await risen;
   for (const member of team(story)) member.lookAt(null);
 }
 
@@ -885,7 +914,7 @@ async function sheIsThrough(story: StoryDirector, w: PrologueWorld): Promise<voi
   const inside = (short: number, left: number, y: number): THREE.Vector3 => { const p = beforeDoor(chamber, short, left); return new THREE.Vector3(p.x, y, p.z); };
   const him = beforeDoor(chamber, CARRY.stop, -0.3);
   // down low, to one side of them: the slab, the dark under it, his face and his hand
-  void camera.play({ from: inside(2.7, 1.45, 0.62), to: inside(2.35, 1.25, 0.58), look: marcus ? headOf(marcus) : inside(-0.6, 0, 0.6), seconds: 3, fov: 42, drift: 0.025 });
+  void camera.play(fromHere(inside(2.7, 1.45, 0.62), inside(2.35, 1.25, 0.58), marcus ? headOf(marcus) : inside(-0.6, 0, 0.6), { seconds: 3, fov: 42, drift: 0.025 }));
   void player.walkTo(him, CARRY.speed).then(() => player.face(him.yaw));
   await story.play(YOUR_HAND);
   if (lena) {
@@ -896,7 +925,8 @@ async function sheIsThrough(story: StoryDirector, w: PrologueWorld): Promise<voi
     void lena.pose('crouch', 0.45);
     player.lookAt(headOf(lena));
     player.reach(1, () => back.set(lena.x - Math.sin(him.yaw) * 0.12, 0.85, lena.z - Math.cos(him.yaw) * 0.12));
-    void camera.play({ from: inside(2.1, -1.5, 0.95), look: inside(0.35, 0.05, 0.62), fov: 46, glide: 0.35, drift: 0.03 });
+    // (from their other side: her going under, his face behind her)
+    void camera.play({ from: inside(2.15, 1.75, 1.0), look: inside(0.4, -0.1, 0.72), fov: 50, drift: 0.03 });
     await story.wait(0.3);
     const closing = closeTo(story, w, 0.8, 2.2), over = behindDoor(chamber, 1.25, -0.45);
     void marcus?.pose('crouch', 0.5);
@@ -909,7 +939,8 @@ async function sheIsThrough(story: StoryDirector, w: PrologueWorld): Promise<voi
     lena.lookAt(() => player.eye);
     void lena.pose('reachThrough', 0.35);
   }
-  void camera.play({ from: inside(1.75, -0.25, 0.5), look: lena ? headOf(lena) : inside(-0.6, 0, 0.5), fov: 40, drift: 0.03 });
+  const beside = inside(1.35, 0.7, 0.42);
+  void camera.play(fromHere(beside, beside, lena ? headOf(lena) : inside(-0.6, 0, 0.5), { fov: 40, drift: 0.03 }));
   const closing = closeTo(story, w, 0.34, 2);
   await story.wait(0.25);
   await story.play(COME_ON);
@@ -919,6 +950,30 @@ async function sheIsThrough(story: StoryDirector, w: PrologueWorld): Promise<voi
   story.overlay.fade(1, 0.05);
   for (const member of team(story)) { member.follow(null); member.shown = false; }
   await story.wait(0.5);
+}
+
+/** SCENE 3.2: back over John's shoulder and down at Lena, wide enough for the column blazing behind her. */
+function overHisShoulder(story: StoryDirector, lena: CastMember): Shot {
+  const { player } = story, her = new THREE.Vector3(), eye = player.eye;
+  return staged(() => new Picture(), (out, { k, aspect }) => {
+    lena.head(her);
+    const d = Math.max(0.1, away(player, lena)), ux = (lena.x - player.x) / d, uz = (lena.z - player.z) / d, on = 0.1 + 0.3 * k;
+    out.at.set(eye.x + ux * on + uz * 0.44, eye.y - 0.12, eye.z + uz * on - ux * 0.44);
+    out.fov = 62 - 6 * k;
+    // (her low in the picture, the light over her)
+    place(out, her, { x: -0.08, y: -0.5 }, aspect);
+  }, { glide: 0.32, drift: 0.03, seconds: 2.4, anchor: () => eye });
+}
+
+/** A shot from a place that is in the open, whatever stands between it and what it looks at (a face under the slab, and then the
+ *  slab): the camera is not brought in for it. */
+function fromHere(from: THREE.Vector3, to: THREE.Vector3, look: StoryPoint, more: { readonly seconds?: number; readonly fov: number; readonly drift: number }): Shot {
+  return staged(() => new Picture(), (out, { k }) => {
+    out.at.lerpVectors(from, to, k);
+    out.fov = more.fov;
+    out.aimAt(typeof look === 'function' ? look() : look);
+    out.roll = 0;
+  }, { seconds: more.seconds, drift: more.drift, anchor: () => from });
 }
 
 /** The gap brought down to so many metres over so many seconds. */
@@ -958,10 +1013,11 @@ async function inTheDust(story: StoryDirector, w: PrologueWorld): Promise<void> 
 async function smallerAndSmaller(story: StoryDirector, w: PrologueWorld): Promise<void> {
   const { chamber } = w.underground, { player, camera } = story, edge = onTheEdge(chamber), out = chamber.archOut, side = chamber.archSide;
   const behind = new THREE.Vector3(), ahead = new THREE.Vector3(), beyond = new THREE.Vector3(edge.x + out.x * 30, -6, edge.z + out.z * 30);
-  void camera.play({
+  const behindHim = (glide?: number): Shot => ({
     from: () => behind.copy(player.eye).addScaledVector(out, -1.05).addScaledVector(side, 0.3).setY(player.eye.y + 0.1),
-    look: () => ahead.copy(player.eye).addScaledVector(out, 6).setY(player.eye.y - 0.5), fov: 48, glide: 0.8, drift: 0.012,
+    look: () => ahead.copy(player.eye).addScaledVector(out, 6).setY(player.eye.y - 0.5), fov: 48, glide, drift: 0.012,
   });
+  void camera.play(behindHim(0.8));
   player.lookAt(beyond);
   await player.walkTo(edge, 1.15);
   player.face(edge.yaw);
@@ -972,7 +1028,10 @@ async function smallerAndSmaller(story: StoryDirector, w: PrologueWorld): Promis
   await story.wait(5.2);
   void story.play(WHAT_PLACE);
   await back;
-  await story.wait(1.4);
+  await story.wait(1.6);
+  // (a cut, back to just behind him: from out there it would be a long flight)
+  void camera.play(behindHim());
+  await story.wait(1.2);
 }
 
 /** SCENE 3.5: he looks at Mary's message on the scanner; the torch dies; black. */

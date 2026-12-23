@@ -85,7 +85,8 @@ export class UndergroundStage extends StoryStage {
   /** No sky and no sun: only the faintest light, so he is never quite lost in the black; the chamber's air raises it. */
   light(sky: THREE.HemisphereLight, key: THREE.DirectionalLight): void {
     sky.color.set(0x8a9bb5); sky.groundColor.set(0x1a140e); sky.intensity = 0.07;
-    key.intensity = 0;
+    // (none of the sun down here: left out altogether, every body's shader has one light less to work out)
+    key.intensity = 0; key.visible = false;
     this.place.ambient = sky;
   }
 

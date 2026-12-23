@@ -38,7 +38,8 @@ riseAndReveal, pullBack, lookBack, handClose, watchFrom, passFaces, screenClose.
 ## How it works, where it matters
 
 - THE HAND-BACK lands on the game's camera AS IT IS NOW. FIRST PERSON: round the side of his head at 29 cm from its middle, in
-  from the front, turned his way before it arrives; his head is hidden only once the picture is his eyes (`onActive(false)`).
+  from the front, turned his way before it arrives. The eyes of the first person are a little INSIDE his head, so his head is
+  hidden (`onActive(false)`) in the last moment, when all of it is behind the lens: nobody sees it go.
   THIRD PERSON: in to arm's length, round him, and out behind. Somebody or something in between: round people; past a pillar or a
   corner of rock it cannot go round, it cuts and glides the rest. A glide too quick to follow is given more time
   (`GLIDE.turn`, `GLIDE.travel`).
@@ -68,13 +69,13 @@ THE HAND-BACK IN THE GAME (test browser, the story's clock slowed so that a fram
 | --- | --- | --- | --- | --- | --- |
 | Passage, his face / behind him | first | 1.07 / 0.59 s | 5.1 cm, 5.9° / 24 cm, 0.8° | 0.02 / 0.08 cm, 0° | 0.08 cm, 0° |
 | Passage, his face / behind him | third | 1.60 / 0.72 s | 19.7 cm, 3.2° / 17.2 cm, 0.9° | 0.04 / 0.08 cm, 0° | 0 |
-| Chamber, his face / a talk | first | 1.10 / 1.15 s | 5.2 cm, 5.9° / 9.8 cm, 5.5° | 0.08 / 0.06 cm, 0° | 0.07 cm, 0° |
+| Chamber, his face / a talk | first | 1.10 / 1.15 s | 5.2 cm, 5.9° / 18.7 cm, 5.5° (*) | 0.08 / 0.06 cm, 0° | 0.07 cm, 0° |
 | Chamber, his face / a talk | third | 0.95 / 0.92 s | 9.8 cm, 5.4° / 13.3 cm, 5.4° | 0 | 0 |
 | Office, her face / a talk | first | 1.09 / 1.17 s | 5.1 cm, 5.9° / 9.8 cm, 5.5° | 0.07 cm, 0° | 0.04 cm, 0° |
 | Office, her face / a talk | third | 1.59 / 1.75 s | 20 cm, 3.2° / 18.2 cm, 2.9° | 0.01 cm, 0° | 0 |
 
-(The chamber's talk in first person was first 18.7 cm a frame, squeezing past Marcus; it goes straight in from the front since,
-measured in the office and in the simulation.) Coming round from behind him the picture never came nearer than 31 cm to the
+(*) Before it went straight in from the front: it squeezed past Marcus. Not measured again there; the same talk in the office,
+measured after, is 9.8 cm, and in the simulation about 11 cm. Coming round from behind him the picture never came nearer than 31 cm to the
 middle of his head until it was in front of it.
 
 TWO-SHOTS at 932 x 430, 667 x 375 and 1024 x 768, 0.9 to 2.3 m apart, 1.5 to 1.75 m tall, a 45 cm belly: the speaker's eyes at

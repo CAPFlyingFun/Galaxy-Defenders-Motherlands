@@ -39,10 +39,20 @@
 // THE SPILL: a faint warm light hanging over him, as the beam's light bouncing back off the rock (BE keeps a dim
 // coloured wash in its lab for the same reason: the room is never pure black). It goes off with the beam.
 //
+// THE STONE'S OWN LIGHT (2026-12-23): the rock is drawn by our own shader (stoneMaterial.ts), which reads the beam from a
+// table (caveLight.ts `CAVE`), written here once a frame: a hot middle, a softer ring, a little stray light past its edge,
+// and ITS BOUNCE, the lit spot throwing a little warm light back on the rock round it. The spot light and the spill in the
+// scene are for John and the team, whose bodies use three.js's own materials.
+//
+// THE BEAM IN THE AIR: a very faint cone (seen from outside it: third person, the shots), the motes that drift through it,
+// and, from far off, the torch as one small bright dot (dust.ts `createMotes`).
+//
 // It can FLICKER (coming on at the start, or when the passage shakes): a pattern of on and off moments.
 // ============================================================================
 
 import * as THREE from 'three';
+import { CAVE, CAVE_GLSL } from './caveLight';
+import { createMotes } from './dust';
 
 /** The beam: BE's colour, cone, soft edge and gentle fall-off; its strength for metres. GAME TUNING. */
 const BEAM = { colour: 0xfff4de, strength: 30, reach: 30, cone: Math.PI / 7, softEdge: 0.35, falloff: 1 } as const;
@@ -61,6 +71,11 @@ const LENS_CLEAR = 0.05;
  *  back is not black in third person. */
 const SPILL = 1.6;
 const SPILL_REACH = 4.5;
+const SPILL_COLOUR = 0xffd9b0;
+/** The bounce: the share of the beam the lit rock throws back, its colour (warm: off brown rock), how far off the rock it hangs, and the furthest ahead of the lens. */
+const BOUNCE = { share: 1.3, colour: new THREE.Color(1, 0.86, 0.7), off: 0.7, ahead: 2.4 } as const;
+/** The beam in the air: how long the cone is drawn at most (metres), and how bright. */
+const CONE = { long: 9, strength: 0.034 } as const;
 
 export class Flashlight {
   /** On, as the player last set it (a flicker plays over this). */
@@ -71,12 +86,18 @@ export class Flashlight {
   private flickerAt: number[] = [];
   private flickerTime = 0;
   private flickerLit = false;
+  /** The beam seen in the air, and the motes in it (with the far dot at the lens). */
+  private readonly cone: THREE.Mesh;
+  private readonly motes: THREE.Points;
+  private readonly lensAt = new THREE.Vector3();
   private readonly dir = new THREE.Vector3();
   private readonly toLens = new THREE.Vector3();
   /** Where he looks (world): the spot the beam points at and his arm points the lamp at (`aimAt`). */
   readonly spot = new THREE.Vector3();
   /** How much of its strength it has now, for the rock's nearness (1 far, less close; eased). */
   private nearness = 1;
+  /** The spill lent to something else (`lendSpill`): where that is, asked each frame, and how strong. */
+  private lent: { readonly at: () => THREE.Vector3; readonly strength: number } | null = null;
 
   constructor(parent: THREE.Object3D) {
     // (made "visible" with strength 0: BE's way, so turning it on never rebuilds a shader; and no shadows)
@@ -84,8 +105,12 @@ export class Flashlight {
     this.beam.castShadow = false;
     this.beam.name = 'flashlight';
     parent.add(this.beam, this.beam.target);
-    this.spill = new THREE.PointLight(0xffd9b0, 0, SPILL_REACH, 2);
+    this.spill = new THREE.PointLight(SPILL_COLOUR, 0, SPILL_REACH, 2);
     parent.add(this.spill);
+    this.cone = beamInAir();
+    this.motes = createMotes(this.lensAt);
+    parent.add(this.cone, this.motes);
+    CAVE.uBeamCone.value.set(Math.cos(BEAM.cone), BEAM.reach);
   }
 
   /** Turn it on or off (the LIGHT button), with a click of a flicker when it comes on. */
@@ -105,6 +130,16 @@ export class Flashlight {
     this.flickerAt = moments.slice();
     this.flickerTime = 0;
     this.flickerLit = startLit;
+  }
+
+  /**
+   * THE SPILL LENT OUT: while it is, this small light is at `at()` (asked every frame), in that colour and strength, whether
+   * the torch is on or not (the scanner's amber on his face). null: his torch's own again. The light itself stays, only its
+   * numbers change, so nothing is built again.
+   */
+  lendSpill(at: (() => THREE.Vector3) | null, colour = 0xffb347, strength = 1.2): void {
+    this.lent = at ? { at, strength } : null;
+    this.spill.color.setHex(at ? colour : SPILL_COLOUR);
   }
 
   /** Lit this moment (on, or lit in a flicker): the lens on the prop glows while it is. */
@@ -145,9 +180,29 @@ export class Flashlight {
     this.beam.target.updateMatrixWorld();
     this.dir.copy(this.spot).sub(this.beam.position).normalize();
     // (dimmer close to the rock, eased)
-    const want = Math.max(DIM_MOST, Math.min(1, rockAt(this.beam.position, this.dir, NEAR_FULL) / NEAR_FULL));
+    const want = Math.min(1, DIM_MOST + rockAt(this.beam.position, this.dir, NEAR_FULL) / NEAR_FULL);
     this.nearness += (want - this.nearness) * (1 - Math.exp(-dt / DIM_SECONDS));
-    this.spill.position.set(eye.x - look.x * 0.9, eye.y + 0.35, eye.z - look.z * 0.9);
+    this.tellStone(lens);
+    if (this.lent) { this.spill.position.copy(this.lent.at()); this.spill.intensity = this.lent.strength; }
+    else this.spill.position.set(eye.x - look.x * 0.9, eye.y + 0.35, eye.z - look.z * 0.9);
+  }
+
+  /** The stone's copy of the beam, its bounce off the rock, and the beam in the air. */
+  private tellStone(lens: THREE.Vector3): void {
+    const power = this.beam.intensity, far = this.beam.position.distanceTo(this.spot);
+    CAVE.uBeamAt.value.copy(this.beam.position);
+    CAVE.uBeamWay.value.copy(this.dir);
+    CAVE.uBeamColour.value.copy(this.beam.color).multiplyScalar(power);
+    // (off the rock he points it at; down a long passage, off the floor and walls it grazes a few steps ahead of him)
+    CAVE.uBounceAt.value.copy(this.beam.position).addScaledVector(this.dir, Math.min(far - Math.min(BOUNCE.off, far * 0.5), BOUNCE.ahead));
+    CAVE.uBounceColour.value.copy(BOUNCE.colour).multiplyScalar((power * BOUNCE.share) / Math.max(1, far));
+    this.lensAt.copy(lens);
+    // (the cone from the lens, as far as the rock)
+    const long = Math.min(CONE.long, far);
+    this.cone.visible = power > 0;
+    this.cone.position.copy(this.beam.position);
+    this.cone.quaternion.setFromUnitVectors(AHEAD, this.dir);
+    this.cone.scale.set(Math.tan(BEAM.cone) * long, Math.tan(BEAM.cone) * long, long);
   }
 
   private show(lit: boolean): void {
@@ -159,7 +214,52 @@ export class Flashlight {
     this.beam.removeFromParent();
     this.beam.target.removeFromParent();
     this.spill.removeFromParent();
+    for (const o of [this.cone, this.motes]) { o.removeFromParent(); o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
+    CAVE.uBeamColour.value.setRGB(0, 0, 0);
+    CAVE.uBounceColour.value.setRGB(0, 0, 0);
     this.beam.dispose();
     this.spill.dispose();
   }
+}
+
+const AHEAD = new THREE.Vector3(0, 0, 1);
+
+/**
+ * THE BEAM IN THE AIR: a cone one metre long and one across at its end, along +Z from its point, drawn as light added on:
+ * fading along it and toward its outline (where the eye looks through least of it). Only its outside is drawn: with the eye
+ * in the beam there is nothing (first person).
+ */
+function beamInAir(): THREE.Mesh {
+  const g = new THREE.ConeGeometry(1, 1, 28, 6, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2);
+  const material = new THREE.ShaderMaterial({
+    name: 'beam in the air', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { ...CAVE, uStrength: { value: CONE.strength } },
+    vertexShader: /* glsl */ `
+      varying vec3 vAt, vOut;
+      varying float vAlong;
+      uniform vec3 uBeamWay;
+      void main() {
+        vec4 at = modelMatrix * vec4(position, 1.0);
+        vAt = at.xyz; vAlong = position.z;
+        // (square to the cone's side: out from its middle line, leaning back toward its point)
+        vOut = normalize(mat3(modelMatrix) * vec3(position.xy / max(0.001, length(position.xy)), 0.0)) * 0.901 - uBeamWay * 0.434;
+        gl_Position = projectionMatrix * viewMatrix * at;
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vAt, vOut;
+      varying float vAlong;
+      uniform float uStrength;
+      ${CAVE_GLSL}
+      void main() {
+        float through = abs(dot(normalize(vOut), normalize(cameraPosition - vAt)));
+        // (with the eye near the lamp, in first person, it would be a grey smear across the corner of the picture: not there)
+        float a = through * through * pow(1.0 - vAlong, 1.6) * smoothstep(0.0, 0.05, vAlong) * smoothstep(0.9, 2.2, distance(cameraPosition, uBeamAt));
+        gl_FragColor = vec4(min(uBeamColour, vec3(9.0)) * a * uStrength * throughAir(distance(cameraPosition, vAt)), 1.0);
+      }`,
+  });
+  const cone = new THREE.Mesh(g, material);
+  cone.name = 'beam in the air';
+  cone.renderOrder = 4;
+  cone.frustumCulled = false;
+  return cone;
 }

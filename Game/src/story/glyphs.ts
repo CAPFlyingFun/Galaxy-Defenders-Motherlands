@@ -11,7 +11,8 @@
 // later scenes can have symbols that repeat but are not identical. Nothing here is a picture file: a symbol is a few
 // circles, lines, arcs and dots drawn on a 2D canvas, so they cost no download.
 //
-// A BLOCKOUT (2026-11-22): these are stand-ins until the markings are designed; only their look changes then.
+// THE SYMBOLS THEMSELVES are stand-ins (2026-11-22) until Joshua designs the markings; only `drawGlyph` changes then: the walls,
+// the column, the mechanism, the scanner and the compare panel all draw them through it.
 // ============================================================================
 
 /** A small, repeatable random number maker (mulberry32): the same seed always gives the same numbers. */
@@ -83,81 +84,26 @@ export interface Inscription {
 }
 
 /**
- * A worn stone panel with an inscription carved into it, as a canvas: grey-brown stone, the symbols cut in darker with
- * a lighter edge, some of it worn away. `worn` 0 (fresh) .. 1 (mostly gone). The panel's own size is set by the caller.
+ * An inscription's symbols, in rows, in WHITE on whatever is there (black), inside the box (x, y, w, h): what is cut into the
+ * stone (world/prologue/carvings.ts turns it into depth, worn edges and glow). `worn` 0 (fresh) .. 1 (mostly gone): some
+ * symbols are gone altogether, others faint; the same `seed` always wears the same ones.
  */
-export function inscriptionCanvas(ins: Inscription, width: number, height: number, worn: number, seed: number): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const g = canvas.getContext('2d');
-  if (!g) return canvas;
-  // (the panel is see-through but for the carving: it lies on the wall, which shows round the symbols)
-  g.clearRect(0, 0, width, height);
-  const rows = ins.rows.length;
-  const cellH = height / rows;
-  const random = seeded(seed);
+export function drawInscription(g: CanvasRenderingContext2D, ins: Inscription, x: number, y: number, w: number, h: number, worn: number, seed: number): void {
+  const cellH = h / ins.rows.length, random = seeded(seed);
   ins.rows.forEach((row, r) => {
-    const cellW = width / row.length;
-    const size = Math.min(cellW, cellH) * 0.72;
-    row.forEach((glyph, c) => {
-      const cx = cellW * (c + 0.5), cy = cellH * (r + 0.5);
-      // (a symbol worn away is not drawn at all; a worn one is fainter)
-      const wear = random();
-      if (wear < worn * 0.35) return;
-      const alpha = 1 - Math.max(0, wear - 0.6) * worn;
-      // the cut: a lighter edge a pixel up-left, then the dark groove (lit from above, as carvings are)
-      g.strokeStyle = `rgba(214, 198, 170, ${0.55 * alpha})`;
-      g.fillStyle = g.strokeStyle;
-      drawGlyph(g, glyph, cx - 1.5, cy - 1.5, size);
-      g.strokeStyle = `rgba(28, 22, 18, ${0.9 * alpha})`;
-      g.fillStyle = g.strokeStyle;
-      drawGlyph(g, glyph, cx, cy, size);
-    });
-  });
-  // a border cut round it, and grit (the stone's wear) over all of it
-  g.strokeStyle = 'rgba(28, 22, 18, 0.7)';
-  g.lineWidth = Math.max(2, width * 0.008);
-  g.strokeRect(width * 0.02, height * 0.03, width * 0.96, height * 0.94);
-  for (let i = 0; i < width * height * 0.0015; i++) {
-    g.fillStyle = random() < 0.5 ? 'rgba(20, 16, 12, 0.35)' : 'rgba(220, 205, 180, 0.18)';
-    g.fillRect(random() * width, random() * height, 1 + random() * 2, 1 + random() * 2);
-  }
-  return canvas;
-}
-
-/**
- * The same carving's symbols in WHITE on black, worn exactly as `inscriptionCanvas` wears them (the same seed): the
- * glow a scannable panel lights up with when John is near enough to scan it (world/prologue/tunnel.ts).
- */
-export function inscriptionGlowCanvas(ins: Inscription, width: number, height: number, worn: number, seed: number): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const g = canvas.getContext('2d');
-  if (!g) return canvas;
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, width, height);
-  const rows = ins.rows.length;
-  const cellH = height / rows;
-  const random = seeded(seed);
-  ins.rows.forEach((row, r) => {
-    const cellW = width / row.length;
-    const size = Math.min(cellW, cellH) * 0.72;
+    const cellW = w / row.length, size = Math.min(cellW, cellH) * 0.74;
     row.forEach((glyph, c) => {
       const wear = random();
       if (wear < worn * 0.35) return;
       const alpha = 1 - Math.max(0, wear - 0.6) * worn;
-      g.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
-      g.fillStyle = g.strokeStyle;
-      drawGlyph(g, glyph, cellW * (c + 0.5), cellH * (r + 0.5), size);
+      g.strokeStyle = g.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+      drawGlyph(g, glyph, x + cellW * (c + 0.5), y + cellH * (r + 0.5), size);
     });
   });
-  return canvas;
 }
 
 /**
- * The same inscription as the SCANNER shows it: each symbol on a dark screen, the ones it knows in A.R.C.H. teal with
+ * An inscription as the SCANNER shows it: each symbol on a dark screen, the ones it knows in A.R.C.H. teal with
  * a number under them, the unknown ones dim with a "?". Used by the story overlay (ui/storyOverlay.ts).
  */
 export function scannerCanvas(ins: Inscription, width: number, height: number): HTMLCanvasElement {

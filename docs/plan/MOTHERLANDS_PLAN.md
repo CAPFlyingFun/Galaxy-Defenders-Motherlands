@@ -140,6 +140,9 @@ and at least 30 FPS; the town still works; the graphics estimate does not keep c
   - The pregnancy is **not** to be made a villain-targeting plot by assumption.
   - **Survival difficulty (Q46): not answered.** No option chosen.
 
+> **Since v0.2.215 (2026-12-23) the demo that plays is Draft 2**: `OPENING_DEMO_DRAFT_2.md` (the story) and
+> `OPENING_DEMO_BUILD_PLAN.md` (how it was built). Draft 1 is kept below as it was.
+
 ### The opening demo, Draft 1 (Joshua's, 2026-11-22; about 8–10 minutes; PROVISIONAL)
 
 From `Motherlands_Opening_Demo_Draft_1.docx` (kept outside the repo; its image placeholders are for later concept art

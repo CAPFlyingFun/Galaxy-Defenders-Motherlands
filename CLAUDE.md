@@ -3037,12 +3037,37 @@ use the game's single copy of three.js.
   Not saved: each start of the scene finds it on the rack. Hiding the gear on her is one shared class now
   (world/gearShown.ts, taken out of homeLife.ts). LESSON: a body just made or moved must have its whole skeleton's
   matrices brought up to date before anything is measured off it (an outfit changed there hung with no gun or straps).
-  THE OPENING, DRAFT 2 (the same day; a proposal, NOTHING OF IT BUILT until he approves it): a Claude doc, "Motherlands
-  Opening Demo, Draft 2" (claude.ai/artifact/2Ws2XoGqFoFnn1FBJCDDzG): Draft 1's four scenes and lines, with Mary heard
-  in a message in Scene 1, John trapped helping a teammate out, the team named (placeholders), one signal (three pulses, a
-  gap, one) that both John and Mary see, and camera shots for the talks. Seen while playing it, not fixed yet: a grey strip
-  across the top of the picture as the follow camera comes through the doorway into the chamber; at the passage's walls the
-  camera looks over John's head; the reports say a team of six where four are seen.
+  THE OPENING, DRAFT 2 (the same day; approved the next step in v0.2.215 below): `docs/plan/OPENING_DEMO_DRAFT_2.md`.
+- v0.2.215: THE OPENING DEMO, DRAFT 2, BUILT (Joshua, 2026-12-23: his implementation brief, "I approve the plan:)", the
+  build plan's five picks, then the four faces and the seven voices). About eight minutes, four scenes, played start to end;
+  Settings -> WORLD -> Map -> Prologue (`?map=prologue`, `&scene=1..4`, `&step=<id>`). READ FIRST for any story work:
+  `docs/agents/opening-demo.md` (who owns what, the rules) and the five parts' own notes beside it (`opening-demo-engine`,
+  `-underground`, `-expedition`, `-headquarters`, `-cinematics`): each says what a chapter writer can count on.
+  (1) THE STORY FOUNDATION, for every chapter to come: `story/contracts.ts` (every shared interface) -> `story/engine/`
+  (the director, who speaks, the scanner, the prompt's things, quests, flags, control by CLAIMS, checkpoints) ->
+  `story/stage.ts` + `stages/` (a place joined to the game loop; main.ts knows only `tale`) -> `story/chapters/` (a chapter as
+  STEPS with `run` and `skip`; every step is a checkpoint, `gdm.story`) -> `story/data/` (every line, by id). `story/cast/`
+  (people from light models), `story/cinema/` (shots, voices, sounds, the title).
+  THE RULES IT KEEPS: one conversation at a time; the player and the picture always come back, whatever a script does; a step
+  that breaks is skipped; the subtitle never waits for a voice; nothing can be failed (Lena's rescue follows the distance left,
+  not a clock; stalled or going the wrong way, John goes on by himself).
+  (2) THE TEAM (Joshua, of their faces: "1) Looks good."): Marcus, Dr. Lena Ortiz (his CCBS Lena), Theo, Dana:
+  `heroine/looks/cast.ts` (looks only for exporting), `scripts/make_cast.py` (bake -> the TOTL exporter -> gltfpack) ->
+  `public/cast/<id>.glb` (about 1 MB, 24,000 triangles, idle/walk/jog/run). Their bakes (`public/heroines/cast*`) are not
+  kept: delete them before a build. (3) THE VOICES (his: "2) All the voices sounds great."): ElevenLabs v4, John = Vance, Mary =
+  Annika, Marcus = Austin, Lena = Lucia, Theo = Eddy, Dana = Emily, the scanner = Vector; 75 lines, DRY and mono in
+  `public/audio/voices/<line id>.mp3` with `voices.json` (seconds, in spoken order); the radio, the recording and the
+  scanner's ring are added in the game. Settings -> SOUND -> Story voices (`gdm.voiceVolume`). A line with no file is a
+  subtitle alone. (The workspace cannot reach ElevenLabs: a one-off GitHub action fetched the file, from his own idea.)
+  (4) WHAT THE STORY PUTS IN A HAND (`story/storyHold.ts`, `player.hold('scanner' | 'tablet' | 'mug', side)`): held as the
+  house holds a glass; `reach(side, point)` then says where the THING goes. `player.face(x)` holds while they walk (he edges
+  sideways through the crack): `face(null)` first to face the way they go. (5) THE TORCH EASES OFF FOR A FACE as for a wall
+  (flashlight.ts `people`): at a wall's strength Theo and Lena burnt flat white.
+  FIXED ON THE WAY: with a HEIGHT or build set in Appearance the A.R.C.H. EMBLEM lay on her thigh (emblem.ts `jointAtBind`
+  read the mesh's inverse place, not the skeleton's); John's own place for it kept (gear.ts `JOHN_EMBLEM`).
+  TESTS: `scripts/sim_story.ts` (the engine and Scene 1 with no browser: 154 checks), `scripts/play_demo.py` (A PLAYER THAT
+  ONLY FOLLOWS THE SCREEN plays all of it, writes down every line, objective and hand-back, and times the frames),
+  `scripts/story_test.py` (one browser at a time: it waits its turn). TODO_RESULTS
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

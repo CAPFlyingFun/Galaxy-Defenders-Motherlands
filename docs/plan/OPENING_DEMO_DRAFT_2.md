@@ -127,7 +127,7 @@ Marcus, Lena and Theo each become someone John can find later, so their trait he
 
 **MARCUS:** I said we found *something*.
 
-**LENA:** Same symbols as your wall. All the way round the room.
+**LENA:** Same symbols as your wall. All the way around the room.
 
 **MARCUS:** Scan the three on the column. Then tell me what you make of it.
 

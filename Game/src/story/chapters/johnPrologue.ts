@@ -73,8 +73,8 @@ const TREMOR = { seconds: 3, talk: 2.4, secondAt: 67, calm1: 1.2, calm2: 4, calm
 const FAINT = { rumble: 0.35, shake: 0.012, grit: 0.35 } as const;
 const STRONGER = { rumble: 0.75, shake: 0.03, grit: 0.8 } as const;
 /** The crack: its light is seen from this far before it; so far in he is squeezing, at this pace; and this far short of its
- *  end he can get no further until the story is ready to go through. */
-const CRACK = { seen: 8, into: 0.8, pace: 0.65, stop: 3.6 } as const;
+ *  end he can get no further until the story is ready to go through (any nearer, and he sees all of the chamber). */
+const CRACK = { seen: 8, into: 0.8, pace: 0.5, stop: 6 } as const;
 /** Edging through, seen from inside the chamber: from and to this far short of the crack's end (he stops where its blue
  *  light is on his face), at this pace; then he stands so long. */
 const EDGING = { from: 5.4, to: 2.05, pace: 0.55, stands: 2 } as const;
@@ -149,8 +149,8 @@ const wall: John = {
   async run(story, w) {
     const { id, s } = theWall(w), walkedOn = past(w.progress, s + WALL.past);
     await story.until(any(past(w.progress, s - WALL.seen), scanned(story, id)));
-    // (carved symbols cover the walls all along the passage: it can be said anywhere in it)
-    await story.play(THE_WALL, {}, { while: not(atGap(w)) });
+    // (carved symbols cover the walls all along the passage: it is said wherever in it he is by then)
+    await story.play(THE_WALL);
     await story.until(any(scanned(story, id), walkedOn));
     if (story.isScanned(id)) await story.play(THE_WALL_SCANNED);
     else { story.flags.set(WALKED_ON); lenaStillAnswers(story, w); }

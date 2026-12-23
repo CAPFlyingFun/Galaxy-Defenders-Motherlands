@@ -32,3 +32,47 @@ Branch `demo-engine`. Only `story/engine/`, `story/data/scene1.ts`, `story/chapt
   a step's `run` begins the objective it needs: either works.
 - **A step that breaks** is skipped and the next one begins. Two in a row: the story stops, the player free.
 - **Test starts:** `?scene=N`; `?step=ID` (John's chapter; with `&scene=4`, Mary's). Neither reads nor writes what is kept.
+
+## How Scene 1 plays
+
+Everything said in it takes about 80 seconds; the passage takes 20 at a sprint. So the beats wait for each other, in the
+draft's order, and never for the player:
+
+- Mary's message starts 2 m in and never holds him. The wall is his objective as soon as it is in the beam, Mary talking or
+  not; scanned early, the talk about it comes after her. The wall is asked for, not required: 14 m past it the story goes on
+  (and if he comes back and scans it before the gap, Lena still answers).
+- LISTENING (`johnPrologue.ts`, 1.7 m/s): while somebody talks to him he goes at a brisk walk at most. It holds nobody
+  (`control.owners()` stays empty; a 'free' claim only says how fast).
+- The crack is a squeeze, slower the deeper, until everything before it has been said. Then the story takes him through.
+- Both tremors last exactly as long ("Same length, both times"); the flashlight flickers in the second.
+
+THE SHOTS: his face lit from below as the light comes on, the camera round his left side to behind him, into the player's
+view; the scan close over his right shoulder, the carving filling the picture whatever he scans it from; the gap from inside
+the chamber, in to his face as the crack's blue light comes onto it. He is put just inside the doorway (`chamber.entry`) as
+that shot ends, and the picture stays up for Scene 2 to cut from.
+
+## For the lead
+
+1. **Edging sideways** (one way faced while another is walked). Tried here and it works: he comes through the crack side on
+   and turns to the chamber as he stops. `johnPrologue.ts` already asks for it (`player.face(across)` before `walkTo`); until
+   this is in, he walks through face on. Three lines:
+   - `story/stagePlayer.ts` `faceYaw()`: `if (f === null) return null;` (without `this.walking ||`)
+   - `main.ts`, the story's walk: `heroine.setSideSteps?.(tale.faceYaw() !== null ? 1 : null);`
+   - `main.ts`: `turnInput.hold = storyYaw ?? (storyWalk ? null : doorUse.faceYaw() ?? seatedYaw ?? busyFace ?? askedHold ?? (walkSides() ? rig.yaw : null));`
+   So a script that called `face(x)` and then `walkTo` keeps facing x: `face(null)` first to face the way they go.
+2. **`via` to the subtitles**: `engine/conversations.ts` `sayLine`: `screen.say(speakerName(line.who), line.text, radio)` ->
+   `..., line.text, via)` once the overlay takes it (a boolean only, on this branch). Until then a recording or the scanner
+   shows as a plain speaker.
+3. **Broken radio**: the engine never calls `brokenRadio`; it opens and closes the radio (`radioOn` / `radioOff`) round a
+   'broken' line as round a 'radio' one. If the voices bring all their own static, `radio` in `sayLine` is the one place.
+4. **Voices** are fetched as a conversation is asked for, and a step's `says` while the step before it plays.
+5. **Into `contracts.ts`**, if you want them there and not only on the director: `play(conversation, shots?, options?)`,
+   `cinematic(...)`, `addScannables(items, reports?)`, `ChapterStep.says`.
+6. **The older calls** to delete at the join: the last block of `storyDirector.ts`, `StoryThing`, and `reportFor` / `onScanned`
+   in `scanner.ts`.
+7. **The face light**: `johnPrologue.ts` `fromBelow` turns `flashlight.beam` up at his face for two seconds (no light added).
+   If the underground part has its own way to do that, use it there.
+8. **LISTENING** is a decision Joshua may want to feel: 1.7 m/s, or `Infinity` for no limit at all. Without it a player who
+   runs to the wall, scans it and runs on waits 49 s in the crack; with it, 23 (sim_story.ts; nothing is lost either way).
+9. The overlay's own timers (the scanner's display, hints, the chip) run on the clock on the wall, so they go on while the
+   game is paused.

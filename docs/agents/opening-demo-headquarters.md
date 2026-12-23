@@ -92,8 +92,13 @@ With `scripts/story_test.py`, 932 x 430, from each step's own checkpoint, every 
 - FOUND THERE AND FIXED: in the last shot the word TRACING fell under the picture's lower edge. It is high on the monitor now
   and the shot is framed so her face and the word stay in it to the cut. Dana was late behind Mary if the player was quick: she
   is there when her line comes (`danaIsThere`). TALK could be tapped while Dana was still walking to her desk, and she walked off
-  talking: it is offered only while she stands (`danaWalks`).
-- the whole demo, played by the lead's `play_demo.py` on the joined copy (before those three fixes), ran Scene 4 from black to
+  talking: it is offered only while she stands (`danaWalks`). As control came after the morning Mary was UNDER THE BOTTOM OF
+  THE PICTURE in third person: the room is 3.5 m high, and the game's camera, told so, looked level from 2.9 m up with a wall
+  close behind it. It is told 2.72 m now (`Headquarters.ceiling`: a room at home), and she walks a metre further in
+  (`walkedOff`), so all of her down to her calves shows.
+- after those, on this branch (a stand-in for Dana): the last shot at three moments, the morning's end as control comes, no TALK
+  beside Dana while she walks, TALK at her desk and both its lines. No errors.
+- the whole demo, played by the lead's `play_demo.py` on the joined copy (before those fixes), ran Scene 4 from black to
   the end card with no errors; its pictures of the morning, the put-down and the talk were looked at too.
 
 ## Known limits
@@ -102,8 +107,6 @@ With `scripts/story_test.py`, 932 x 430, from each step's own checkpoint, every 
 - NOT SEEN ON A PHONE: every time here is a software browser's. The first thing to look at there is the frame rate with the
   camera low over the floor toward the windows (the most sun followed at once).
 - NOT HEARD: the test browser is mute. The beeps, the room's tone and the pulse under the card were only checked to be asked for.
-- THE WALK OFF at the morning's end (the camera coming round behind her) has not been pictured, by this agent or in the lead's
-  run (it pictures lines and prompts); control came back there without error.
 - The camera is kept inside the walls, not out of the furniture: third person can look through a chair's back.
 - A figure's own shadow on the floor is the game's shadow picture; the furniture's is worked out once, so a chair does not move.
 - From the side Mary's front locks hang over her eye, as her hair does everywhere in the game.

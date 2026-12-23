@@ -41,7 +41,7 @@ export interface HeadquartersWorld {
 /** MARY'S CHAPTER, step by step. */
 export const MARY_HEADQUARTERS: readonly ChapterStep<HeadquartersWorld>[] = [
   { id: 'morning', scene: 4, run: (story, w) => office(story, w).morning(), skip: (story, w) => office(story, w).afterMorning(true) },
-  { id: 'reports', scene: 4, start: (w) => ({ x: w.hq.start.x + 0.35, z: w.hq.start.z + 1.2, yaw: 0.45 }), run: (story, w) => office(story, w).readReports(), skip: (story, w) => { const o = office(story, w); o.afterReports(); o.danaIsThere(); } },
+  { id: 'reports', scene: 4, start: (w) => ({ ...walkedOff(w), yaw: 0.37 }), run: (story, w) => office(story, w).readReports(), skip: (story, w) => { const o = office(story, w); o.afterReports(); o.danaIsThere(); } },
   { id: 'signal', scene: 4, start: (w) => w.hq.terminal.standAt, run: (story, w) => office(story, w).theSignal(), skip: (story, w) => office(story, w).afterSignal() },
   { id: 'trace', scene: 4, start: (w) => w.hq.terminal.standAt, run: (story, w) => office(story, w).trace() },
 ];
@@ -55,6 +55,9 @@ const TIME = Object.freeze({
   /** her face in the screen's light */
   tracing: 4.2,
 });
+
+/** Where she has walked off to as the player gets her: far enough from the wall behind her for the camera to have all of her. */
+const walkedOff = (w: HeadquartersWorld): GroundSpot => ({ x: w.hq.start.x + 0.74, z: w.hq.start.z + 2.3 });
 
 const offices = new WeakMap<HeadquartersWorld, Office>();
 function office(story: Story, w: HeadquartersWorld): Office {
@@ -178,11 +181,11 @@ class Office {
       // THE CAMERA MOVES BEHIND HER and the player has her
       player.lookAt(null);
       player.face(null);
-      const out = { x: hq.start.x + 0.35, z: hq.start.z + 1.2 }, on = hq.terminal.standAt;
+      const out = walkedOff(w), on = hq.terminal.standAt;
       w.behindHer();
       player.setView(Math.atan2(on.x - out.x, on.z - out.z), 0);
       void player.walkTo(out, 1.1);
-      await story.wait(0.5);
+      await story.wait(0.8);
       await camera.handBack(1.5);
     });
     story.flags.set(`said.${MORNING.id}`);

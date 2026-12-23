@@ -54,7 +54,12 @@ const BY_SCREEN = Object.freeze({ sky: 0xb4efe6, ground: 0x141c26, soft: 2.3, ro
 export class Headquarters {
   readonly group = new THREE.Group();
   readonly walls: Walls;
-  readonly ceiling = ROOM.ceiling;
+  /**
+   * What the game's own camera is told of the ceiling (the stage keeps the point it looks from 0.6 m under this): the height
+   * of a room at home, not this room's 3.5 m. Told that, it looked level from 2.9 m up, over her head: with a wall close
+   * behind her Mary was under the bottom of the picture, and half of what was in it was ceiling.
+   */
+  readonly ceiling = 2.72;
   /** Where Mary is as the scene begins: at the coffee counter, facing it. */
   readonly start: StandSpot;
   /** Her terminal. */

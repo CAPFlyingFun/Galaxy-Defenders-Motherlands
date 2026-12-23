@@ -81,10 +81,13 @@ export function talkShot(of: StoryPoint, past: StoryPoint, side: 1 | -1, o: Shot
     const fov = lensFor(shows * (1 - 0.07 * ease(t / 9)), d, 17, 46), half = halfWide(fov, aspect);
     // how far apart the two heads should look, and how far to the side that puts the camera
     const spread = Math.atan(0.24 * half) + Math.atan(0.93 * half);
-    let a = 0.12, b = 1.1;
+    // (standing close together there is a most they can be apart in any picture, from this far to the side)
+    let a = 0.12, b = Math.sqrt(back * d);
     for (let k = 0; k < 14; k++) { const m = (a + b) / 2; if (Math.atan(m / back) - Math.atan(m / d) < spread) a = m; else b = m; }
     out.fov = fov;
-    out.at.set(l.x + ux * back - uz * a * side, s.y + clamp((l.y - s.y) * 0.5, -0.14, 0.16) + 0.03, l.z + uz * back + ux * a * side);
+    // (at the listener's own eyes' height, whatever theirs: looking up or down at the speaker as the listener does, the
+    //  listener's shoulder always in the picture)
+    out.at.set(l.x + ux * back - uz * a * side, l.y - 0.02, l.z + uz * back + ux * a * side);
     place(out, s, { x: -0.24 * side, y: EYES_UP }, aspect);
   }, { glide: o.glide, drift: o.drift ?? CALM, seconds: o.seconds, anchor: past });
 }

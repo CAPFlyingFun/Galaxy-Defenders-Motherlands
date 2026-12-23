@@ -373,8 +373,10 @@ export class ShotCamera implements StoryCamera {
     } else if (g.way === 'round' && g.who) {
       // THREE THINGS IN ONE MOVE: in to arm's length, round, and out again; the further round it has to go, the more they come
       // one after another (in a passage there is no other way round somebody). A small way round is one plain sweep.
-      const b = g.who, much = ramp(0.8, 2.2, Math.abs(g.side)), k = lerp(ease(u), ease((u - 0.14) / 0.56), much);
+      const b = g.who, much = ramp(0.8, 2.2, Math.abs(g.side));
       const a0 = Math.atan2(f.at.x - b.x, f.at.z - b.z), r0 = Math.hypot(f.at.x - b.x, f.at.z - b.z), r1 = Math.hypot(to.at.x - b.x, to.at.z - b.z);
+      // (round while it is nearest: early if it comes from near, late if it comes from far)
+      const k = lerp(ease(u), ease((u - lerp(0.12, 0.32, r0 / (r0 + r1 + 1e-3))) / 0.56), much);
       // (the way round as it was chosen, ending where the new picture is now)
       const a1 = a0 + g.side + short(Math.atan2(to.at.x - b.x, to.at.z - b.z) - a0 - g.side), angle = lerp(a0, a1, k);
       const near = GLIDE.past + (r0 - GLIDE.past) * (1 - ease(u / 0.5)) + (r1 - GLIDE.past) * ease((u - 0.45) / 0.55);

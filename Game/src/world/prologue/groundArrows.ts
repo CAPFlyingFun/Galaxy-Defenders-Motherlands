@@ -25,6 +25,8 @@ const FIRST_AHEAD = 2.2;
 const APART = 1.7;
 /** How big each is (metres across). */
 const SIZE = 0.6;
+/** Gone this quickly (seconds) when the story takes the picture: none left lying in its first shot. */
+const AWAY = 0.08;
 /** No arrows this near the objective (metres along the passage). */
 const NEAR_ENOUGH = 3;
 
@@ -94,7 +96,7 @@ export class GroundArrows {
   update(dt: number, from: number, to: number | null, hide: boolean): void {
     this.time += dt;
     const want = to !== null && !hide && Math.abs(to - from) > NEAR_ENOUGH ? 1 : 0;
-    this.shown += (want - this.shown) * (1 - Math.exp(-dt / 0.35));
+    this.shown += (want - this.shown) * (1 - Math.exp(-dt / (hide ? AWAY : 0.35)));
     const way = to !== null && to < from ? -1 : 1;
     for (let k = 0; k < ARROWS; k++) {
       const { mesh, material } = this.arrows[k];
@@ -121,7 +123,7 @@ export class GroundArrows {
     this.time += dt;
     const far = to ? Math.hypot(to.x - x, to.z - z) : 0;
     const want = to !== null && !hide && far > NEAR_ENOUGH ? 1 : 0;
-    this.shown += (want - this.shown) * (1 - Math.exp(-dt / 0.35));
+    this.shown += (want - this.shown) * (1 - Math.exp(-dt / (hide ? AWAY : 0.35)));
     const ux = to && far > 0 ? (to.x - x) / far : 0, uz = to && far > 0 ? (to.z - z) / far : 1;
     for (let k = 0; k < ARROWS; k++) {
       const { mesh, material } = this.arrows[k];

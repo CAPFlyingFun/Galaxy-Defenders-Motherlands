@@ -19,7 +19,7 @@
 // Mary is not pregnant yet, and is in her A.R.C.H. research suit (story/chapters/chapterData.ts `CHAPTERS.maryHeadquarters`).
 // ============================================================================
 import * as THREE from 'three';
-import type { ChapterStep, ControlClaim, Shot, Story, StoryPoint } from '../contracts';
+import type { ChapterStep, ControlClaim, GroundSpot, Shot, Story, StoryPoint } from '../contracts';
 import { THE_SIGNAL } from '../contracts';
 import { AFTER_REPORTS, CHECK_REPORTS, DANA_TALK, END_CARD, MORNING, REPORTS, REPORTS_TITLE, SIGNAL_ON_SCREEN, STATIC, TIME_CARD_4, UNSORTED } from '../data/scene4';
 import type { HeadquartersStage } from '../stages/headquartersStage';
@@ -69,6 +69,8 @@ class Office {
   private readonly overlay;
   private readonly at = new THREE.Vector3();
   private readonly danaHead = new THREE.Vector3();
+  /** Dana is on her way somewhere. */
+  private walking = false;
   /** The control while she is at her terminal. */
   private claim: ControlClaim | null = null;
   /** The word on the prompt at her terminal now. */
@@ -203,13 +205,11 @@ class Office {
     const { story, w } = this, { hq } = w, dana = this.dana;
     w.sounds.setRoomTone(1);
     dana.lookAt(null);
-    // (a word with her once she stands at her desk: tapped on the way there, she answered with her back turned, walking on)
-    let standing = now;
     if (now) { hq.mug.stand(hq.mugDown, -0.7); dana.place(hq.dana.desk); dana.hold('tablet'); }
-    else void dana.walk(hq.dana.toDesk).then((there) => { if (there) { dana.face(hq.dana.desk.yaw); dana.hold('tablet'); } standing = true; });
-    // A WORD WITH DANA, once, if the player likes
+    else this.danaWalks(hq.dana.toDesk, () => { dana.face(hq.dana.desk.yaw); dana.hold('tablet'); });
+    // A WORD WITH DANA, once, if the player likes, and only while she stands: asked on her way she would talk walking off
     if (!story.flags.has(`said.${DANA_TALK.id}`)) {
-      story.offer({ id: 'dana', at: () => dana.head(this.danaHead), word: 'TALK', reach: 1.9, when: () => standing, act: () => { story.withdraw('dana'); void story.play(DANA_TALK); } });
+      story.offer({ id: 'dana', at: () => dana.head(this.danaHead), word: 'TALK', reach: 1.9, when: () => !this.walking, act: () => { story.withdraw('dana'); void story.play(DANA_TALK); } });
     }
     // HER BELT AND GUNS on their rack by her desk (Joshua, 2026-12-23): put on there, or hung up again
     const rack = (): void => story.offer({
@@ -255,12 +255,19 @@ class Office {
   danaIsThere(): void {
     const { hq } = this.w, { dana } = this, at = hq.dana.shoulder;
     if (Math.hypot(dana.x - at.x, dana.z - at.z) > 0.4) dana.place(at);
+    this.walking = false;
     dana.lookAt(hq.terminal.at);
+  }
+
+  /** Dana on her way somewhere, and what she does once she is there (not if she is sent elsewhere first). */
+  private danaWalks(path: readonly GroundSpot[], there: () => void): void {
+    this.walking = true;
+    void this.dana.walk(path).then((arrived) => { if (arrived) { this.walking = false; there(); } });
   }
 
   private danaComes(): void {
     const { hq } = this.w, dana = this.dana;
-    void dana.walk(hq.dana.toShoulder).then((there) => { if (there) { dana.face(hq.dana.shoulder.yaw); dana.lookAt(hq.terminal.at); } });
+    this.danaWalks(hq.dana.toShoulder, () => { dana.face(hq.dana.shoulder.yaw); dana.lookAt(hq.terminal.at); });
   }
 
   // ---- 3. THE SIGNAL ------------------------------------------------------------------------------------------------------

@@ -87,6 +87,13 @@ const archEmblem = (accent: string, place: Partial<Pick<EmblemStyle, 'width' | '
   ({ mark: accent, text: '#e4e8ee', width: 0.06, down: 0.08, left: 0.07, ...place });
 
 /**
+ * WHERE JOHN'S EMBLEM IS, over his left pectoral, as he has worn it since it was approved. (Its numbers were 0.065 down and
+ * 0.08 left until 2026-12-23, when his neck was read 4.8 cm too low, emblem.ts `jointAtBind`: put right, these say the
+ * same spot to a fraction of a millimetre.)
+ */
+const JOHN_EMBLEM = Object.freeze({ width: 0.07, down: 0.1124, left: 0.0797 });
+
+/**
  * MARY'S SUITS' GEAR (marySuits.ts; Joshua's board, M1-M3): a near-black belt with the suit's `accent` on its buckle and
  * fittings, slung on her hips, with holsters and pouches; dark guns glowing the accent; low flat combat boots, dark gray,
  * the accent round their tops and down their fronts (the board's ankle boots); the suit glossy, as on the board.
@@ -236,7 +243,7 @@ function johnSuitGear(camo: boolean, neon: string = JOHN_SUIT.neon): LookGear {
       cloth: 0.5, trim: 0.45,
       ...(camo ? { prints: [{ file: 'fabrics/hunter-camo-tile.png', on: JOHN_SUIT.suit, metres: 0.5 }] } : {}),
       // (on his chest: a little bigger than on Mary, over his left pectoral as on the board's J1)
-      emblem: archEmblem(neon, { width: 0.07, down: 0.065, left: 0.08 }),
+      emblem: archEmblem(neon, JOHN_EMBLEM),
     },
     gun: { metal: 0x121314, glow: n },
     // (his soles a dark shade of the trim: the neon's was #1d4a14)
@@ -285,7 +292,7 @@ export interface JohnCasualGear {
 }
 function johnCasualGear(o: JohnCasualGear, accent: string = o.accent): LookGear {
   const a = parseInt(accent.slice(1), 16);
-  const emblem = o.emblem === null ? null : archEmblem(o.emblem ?? accent, { width: 0.07, down: 0.065, left: 0.08, ...o.emblemAt });
+  const emblem = o.emblem === null ? null : archEmblem(o.emblem ?? accent, { ...JOHN_EMBLEM, ...o.emblemAt });
   return {
     belt: { belt: 0x141416, edge: 0x2a2c30, buckle: 0xb8bcc4, accent: a, strap: 0x141416, holster: 0x101012, plate: 0x26282d },
     beltLine: [-0.04, 0.04, 0.1],
@@ -363,6 +370,11 @@ export const LOOK_GEAR: Readonly<Record<string, LookGear>> = {
   maryResearchSuit: marySuitGear('#18c6c8'),
   maryExplorerSuit: marySuitGear('#f2961c'),
   maryStealthSuit: marySuitGear('#e0141c'),
+  /** THE OPENING DEMO'S OTHER PEOPLE (cast.ts; their trims there): their outfits' own gear in their colours. */
+  castMarcus: johnSuitGear(false, '#7c9a2c'),
+  castLena: marySuitGear('#9a5cf0'),
+  castTheo: johnSuitGear(false, '#ff8a1e'),
+  castDana: { ...maryCasualGear('#8a45d0'), pieces: { plate: '#2a2b30', trim: '#1a1b1f', accent: '#3a3b42', sole: '#0b0b0d', glow: '', boots: true, cuffs: false, shoulders: false, bootTop: 0.8 } },
   // THE CATSUIT COLOURS, each in its three styles (catsuitStyles.ts): the same gear for every style
   ...inThreeStyles({
     /** THE GOLD CATSUIT: gold boots, a black belt with gold fittings, black guns glowing gold; a metal sheen. */

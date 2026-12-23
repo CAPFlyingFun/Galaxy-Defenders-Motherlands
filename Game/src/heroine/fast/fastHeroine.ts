@@ -400,6 +400,8 @@ export interface FastHeroine extends HeroineBody {
   /** How far through sitting she is (0 standing .. 1 seated), and how far back and down it has her, metres: for tests. */
   sitInfo(): { share: number; back: number; drop: number };
   stats(): FastHeroineStats;
+  /** How much taller her build made her than her look as baked (1: as made). */
+  readonly buildRatio: number;
   /** Change her detail: 'auto' or a fixed level. Takes effect as soon as the level is ready (at once if it was made before). */
   setDetail(detail: DetailChoice): void;
   /** For test pages: where her main joints are now (world metres), by the builder's joint names. */
@@ -2676,6 +2678,8 @@ if (uHideHead > 0.5) {
     },
     /** Her standing height as built, metres (null: as made); for the readout and tests. */
     builtHeight: laid?.height ?? null,
+    /** How much taller her build made her than her look as baked (1: as made): her size in the world keeps to it. */
+    buildRatio,
     /**
      * ANOTHER HAIRSTYLE OR COLOUR WHILE SHE PLAYS (Settings -> HEROINE -> Hair, Hair colour; looks/hairChoices.ts; null:
      * her look's own). The new style's files are loaded (about 1-1.5 MB, kept on the phone after) and hung on her

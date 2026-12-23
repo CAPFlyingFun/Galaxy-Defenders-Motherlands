@@ -117,9 +117,11 @@ export function emblemFrame(
 /** A joint's place as she was bound, in her skin model's own space (where `knitRest` is): from the skeleton's inverses. */
 export function jointAtBind(skin: THREE.SkinnedMesh, boneIndex: number): THREE.Vector3 {
   // (a bone's inverse turns the bound world into its own space; inverted, its origin is where the bone was bound; the
-  //  skin's bind matrix inverse takes that back into the model's own space)
+  //  skin's bind matrix, inverted, takes that back into the model's own space. NOT `skin.bindMatrixInverse`: three.js
+  //  sets that one to where the skin STANDS each frame. The two were the same until a height or build was laid on her
+  //  (bodyBuild.ts), and then Mary's emblem was looked for 0.8 m too low and lay on her thigh, 2026-12-23.)
   const bound = new THREE.Matrix4().copy(skin.skeleton.boneInverses[boneIndex]).invert();
-  return new THREE.Vector3().setFromMatrixPosition(bound).applyMatrix4(skin.bindMatrixInverse);
+  return new THREE.Vector3().setFromMatrixPosition(bound).applyMatrix4(skin.bindMatrix.clone().invert());
 }
 
 /**

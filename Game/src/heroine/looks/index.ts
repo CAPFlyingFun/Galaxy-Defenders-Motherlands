@@ -26,6 +26,7 @@ import { CROP_JACKET_LOOK } from './cropJacket';
 import { STAR_KNIGHT_LOOK } from './starKnight';
 import { VANGUARD_LOOK } from './vanguard';
 import { asMary } from './maryHead';
+import { CAST_LOOKS } from './cast';
 
 /**
  * Every look as saved, before Mary's head goes on (below). The exports keep the heads they were saved with; the game
@@ -95,9 +96,11 @@ const SAVED_LOOKS: Readonly<Record<string, HeroineLook>> = {
  * THE LOOKS THE GAME USES: every look on her body worn by MARY "BLAZE" FISHER, with her one head and her freckles
  * (maryHead.ts; Joshua, 2026-11-22). The bake, the game and her hidden live body all read these.
  */
-export const LOOKS: Readonly<Record<string, HeroineLook>> = Object.fromEntries(
-  Object.entries(SAVED_LOOKS).map(([key, look]) => [key, asMary(look)]),
-);
+export const LOOKS: Readonly<Record<string, HeroineLook>> = {
+  ...Object.fromEntries(Object.entries(SAVED_LOOKS).map(([key, look]) => [key, asMary(look)])),
+  // THE OPENING DEMO'S OTHER PEOPLE (cast.ts), with heads of their own: only for making their light models, never worn.
+  ...CAST_LOOKS,
+};
 
 /** The look the game's heroine wears when the address does not name one. */
 export const DEFAULT_LOOK = 'blazeSuit';

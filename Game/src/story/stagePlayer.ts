@@ -6,20 +6,16 @@
 // ============================================================================
 import * as THREE from 'three';
 import type { CameraRig } from '../camera/cameraRig';
-import type { Hand } from '../core/contracts';
+import type { Hand, HeroineHands } from '../core/contracts';
 import type { CastProp, GroundSpot, StandSpot, StoryPlayer, StoryPoint } from './contracts';
 import type { StageGame } from './stage';
+import { StoryHold } from './storyHold';
 
 /** What it needs of a body past the game's own contract (the fast heroine has it; the simple stand-in body does not). */
 export interface StageBody {
   readonly poses?: { to(pose: string | null, seconds?: number): void };
   mouth?(out: THREE.Vector3, forward?: THREE.Vector3): THREE.Vector3;
-  readonly hands?: {
-    hasGun(hand: Hand): boolean;
-    flatPose?(hand: Hand, at: THREE.Vector3, into: THREE.Vector3, up: THREE.Vector3, out: THREE.Matrix4): unknown;
-    reach(hand: Hand, pose: THREE.Matrix4 | null, seconds?: number, stay?: boolean): void;
-    moveReach(hand: Hand, pose: THREE.Matrix4): void;
-  } | null;
+  readonly hands?: HeroineHands | null;
 }
 
 /** Held up this long on a walk of the story's, it counts as there (never a script stuck on a wall). */
@@ -67,9 +63,10 @@ export class StagePlayer implements StoryPlayer {
   }
   pose(id: string | null, seconds = 0.6): void { this.game?.body.poses?.to(id, seconds); }
   reach(side: 1 | -1, point: StoryPoint | null): void { this.hands[side === 1 ? 'left' : 'right'].point = point; }
-  /** What each hand holds for the story (the props themselves: THE LEAD'S, to come). */
-  readonly held: Record<Hand, CastProp> = { left: 'none', right: 'none' };
-  hold(prop: CastProp, side: 1 | -1 = -1): void { this.held[side === 1 ? 'left' : 'right'] = prop; }
+  /** What each hand holds for the story, and the hand holding it (storyHold.ts). While it holds something, `reach` says where
+   *  the THING goes; with nothing in it, where the palm goes. */
+  readonly held: Record<Hand, StoryHold> = { left: new StoryHold('left'), right: new StoryHold('right') };
+  hold(prop: CastProp, side: 1 | -1 = -1): void { this.held[side === 1 ? 'left' : 'right'].set(prop); }
   setView(yaw: number, pitch = 0): void {
     this.view = { yaw, pitch };
     this.game?.rig.faceAtOnce(yaw, pitch);
@@ -105,7 +102,15 @@ export class StagePlayer implements StoryPlayer {
     const hands = this.game?.body.hands;
     if (!hands?.flatPose) return;
     for (const hand of ['left', 'right'] as const) {
-      const h = this.hands[hand];
+      const h = this.hands[hand], held = this.held[hand];
+      // (something in the hand: the thing goes where the script says; a gun in it is never pushed aside)
+      if (held.holding && !hands.hasGun(hand)) {
+        const p = typeof h.point === 'function' ? h.point() : h.point;
+        held.step(dt, hands, this.eye, this.yaw, p ? this.spot.copy(p) : null);
+        h.on = false;
+        continue;
+      }
+      held.step(dt, hands, this.eye, this.yaw, null, 'none');   // (nothing in it: put away if there was)
       if (!h.point) { if (h.on) { h.on = false; hands.reach(hand, null); } continue; }
       if (hands.hasGun(hand)) continue;
       this.spot.copy(typeof h.point === 'function' ? h.point() : h.point);

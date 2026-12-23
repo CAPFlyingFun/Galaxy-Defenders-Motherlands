@@ -1344,6 +1344,7 @@ async function start(): Promise<void> {
   }
   // (the story's place: where its camera may go: story/stages/)
   tale?.limitCamera(rig);
+  tale?.voices.setVolume(graphics.voiceVolume / 100);
   if (home) {
     // the home: the camera kept off its walls and shut doors (above them it looks in), facing the way she faces
     const h = home;
@@ -2115,6 +2116,7 @@ async function start(): Promise<void> {
       // (sound: the master at once; her breathing's own is read every frame, `playBreaths`)
       else if (key === 'soundVolume') sound.setVolume(graphics.soundVolume / 100);
       else if (key === 'breathVolume') { /* live: read every frame */ }
+      else if (key === 'voiceVolume') tale?.voices.setVolume(graphics.voiceVolume / 100);
       else if (key === 'vitalsStyle') vitalsPanel.setStyle(graphics.vitalsStyle);
       else if (key === 'vitalsShown') vitalsPanel.setShown(graphics.vitalsShown);
       else if (key === 'units') vitalsPanel.setUnits(graphics.units);

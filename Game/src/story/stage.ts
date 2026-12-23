@@ -69,6 +69,8 @@ export abstract class StoryStage {
   readonly shots = new ShotCamera();
   readonly player: StagePlayer;
   readonly sounds: CaveSounds;
+  /** Everyone's voices (Settings -> SOUND -> Story voices). */
+  readonly voices: StoryVoices;
   protected readonly castMaker = new Cast();
   protected game: StageGame | null = null;
   protected arrows: GroundArrows | null = null;
@@ -108,7 +110,8 @@ export abstract class StoryStage {
     this.chapter = CHAPTERS[parts.start.chapter];
     this.sounds = parts.sounds;
     this.player = new StagePlayer(this.chapter.who);
-    this.story = new StoryDirector({ host: parts.uiHost, sounds: parts.sounds, voices: new StoryVoices(parts.sounds, this.shots.now), camera: this.shots, player: this.player });
+    this.voices = new StoryVoices(parts.sounds, this.shots.now);
+    this.story = new StoryDirector({ host: parts.uiHost, sounds: parts.sounds, voices: this.voices, camera: this.shots, player: this.player });
     // (black from the very first picture: every chapter opens in the dark)
     this.story.overlay.fade(1, 0);
     this.shots.onActive = (on) => this.game?.body.setFirstPerson(!on && this.game.rig.mode === 'first');

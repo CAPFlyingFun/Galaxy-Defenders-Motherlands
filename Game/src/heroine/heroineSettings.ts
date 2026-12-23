@@ -279,6 +279,8 @@ export interface HeroineSettings {
    */
   soundVolume: number;
   breathVolume: number;
+  /** The characters' voices in the story (story/cinema/voices.ts), 0-100. */
+  voiceVolume: number;
   /**
    * HER VITALS CARD'S LAYOUT (Joshua, 2026-11-21: "create two layouts to choose from"; "Layout B as default"): 'list' a
    * clean two-column list of icon, number and name; 'gauges' round and hexagon gauges (vitals/vitalsPanel.ts). Live.
@@ -319,8 +321,8 @@ export const EYE_HEIGHT_RANGE = Object.freeze({ least: -6, most: 20 });
 /** The sensitivity sliders' range, percent, and where each starts (camera lowered: Joshua, "lower the camera sensitivity"). */
 export const SENSITIVITY_RANGE = Object.freeze({ least: 20, most: 200 });
 export const SENSITIVITY_START = Object.freeze({ look: 60, move: 100 });
-/** SOUND: where the master and breathing volumes start, percent (GAME TUNING until Joshua has heard them). */
-export const SOUND_START = Object.freeze({ master: 80, breath: 70 });
+/** SOUND: where the master, breathing and story voices' volumes start, percent (GAME TUNING until Joshua has heard them). */
+export const SOUND_START = Object.freeze({ master: 80, breath: 70, voices: 100 });
 /** Where the third-person zoom begins unless the player chose (the camera's own start before). */
 export const ZOOM_START_DEFAULT = 0.17;
 
@@ -496,6 +498,7 @@ export const SETTING_KEYS = Object.freeze({
   trainStrength: 'gdm.trainStrength',
   soundVolume: 'gdm.soundVolume',
   breathVolume: 'gdm.breathVolume',
+  voiceVolume: 'gdm.voiceVolume',
   vitalsStyle: 'gdm.vitalsStyle',
   vitalsShown: 'gdm.vitalsShown',
   units: 'gdm.units',
@@ -636,6 +639,7 @@ export function loadHeroineSettings(address: URLSearchParams = new URLSearchPara
     // (`?sound=0` starts the game silent, for test pages)
     soundVolume: asNumber(address.get('sound') ?? read(SETTING_KEYS.soundVolume), 0, 100) ?? SOUND_START.master,
     breathVolume: asNumber(address.get('breath') ?? read(SETTING_KEYS.breathVolume), 0, 100) ?? SOUND_START.breath,
+    voiceVolume: asNumber(address.get('voices') ?? read(SETTING_KEYS.voiceVolume), 0, 100) ?? SOUND_START.voices,
     // (the list unless the gauges were chosen; both units unless one was)
     vitalsStyle: (address.get('vitals') ?? read(SETTING_KEYS.vitalsStyle)) === 'gauges' ? 'gauges' : 'list',
     // (the basics unless all were chosen)

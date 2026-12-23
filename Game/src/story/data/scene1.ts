@@ -10,6 +10,20 @@ export const TIME_CARD_1 = 'DAY 9  |  07:42  |  A.R.C.H. EXPEDITION SITE';
 
 export const REJOIN: Objective = { id: 'rejoin', title: 'REJOIN THE EXPEDITION', line: 'Follow the passage' };
 
+/** The line under the objective: along the passage, at the wall, at its end; and the walls found so far. */
+export const WAY = {
+  on: REJOIN.line ?? '',
+  wall: 'Scan the markings on the wall',
+  gap: 'Through the gap',
+  found: (n: number): string => `markings ${n} / ${WALLS.length}`,
+} as const;
+
+/** How the controls work, the first time each is needed. */
+export const HINTS = {
+  move: 'MOVE to walk · 🔦 LIGHT turns the flashlight off and on',
+  scan: 'Go up to the markings, look at them and tap SCAN',
+} as const;
+
 /** 1. In the dark: a black screen, water dripping, a radio crackling. */
 export const IN_THE_DARK: Conversation = {
   id: 's1-dark',

@@ -223,6 +223,16 @@ export class HandReach {
     if (job.has) job.goal.copy(pose);
   }
 
+  /** Which way a hand's elbow goes from the line shoulder to hand (world; null: down, out and a little back, REACH.pole*). */
+  private readonly elbows: [THREE.Vector3 | null, THREE.Vector3 | null] = [null, null];
+  /**
+   * WHERE A HAND'S ELBOW GOES, for a job that knows (the torch: fastHeroine.ts TORCH_HOLD): the way from her shoulder to it
+   * (world, any length), given again whenever it changes; null: as every other job's.
+   */
+  elbowToward(hand: 0 | 1, way: THREE.Vector3 | null): void {
+    this.elbows[hand] = way ? (this.elbows[hand] ?? new THREE.Vector3()).copy(way) : null;
+  }
+
   /** Whether a hand has a job now (it may still be on its way). */
   hasJob(hand: 0 | 1): boolean { return this.jobs[hand].has; }
 
@@ -284,6 +294,8 @@ export class HandReach {
     pole.set(0, -1, 0)
       .addScaledVector(out.set(arm.side, 0, 0).applyQuaternion(rootQ), REACH.poleOut)
       .addScaledVector(back.set(0, 0, -1).applyQuaternion(rootQ), REACH.poleBack);
+    const told = this.elbows[arm === this.arms[0] ? 0 : 1];
+    if (told) pole.copy(told).normalize();
     // HER WRIST HELD WITHIN ITS LIMIT (Joshua, 2026-11-18: "her wrists should turn less than +/-50 degrees through the
     // whole reloading"): her own pose's hand is the start; a job that asks for more turn than `wristMost` gets that
     // much and no more. The hand bone is then moved so the middle of her palm (the pivot) is still where the job

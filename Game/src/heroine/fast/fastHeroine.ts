@@ -66,6 +66,7 @@ import { poseAngles } from '@charb/actor/bodyAngles';
 import type { JointTurn } from '@charb/actor/humanRig';
 import { KNEE_PILLOW, LIE_POSE, SIDE_POSE, STANCE, WINDED, downSteps, foursHips, kneelHips, kneelTip, kneelTurns, lieTurns, sideTurns, stanceTurns, tipOf, type BodySizes, type Stance } from './groundPose';
 import type { MutableJointTurn } from '@charb/actor/humanRig';
+import { fingersOwnSkin } from './fingerSkin';
 import { DetailLevels, DetailMaker, handPart, headPart, sharpParts, shoulderPart, skinImportance, type Detail } from './detailLevels';
 import { PLAIN_KEY, detailOfKey } from './shapedBody';
 import { buildExtraPieces } from './extraPieces';
@@ -217,13 +218,25 @@ const TORCH_HOLD = {
   diagonal: 40,
   /** His elbow from his shoulder: hanging down, so far ahead and out (shares of the way down). */
   elbowAhead: 0.3, elbowOut: 0.12,
-  /** His hand bent toward his little finger at the wrist, degrees. */
-  ulnar: 25,
-  /** The way his forearm would rather point: so far down from ahead, degrees, and in toward his middle (a share). */
-  forearmDown: 25, forearmIn: 0.15,
+  /** ...and with the beam at his feet. */
+  elbowAheadDown: 0.05, elbowOutDown: 0.05,
+  /** His hand bent toward his little finger at the wrist, degrees; and at the most, the beam at his feet. */
+  ulnar: 25, ulnarDown: 28,
+  /**
+   * The way his forearm would rather point: so far down from ahead (and from the beam, when that is lower), degrees, and
+   * in toward his middle (a share; at his feet, `forearmInDown`).
+   */
+  forearmDown: 25, forearmIn: 0.15, forearmInDown: 0,
+  /**
+   * THE BEAM AT HIS FEET, his hand turned OVER the torch, degrees: from under the beam (thumb up) round toward his outside
+   * (palm down), as anybody lights the ground ahead of them: his elbow stays bent and his fist in his own sight. All of
+   * it with the beam `overAt` degrees down; the torch itself points no lower than `lowest` (its light still goes where he
+   * looks).
+   */
+  over: 70, overAt: 45, lowest: 72,
   /** How far round toward where he looks his forearm turns (0: ahead of his shoulders; 1: the way he looks). */
   follow: 0.55,
-} as const;
+};
 /** What a held torch tells his hand (world/prologue/flashlightProp.ts `TorchGrip`): its grip and its whole outline. */
 interface TorchGripInfo { radius: number; from: number; to: number; outline: readonly (readonly [number, number])[] }
 /**
@@ -412,6 +425,8 @@ export interface FastHeroine extends HeroineBody {
   reachNow(): unknown;
   /** (test pages) The torch in his fist: his fingers' skin off its tube, how far it points off his look, his arm. */
   torchNow(): unknown;
+  /** (for test pages: how he holds the torch, its numbers live) */
+  readonly torchHold: object;
   /** For test pages: how far each part of a hand really is from her skin (mm). */
   handGaps(hand: 0 | 1): unknown;
   /**
@@ -680,6 +695,11 @@ export async function createFastHeroine(options: FastHeroineOptions): Promise<Fa
   // which bones move each point: the builder's corrected ones from the bake, or the file's own
   const holdIndex = look.shape.skinIndex ?? Uint16Array.from(floats(fileGeometry.getAttribute('skinIndex'), 4));
   const holdWeight = look.shape.skinWeight ?? floats(fileGeometry.getAttribute('skinWeight'), 4);
+  // (his fingers' skin hung partly on the next finger's bones, in the male body file: fingerSkin.ts)
+  if (male) {
+    const from = performance.now(), changed = fingersOwnSkin(holdIndex, holdWeight, fullIndex, look.shape.position, skin.skeleton, skin.bindMatrix);
+    console.info(`[hands] ${changed} points of his fingers given back to their own bones (${Math.round(performance.now() - from)} ms)`);
+  }
   const body = new ShapedBody({
     count,
     position: look.shape.position,
@@ -2342,6 +2362,7 @@ if (uHideHead > 0.5) {
     // (for test pages: THE TORCH IN HIS FIST, as posed now: each of his right hand's finger bones' skin off its tube, mm
     //  (the middle of the bone, and its end; below 0 is into it), his palm's; how far the tube points off the spot he
     //  looks at, degrees; his elbow's bend, degrees; his fist below his shoulder, metres)
+    torchHold: TORCH_HOLD,
     torchNow(): unknown {
       if (!lightProp) return null;
       root.updateMatrixWorld(true);
@@ -3362,25 +3383,48 @@ if (uHideHead > 0.5) {
         arms.right.fore.getWorldPosition(tElbow);
         arms.right.hand.getWorldPosition(tWrist);
         const upperLength = tShoulder.distanceTo(tElbow), foreLength = tElbow.distanceTo(tWrist);
-        // (his elbow: hanging at his side, a little ahead and out)
-        tElbow.copy(tShoulder).addScaledVector(tTo.copy(tFwd).multiplyScalar(TORCH_HOLD.elbowAhead)
-          .addScaledVector(tLeft, -TORCH_HOLD.elbowOut).addScaledVector(Y_UP, -1).normalize(), upperLength);
-        // (the beam, from about where his fist will be, toward the spot)
-        tAxis.copy(lightTarget).sub(tElbow).normalize();
-        // (the way his forearm would rather point: down from ahead, round toward where he looks, a little in)
-        tTo.copy(lightTarget).sub(tShoulder);
-        tFlat.set(tTo.x, 0, tTo.z);
-        if (tFlat.lengthSq() < 1e-8 || tFlat.normalize().dot(tFwd) < -0.2) tFlat.copy(tFwd);
-        tFlat.multiplyScalar(TORCH_HOLD.follow).addScaledVector(tFwd, 1 - TORCH_HOLD.follow).normalize();
-        const down = TORCH_HOLD.forearmDown * DEG;
-        tWant.copy(tFlat).multiplyScalar(Math.cos(down)).addScaledVector(Y_UP, -Math.sin(down)).addScaledVector(tLeft, TORCH_HOLD.forearmIn).normalize();
-        // (his forearm lies `gap` from the beam, the angle between his hand's long way and the tube less his wrist's bend,
-        //  on the side of the beam nearest where it would rather point)
-        const gap = Math.max(0, Math.acos(Math.max(-1, Math.min(1, torchKnuckle.z))) - TORCH_HOLD.ulnar * DEG);
-        tQ.copy(tWant).addScaledVector(tAxis, -tWant.dot(tAxis));
-        if (tQ.lengthSq() < 1e-6) tQ.copy(Y_UP).multiplyScalar(-1).addScaledVector(tAxis, tAxis.y);
-        tQ.normalize();
-        const fore = tWant.copy(tAxis).multiplyScalar(Math.cos(gap)).addScaledVector(tQ, Math.sin(gap)).normalize();
+        // (his fist from his forearm: the angle between his hand's long way and the tube, less his wrist's bend)
+        const across = Math.acos(Math.max(-1, Math.min(1, torchKnuckle.z))) / DEG;
+        // LOOKING DOWN, HIS HAND COMES OVER THE TORCH (v0.2.216; Joshua, 2026-12-23, of first person: "when I move the camera
+        // down… his wrists rotated making the hand look weird"). His forearm rather pointed 25 degrees down whatever the beam
+        // did, on the side of the beam nearest that: with the beam lower than that, the nearest side was OVER the beam, and
+        // his hand rolled half round it, palm OUT and thumb down (measured: his palm 0.95 inward looking level, 0.94 outward
+        // at 50 down). Now the side is always worked out from under the beam, however low it points, and as it comes down
+        // his hand turns the way a hand goes: from thumb up to palm down (`over`), his elbow bent at his side.
+        // Twice: the beam from about his elbow first, then from where that puts his fist.
+        const fore = tWant;
+        let hang = 0;
+        tFist.copy(tShoulder).addScaledVector(Y_UP, -upperLength);
+        for (let pass = 0; pass < 2; pass++) {
+          // (the beam toward the spot, and how far down it points)
+          tAxis.copy(lightTarget).sub(tFist);
+          const drop = Math.max(0, -tAxis.y);
+          // (the way over the ground he points it: ahead of him when the spot is at his feet, never behind him)
+          const ahead = tAxis.dot(tFwd), aside = tAxis.dot(tLeft), flat = Math.hypot(ahead, aside);
+          tFlat.copy(tFwd).multiplyScalar(Math.max(0, ahead) + Math.max(0, drop * 0.6 - flat) + 1e-4).addScaledVector(tLeft, aside).normalize();
+          tAxis.normalize();
+          const lower = Math.asin(Math.max(-1, Math.min(1, -tAxis.y))) / DEG;
+          hang = smooth(Math.max(0, Math.min(1, lower / TORCH_HOLD.overAt)));
+          const gap = Math.max(0, across - TORCH_HOLD.ulnar - (TORCH_HOLD.ulnarDown - TORCH_HOLD.ulnar) * hang);
+          const lowest = Math.min(lower, TORCH_HOLD.lowest);
+          if (lowest < lower) tAxis.copy(tFlat).multiplyScalar(Math.cos(lowest * DEG)).addScaledVector(Y_UP, -Math.sin(lowest * DEG));
+          // (his elbow: hanging at his side, a little ahead and out)
+          tElbow.copy(tShoulder).addScaledVector(tTo.copy(tFwd).multiplyScalar(TORCH_HOLD.elbowAhead + (TORCH_HOLD.elbowAheadDown - TORCH_HOLD.elbowAhead) * hang)
+            .addScaledVector(tLeft, -TORCH_HOLD.elbowOut - (TORCH_HOLD.elbowOutDown - TORCH_HOLD.elbowOut) * hang).addScaledVector(Y_UP, -1).normalize(), upperLength);
+          // (the way his forearm would rather point: under the beam, round toward where he looks, a little in)
+          tTo.copy(tFlat).multiplyScalar(TORCH_HOLD.follow).addScaledVector(tFwd, 1 - TORCH_HOLD.follow).normalize();
+          const down = (TORCH_HOLD.forearmDown + Math.max(0, lowest)) * DEG;
+          fore.copy(tTo).multiplyScalar(Math.cos(down)).addScaledVector(Y_UP, -Math.sin(down))
+            .addScaledVector(tLeft, TORCH_HOLD.forearmIn + (TORCH_HOLD.forearmInDown - TORCH_HOLD.forearmIn) * hang).normalize();
+          // (it lies `gap` from the beam, on the side of the beam nearest that; turned out round the beam by `over`)
+          tQ.copy(fore).addScaledVector(tAxis, -fore.dot(tAxis));
+          if (tQ.lengthSq() < 1e-6) tQ.copy(Y_UP).multiplyScalar(-1).addScaledVector(tAxis, tAxis.y);
+          tQ.normalize();
+          tX.crossVectors(tQ, tAxis);
+          tQ.multiplyScalar(Math.cos(TORCH_HOLD.over * hang * DEG)).addScaledVector(tX, Math.sin(TORCH_HOLD.over * hang * DEG));
+          fore.copy(tAxis).multiplyScalar(Math.cos(gap * DEG)).addScaledVector(tQ, Math.sin(gap * DEG)).normalize();
+          tFist.copy(tElbow).addScaledVector(fore, foreLength);
+        }
         // (the turn of the torch round its beam that puts his hand's long way on that side: its x axis along it)
         const side = Math.sign(torchKnuckle.x) || 1;
         tPalm.crossVectors(tAxis, tX.copy(tQ).multiplyScalar(side)).normalize();
@@ -3393,7 +3437,9 @@ if (uHideHead > 0.5) {
         lightWorld.setPosition(tWrist.sub(tFist));
         lightHandPose.multiplyMatrices(lightWorld, lightSeatInv);
         if (!lightJob) { reach.setJob(1, lightHandPose); lightJob = true; } else reach.moveJob(1, lightHandPose);
-      } else if (lightJob) { reach.setJob(1, null); lightJob = false; }
+        // (his elbow where it was put here, or his forearm came in at another way and his wrist made up the difference)
+        reach.elbowToward(1, tElbow.sub(tShoulder));
+      } else if (lightJob) { reach.setJob(1, null); reach.elbowToward(1, null); lightJob = false; }
 
       // Her joints within their real ranges (jointGuard.ts), then her arms kept clear of her belly and her breasts
       // (armClear.ts), then her joints checked once more (so keeping clear never bends one past its limit). After

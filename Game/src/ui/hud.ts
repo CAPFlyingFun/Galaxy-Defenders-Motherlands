@@ -991,7 +991,7 @@ export class Hud {
     sliderRow('Master volume', 'soundVolume', 0, 100, 5, (v) => (v === 0 ? 'off' : `${v}%`));
     sliderRow('Breathing volume', 'breathVolume', 0, 100, 5, (v) => (v === 0 ? 'off' : `${v}%`));
     sliderRow('Story voices', 'voiceVolume', 0, 100, 5, (v) => (v === 0 ? 'off' : `${v}%`));
-    element('small', 'gd-note', settings, 'Her breathing follows her chest, breath by breath: soft when she is calm, full when she is out of breath, quieter the farther the camera is. On an iPhone the silent switch mutes the game.');
+    element('small', 'gd-note', settings, 'Her breathing follows her chest, breath by breath: soft when she is calm, full when she is out of breath, quieter the farther the camera is. Heard with the iPhone on silent too: only the volume buttons change it.');
     element('h2', 'gd-settings-part', settings, 'CAMERA');
     // (Joshua, 2026-11-21: "make movement and camera sensitivity adjustable in settings... then I can tweak both")
     sliderRow('Camera sensitivity', 'lookSensitivity', SENSITIVITY_RANGE.least, SENSITIVITY_RANGE.most, 5, (v) => `${v}%`);

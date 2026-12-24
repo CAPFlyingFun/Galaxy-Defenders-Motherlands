@@ -127,7 +127,9 @@ export function loadBreathVoice(sound: Sound, voice: string, version: string): P
 /** One character's breathing: give it their vitals every frame. */
 export class BreathSound {
   /** this character's own volume (camera distance and the setting), before the master */
-  private readonly out: GainNode | null;
+  private out: GainNode | null = null;
+  /** the context `out` was made in (sound.ts makes a new one if the phone's sound will not wake) */
+  private madeIn: AudioContext | null = null;
   private banks: readonly Bank[] = [];
   /** the file she is breathing from, and the next breath to take from each file */
   private bank: Bank | null = null;
@@ -139,10 +141,16 @@ export class BreathSound {
   private disposed = false;
 
   constructor(private readonly sound: Sound, voice: string, version: string) {
-    const ctx = sound.context;
-    this.out = ctx && sound.master ? ctx.createGain() : null;
-    if (this.out && sound.master) { this.out.gain.value = 0; this.out.connect(sound.master); }
+    this.makeOut();
     void loadBreathVoice(sound, voice, version).then((banks) => { if (!this.disposed) this.banks = banks; });
+  }
+
+  /** This character's own volume, in the sound's context as it is now. */
+  private makeOut(): void {
+    const ctx = this.sound.context, master = this.sound.master;
+    this.madeIn = ctx;
+    this.out = ctx && master ? ctx.createGain() : null;
+    if (this.out && master) { this.out.gain.value = 0; this.out.connect(master); }
   }
 
   /** Loaded and able to play. */
@@ -163,6 +171,7 @@ export class BreathSound {
    */
   update(reading: BreathReading, cameraMetres: number, volume: number): void {
     const ctx = this.sound.context;
+    if (ctx !== this.madeIn) this.makeOut();
     const c = reading.breathCycle, prev = this.lastCycle;
     this.lastCycle = c;
     if (!ctx || !this.out || !this.ready || !this.sound.running) return;

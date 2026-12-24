@@ -20,6 +20,8 @@ export class Ambience {
   private layer: Layer | null = null;
   private structure: { level: GainNode; shimmer: GainNode; low: OscillatorNode; beat: OscillatorNode; high: OscillatorNode; swell: OscillatorNode; depth: GainNode; stops: (() => void)[] } | null = null;
   private energy = 0;
+  /** The desk its layers run on: another one, and they are begun again there (audio/sound.ts made a new context). */
+  private on: Desk | null = null;
   /** Water drips here (the passage and the chamber). */
   drips = true;
   /** The office's room tone, 0 .. 1. */
@@ -34,6 +36,7 @@ export class Ambience {
     if (place === this.place) return;
     const d = this.desk();
     if (!d) return;
+    this.on = d;
     this.place = place;
     d.setRoom(place, seconds);
     if (this.layer) this.end(d, this.layer.level, this.layer.stops, seconds);
@@ -135,6 +138,12 @@ export class Ambience {
   update(dt: number): void {
     const p = this.place, n = this.next, d = p === 'none' ? null : this.desk();
     if (!d) return;
+    if (d !== this.on) {
+      // (the old ones went with their context)
+      this.layer = null; this.structure = null; this.place = 'none';
+      this.set(p, 0.5);
+      if (this.energy > 0) this.setEnergy(this.energy);
+    }
     if ((p === 'passage' || p === 'chamber') && this.drips && (n.drip -= dt) <= 0) { n.drip = p === 'passage' ? between(1.4, 5.2) : between(4, 11); this.drip(d); }
     if (p === 'passage' && (n.settle -= dt) <= 0) { n.settle = between(14, 34); this.settle(d); }
     if (p === 'ledge' && (n.far -= dt) <= 0) { n.far = between(8, 17); this.groan(d); }

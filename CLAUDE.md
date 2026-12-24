@@ -3079,6 +3079,37 @@ use the game's single copy of three.js.
   eyes move; no footsteps; the follow camera can pass through a member of the team; Mary's front locks hang over one eye from
   some sides; people's shadows do not fall on the rock; while somebody is talking to John he goes no faster than 1.7 m/s
   (LISTENING, ours to tune); the edges of Dana's white collar are a little ragged close up.
+- v0.2.216: THE DEMO ON HIS iPHONE, FIRST ROUND: HIS HAND ON THE TORCH, AND THE SOUND (Joshua, 2026-12-23, 58 FPS in the
+  passage: "Looks amazing so far, but when I move the camera down in first person view his wrists rotated making the hand
+  look weird… I thought we set up the audio to play even if in silent mode on iOS but it didn't play. Look at TOTL's method
+  for it as it also automatically detected external speakers… the audio was slightly slow to play and it never downloaded
+  until it was streaming live").
+  (1) HIS WRIST (fastHeroine.ts `TORCH_HOLD`, the torch block): his forearm rather pointed 25 degrees down whatever the beam
+  did, on the side of the beam nearest that; with the beam lower than that it was the side OVER the beam, and his hand
+  rolled half round it (his palm 0.95 inward looking level, 0.94 OUTWARD at 50 down). Now the side is worked out from under
+  the beam however low it points, and as it comes down his hand turns from thumb up to palm down (`over` 70 degrees, all of
+  it with the beam `overAt` 45 down), his elbow bent at his side; the torch itself points no lower than `lowest` 72, its
+  light still goes where he looks. MEASURED level to 75 down and 60 aside: his wrist 25-28 degrees off his forearm, the
+  torch within 1.3 degrees of the spot. (Tried: his arm hung straight down, thumb up: his fist in front of his lap and out of
+  his sight.) handReach.ts `elbowToward`: a job may say where its elbow goes. Test pages: `gdm.heroine.torchHold`, live.
+  (2) HIS FINGERS' SKIN (fingerSkin.ts, a male body only, as he is made): BUILDER BUG in `male-base.glb`: most of every
+  finger's skin hangs partly on its NEIGHBOURS' bones (7,200 of his right hand's 7,400 finger points over 5 %, up to half).
+  Closed round a torch his fingers dragged pieces of his thumb along: a flat strip with a spike. Now each point is the
+  finger's whose sure points are nearest ALONG THE SKIN, and what it has of another finger's bones is taken off (kept
+  between two fingers' bases). Every grip of his is better for it. His hands at 60 % IN THE STORY (they are in front of the
+  player's eyes; 18,500 triangles more; 15 % elsewhere, as he asked beside Blaze; 30 % left his little finger faceted).
+  (3) THE SOUND IS TOTL'S WAY (audio/sound.ts, its top says how): `navigator.audioSession.type = 'playback'` (older iPhones:
+  a silent <audio> going round), so the SILENT SWITCH no longer mutes the game, on every map; it had never been in this game,
+  only in TOTL and Anthill Airways. `heal`: stopped by the phone (earbuds, a Bluetooth speaker, a call) it is started again,
+  looked at every 2 s, a new context made if it will not wake (breathSound.ts, ambience.ts, waveSounds.ts notice and carry on
+  in it). Stopped with the page hidden. As media playback it stops music from another app, as a video does.
+  (4) EVERY VOICE BEFORE PLAY (voices.ts `prepare`, a step of the load: "Loading the voices, 30 of 75…"; all 75 are 1.6 MB):
+  each was fetched as its conversation began, its words on the screen first. The next 8 lines are always unpacked ahead.
+  MEASURED: each voice starts in the same frame as its words; nothing fetched in play. (5) TAP TO BEGIN (splash.ts `askTap`;
+  the story only, and only if sound may not start yet): a phone lets a page make sound only once it has been touched and
+  LIFTED, so opened and turned on its side, the first lines were silent until the first thumb came off the stick. A touch at
+  any time while loading does as well. TEST PAGES: a script that emulates an iPhone's sound must not go by
+  `navigator.userActivation` (Playwright's `evaluate` counts as a gesture): go by a real `touchend`.
 - JOHN, BLAZE'S HUSBAND (Joshua, 2026-11-21: "Both in game for now... with maybe a 🔄 swap character... like how Beyond
   Extinction does it"; 🔄 next to Settings; his stats exactly as the builder's, no breasts or pregnancy). His export
   `docs/reference/characters/character-john.json` -> `looks/john.ts` (the builder's MALE BASE MODEL, `male-base.glb`:

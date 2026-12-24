@@ -96,6 +96,13 @@
   .splash-fresh { display: block; margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255, 179, 92, .6);
     background: rgba(255, 179, 92, .1); color: #ffb35c; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .03em; }
   .splash-fresh[hidden] { display: none; }
+  /* EVERYTHING IS IN, WAITING FOR A TAP (src/ui/splash.ts `askTap`): a button where the step's words were */
+  .splash-tap { display: block; width: 100%; min-height: 48px; margin: 14px 0 6px; border-radius: 10px; border: 1px solid #ffd56b;
+    background: rgba(255, 213, 107, .14); color: #ffd56b; font: inherit; font-size: 17px; font-weight: 800; letter-spacing: .12em;
+    text-transform: uppercase; animation: splash-tap 1.8s ease-in-out infinite; }
+  @keyframes splash-tap { 50% { background: rgba(255, 213, 107, .28); } }
+  #splash.is-waiting .splash-bar ~ .splash-line, #splash.is-waiting .splash-stepbar, #splash.is-waiting .splash-time { display: none; }
+  #splash.is-waiting .splash-bar::after { animation: none; opacity: 0; }
   /* Loading failed: the words say so, in gold, and the light stops sweeping. */
   #splash.is-broken .splash-step { white-space: normal; }
   #splash.is-broken .splash-bar::after { animation: none; opacity: 0; }
@@ -160,7 +167,7 @@
 
   /* Someone who has asked their device for less movement gets a still bar and a still phone. */
   @media (prefers-reduced-motion: reduce) {
-    .splash-bar::after, .rotate-phone { animation: none; }
+    .splash-bar::after, .splash-tap, .rotate-phone { animation: none; }
     .splash-bar::after { opacity: 0; }
     .rotate-phone { transform: rotate(-90deg); }
   }

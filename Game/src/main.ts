@@ -727,7 +727,8 @@ async function start(): Promise<void> {
    *  head kept whole, and his hair worn as its full file (fastHeroine.ts `showHair`). */
   const JOHN_HEAD_DETAIL: number | null = 100;
   /** HIS HANDS AT 15 % (the same ask), the same way (fastHeroine.ts `handsDetail`, detailLevels.ts `handPart`). */
-  const JOHN_HANDS_DETAIL: number | null = 15;
+  // (in the story he is alone and his hands are in front of the player's eyes: 60, v0.2.216; 15 with Blaze beside him)
+  const JOHN_HANDS_DETAIL: number | null = storyFrom ? 60 : 15;
   /** JOHN AS HE IS MADE: his fixed detail and nothing kept sharp (above), everything else as Settings say. */
   const johnSettings = (): HeroineSettings => (JOHN_DETAIL === null ? graphics : { ...graphics, detail: JOHN_DETAIL, sharpParts: JOHN_SHARP_PARTS ? graphics.sharpParts : 'off' });
   /** (held at one detail, he keeps only that one level: fastHeroine.ts `oneLevel`, v0.2.147) */
@@ -2624,6 +2625,7 @@ async function start(): Promise<void> {
       brain: (name: 'blaze' | 'john') => { const c = name === 'john' ? john : blaze; return c?.brain ? { ...c.brain.inspect(), events: c.brain.events.slice(-8) } : null; },
       kitOf: (name: 'blaze' | 'john') => (name === 'john' ? john : blaze)?.kit ?? null,
       // (her breathing, heard: whether the sound is running, and what each breather has played)
+      sound,
       breathing: () => ({ sound: sound.context?.state ?? 'none', who: [...breaths].map(([c, b]) => ({ name: c.name, ...b.stats() })) }),
       // (her vitals' tuning, for test pages to try numbers live: e.g. gdm.vitalsTuning.effort.riseSeconds = 4)
       vitalsTuning: VITALS_TUNING,
@@ -2647,6 +2649,13 @@ async function start(): Promise<void> {
     meter.step('breathing', 'Loading her breathing…');
     // (never a reason not to start: given 20 s at most, after which the files go on loading in play)
     await Promise.race([Promise.all(voices.map((voice) => loadBreathVoice(sound, voice, __APP_VERSION__))), new Promise((enough) => setTimeout(enough, 20000))]);
+  }
+  // THE STORY'S VOICES, ALL OF THEM, the same way (v0.2.216; Joshua, 2026-12-23: "it never downloaded until it was
+  // streaming live and why the delay"): each used to be fetched as its conversation began.
+  if (tale && sound.start()) {
+    meter.step('voices', 'Loading the voices…');
+    // (given 20 s at most, as the breathing is: any not in by then come as they are wanted)
+    await Promise.race([tale.loadVoices((done, of) => { if (done % 15 === 0 || done === of) meter.step(`voices ${done}`, `Loading the voices, ${done} of ${of}…`); }), new Promise((enough) => setTimeout(enough, 20000))]);
   }
   // TURNED UPRIGHT WHILE LOADING (v0.2.148): the downloading and building above carried on behind the cover, but the
   // picture is got ready and drawn (everything still to go up to the graphics chip) only once it is on its side
@@ -3828,6 +3837,16 @@ async function start(): Promise<void> {
       hud.setDomeLabel(`dome section ${section.index}: ${section.hp} HP`);
     }
   };
+  // THE STORY BEGINS WITH A VOICE, and a phone lets a page make sound only once it has been touched: opened and turned on its
+  // side, nobody has touched it yet, and the first lines were silent until the first thumb came off the stick. So if sound
+  // may not start yet, the splash asks for a tap (v0.2.216). A touch at any time while loading does as well.
+  if (tale && !(await sound.tryToRun())) {
+    meter.hold();
+    markStart('waiting for a tap');
+    await splash.askTap('Tap to begin');
+    meter.release();
+    await sound.tryToRun();
+  }
   requestAnimationFrame(frame);
   // (8 s into play, past the first frames that send every picture to the graphics chip: a new version may now install)
   window.setTimeout(tellGameIsUp, 8000);

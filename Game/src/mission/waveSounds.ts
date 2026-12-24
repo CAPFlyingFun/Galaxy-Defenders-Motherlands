@@ -175,7 +175,8 @@ export class WaveSounds {
   lance(heat: number, metres: number): void {
     const r = this.ready;
     if (!r) return;
-    if (!this.hum) {
+    // (none yet, or it went with a context that is no more: audio/sound.ts `heal`)
+    if (!this.hum || this.hum.gain.context !== r.ctx) {
       if (heat <= 0) return;
       const gain = r.ctx.createGain(), low = r.ctx.createOscillator(), high = r.ctx.createOscillator();
       gain.gain.value = 0;

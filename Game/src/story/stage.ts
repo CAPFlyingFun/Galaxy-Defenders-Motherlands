@@ -159,6 +159,11 @@ export abstract class StoryStage {
     this.shots.highest = game.rig.cameraCeiling ?? Infinity;
   }
 
+  /** Every voice of the story in, before play (a step of the load): nothing is waited for as it is spoken. */
+  loadVoices(each?: (done: number, of: number) => void): Promise<void> {
+    return this.voices.prepare(this.start.scene ?? (this.chapter.id === 'maryHeadquarters' ? 4 : 1), each);
+  }
+
   beforeFirstPicture(): void { /* (a place's own: what must go up to the graphics chip with the first picture) */ }
 
   /** The first frame of play: the chapter's script begins (or carries on from its checkpoint). */

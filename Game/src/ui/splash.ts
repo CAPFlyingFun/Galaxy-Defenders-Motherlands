@@ -39,6 +39,11 @@ import { restartGame } from '../core/restart';
 import { clearAndStartFresh } from '../core/freshStart';
 
 export interface Splash {
+  /**
+   * Everything is in, but a phone lets a page make sound only once it has been touched: `words` on a button under the bar
+   * (Tap to begin); resolves at a tap anywhere on the splash. (At once on a page with no splash.)
+   */
+  askTap(words: string): Promise<void>;
   /** The game is ready: the bar fills, the splash fades away and is taken off the page. */
   done(): void;
 }
@@ -142,7 +147,7 @@ export function connectSplash(meter: LoadMeter): Splash {
   const step = document.getElementById('splash-step');
   const percent = document.getElementById('splash-percent');
   const time = document.getElementById('splash-time');
-  if (!splash || !fill || !step || !percent || !time) return { done(): void {} };
+  if (!splash || !fill || !step || !percent || !time) return { askTap: () => Promise.resolve(), done(): void {} };
 
   const writeStep = writer(step);
   const writePercent = writer(percent);
@@ -213,6 +218,21 @@ export function connectSplash(meter: LoadMeter): Splash {
   loop();
 
   return {
+    askTap(words: string): Promise<void> {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'splash-tap';
+      button.textContent = words;
+      splash.classList.add('is-waiting');
+      // (everything is in: the bar is full while it waits)
+      cancelAnimationFrame(request);
+      fill.style.width = '100%';
+      writePercent('100%');
+      (bar ?? fill).after(button);
+      return new Promise((go) => {
+        splash.addEventListener('click', () => { button.disabled = true; go(); }, { once: true });
+      });
+    },
     done(): void {
       cancelAnimationFrame(request);
       show(); // (the meter has been told it is finished: this writes 100%)

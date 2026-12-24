@@ -5,9 +5,11 @@
 // not in it has no voice: the subtitle carries it alone. So voices can be added a few at a time, or none at all, and nothing
 // else changes. (voices.json is asked for once, as the story opens.)
 //
-// ON A PHONE: a file is fetched and unpacked when its conversation begins (`load`), or as the line before it is spoken; at
-// most a few are kept, unpacked small (one channel, 24,000 a second: a voice has nothing above that worth its room); two are
-// unpacked at a time.
+// NOTHING IS WAITED FOR AS IT IS SPOKEN (v0.2.216; Joshua, 2026-12-23: "the audio was slightly slow to play and it never
+// downloaded until it was streaming live"): a line's file used to be fetched as its conversation began, and its words were on
+// the screen before its voice was in. Now every file is fetched while the game loads (`prepare`: all 75 are 1.6 MB), and the
+// next lines are always unpacked before they are spoken (`ahead`). Unpacked they are fifty times as big, so only so many are
+// kept (`keep`), small (one channel, 24,000 a second: a voice has nothing above that worth its room); two unpacked at a time.
 //
 // HOW EACH IS HEARD (contracts.ts `LineVia`):
 //   person      from where they stand: quieter and duller further off, on their own side, with the place's echo. Never so
@@ -32,8 +34,10 @@ export class SilentVoices implements Voices {
 
 /** GAME TUNING. */
 const VOICES = {
-  /** Kept unpacked at once, and unpacked at the same time. */
-  keep: 8, atOnce: 2, rate: 24000,
+  /** Kept unpacked at once (about 5 MB), unpacked at the same time, and unpacked ahead of the line being spoken. */
+  keep: 20, atOnce: 2, ahead: 8, rate: 24000,
+  /** Files fetched at the same time while the game loads. */
+  fetches: 6,
   /** A line's subtitle stays this much longer than its voice (seconds). */
   tail: 0.15,
   /** A person's voice: full within `near` metres, a half at `half`, and never under `least`. */
@@ -49,6 +53,8 @@ export class StoryVoices implements Voices {
   /** Unpacked, the oldest first; and those on their way. */
   private readonly kept = new Map<string, AudioBuffer>();
   private readonly coming = new Map<string, Promise<AudioBuffer | null>>();
+  /** The files themselves, as they came. */
+  private readonly files = new Map<string, ArrayBuffer>();
   private queue: (() => void)[] = [];
   private busy = 0;
   private level = 1;
@@ -68,6 +74,34 @@ export class StoryVoices implements Voices {
   setVolume(level: number): void { this.level = clamp(level); }
 
   lengthOf(id: string): number | null { const s = this.lines[id]; return s === undefined ? null : s + VOICES.tail; }
+
+  /**
+   * EVERY VOICE FETCHED (a step of the game's load; `each` is told how many of how many are in), and the first lines spoken
+   * from `scene` on unpacked. One that does not come is asked for again when it is wanted.
+   */
+  async prepare(scene: number, each?: (done: number, of: number) => void): Promise<void> {
+    await this.ready;
+    const wanted = [...this.order];
+    let done = 0;
+    await Promise.all(Array.from({ length: VOICES.fetches }, async () => {
+      for (let id = wanted.shift(); id !== undefined; id = wanted.shift()) { await this.fileOf(id); each?.(++done, this.order.length); }
+    }));
+    const first = this.order.findIndex((id) => id.startsWith(`s${scene}-`));
+    await this.load(this.order.slice(Math.max(0, first), Math.max(0, first) + VOICES.ahead));
+  }
+
+  /** A line's file: in already, or fetched now (null: it did not come). */
+  private async fileOf(id: string): Promise<ArrayBuffer | null> {
+    const have = this.files.get(id);
+    if (have) return have;
+    try {
+      const answer = await fetch(`${this.folder}${id}.mp3`);
+      if (!answer.ok) return null;
+      const file = await answer.arrayBuffer();
+      this.files.set(id, file);
+      return file;
+    } catch { return null; }
+  }
 
   async load(ids: readonly string[]): Promise<void> {
     await this.ready;
@@ -101,10 +135,10 @@ export class StoryVoices implements Voices {
     const desk = this.sounds.desk;
     if (!desk) return null;
     try {
-      const answer = await fetch(`${this.folder}${id}.mp3`);
-      if (!answer.ok) return null;
-      const bytes = await answer.arrayBuffer();
-      const buffer = await new OfflineAudioContext(1, 1, VOICES.rate).decodeAudioData(bytes.slice(0)).catch(() => desk.ctx.decodeAudioData(bytes));
+      const file = await this.fileOf(id);
+      if (!file) return null;
+      // (a copy each time: unpacking one empties it)
+      const buffer = await new OfflineAudioContext(1, 1, VOICES.rate).decodeAudioData(file.slice(0)).catch(() => desk.ctx.decodeAudioData(file.slice(0)));
       if (buffer.numberOfChannels === 1) return buffer;
       const one = desk.ctx.createBuffer(1, buffer.length, buffer.sampleRate), out = one.getChannelData(0);
       for (let c = 0; c < buffer.numberOfChannels; c++) { const from = buffer.getChannelData(c); for (let i = 0; i < out.length; i++) out[i] += from[i] / buffer.numberOfChannels; }
@@ -126,9 +160,9 @@ export class StoryVoices implements Voices {
     };
     const kept = this.kept.get(line.id);
     if (kept) begin(kept); else void this.get(line.id).then(begin);
-    // (and the next two, while this one is heard)
+    // (and the next ones, while this one is heard)
     const k = this.order.indexOf(line.id);
-    void this.load(this.order.slice(k + 1, k + 3));
+    void this.load(this.order.slice(k + 1, k + 1 + VOICES.ahead));
     return () => {
       if (stopped) return;
       stopped = true;
